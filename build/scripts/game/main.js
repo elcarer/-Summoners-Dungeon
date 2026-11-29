@@ -232,6 +232,18 @@
             if (def.img) uiTextures[`cards/${def.img}.png`] =
                 await assets.loadTexture(`./images/cards/${def.img}.png`);
         }
+        // постройки поля боя (W212): images/structures/<img карты>.png —
+        // свой спрайт у каждой карты-постройки (рамка 224×240 = арт ×2, в
+        // бою 0.5, анкер низ-центр); параллельно. Нет файла (новая карта
+        // без арта) — в бою жетон-домик (arenaBoard makeUnitNode)
+        await Promise.all(Object.values(GAME_DATA.CARDS)
+            .filter((d) => d.type === "building" && d.img)
+            .map(async (d) => {
+                try {
+                    uiTextures[`structures/${d.img}.png`] =
+                        await assets.loadTexture(`./images/structures/${d.img}.png`);
+                } catch (e) { console.warn("нет спрайта постройки", d.img); }
+            }));
         // логотипы стихий (кнопки фильтров): images/ui/logo/<…>.png
         say("стихии…");
         await frame();

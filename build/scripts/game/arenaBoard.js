@@ -418,32 +418,55 @@
                 sync();
                 return s;
             };
+            // Командная тень (синяя — игрок, красная — враг): у существа под
+            // ногами, у постройки — шире, у основания спрайта. Переворот
+            // стороны (flipVisual) перерисовывает её этой же функцией
+            const BLD_FOOT = 40; // низ спрайта постройки от центра клетки
+            const ringDraw = (g, u) => {
+                const b = u.def.type === "building";
+                g.clear();
+                g.ellipse(0, b ? BLD_FOOT - 10 : 12, b ? 52 : 45, 15);
+                g.fill({ color: u.side === "p" ? 0x2f4f7a : 0x7a3430, alpha: 0.45 });
+            };
+            // Спрайт постройки поля боя (W212): свой у каждой карты —
+            // images/structures/<img карты>.png (арт ×2, в бою 0.5).
+            // Нет файла (новая карта без арта) — null, жетон-домик
+            const bldTex = (def) => {
+                try { return uiTex(`structures/${def.img}.png`); } catch (e) { return null; }
+            };
             A.makeUnitNode = function makeUnitNode(u) {
                 const c = new PIXI.Container();
                 const sheet = sheetOf(u);
                 const spr = u.def.type !== "building" && sheet; // спрайт-существо
                 if (u.def.type === "building") {
-                    const g = new PIXI.Graphics();
-                    g.moveTo(-39, -12); g.lineTo(0, -39); g.lineTo(39, -12); // крыша
-                    g.lineTo(39, 36); g.lineTo(-39, 36); g.closePath();
-                    g.fill(u.def.color);
-                    g.stroke({ width: 3.75, color: 0xffd98c });
-                    c.addChild(g);
-                    // метка эффекта: лагерь даёт +1 урона соседям, алтарь —
-                    // +1 урона заклинаний/ловушек, костёр лечит соседей (♥),
-                    // росток копит жизни и возвращается в руку (♥), прочие — ✦
-                    const aura = T(u.def.campAura ? `+${u.def.campAura}⚔`
-                        : ((u.def.campfire || u.def.sprout) ? "♥"
-                            : (u.def.spellAura ? `+${u.def.spellAura}✦` : "✦")), 30, 0xffe9b0);
-                    aura.anchor.set(0.5);
-                    aura.position.set(0, -3);
-                    aura.name = "auraMark";
-                    c.addChild(aura);
+                    const tex = bldTex(u.def);
+                    if (tex) {
+                        const ring = new PIXI.Graphics();
+                        ringDraw(ring, u);
+                        ring.eventMode = "none";
+                        ring.name = "ring";
+                        c.addChild(ring);
+                        const s = new PIXI.Sprite(tex);
+                        s.anchor.set(0.5, 1); // низ по центру, у нижнего края клетки
+                        s.scale.set(0.5);
+                        s.position.set(0, BLD_FOOT);
+                        s.eventMode = "none";
+                        s.name = "bld";
+                        c.addChild(s);
+                    } else {
+                        const g = new PIXI.Graphics();
+                        g.moveTo(-39, -12); g.lineTo(0, -39); g.lineTo(39, -12); // крыша
+                        g.lineTo(39, 36); g.lineTo(-39, 36); g.closePath();
+                        g.fill(u.def.color);
+                        g.stroke({ width: 3.75, color: 0xffd98c });
+                        c.addChild(g);
+                    }
                     // у постройки только жизни: подложка heals, урона нет
-                    // (поправка юзера); числа — на 5px к центру и на 10px выше
+                    // (поправка юзера); со спрайтом — в углу клетки, как у
+                    // существа, у домика — на 5px к центру и на 10px выше
                     const hp = T(String(u.hp), 25, 0xff9c8c, { stroke: { color: 0x1c1207, width: 4.5 } });
                     hp.anchor.set(1, 1);
-                    hp.position.set(34, 29);
+                    hp.position.set(tex ? 41 : 34, tex ? 44 : 29);
                     hp.name = "hp";
                     c.addChild(numBg(hp, uiTex("heals.png")));
                     c.addChild(hp);
@@ -452,8 +475,7 @@
                 if (spr) {
                     const face = u.side === "p" ? "walk_back" : "walk_front";
                     const ring = new PIXI.Graphics(); // командная тень под ногами
-                    ring.ellipse(0, 12, 45, 15);
-                    ring.fill({ color: u.side === "p" ? 0x2f4f7a : 0x7a3430, alpha: 0.45 });
+                    ringDraw(ring, u);
                     ring.eventMode = "none";
                     ring.name = "ring"; // переворот стороны (defectFlip) перекрашивает
                     c.addChild(ring);
@@ -516,11 +538,8 @@
             // (defectFlip) и «Тёмного контроля» (mindControl)
             A.flipVisual = function flipVisual(u) {
                 const ring = u.node.getChildByName("ring");
-                if (ring) {
-                    ring.clear();
-                    ring.ellipse(0, 12, 45, 15);
-                    ring.fill({ color: u.side === "p" ? 0x2f4f7a : 0x7a3430, alpha: 0.45 });
-                }
+                if (ring) ringDraw(ring, u);
+                if (u.def.type === "building") return; // постройке — только тень
                 const body = u.node.getChildByName("body");
                 if (body) {
                     const face = u.side === "p" ? "walk_back" : "walk_front";
