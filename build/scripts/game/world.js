@@ -792,17 +792,18 @@
             c.zIndex = (poi.gy + 1) * TS; // низ footprint — y-sort общий
             return c;
         }
-        // пещера-подземелье: спрайт юзера cave.png (192×136 ≈ 6×4 клетки,
-        // просил юзер), анкер в низ footprint, имя данжа над сводом.
+        // вход в подземелье: свой спрайт у каждого данжа (W210, юзер) —
+        // images/objects/dungeons/<poi.cave>.png, ширина ≤192 (футпринт
+        // 6×4 клетки), анкер в низ footprint, имя данжа над верхом спрайта.
         // Триггер входа — якорь-клетка (нижняя средняя, перед входом)
         function makeCave(poi) {
             const c = new PIXI.Container();
             const s = GEN.KIND_SIZE.dungeon;
             const x0 = poi.gx - ((s.w - 1) >> 1), y0 = poi.gy - (s.h - 1);
-            const sp = new PIXI.Sprite(ctx.caveTex);
+            const sp = new PIXI.Sprite(ctx.caveTex[poi.cave] || ctx.caveTex.gob);
             sp.anchor.set(0.5, 1);
             c.addChild(sp);
-            c.addChild(label(poi.name, 16, 0xffe9b0, -140));
+            c.addChild(label(poi.name, 16, 0xffe9b0, -sp.height - 4));
             c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;

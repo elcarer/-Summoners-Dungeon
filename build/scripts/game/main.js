@@ -186,8 +186,14 @@
         for (let n = 1; n <= 6; n++)
             mountainTex.push(await assets.loadTexture(
                 `./images/tiles/montain/${n}.png`));
-        // пещера подземелий: images/tiles/cave.png — 192×136 ≈ 6×4 клетки
-        const caveTex = await assets.loadTexture("./images/tiles/cave.png");
+        // входы подземелий (W210, юзер: у каждого данжа свой вход по
+        // лору): images/objects/dungeons/<id данжа>.png — ширина ≤192
+        // (6 клеток футпринта), проём внизу по центру; ключи — CAVES
+        const caveTex = {};
+        await Promise.all(Object.keys(GAME_DATA.CAVES).map(async (id) => {
+            caveTex[id] = await assets.loadTexture(
+                `./images/objects/dungeons/${id}.png`);
+        }));
         // наблюдательная башня мира (арт юзера, W182): 96×103 ≈ 3×3 клетки
         const towerTex = await assets.loadTexture("./images/objects/watchTower.png");
         // кучки золота открытого мира (арт юзера, W199): 64×40 = 2×1 клетки
@@ -900,7 +906,7 @@
             moatsTex,    // тайлы мостов images/tiles/moats.png (11 видов)
             moatsCityTex, // мосты городов moats_64.png (64px, 1:1)
             mountainTex, // спрайты гор images/tiles/montain (слой объектов)
-            caveTex,     // спрайт пещеры подземелий images/tiles/cave.png
+            caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // наблюдательная башня images/objects/watchTower.png
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
