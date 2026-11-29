@@ -52,9 +52,12 @@
 
     // ── ДИЗАЙНЫ ГОРОДОВ (W68, юзер) ─────────────────────────────────────
     // Каталог зданий редактора городов: type → арт и пятно (в клетках).
-    // Арт юзера images/buildings (384×256 → 3×2, ратуша 384×384 → 3×3,
-    // рисуются в полразмера — W36). Дверь выводится снизу-центра пятна
-    // (как put() процедурной генерации).
+    // Арт — images/buildings/<стихия>/<file> (W211: у каждой стихии свой
+    // набор зданий в её архитектуре; рисуются в полразмера — W36: 384×320
+    // → пятно 3×2, ратуша 384×448 → 3×3, верхние 64 px арта — крыша
+    // нависает над рядом выше на полклетки). Поле build объекта —
+    // «<стихия>/<file>» (bldArt). Дверь выводится снизу-центра пятна (как
+    // put() процедурной генерации).
     const CITY_BLD_CATALOG = {
         townHall: { file: "town_hall.png", w: 3, h: 3 },
         shop: { file: "shop.png", w: 3, h: 2 },
@@ -62,6 +65,9 @@
         collect: { file: "collect.png", w: 3, h: 2 },
         glomHouse: { file: "glom_house.png", w: 3, h: 2 },
     };
+    // арт здания стихии города: путь от images/buildings/ (main.js грузит
+    // ключи buildings/<стихия>/<file>, dungeon.js рисует по obj.build)
+    const bldArt = (elem, file) => `${elem}/${file}`;
 
     // Состояние города из дизайна редактора (GAME_CITY_DESIGNS, W68):
     // rows/здания/проход-выход/спавн/болота/деревья — как нарисовал юзер.
@@ -77,7 +83,7 @@
         for (const b of d.buildings || []) {
             const cat = CITY_BLD_CATALOG[b.type];
             if (!cat) continue;
-            blds.push({ type: b.type, build: cat.file,
+            blds.push({ type: b.type, build: bldArt(elem, cat.file),
                 gx: b.x, gy: b.y, w: cat.w, h: cat.h,
                 col: b.x + (cat.w >> 1) - 1, row: b.y + cat.h });
         }
@@ -222,7 +228,7 @@
             for (let j = y0; j < y0 + h; j++)
                 for (let i = x0; i < x0 + w; i++) g[j][i] = "%";
             const door = [x0 + (w >> 1) - 1, y0 + h]; // клетка-дверь снизу
-            blds.push({ type, build: file, gx: x0, gy: y0, w, h,
+            blds.push({ type, build: bldArt(elem, file), gx: x0, gy: y0, w, h,
                 col: door[0], row: door[1] });
         };
         if (capital) {

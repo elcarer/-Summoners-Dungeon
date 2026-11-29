@@ -258,12 +258,16 @@
             uiTextures["npc/glom.png"] =
                 await assets.loadTexture("./images/npc/glom.png");
         } catch (e) { /* арта ещё нет — окно с силуэтом */ }
-        // здания городов (арт юзера, W34): магазин/кузница/дом Глома
-        // и коллекционер (W66) 384×256, ратуша 384×384; W36 — рисуются
-        // в полразмера (пятно 3×2 / 3×3)
-        for (const f of ["shop", "armory", "town_hall", "glom_house", "collect"])
-            uiTextures[`buildings/${f}.png`] =
-                await assets.loadTexture(`./images/buildings/${f}.png`);
+        // здания городов: магазин/кузница/дом Глома и коллекционер (W66)
+        // 384×320, ратуша 384×448; W36 — рисуются в полразмера (пятно
+        // 3×2 / 3×3, крыша нависает на полклетки выше). W211: у каждой
+        // стихии свой набор в её архитектуре — images/buildings/<стихия>/
+        // <file> (файлы — CITY_BLD_CATALOG), 30 текстур параллельно
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).flatMap((e) =>
+            Object.values(GAME_CITY.CITY_BLD_CATALOG).map(async ({ file }) => {
+                uiTextures[`buildings/${e}/${file}`] =
+                    await assets.loadTexture(`./images/buildings/${e}/${file}`);
+            })));
         // ресурсы и бустеры стихий (арт юзера, W40): иконки в HUD сверху
         // (72×72) и бустер в окне кузницы (500×300)
         for (const e of Object.keys(GAME_DATA.ELEM_LOGO)) {

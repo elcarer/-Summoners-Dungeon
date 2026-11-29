@@ -470,6 +470,8 @@ function fromGame(elem, kind) {
 /* ═══════════════════ ТЕКСТУРЫ (как в main.js) ═══════════════════ */
 const tex = { sheets: {}, moats: [], trees: [], mounts: [], blds: {},
     walls: {}, floors: {} };
+// арт здания стихии (W211, как bldArt в city.js): images/buildings/<стихия>/<file>
+const bldUrl = (elem, type) => `../images/buildings/${elem}/${CATALOG[type].file}`;
 const dual = globalThis.createDualGrid();
 // источник арта: file:// — base64-снимок (data-URL «свой» origin), HTTP — файл
 function artSrc(url) {
@@ -511,9 +513,12 @@ async function loadAssets() {
         tex.trees.push(await loadTex(`../images/tiles/trees/${n}.png`));
     for (let n = 1; n <= 6; n++)
         tex.mounts.push(await loadTex(`../images/tiles/montain/${n}.png`));
-    for (const type of Object.keys(CATALOG))
-        tex.blds[type] = await loadTex(
-            `../images/buildings/${CATALOG[type].file}`);
+    // здания — свой набор у каждой стихии (W211): tex.blds[стихия][type]
+    for (const e of ELEMS) {
+        tex.blds[e] = {};
+        for (const type of Object.keys(CATALOG))
+            tex.blds[e][type] = await loadTex(bldUrl(e, type));
+    }
     for (const cave of Object.keys(LAIR_OF)) {
         const w = {};
         for (const nm of WALL_NAMES)
@@ -747,7 +752,7 @@ function rebuild() {
     }
     for (const o of st.objects) {
         const c = new PIXI.Container();
-        const sp = new PIXI.Sprite(tex.blds[o.type]);
+        const sp = new PIXI.Sprite(tex.blds[store.cur.elem][o.type]);
         sp.anchor.set(0.5, 1);
         sp.scale.set(0.5); // здание вдвое меньше арта (W36)
         sp.position.set((o.gx + o.w / 2) * TS, (o.gy + o.h) * TS);
@@ -846,7 +851,7 @@ function buildMarks() {
                 gh.rect(x * TS + 2, y * TS + 2, TS - 4, TS - 4)
                     .fill({ color: okG ? 0x37e05a : 0xff3020, alpha: 0.3 });
         markC.addChild(gh);
-        const sp = new PIXI.Sprite(tex.blds[ghost]);
+        const sp = new PIXI.Sprite(tex.blds[store.cur.elem][ghost]);
         sp.anchor.set(0.5, 1);
         sp.scale.set(0.5);
         sp.alpha = 0.65;
@@ -1633,8 +1638,8 @@ function buildToolbars() {
     for (const type of Object.keys(CATALOG)) {
         const b = document.createElement("button");
         b.className = "bld";
-        b.innerHTML = `<img src="../images/buildings/${CATALOG[type].file}"
-            alt=""><span>${BLD_RU[type]}<br>${CATALOG[type].w}×${CATALOG[type].h}</span>`;
+        // картинка — здание стихии текущего слота (src ставит refreshToolButtons)
+        b.innerHTML = `<img alt=""><span>${BLD_RU[type]}<br>${CATALOG[type].w}×${CATALOG[type].h}</span>`;
         b.dataset.bld = type;
         b.onpointerdown = () => {
             tool.mode = "bld";
@@ -1679,9 +1684,13 @@ function refreshToolButtons() {
                     || b.dataset.kind === "water" && tool.cell === "~"
                     || b.dataset.kind === "bridge" && tool.cell === "="
                     || b.dataset.kind === "mount" && tool.cell === "M"));
-        else if (b.dataset.bld !== undefined)
+        else if (b.dataset.bld !== undefined) {
             b.classList.toggle("on", tool.mode === "bld"
                 && tool.bld === b.dataset.bld);
+            const img = b.querySelector("img"); // здание стихии слота (W211)
+            const src = bldUrl(store.cur.elem, b.dataset.bld);
+            if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+        }
         else if (b.dataset.mode !== undefined)
             b.classList.toggle("on", tool.mode === b.dataset.mode);
     }
@@ -1976,6 +1985,23 @@ window.__CITYED = {
     importAll: (t) => { const n = importAll(parseDesigns(t));
         touch(); refreshAll(); rebuild(); return n; },
     ready: () => !!(app && app.renderer),
+    // W211: здания превью — «стихия/type» набора у каждого спрайта здания
+    bldArt: () => {
+        const out = [];
+        const of = (t) => {
+            for (const e of ELEMS) for (const k of Object.keys(CATALOG))
+                if (tex.blds[e] && tex.blds[e][k] === t) return e + "/" + k;
+            return null;
+        };
+        (function walk(o) {
+            for (const c of (o && o.children) || []) {
+                const f = c.texture ? of(c.texture) : null;
+                if (f) out.push(f);
+                walk(c);
+            }
+        })(world);
+        return out;
+    },
 };
 
 (async function boot() {

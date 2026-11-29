@@ -9,8 +9,8 @@
 // (или двойным кликом: build/tools/update_editor_art.bat)
 //
 // Списки файлов синхронизированы с loadAssets() в cityEditor.html
-// (sheets/WALL_NAMES/LAIR_OF/CATALOG парсятся отсюда же, деревья 1..10 и
-// горы 1..6 — как в циклах loadAssets).
+// (sheets/WALL_NAMES/LAIR_OF/CATALOG/ELEMS парсятся отсюда же, деревья 1..10
+// и горы 1..6 — как в циклах loadAssets; здания — по стихиям, W211).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -38,7 +38,11 @@ const lairs = [...lairBlock.matchAll(/"([^"]+)"/g)].map(m => m[1]);
 // каталог зданий — CITY_BLD_CATALOG из city.js
 const catBlock = reOne(/CITY_BLD_CATALOG = \{([\s\S]*?)\};/, cityJs, "CATALOG");
 const bldFiles = [...catBlock.matchAll(/file:\s*"([^"]+)"/g)].map(m => m[1]);
-if (!sheets.length || !wallNames.length || !lairs.length || !bldFiles.length)
+// стихии слотов — ELEMS редактора: у каждой свой набор зданий (W211)
+const elems = reOne(/const ELEMS = \[([^\]]*)\]/, edHtml, "ELEMS")
+    .match(/"([^"]+)"/g).map(s => s.slice(1, -1));
+if (!sheets.length || !wallNames.length || !lairs.length || !bldFiles.length
+    || !elems.length)
     throw new Error("пустой список арта — проверь парсинг источников");
 
 // путь → base64 data-URL; ключ = путь от корня build/ (как в редакторе
@@ -48,7 +52,8 @@ for (const n of sheets) files.push(`images/tiles/${n}.png`);
 files.push("images/tiles/moats_64.png");
 for (let n = 1; n <= 10; n++) files.push(`images/tiles/trees/${n}.png`);
 for (let n = 1; n <= 6; n++) files.push(`images/tiles/montain/${n}.png`);
-for (const f of bldFiles) files.push(`images/buildings/${f}`);
+for (const e of elems)
+    for (const f of bldFiles) files.push(`images/buildings/${e}/${f}`);
 for (const lair of lairs) {
     for (const nm of wallNames)
         files.push(`images/dungeon_tiles/${lair}/walls/${nm}.png`);
