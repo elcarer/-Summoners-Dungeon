@@ -78,7 +78,6 @@
     // через экран по земле проносится его тень — к точке появления
     const OMEN_SEC = 5;
     const OMEN_FLY = 3; // пролёт тени через экран, с
-    const OMEN_GAP = 1; // второй дракон того же дня — следом, с
     const OMEN_SCALE = 1.5; // втрое крупнее дракона на карте (0.5)
     const OMEN_ALPHA = 0.5;
     const OMEN_BLUR = 2.5; // мягкий край, но силуэт (крылья, хвост) читается
@@ -947,9 +946,11 @@
         }
 
         // ── МИРОВЫЕ БОССЫ (W136, спека юзера) ─────────────────────────────
-        // Появляются каждые 10 игровых дней (начиная с 10-го) в случайной
-        // точке края карты, летят к ближайшей свободной из 12 точек
-        // (map.bossStops), сидят 5 дней, улетают за ближайший край.
+        // Появляются каждые 10 игровых дней (начиная с 10-го) ПО ОЧЕРЕДИ
+        // (W209, юзер): 10-й — Акралон, 20-й — Матузорг, 30-й — снова
+        // Акралон… (bossOfDay); черёд убитого — день без босса. Вылетают
+        // из случайной точки края карты, летят к ближайшей свободной из 12
+        // точек (map.bossStops), сидят 5 дней, улетают за ближайший край.
         // Реагируют на игрока и преследуют, как бродячие монстры (сидя на
         // точке — тот же поводок/погоня, что у отрядов). Побеждённый —
         // больше не появляется (world.bossKilled); награда — фиксированная
@@ -1081,11 +1082,19 @@
                     s.st.tx = e.x; s.st.ty = e.y;
                 }
             }
-            // новый цикл: каждые 10 игровых дней, начиная с 10-го
-            if (!bossDayIs(G.days || 0)) return;
-            for (const enc of D.WORLD_BOSSES) if (bossDue(enc)) spawnBoss(enc);
+            // новый цикл: каждые 10 игровых дней, начиная с 10-го, —
+            // один дракон, по очереди (W209)
+            const day = G.days || 0;
+            if (!bossDayIs(day)) return;
+            const enc = bossOfDay(day);
+            if (bossDue(enc)) spawnBoss(enc);
         }
         function bossDayIs(day) { return day >= 10 && day % 10 === 0; }
+        // чей черёд в день цикла (W209): по кругу WORLD_BOSSES
+        function bossOfDay(day) {
+            const B = globalThis.GAME_DATA.WORLD_BOSSES;
+            return B[(day / 10 - 1) % B.length];
+        }
         // босс выйдет в этом цикле: не убит навсегда и сейчас не в мире
         function bossDue(enc) {
             if (G.world.bossKilled && G.world.bossKilled[enc]) return false;
@@ -1106,16 +1115,14 @@
             if (!D.WORLD_BOSSES || !G.world.map.bossStops) return;
             const day = (G.days || 0) + 1; // наступит через OMEN_SEC
             if (!bossDayIs(day)) return;
-            const at = {};
-            let n = 0;
-            for (const enc of D.WORLD_BOSSES) {
-                if (!bossDue(enc)) continue;
+            const enc = bossOfDay(day), at = {};
+            if (bossDue(enc)) {
                 at[enc] = bossEdgeCell();
-                launchBossShadow(enc, at[enc], n++ * OMEN_GAP);
+                launchBossShadow(enc, at[enc]);
             }
             G.world.bossOmen = { day, at };
         }
-        function launchBossShadow(enc, cell, delay) {
+        function launchBossShadow(enc, cell) {
             if (!skyLayer) return;
             if (!omenBlur) omenBlur = new PIXI.BlurFilter({ strength: OMEN_BLUR, quality: 2 });
             const frames = bossSheet(enc).animations.walk_back;
@@ -1123,7 +1130,6 @@
             spr.anchor.set(0.5);
             spr.tint = 0x000000;
             spr.alpha = 0;
-            spr.visible = false; // до старта (второй дракон ждёт OMEN_GAP)
             spr.eventMode = "none";
             spr.filters = [omenBlur];
             skyLayer.addChild(spr);
@@ -1145,7 +1151,7 @@
             spr.rotation = Math.atan2(ux, -uy); // голова кадра «спиной» — вверх
             spr.scale.set(OMEN_SCALE);
             spr.position.set(cx - ux * reach, cy - uy * reach);
-            bossShadows.push({ enc, spr, frames, t: -delay,
+            bossShadows.push({ enc, spr, frames, t: 0,
                 ax: cx - ux * reach, ay: cy - uy * reach,
                 bx: cx + ux * reach, by: cy + uy * reach, tx, ty });
         }
@@ -1153,7 +1159,6 @@
             for (let i = bossShadows.length - 1; i >= 0; i--) {
                 const b = bossShadows[i];
                 b.t += dt;
-                if (b.t < 0) continue; // ждёт своей очереди
                 const k = b.t / OMEN_FLY;
                 if (k >= 1) {
                     b.spr.removeFromParent();
@@ -1162,7 +1167,6 @@
                     continue;
                 }
                 const s = b.spr;
-                s.visible = true;
                 s.position.set(b.ax + (b.bx - b.ax) * k, b.ay + (b.by - b.ay) * k);
                 s.texture = b.frames[Math.floor(b.t * OMEN_FPS) % b.frames.length];
                 // взмахи: размах крыльев «дышит» поперёк полёта
@@ -2504,7 +2508,7 @@
                     daysAcc -= DAY_SEC;
                     G.days = (G.days || 0) + 1;
                     uiHud.userData.dayT.text = String(G.days);
-                    bossDayTick(); // мировые боссы: спавн раз в 10 дней, уход (W136)
+                    bossDayTick(); // мировые боссы: спавн раз в 10 дней по очереди, уход (W136/W209)
                 }
                 updateBossShadows(ticker.deltaMS / 1000);
 
