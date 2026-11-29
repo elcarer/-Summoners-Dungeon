@@ -3,6 +3,30 @@
 Свод ловушек кодинга и харнесса. Перенесён из HANDOFF.md дословно (2026-11-02).
 Читать при отладке, новых механиках и пробах.
 
+## Харнесс — кратко (перенесено из AGENTS.md 2026-11-29)
+
+- `cdp.mjs` (корень) — мини-CDP драйвер: `connect/evalJs/shot/mouse`; порт
+  `CDP_PORT` (дефолт 9333).
+- Headless с `--window-size=1300,760` даёт вьюпорт 1284×665: клики только через
+  `toScreen`/`worldToScreen`, по дизайн-координатам «в лоб» — мимо.
+- `evalJs` дольше ~30с убивается CDP; `node -e` с кавычками молча ломается —
+  пробы писать файлами. Бут страницы ждать по `__GAME && __GAME.ready`
+  (без цикла reload — страница не успевает подняться).
+- Заставка (W202) в HeadlessChrome выключена (признак — userAgent;
+  `navigator.webdriver` там false) — пробы её не видят. `?intro=1` —
+  показать в пробе, `?intro=0` — выключить в видимом браузере; состояние —
+  `GAME_INTRO_VIDEO.info()`. Видимый браузер без `?intro=0`: `__GAME.ready`
+  наступает под роликом, меню — только после него.
+- Тест-хуки: `window.__GAME` — `stats()`, `menu`, `heroPick`, `arenaApi`,
+  `deckApi`, `rewardApi`, `settingsApi`, `draftApi`, `worldApi`, `dungeon`,
+  `loc`, `audio`, `test` (setHeroPos/COMPONENTS); `window.__CARDSDB` —
+  картотека; `window.__gameError` — ошибка страницы. «Тихие» ошибки в update
+  сцен видны ТОЛЬКО в console (scenes.js их глотает).
+- Pixi v8 здесь: Text/Graphics по умолчанию перехватывают клики (текстам-
+  оверлеям `eventMode="none"`); `destroy()` не отцепляет узел от родителя;
+  pointertap требует down+up на ОДНОМ объекте (поля — одна зона + ручной
+  разбор координат).
+
 ## СВОД ЛОВУШЕК
 
 **Pixi v8 (dll/pixi.min.js 8.19):**

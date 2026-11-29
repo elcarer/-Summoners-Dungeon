@@ -3,6 +3,48 @@
 Справочник: устройство `build/scripts/game/`, листы существ, пайплайн карт стихий, ассеты.
 Перенесён из HANDOFF.md дословно (2026-11-02). Актуальная версия — здесь.
 
+## Кратко (перенесено из AGENTS.md 2026-11-29)
+
+- `build/` — вся игра (корень dev-сервера): `index.html`, `scripts/game/`,
+  `images/`, `sound/`, `dll/pixi.min.js`, `tools/cards.html`. Порядок
+  `<script>` в `index.html` ВАЖЕН: `data/units.js` до `engine.js`,
+  части каталога карт до `cardsData.js`, `cardsData.js` до `dataCards.js`
+  (и `dataEncounters.js` до него), `dungeonGen.js` до `dungeon.js`,
+  `menuScene.js` до `main.js`, игровые скрипты в конце body (main ищет `#boot`).
+- Код игры (крупные файлы разбиты по частям, W64; подробно по файлам — таблица ниже):
+  `locRu`/`locEn` (словари RU/EN) → `loc` (ядро t/arr; все тексты только
+  отсюда), `meta` (localStorage: `sd_settings`, `sd_meta` —
+  коллекция/колоды/герои, `sd_run` — забег), `cardsStrength/Growth/Wisdom/
+  Decay/Honor/Time/Multi` + `heroesData` (ЧИСТЫЕ ДАННЫЕ карт по стихиям и
+  персонажей; их же читает cards.html) → `cardsData` (сборка каталога и
+  правила колод → `GAME_CARD_DATA`), `dataEncounters` (энкаунтеры и таблицы
+  врагов → `GAME_ENCOUNTERS`) → `dataCards` (логика: enemyDeck, пулы
+  наград/добора, магазин → `GAME_DATA`), `uiKit`, `worldGenGuards` →
+  `worldGen` (генератор мира: рельеф/дороги/POI; охрана/дикие — отдельным
+  файлом), `world` (открытый мир), `city` (построение города:
+  планировка/декор/окна кузницы-ратуши → `GAME_CITY`, W47), `dungeonGen`
+  (раскладка этажа, объекты, stateFor/newDungeonState) → `dungeon` (сцена
+  данжа и города), `arenaCore` + модули `arena*`
+  (бой: Cards/Board/Combat/Hand/Panels/Hud/Flow/AI/Actions/Spells/Scene/Api;
+  `arena.js` — только сборка), `deckScene`/`rewardScene`/`draftScene`/
+  `settingsScene`/`menuScene` (меню и выбор героя), `introVideo` (заставка
+  при запуске, W202: видео `video/intro.mp4` поверх бута), `main` (бут, сцены).
+- Сцены — через `createScenes`; UI-координаты — дизайн 1920×1080 (letterbox);
+  для кликов переводить `__GAME.toScreen(x,y)`, в сценах карт — `worldToScreen`.
+- Совместимости со старыми сейвами нет (W63): состояние поднимается как
+  есть, гейтов/миграций/версий (MAP_V/CITY_V/GEN.V) в коде не заводить.
+- Новая карта: арт-лицо `images/cards/<elem>/<N>.png` (готовое 230×338),
+  данные в своём файле стихии (`cardsGrowth.js` и т.п. — часть каталога
+  W64), строки в loc (locRu/locEn), веса в пулы (`REWARD_POOLS`,
+  `ENEMY_FILLS`, архетипы) и нули в DEFAULT_COLLECTION. Содержание (в т.ч.
+  подтип и `kind`) — ТОЛЬКО из спеки `for_work/cards.txt`;
+  `creature` — плейсхолдер спрайт-листа, НЕ подтип.
+- Новые UI-картинки — в список предзагрузки `UI_FILES` в main.js, иначе
+  `uiTex` бросит исключение и бут умрёт.
+- Листы существ: `images/sprites/<имя>_256.png`, сетка 256×256, 4 ряда
+  front/back/right/left × 6 кадров + json-манифест; карта выбирает лист полем
+  `def.sheet`, лист регистрируется в `creatureSheets` (main.js).
+
 ## Устройство (build/scripts/game/)
 
 | файл | роль |
@@ -28,7 +70,7 @@
 | `main.js` | бут: настройки (язык, громкость) → заставка (`introVideo.js`, W202: играет поверх бута) → init движка → шрифт Kereru (FontFace) → ассеты → мета → сцены → `await intro.done` → меню (если сцену ещё не выбрали) → `intro.reveal()`; сцены «Меню» и «Выбор героя» — `menuScene.js` (W64, `GAME_MENU_SCENE.createMenuScene(ctx)` по образцу deckScene; «Продолжить» зовёт ctx.applySavedRun); интро стартового экрана (w21: коридор → start_cards → кнопки; W116: заголовка кодом нет — название вшито в титульный арт bg_corridor_1, кнопки в 2 колонках ПОД названием внизу — левая x=660, правая x=1260); база UI 1920×1080 — все координаты сцен прямо в нём (letterbox `ui`) |
 
 Сцены через `createScenes` (add/go/is, хуки enter/exit/update). UI всех сцен
-кроме подземелья — в корне `ui` 1280×720, вписывается в окно letterbox;
+кроме подземелья — в корне `ui` 1920×1080, вписывается в окно letterbox;
 `__GAME.toScreen(x,y)` переводит дизайн-координаты в экранные (для кликов).
 Ассеты: `images/ui/` (кит из for_work/finish), `images/scenes/{1,2,3}.png`
 (фоны арен с нарисованной сеткой; 3 — подводная пещера Мудрости),
