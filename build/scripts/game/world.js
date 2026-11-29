@@ -73,6 +73,16 @@
     // 4.5 клетки, поводок погони — 9 клеток от центра своего маршрута
     const WAND_SPEED = HERO_SPEED * 0.9;
     const BOSS_SPEED = HERO_SPEED * 1.35; // полёт мирового босса (W136)
+    const DAY_SEC = 20; // 20 с реального времени = 1 день мира (W60)
+    // W208 (юзер): за OMEN_SEC до появления мирового босса из-за края карты
+    // через экран по земле проносится его тень — к точке появления
+    const OMEN_SEC = 5;
+    const OMEN_FLY = 3; // пролёт тени через экран, с
+    const OMEN_GAP = 1; // второй дракон того же дня — следом, с
+    const OMEN_SCALE = 1.5; // втрое крупнее дракона на карте (0.5)
+    const OMEN_ALPHA = 0.5;
+    const OMEN_BLUR = 2.5; // мягкий край, но силуэт (крылья, хвост) читается
+    const OMEN_FPS = 8; // взмахи крыльев тени (лист — 12 к/с)
     const WAND_AGGRO = TS * 4.5;
     const WAND_LEASH = TS * 9;
 
@@ -104,6 +114,9 @@
         let moatStats = null; // статистика мостов moats.png (тесты)
         let objLayer = null; // общий y-sort слой: деревья/горы/POI/герой
         let fxLayer = null; // всплывающие надписи — ВСЕГДА на переднем плане
+        let skyLayer = null; // тени пролетающих драконов (W208): над объектами
+        let bossShadows = []; // живые тени: { enc, spr, frames, t, ax..by, tx/ty }
+        let omenBlur = null; // общий BlurFilter теней (один на вход в мир)
         let chunkHolder = null; // контейнер активных чанков рендера
         let chunkCache = null; // Map: ключ чанка → {node, objs, active, used}
         let chunkRect = ""; // набор активных чанков — «cx0,cy0,cx1,cy1»
@@ -967,18 +980,30 @@
             if (m === dl) return { x: -TS * 2, y };
             return { x: W + TS * 2, y };
         }
-        function spawnBossSquad(st, key) {
-            // лист — СВОЙ у мировых боссов (арт юзера, W145: Акралон —
-            // dragonA, Матузорг — dragonM); боссу без своего листа — по
-            // ПЕРВОЙ стихии героя (Акралон — эльф/Рост, Матузорг — гоблин/
-            // Сила), КРУПНЕЕ обычных отрядов и с багровым свечением охотника
-            const BOSS_SHEETS = { akralon: "dragonA", matuzorg: "dragonM" };
+        // лист — СВОЙ у мировых боссов (арт юзера, W145: Акралон —
+        // dragonA, Матузорг — dragonM); боссу без своего листа — по
+        // ПЕРВОЙ стихии героя (Акралон — эльф/Рост, Матузорг — гоблин/Сила)
+        const BOSS_SHEETS = { akralon: "dragonA", matuzorg: "dragonM" };
+        function bossSheet(enc) {
             const hd = globalThis.GAME_DATA.HEROES[
-                globalThis.GAME_DATA.ENCOUNTERS[st.enc].hero];
-            const sheet = (BOSS_SHEETS[st.enc]
-                    && ctx.creatureSheets[BOSS_SHEETS[st.enc]])
+                globalThis.GAME_DATA.ENCOUNTERS[enc].hero];
+            return (BOSS_SHEETS[enc] && ctx.creatureSheets[BOSS_SHEETS[enc]])
                 || ctx.creatureSheets[SQUAD_SHEET[hd && hd.elems[0]]]
                 || ctx.creatureSheets.elf;
+        }
+        // случайная клетка края карты — откуда босс вылетит из-за края
+        function bossEdgeCell() {
+            const W = G.world.map.w, H = G.world.map.h;
+            const side = (Math.random() * 4) | 0;
+            if (side === 0) return { gx: (Math.random() * W) | 0, gy: 0 };
+            if (side === 1) return { gx: W - 1, gy: (Math.random() * H) | 0 };
+            if (side === 2) return { gx: (Math.random() * W) | 0, gy: H - 1 };
+            return { gx: 0, gy: (Math.random() * H) | 0 };
+        }
+        function spawnBossSquad(st, key) {
+            // лист босса (bossSheet), КРУПНЕЕ обычных отрядов и с багровым
+            // свечением охотника
+            const sheet = bossSheet(st.enc);
             const sprite = new PIXI.AnimatedSprite(sheet.animations.walk_front, false);
             sprite.anchor.set(0.5, 1);
             sprite.scale.set(0.5);
@@ -1020,14 +1045,13 @@
         }
         function spawnBoss(enc) {
             const D = globalThis.GAME_DATA;
-            const W = G.world.map.w, H = G.world.map.h;
-            // случайная точка края (прилетает из-за края карты)
-            const side = (Math.random() * 4) | 0;
-            let gx = 0, gy = 0;
-            if (side === 0) { gx = (Math.random() * W) | 0; gy = 0; }
-            else if (side === 1) { gx = W - 1; gy = (Math.random() * H) | 0; }
-            else if (side === 2) { gx = (Math.random() * W) | 0; gy = H - 1; }
-            else { gx = 0; gy = (Math.random() * H) | 0; }
+            // точка края (прилетает из-за края карты) — та, к которой за
+            // OMEN_SEC до спавна пролетела его тень (W208); тени не было —
+            // новая случайная
+            const om = G.world.bossOmen;
+            const pre = om && om.day === (G.days || 0) ? om.at[enc] : null;
+            if (pre) delete om.at[enc];
+            const { gx, gy } = pre || bossEdgeCell();
             const stop = bossPickStop(gx, gy);
             if (!stop) return; // все 12 точек заняты (пока босс один — не бывает)
             const st = {
@@ -1058,13 +1082,94 @@
                 }
             }
             // новый цикл: каждые 10 игровых дней, начиная с 10-го
-            const day = G.days || 0;
-            if (day % 10 !== 0 || day < 10) return;
+            if (!bossDayIs(G.days || 0)) return;
+            for (const enc of D.WORLD_BOSSES) if (bossDue(enc)) spawnBoss(enc);
+        }
+        function bossDayIs(day) { return day >= 10 && day % 10 === 0; }
+        // босс выйдет в этом цикле: не убит навсегда и сейчас не в мире
+        function bossDue(enc) {
+            if (G.world.bossKilled && G.world.bossKilled[enc]) return false;
+            const cur = G.world.wander["boss:" + enc];
+            return !(cur && cur.alive);
+        }
+
+        // ── ТЕНЬ ДРАКОНА (W208, юзер) ───────────────────────────────────
+        // За OMEN_SEC до появления мирового босса из-за края карты через
+        // экран игрока по земле проносится его тень — в сторону точки
+        // появления. Точка края разыгрывается заранее и ждёт спавна в
+        // G.world.bossOmen ({ day, at: { enc: {gx, gy} } }). Тень — кадры
+        // листа босса «спиной» (крылья раскрыты — силуэт сверху): чёрные,
+        // размытые, полупрозрачные; слой skyLayer — над объектами мира
+        // (тень ложится и на деревья, и на героя), под туманом войны
+        function bossOmenTick() {
+            const D = globalThis.GAME_DATA;
+            if (!D.WORLD_BOSSES || !G.world.map.bossStops) return;
+            const day = (G.days || 0) + 1; // наступит через OMEN_SEC
+            if (!bossDayIs(day)) return;
+            const at = {};
+            let n = 0;
             for (const enc of D.WORLD_BOSSES) {
-                if (G.world.bossKilled && G.world.bossKilled[enc]) continue;
-                const cur = G.world.wander["boss:" + enc];
-                if (cur && cur.alive) continue;
-                spawnBoss(enc);
+                if (!bossDue(enc)) continue;
+                at[enc] = bossEdgeCell();
+                launchBossShadow(enc, at[enc], n++ * OMEN_GAP);
+            }
+            G.world.bossOmen = { day, at };
+        }
+        function launchBossShadow(enc, cell, delay) {
+            if (!skyLayer) return;
+            if (!omenBlur) omenBlur = new PIXI.BlurFilter({ strength: OMEN_BLUR, quality: 2 });
+            const frames = bossSheet(enc).animations.walk_back;
+            const spr = new PIXI.Sprite(frames[0]);
+            spr.anchor.set(0.5);
+            spr.tint = 0x000000;
+            spr.alpha = 0;
+            spr.visible = false; // до старта (второй дракон ждёт OMEN_GAP)
+            spr.eventMode = "none";
+            spr.filters = [omenBlur];
+            skyLayer.addChild(spr);
+            // путь — прямая через центр экрана (со случайным боковым
+            // сдвигом — не всегда точно над героем), направленная ровно на
+            // точку появления; концы — за краями экрана
+            const [x0, y0, x1, y1] = visibleRect();
+            const tx = (cell.gx + 0.5) * TS, ty = (cell.gy + 0.5) * TS;
+            let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            let ux = tx - cx, uy = ty - cy;
+            const ul = Math.hypot(ux, uy) || 1;
+            const off = (Math.random() * 2 - 1) * Math.min(x1 - x0, y1 - y0) * 0.18;
+            cx -= uy / ul * off;
+            cy += ux / ul * off;
+            ux = tx - cx; uy = ty - cy;
+            const vl = Math.hypot(ux, uy) || 1;
+            ux /= vl; uy /= vl;
+            const reach = Math.hypot(x1 - x0, y1 - y0) / 2 + 128 * OMEN_SCALE;
+            spr.rotation = Math.atan2(ux, -uy); // голова кадра «спиной» — вверх
+            spr.scale.set(OMEN_SCALE);
+            spr.position.set(cx - ux * reach, cy - uy * reach);
+            bossShadows.push({ enc, spr, frames, t: -delay,
+                ax: cx - ux * reach, ay: cy - uy * reach,
+                bx: cx + ux * reach, by: cy + uy * reach, tx, ty });
+        }
+        function updateBossShadows(dt) {
+            for (let i = bossShadows.length - 1; i >= 0; i--) {
+                const b = bossShadows[i];
+                b.t += dt;
+                if (b.t < 0) continue; // ждёт своей очереди
+                const k = b.t / OMEN_FLY;
+                if (k >= 1) {
+                    b.spr.removeFromParent();
+                    b.spr.destroy();
+                    bossShadows.splice(i, 1);
+                    continue;
+                }
+                const s = b.spr;
+                s.visible = true;
+                s.position.set(b.ax + (b.bx - b.ax) * k, b.ay + (b.by - b.ay) * k);
+                s.texture = b.frames[Math.floor(b.t * OMEN_FPS) % b.frames.length];
+                // взмахи: размах крыльев «дышит» поперёк полёта
+                const flap = 0.5 + 0.5 * Math.sin(b.t * Math.PI * 2 * 1.3);
+                s.scale.set(OMEN_SCALE * (1 - 0.1 * flap), OMEN_SCALE);
+                // концы пути за краем экрана; растворение — на всякий случай
+                s.alpha = OMEN_ALPHA * Math.min(1, k / 0.12, (1 - k) / 0.12);
             }
         }
         function floatText(text, x, y, fill) {
@@ -1784,6 +1889,12 @@
                 objLayer.sortableChildren = true;
                 objLayer.zIndex = -96; // над чанками и рамкой
                 layer.addChild(objLayer);
+                // W208: тени пролетающих драконов — над объектами мира
+                // (тень ложится и на деревья/героя), под туманом войны
+                skyLayer = new PIXI.Container();
+                skyLayer.zIndex = -94;
+                skyLayer.eventMode = "none";
+                layer.addChild(skyLayer);
                 // надписи поверх всего мира (просил юзер волна 15: раньше
                 // жили в y-sort objLayer и прятались за спрайтом входа
                 // в подземелье и прочими высокими объектами)
@@ -2125,6 +2236,9 @@
                 mapFrame = null;
                 objLayer = null;
                 fxLayer = null;
+                skyLayer = null; // W208: тени уходят со слоем сцены
+                bossShadows = [];
+                omenBlur = null; // фильтр — новый на следующий вход
                 poiNodes = null;
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
@@ -2381,13 +2495,18 @@
                 // дни открытого мира (W60, юзер): тикают ТОЛЬКО здесь —
                 // 20 секунд реального времени = 1 день; бой/город/подземелье/
                 // меню счётчик не двигают (update мира не выполняется)
+                const dayWas = daysAcc;
                 daysAcc += ticker.deltaMS / 1000;
-                if (daysAcc >= 20) {
-                    daysAcc -= 20;
+                // W208: за OMEN_SEC до спавна мировых боссов — их тень
+                if (dayWas < DAY_SEC - OMEN_SEC && daysAcc >= DAY_SEC - OMEN_SEC)
+                    bossOmenTick();
+                if (daysAcc >= DAY_SEC) {
+                    daysAcc -= DAY_SEC;
                     G.days = (G.days || 0) + 1;
                     uiHud.userData.dayT.text = String(G.days);
                     bossDayTick(); // мировые боссы: спавн раз в 10 дней, уход (W136)
                 }
+                updateBossShadows(ticker.deltaMS / 1000);
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3109,6 +3228,30 @@
                     return G.deck.length;
                 },
                 wanderFreeze: (v) => { G.world.wanderFreeze = !!v; return true; },
+                // W208 (тесты): тень дракона перед спавном мирового босса —
+                // разыгранные точки края, живые тени, видимая область
+                bossOmen: () => ({
+                    omen: G.world.bossOmen
+                        ? JSON.parse(JSON.stringify(G.world.bossOmen)) : null,
+                    shadows: bossShadows.map((b) => ({
+                        enc: b.enc, t: b.t, x: b.spr.x, y: b.spr.y,
+                        rot: b.spr.rotation, alpha: b.spr.alpha,
+                        visible: b.spr.visible,
+                        onSky: !!skyLayer && b.spr.parent === skyLayer,
+                        tint: b.spr.tint,
+                        blur: !!(b.spr.filters && b.spr.filters.length),
+                        frame: b.frames.indexOf(b.spr.texture),
+                        ax: b.ax, ay: b.ay, bx: b.bx, by: b.by,
+                        tx: b.tx, ty: b.ty })),
+                    view: layer ? visibleRect() : null,
+                    sky: skyLayer ? { z: skyLayer.zIndex,
+                        n: skyLayer.children.length } : null,
+                }),
+                // часы дня (с от начала текущего дня): чтение / подкрутка
+                dayClock: (v) => {
+                    if (typeof v === "number") daysAcc = v;
+                    return daysAcc;
+                },
                 // все отряды сцены (тесты): вид, живой id, агро и позиция —
                 // общий срез по kind (cave/bridge/decay/wild)
                 squadsList: () => squads.map((s) => ({
