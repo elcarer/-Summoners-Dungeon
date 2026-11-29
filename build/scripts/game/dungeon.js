@@ -669,7 +669,7 @@
             heroHolder.addChild(artMask);
             art.mask = artMask;
             const heroName = new PIXI.Text({
-                text: GAME_LOC.t(`hero.${G.heroId || "gorbag"}.name`),
+                text: globalThis.GAME_UI.heroTitle(G.heroId || "gorbag"),
                 style: { fontFamily: "Kereru", fontSize: 26, fill: 0xffe2a8,
                     stroke: { color: 0x241505, width: 6 } },
             });

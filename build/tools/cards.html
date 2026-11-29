@@ -432,9 +432,15 @@
         return CARDS[id] ? t("card." + id + ".name") : id;
     }
     function heroName(id) { // у вражеских карт-героев нет hero.<id>.name — их
-        // имя = название энкаунтера (enc.<id>.title)
+        // имя = название энкаунтера: enc.<id>.title, а если id энкаунтера
+        // другой (wisMad ↔ wisBoss) — энкаунтера с этим героем (как
+        // GAME_UI.foeTitle в игре)
         const nm = t("hero." + id + ".name");
-        return nm === "hero." + id + ".name" ? t("enc." + id + ".title") : nm;
+        if (nm !== "hero." + id + ".name") return nm;
+        const enc = (globalThis.GAME_ENCOUNTERS || {}).ENCOUNTERS || {};
+        const key = t("enc." + id + ".title") !== "enc." + id + ".title" ? id
+            : Object.keys(enc).find((k) => enc[k] && enc[k].hero === id) || id;
+        return t("enc." + key + ".title");
     }
     function natKey(id) { // str2 < str10: каталог с числовым хвостом
         const m = id.match(/^([a-z]+)(\d*)$/i);

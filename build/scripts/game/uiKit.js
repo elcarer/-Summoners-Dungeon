@@ -638,6 +638,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         if (found) return GAME_LOC.t(`enc.${found}.title`);
         return GAME_LOC.t(`hero.${heroId}.name`);
     }
+    // Имя героя ИГРОКА (панель героя мира/подземелья, вкладка «Герои»):
+    // у стартовых — свой ключ hero.<id>.name, у завоёванных героев-врагов
+    // такого ключа нет — имя берёт foeTitle. Панель мира/подземелья брала
+    // ключ напрямую и показывала «код» hero.wisMad.name (баг юзера W215)
+    function heroTitle(heroId) {
+        return globalThis.GAME_DATA.HERO_ORDER.includes(heroId)
+            ? GAME_LOC.t(`hero.${heroId}.name`) : foeTitle(heroId);
+    }
 
     // Окно противника при наведении (W141, юзер): его карта героя слева,
     // справа — имя, база и размер колоды, ниже — табличка колоды «N× имя»
@@ -871,5 +879,5 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return rt;
     }
 
-    globalThis.GAME_UI = { T, fit, button, chip, cardFace, cardZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
+    globalThis.GAME_UI = { T, fit, button, chip, cardFace, cardZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
 })();

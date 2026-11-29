@@ -617,7 +617,7 @@
             // ЛЮБОЙ клетке поля). Проверки розыгрыша остаются в onCellTap —
             // canDropAt лишь зеркалит их для зелёной дуги
             A.drag = null;
-            A.dragFx = null; // drag: {idx,node,homeX,homeY,sx,sy,moved,over}
+            A.dragFx = null; // drag: {idx,card,node,homeX,homeY,sx,sy,moved,over}
             A.dragFxGlowNode = null; // тестам: слой свечения дуги (W66)
             let dragFxGlow = null; // слой свечения дуги под dragFx (W66)
             // Глобальные экранные → координаты 1920×1080: мировая трансформация
@@ -754,7 +754,10 @@
                 const node = handNode(idx);
                 if (!node) return;
                 const p = toDesign(e.global);
-                drag = { idx, node, homeX: node.x, homeY: node.y, sx: p.x, sy: p.y, moved: false, over: null };
+                // card — id тащимой карты: бросок сверяет, что на индексе
+                // всё ещё она (рука могла смениться за время перетаскивания)
+                drag = { idx, card: B.hand[idx], node, homeX: node.x, homeY: node.y,
+                    sx: p.x, sy: p.y, moved: false, over: null };
                 window.addEventListener("pointerup", endCardDrag);
             };
             A.moveCardDrag = function moveCardDrag(e) {
@@ -867,7 +870,9 @@
                     const r = ctx.app.canvas.getBoundingClientRect();
                     if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) over = null;
                 }
-                if (over && canDropAt(d.idx, over[0], over[1])) {
+                // W215 (баг юзера): на индексе уже другая карта — бросок
+                // отменяется, иначе сыгралась бы соседняя карта руки
+                if (over && B.hand[d.idx] === d.card && canDropAt(d.idx, over[0], over[1])) {
                     const def = CARDS[B.hand[d.idx]];
                     // заклинания без цели (W82) играются сразу — как клик по
                     // карте (onCardTap); остальные — розыгрыш через ту же
