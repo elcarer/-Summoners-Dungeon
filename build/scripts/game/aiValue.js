@@ -34,15 +34,17 @@
             // W172: дефолты = ЧЕМПИОН #9 g119_m01@g119 (4-сидовый confirm
             // 50.79% z=2.99, vsarch +0.77 п.п.; 23 ключа поверх базы W159).
             A.AI_W_BASE = {
-                // экономика полухода (aiPlay)
-                refillMin: 3,        // добор «в тупике» от этой энергии (W142: 5 → 3)
-                refillTries: 5,      // попыток добора за полуход
-                refillCards: 4,      // карт за попытку
+                // экономика полухода (aiPlay). W213: бесплатный добор «в
+                // тупике» (refillMin/Tries/Cards) удалён — баг юзера, ИИ брал
+                // ≈120 карт за бой даром; лиги W110–W142 под него увели
+                // шкалу в энергию (drawTo 2, drawFullMana 27). Честному ИИ
+                // вернули правило «рука до 4, при 12+ маны — до 7»:
+                // +6.5 и +9.0 п.п. в матчах вектор-против-вектора
                 deadSwapIncK: 4,     // «безнадёжная»: дороже энергии + K×дохода
                 deadSwapHold: 2,     // «застрявшая»: гейт не пускает N полуходов
-                drawTo: 2,           // короткая рука добирается до
+                drawTo: 4,           // короткая рука добирается до (W213: 2 → 4)
                 drawPlayable: 4,     // …и по числу разыгрываемых на след. ману
-                drawFullMana: 27,    // мана след. хода ≥ — рука до 7
+                drawFullMana: 12,    // мана след. хода ≥ — рука до 7 (W213: 27 → 12)
                 drawAllEnergy: 20,   // энергия ≥ — вся шкала только в карты
                 // W130 (юзер: «меньше карт, больше энергии на первых ходах»,
                 // у второго со старта +2 карты): flooding-правила добора
@@ -445,11 +447,12 @@
                 // глобальные дефолты тех же ключей → слой с дефолтами =
                 // бит-паритет с чемпионом.
                 stylePlanOn: 0,
-                // план добора (enemyDrawPlan)
-                planAggroDrawTo: 2, planCtrlDrawTo: 2, planComboDrawTo: 2,
+                // план добора (enemyDrawPlan); DrawTo/DrawFullMana — вслед за
+                // глобальными W213 (4 / 12)
+                planAggroDrawTo: 4, planCtrlDrawTo: 4, planComboDrawTo: 4,
                 planAggroDrawPlayable: 4, planCtrlDrawPlayable: 4, planComboDrawPlayable: 4,
                 planAggroDrawPlayableMana: 13, planCtrlDrawPlayableMana: 13, planComboDrawPlayableMana: 13,
-                planAggroDrawFullMana: 22, planCtrlDrawFullMana: 22, planComboDrawFullMana: 22,
+                planAggroDrawFullMana: 12, planCtrlDrawFullMana: 12, planComboDrawFullMana: 12,
                 planAggroDrawAllEnergy: 20, planCtrlDrawAllEnergy: 20, planComboDrawAllEnergy: 20,
                 planAggroDrawRampTurn: 2, planCtrlDrawRampTurn: 2, planComboDrawRampTurn: 2,
                 // план энергии (aiEnergyPlan)
