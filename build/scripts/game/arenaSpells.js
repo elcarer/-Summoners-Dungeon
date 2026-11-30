@@ -1417,8 +1417,11 @@
                 if (B.phase !== "player" || B.discarding || B.picking) return false;
                 const cardId = B.hand[handIdx];
                 const def = CARDS[cardId];
+                // W221: карта, вытянутая бесплатным розыгрышем «Искусственного
+                // мага» (B.freePlayP), играется без оплаты энергии
+                const freeP = B.freePlayP === cardId;
                 if (!def || def.type !== "spell"
-                    || effCost(cardId, "p", target) > B.energy) return false;
+                    || (!freeP && effCost(cardId, "p", target) > B.energy)) return false;
                 const resetHand = def.spell.discardHandDraw;
                 // «Мозговой штурм» (tim206): рука уйдёт в сброс ПОСЛЕ выхода
                 // самой карты (в applySpellPInner она ещё в руке)
@@ -1442,7 +1445,7 @@
                 // «Магопуты» (firstCardVoid, W77): первая карта игрока за
                 // бой отменяется героем врага — карта и энергия потрачены
                 if (heroVoidFirstCancel("p")) {
-                    B.energy -= effCost(cardId, "p", target);
+                    if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     floatText(960, 640, "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1457,7 +1460,7 @@
                 // карта и энергия потрачены, эффект не срабатывает (спека юзера)
                 const cTrap = counterTrapConsume("e", "counterSpell");
                 if (cTrap) {
-                    B.energy -= effCost(cardId, "p", target);
+                    if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     const p = cellXY(cTrap.col, cTrap.row);
@@ -1468,11 +1471,23 @@
                     checkEnd();
                     return true;
                 }
+                // W221: «Искусственный маг» за игрока — ПЕРВАЯ карта с руки
+                // за ход: эффект отменён (энергия тратится), взамен бесплатно
+                // разыгрывается другая случайная карта руки (chaosPFree).
+                // Карта уже оплачена и уходит в сброс — как у ИИ (aiPlay).
+                if (!freeP && chaosPShould()) {
+                    B.energy -= effCost(cardId, "p", target);
+                    spendCard(handIdx, aim);
+                    consumeEpicDiscount(cardId, "p");
+                    checkEnd();
+                    chaosPTrigger(cardId);
+                    return true;
+                }
                 if (def.spell.copyLast) { // «Горящие руны»: повтор последнего бесплатно
                     const last = B.lastSpell.p;
                     if (!last || last === "str25" || !CARDS[last]
                         || CARDS[last].type !== "spell") return false;
-                    B.energy -= effCost(cardId, "p", target);
+                    if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     heroFirstSpellEnergy("p"); // «Дуновение опасности»
@@ -1509,7 +1524,7 @@
                 B.energy = (def.spell.drainAll || def.spell.stormAll
                     || def.spell.crushEnergy // «Древомощь» (sg243) сливает всё
                     || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
-                    ? 0 : B.energy - effCost(cardId, "p", target);
+                    ? 0 : freeP ? B.energy : B.energy - effCost(cardId, "p", target);
                 consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 spendCard(handIdx, aim); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
                 B.playCtx = null;

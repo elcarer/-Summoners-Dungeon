@@ -70,6 +70,8 @@
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
                 B.heroFlags.lastCard = { p: false, e: false }; // «Предвратие» (W95): раз за ход снова
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97): счётчик сбросов за ход — с нуля
+                B.chaosUsedP = false; // W221: способность «Искусственного мага» — снова первая карта
+                B.freePlayP = null; // W221: бесплатный розыгрыш не переживает смену хода
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
                 tagPanelClose(); // панель «Экспериментов» не переживает смену хода (W79)
                 projPanelClose(); // панель «Проекции прошлого» — туда же (W81)
@@ -171,6 +173,115 @@
                 // «Предвратие» (dstrGate, W95): рука опустела розыгрышем — 1 карта
                 heroLastCardDraw("p");
                 return cardId;
+            };
+
+            // ── «Искусственный маг» (chaosPlay) за ИГРОКА (W221 — баг
+            // юзера): раньше способность была только у ИИ. Первая карта
+            // с руки за ход играется с ОТМЕНЁННЫМ эффектом (энергия
+            // тратится), взамен бесплатно разыгрывается другая случайная
+            // карта руки. Точки вызова — onCellTap (юнит/постройка/
+            // ловушки) и castSpell: после оплаты и выхода карты в сброс
+            // зовётся chaosPTrigger вместо эффекта. Бесплатная карта
+            // играется штатными путями с флагом B.freePlayP (оплата
+            // пропускается), авто-цель — autoTargetFor/передний ряд.
+            A.chaosPShould = function chaosPShould() {
+                if (!B || B.freePlayP) return false;
+                const hd = heroDefOf("p");
+                return !!(hd && hd.ability === "chaosPlay" && !B.chaosUsedP);
+            };
+            // Клетка для бесплатной карты игрока: существо — передний
+            // ряд зоны призыва, постройка — тыл; ловушка — по типу
+            // (руна на сильнейшего врага, засада на свою постройку,
+            // прочие — на переднюю свободную клетку пути врага)
+            A.chaosPSpot = function chaosPSpot(id, def) {
+                if (def.type === "unit" || def.type === "building") {
+                    if (def.type === "unit" && bubbleBlocked("p", id)) return null;
+                    const rows = deployRows("p");
+                    const free = freeCells(rows);
+                    if (!free.length) return null;
+                    const want = def.type === "unit" ? rows[0] : rows[rows.length - 1];
+                    let pool = free.filter(([, r]) => r === want);
+                    if (!pool.length) pool = free;
+                    pool.sort((a, b) => Math.abs(a[0] - 2) - Math.abs(b[0] - 2));
+                    return pool[0] || null;
+                }
+                if (def.type === "trap") {
+                    if (def.trap.effect === "castRandom") {
+                        const pu = B.units.filter((v) => v.side === "e"
+                            && v.def.type === "unit")
+                            .sort((a, b) => (b.curAtk - a.curAtk) || (a.row - b.row))[0];
+                        return pu ? [pu.col, pu.row] : null;
+                    }
+                    if (def.trap.effect === "ambushRise") {
+                        const bld = B.units.filter((v) => v.side === "p"
+                            && v.def.type === "building")
+                            .sort((a, b) => a.row - b.row)[0];
+                        return bld ? [bld.col, bld.row] : null;
+                    }
+                    const rows = deployRows("p");
+                    const free = freeCells(rows);
+                    if (!free.length) return null;
+                    // ближний к врагу ряд (враг идёт от 0 к 4)
+                    const front = Math.min(...rows);
+                    const pool = free.filter(([, r]) => r === front);
+                    const use = pool.length ? pool : free;
+                    use.sort((a, b) => Math.abs(a[0] - 2) - Math.abs(b[0] - 2));
+                    return use[0] || null;
+                }
+                return null;
+            };
+            A.chaosPFree = function chaosPFree() {
+                const picks = shuffle(B.hand.slice());
+                for (const id of picks) {
+                    const def = CARDS[id];
+                    const idx = B.hand.indexOf(id);
+                    if (!def || idx < 0) continue;
+                    if (def.type === "unit" || def.type === "building"
+                        || def.type === "trap") {
+                        const spot = chaosPSpot(id, def);
+                        if (!spot) continue;
+                        const p = cellXY(spot[0], spot[1]);
+                        floatText(p.x, p.y - 96,
+                            GAME_LOC.t(`card.${id}.name`), 0x9a8ce8);
+                        B.freePlayP = id;
+                        try {
+                            B.selected = B.hand.indexOf(id);
+                            B.spellTarget = false;
+                            onCellTap(spot[0], spot[1]);
+                        } finally { B.freePlayP = null; }
+                        return true;
+                    }
+                    if (def.type === "spell") {
+                        let target;
+                        if (def.spell.target !== "none" && !def.spell.copyLast) {
+                            target = autoTargetFor(id);
+                            if (!target) continue;
+                        }
+                        floatText(960, 500,
+                            GAME_LOC.t(`card.${id}.name`), 0x9a8ce8);
+                        let ok = false;
+                        B.freePlayP = id;
+                        try {
+                            ok = castSpell(B.hand.indexOf(id), target);
+                        } finally { B.freePlayP = null; }
+                        if (ok) return true;
+                    }
+                }
+                return false;
+            };
+            // Срабатывание способности: карта уже оплачена и в сбросе;
+            // эффект не применяется — вместо него бесплатная карта
+            A.chaosPTrigger = function chaosPTrigger(cardId) {
+                B.chaosUsedP = true;
+                heroAbilUse("p", "chaosPlay");
+                floatText(960, 640,
+                    "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x9a8ce8);
+                sfx("mine");
+                layoutHand();
+                redrawHighlight();
+                refreshHud();
+                if (B.stopped || B.phase === "over") return;
+                chaosPFree();
             };
 
             // «Склеп» (dec157): карта, взятая из сброса постройки, после
@@ -952,7 +1063,8 @@
                             deselect();
                             return;
                         }
-                        B.energy -= effCost(B.hand[B.selected]); // цена ловушки
+                        const trapFree = B.freePlayP === B.hand[B.selected];
+                        if (!trapFree) B.energy -= effCost(B.hand[B.selected]); // цена ловушки
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
                         consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
@@ -961,6 +1073,9 @@
                             floatText(sp.x, sp.y - 60,
                                 "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                             sfx("mine");
+                        } else if (chaosPShould()) {
+                            // W221: первая карта игрока-мага — эффект отменён
+                            chaosPTrigger(cardId);
                         } else if (!armTrap("p", cardId, 0, 0, u)) {
                             const sp = cellXY(u.col, u.row);
                             floatText(sp.x, sp.y - 60,
@@ -983,7 +1098,8 @@
                             deselect();
                             return;
                         }
-                        B.energy -= effCost(B.hand[B.selected]); // цена ловушки
+                        const trapFree = B.freePlayP === B.hand[B.selected];
+                        if (!trapFree) B.energy -= effCost(B.hand[B.selected]); // цена ловушки
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
                         consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
@@ -992,6 +1108,9 @@
                             floatText(sp.x, sp.y - 60,
                                 "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                             sfx("mine");
+                        } else if (chaosPShould()) {
+                            // W221: первая карта игрока-мага — эффект отменён
+                            chaosPTrigger(cardId);
                         } else if (!armTrap("p", cardId, 0, 0, u)) {
                             const sp = cellXY(u.col, u.row);
                             floatText(sp.x, sp.y - 60,
@@ -1010,7 +1129,8 @@
                     // опутывается сразу; прочие ловушки — только пустая клетка
                     const occupant = unitAt(col, row);
                     if (occupant && def.trap.effect !== "entangle") { deselect(); return; }
-                    B.energy -= effCost(B.hand[B.selected]); // цена ловушки
+                    const trapFree = B.freePlayP === B.hand[B.selected];
+                    if (!trapFree) B.energy -= effCost(B.hand[B.selected]); // цена ловушки
                     // W194: «Опутывание корней» вешается на клетку С существом —
                     // цель в журнале тогда существо, иначе сама клетка
                     const cardId = spendCard(B.selected,
@@ -1023,6 +1143,9 @@
                         floatText(sp.x, sp.y - 60,
                             "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                         sfx("mine");
+                    } else if (chaosPShould()) {
+                        // W221: первая карта игрока-мага — эффект отменён
+                        chaosPTrigger(cardId);
                     } else {
                         armed = armTrap("p", cardId, col, row);
                         if (!armed) { // «Битва умов» (wis114) врага: ловушка не ставится
@@ -1043,7 +1166,9 @@
                 // мимо допустимых клеток (не в зоне / занято / не хватает маны) —
                 // снять выбор: карты руки снова кликабельны (при выбранной карте
                 // они неинтерактивны, чтобы крупные карты не съедали клики полем)
-                if (!deployRows("p").includes(row) || unitAt(col, row) || effCost(B.hand[B.selected]) > B.energy) {
+                const freeP = B.freePlayP === B.hand[B.selected];
+                if (!deployRows("p").includes(row) || unitAt(col, row)
+                    || (!freeP && effCost(B.hand[B.selected]) > B.energy)) {
                     deselect();
                     return;
                 }
@@ -1058,7 +1183,7 @@
                     deselect();
                     return;
                 }
-                B.energy -= effCost(B.hand[B.selected]);
+                if (!freeP) B.energy -= effCost(B.hand[B.selected]);
                 const cardId = spendCard(B.selected);
                 consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 // «Отмена призыва» (wis84) врага: существо не появляется,
@@ -1075,6 +1200,10 @@
                     const sp = cellXY(col, row);
                     floatText(sp.x, sp.y - 60,
                         "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
+                } else if (chaosPShould()) {
+                    // W221: первая карта игрока-мага — эффект отменён,
+                    // вместо него бесплатная случайная карта руки
+                    chaosPTrigger(cardId);
                 } else {
                     // playCtx для «Сброса разума» (decMind): dec146 при
                     // появлении сбрасывает карту — эффект розыгрыша
