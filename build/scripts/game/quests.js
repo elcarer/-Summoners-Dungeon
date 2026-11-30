@@ -21,6 +21,12 @@
 // W32 (юзер): награда q1 — 4 ОБЫЧНЫЕ карты стихии героя только в
 // КОЛЛЕКЦИЮ (колоду до гейта арки 16 игрок собирает сам в редакторе),
 // в окне награды — ряд этих карт с ховер-зумом (cardZoomer, W20).
+// W218 (юзер): тексты переписаны под лор (docs/lore.md) — Глом теперь
+// сумасшедший старик-исследователь подземелий. В текстах Глома зашиты
+// числа механики: арка своего данжа 16 карт и +1 за этаж (6 этажей,
+// на дно — 21), двухцветные 24 и +2 (3 этажа, на 3-й — 28), Карта
+// сокровищ — на месте хозяина последнего этажа. Меняешь caveDeckFor,
+// maxFloor или спавн карты — правь и quest.* в locRu/locEn.
 (function () {
     // kind: "wild" — победы над БРОДЯЧИМИ отрядами открытого мира
     // (счётчик kills), "win" — победа над любым врагом подземелья своей
@@ -37,7 +43,8 @@
         { id: "q3", kind: "boss", gold: 25 },
         { id: "q4", kind: "final", gold: 50, rare: true, epilog: true },
         { id: "q5", kind: "multiEnter", gold: 20 },
-        { id: "q6", kind: "multiBoss", gold: 50 },
+        // W218: последний квест цепочки — с прощальным эпилогом Глома
+        { id: "q6", kind: "multiBoss", gold: 50, epilog: true },
     ];
     const nextOf = (id) => {
         const i = QUESTS.findIndex((q) => q.id === id);
@@ -92,21 +99,29 @@
         const hero = encId && D.ENCOUNTERS[encId] ? D.ENCOUNTERS[encId].hero : null;
         return hero ? globalThis.GAME_UI.foeTitle(hero) : "";
     }
-    // Подстановки: q1 — счётчик побед, q4 — чек-лист «дно/хозяин/драфт»
-    // (+/−) и имя хозяина ямы, q5 — текущий размер колоды (W92)
+    // Название подземелья фракции игрока (W218) — {cave} в текстах Глома:
+    // игрок сразу видит, в какую арку идти. Ключи названий — worldGen
+    function caveName(G) {
+        const info = globalThis.GAME_DATA.CAVES[caveOfElem(G.elem)];
+        const WG = globalThis.GAME_WORLDGEN;
+        const key = info && WG && WG.ELEM_CAVE_LABEL
+            ? WG.ELEM_CAVE_LABEL[info.elem] : null;
+        return key ? GAME_LOC.t(key) : "";
+    }
+    // Подстановки: у всех — {boss} (хозяин данжа своей стихии) и {cave}
+    // (его название); q1 — счётчик побед, q4 — чек-лист «дно/хозяин/драфт»
+    // (+/−), q5 — текущий размер колоды (W92)
     function questVars(G, q) {
         const P = (G.quests && G.quests.progress) || {};
-        if (q.id === "q1") return { n: Math.min(P.wildKills || 0, q.kills || 3) };
-        // W60 (юзер): у q3 в тексте тоже {boss} — без подстановки печаталась
-        // сырая ссылка «{boss}» (был открыт только q2)
-        if (q.id === "q2" || q.id === "q3") return { boss: bossName(G) };
-        if (q.id === "q5") return { n: Math.min(G.deck ? G.deck.length : 0, 24) };
-        if (q.id === "q4") return {
-            boss: bossName(G),
-            b1: P.bottom ? "+" : "-", b2: P.finalBoss ? "+" : "-",
-            b3: P.draft ? "+" : "-",
-        };
-        return null;
+        const v = { boss: bossName(G), cave: caveName(G) };
+        if (q.id === "q1") v.n = Math.min(P.wildKills || 0, q.kills || 3);
+        if (q.id === "q5") v.n = Math.min(G.deck ? G.deck.length : 0, 24);
+        if (q.id === "q4") {
+            v.b1 = P.bottom ? "+" : "-";
+            v.b2 = P.finalBoss ? "+" : "-";
+            v.b3 = P.draft ? "+" : "-";
+        }
+        return v;
     }
     function questText(G, q) {
         return GAME_LOC.t(`quest.${q.id}.text`, questVars(G, q));
@@ -121,17 +136,19 @@
 
     const finalDone = (P) => !!(P.finalBoss && P.draft);
 
-    // Реплики квеста: loc-список "кто|текст" (кто = glom|hero). {boss}
-    // подставляется здесь — arr() локализации без интерполяции. Пустой
-    // список (будущие квесты без реплик) — одна реплика Глома с текстом
+    // Реплики квеста: loc-список "кто|текст" (кто = glom|hero). Подстановки
+    // questVars ({boss}, {cave}…) — здесь: arr() локализации без
+    // интерполяции. Пустой список (будущие квесты без реплик) — одна
+    // реплика Глома с текстом
     function questLines(G, q, key) {
-        const boss = bossName(G);
+        const vars = questVars(G, q);
+        const fill = (s) => Object.keys(vars).reduce(
+            (acc, k) => acc.split(`{${k}}`).join(String(vars[k])), s);
         const raw = GAME_LOC.arr(`quest.${q.id}.${key || "lines"}`);
         const list = raw.map((s) => {
             const i = s.indexOf("|");
             const who = i > 0 && s.slice(0, i) === "hero" ? "hero" : "glom";
-            return { who, text: (i >= 0 ? s.slice(i + 1) : s)
-                .split("{boss}").join(boss) };
+            return { who, text: fill(i >= 0 ? s.slice(i + 1) : s) };
         });
         return list.length ? list : [{ who: "glom", text: questText(G, q) }];
     }
@@ -656,7 +673,7 @@
         dim.rect(-3000, -2000, 7920, 5080); // с запасом за 1920×1080
         dim.fill({ color: 0x000000, alpha: 0.6 });
         node.addChild(dim);
-        // реплики: анонс и эпилог q4; просмотр/обычная награда — сразу панель
+        // реплики: анонс и эпилог (q4, q6); просмотр/обычная награда — сразу панель
         const lines = kind === "announce" ? questLines(G, q, "lines")
             : kind === "reward" && q.epilog ? questLines(G, q, "epilogLines")
             : null;

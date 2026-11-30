@@ -1477,6 +1477,7 @@
     globalThis.GAME_WORLDGEN = {
         W, H, ELEMS, ELEM_CAVE, KIND_SIZE, namePois, generate, hash2,
         TREE_SETS,
+        ELEM_CAVE_LABEL, // ключи названий данжей — подстановка {cave} в квестах Глома
         T: { GROUND: T_GROUND, MOUNTAIN: T_MOUNTAIN, FOREST: T_FOREST,
             WATER: T_WATER, ROAD: T_ROAD, BRIDGE: T_BRIDGE, SWAMP: T_SWAMP },
     };
