@@ -59,7 +59,9 @@
             "world.caveDstr": "Portal to the Abyss",
             "world.soon": "Coming soon…",
             "world.deckLow": "Not enough cards: at least {min} required to enter",
-            "world.resLow": "To enter you need: 1 Buckler of Might and 1 Sprout of Life",
+            // W54/W219: entering ANY two-color dungeon also needs one resource of
+            // each of its two elements; {a}, {b} — resource names (res.<element>)
+            "world.resLow": "To enter you need element resources: 1 {a} and 1 {b}",
             "world.capital.strength": "Thunder Bastion",
             "world.capital.growth": "Evergrove",
             "world.capital.wisdom": "Crystal Spire",
@@ -1262,8 +1264,8 @@
             // dungeons (24-card entry, boss on the 3rd floor)
             "quest.q5.name": "Two-Color Lands",
             "quest.q6.name": "Master of Two Elements",
-            "quest.q5.text": "Where two neighboring elements mix lie six two-color dungeons. Their arches only admit a deck of 24 cards or more, and the Rusty Forest also demands a Buckler of Might and a Sprout of Life. Build your deck and enter any of them.",
-            "quest.q5.goal": "Collect 24 cards in your deck ({n}/24) and enter any two-color dungeon",
+            "quest.q5.text": "Where two neighboring elements mix lie six two-color dungeons. Their arches admit a deck of 24 cards or more, and you must carry one resource of each of the dungeon's two elements (resources are not spent). Build your deck, find the resources and enter any of them.",
+            "quest.q5.goal": "Enter any two-color dungeon: you need 24 cards in your deck ({n}/24) and one resource of each of its two elements",
             "quest.q5.lines": [
                 "glom|You know your own dungeon now. Time to show you scarier places.",
                 "glom|The six elements stand in a circle, like the spokes of a wheel. Opposites are forever at war: Strength with Wisdom, Honor with Decay, Growth with Time. But neighbors on the wheel mix.",
@@ -1271,7 +1273,8 @@
                 "hero|And what's in there?",
                 "glom|Everything mixed up. Trees burn and never burn down, gears cast spells, and portals lead to other worlds. I peeked into one. The sky was underneath. Or maybe I was hanging upside down...",
                 "glom|Two-color beasts crawl out of there and raid the lands of both elements. Someone has to fight them back.",
-                "glom|Only those arches are stricter: they admit a deck of twenty-four cards or more. Build your deck and look into any two-color dungeon.",
+                "glom|Only those arches are stricter: they admit a deck of twenty-four cards or more, and only if you carry one resource of each of the two elements. The Rusty Forest wants a Buckler of Might and a Sprout of Life, the Magodrome a Drop of Reason and a Gear of Eternity.",
+                "glom|Element resources lie right on the ground of their lands, and town halls give them for errands. The arch won't take them — it just needs to know you have them. Gather everything and look into any two-color dungeon.",
             ],
             "quest.q5.reward": "Reward: 20 gold",
             "quest.q6.text": "A two-color dungeon has three floors, and its master waits only on the last one, in the farthest hall. Each floor down demands 2 more cards in your deck: the third admits 28. Defeat the master of any two-color dungeon.",

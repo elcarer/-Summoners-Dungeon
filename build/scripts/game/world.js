@@ -1573,9 +1573,15 @@
         // следующий этаж +1 (dataCards.caveDeckFor); «Рыжий лес» (W54) —
         // 24 и +2 за этаж. С меньшей колодой вход закрыт — всплывает
         // предупреждение. Открытый мир живёт по минимуму 12 (стартовые
-        // колоды) — добор фармят отрядами. «Рыжему лесу» нужны ЕЩЁ и
-        // ресурсы: 1 Щиток мощи + 1 Росток жизни (спека юзера W54;
+        // колоды) — добор фармят отрядами. Двухцветным нужны ЕЩЁ и
+        // ресурсы: по 1 ресурсу каждой из двух стихий данжа (спека юзера
+        // W54 для «Рыжего леса»; W219, юзер: так у КАЖДОГО двухцветного —
+        // гейт раньше висел на флаге fury и работал только в «Рыжем лесу»;
         // НЕ списываются — требование к герою, как и колода)
+        function caveResOk(c) {
+            return !(c && c.elems) || c.elems.every((e) =>
+                (G.resources && (G.resources[e] || 0)) >= 1);
+        }
         function enterCave(cave) {
             const D = globalThis.GAME_DATA;
             const caveId = D.CAVES[cave] ? cave : "gob";
@@ -1584,9 +1590,7 @@
                 ? (G.run.floors || (G.run.floors = {}))[caveId] || 1 : 1;
             const need = D.caveDeckFor(caveId, floor);
             if (G.deck.length < need) return false; // мало карт — вход закрыт
-            if (D.CAVES[caveId].fury && D.CAVES[caveId].elems
-                && !D.CAVES[caveId].elems.every((e) =>
-                    (G.resources && (G.resources[e] || 0) >= 1))) return false;
+            if (!caveResOk(D.CAVES[caveId])) return false; // нет ресурсов стихий
             // W92 (юзер): сюжетный квест «чужие арки» — попадание в
             // двухцветное подземелье. Вызов ПОСЛЕ гейтов колоды/ресурсов:
             // дальше вход уже точно случится (сцена данжа)
@@ -2842,14 +2846,12 @@
                                 p.denyAt = p.soonAt = performance.now();
                                 soonCount++;
                                 if (ctx.sfx) ctx.sfx();
-                                // отказ «Рыжего леса» (W54): без 2 ресурсов
-                                // стихий — свой текст, без них — про колоду
+                                // отказ двухцветного (W54, W219 — у всех):
+                                // без ресурсов его стихий — текст с ИХ
+                                // названиями, иначе — про колоду
                                 const cd = globalThis.GAME_DATA
                                     .CAVES[p.cave] || null;
-                                const noRes = cd && cd.fury && cd.elems
-                                    && !cd.elems.every((e) =>
-                                        (G.resources
-                                            && (G.resources[e] || 0)) >= 1);
+                                const noRes = !!cd && !caveResOk(cd);
                                 const floor = G.run.cave === p.cave
                                     ? (G.run.floors
                                         || (G.run.floors = {}))[p.cave] || 1
@@ -2859,7 +2861,9 @@
                                         : noRes ? "world.resLow"
                                         : "world.deckLow",
                                     { min: globalThis.GAME_DATA
-                                        .caveDeckFor(p.cave, floor) }),
+                                        .caveDeckFor(p.cave, floor),
+                                    a: noRes ? GAME_LOC.t("res." + cd.elems[0]) : "",
+                                    b: noRes ? GAME_LOC.t("res." + cd.elems[1]) : "" }),
                                     c.x, c.y, 0xd8c79d);
                             }
                         }
