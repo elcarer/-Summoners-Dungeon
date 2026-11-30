@@ -1573,13 +1573,21 @@
         // следующий этаж +1 (dataCards.caveDeckFor); «Рыжий лес» (W54) —
         // 24 и +2 за этаж. С меньшей колодой вход закрыт — всплывает
         // предупреждение. Открытый мир живёт по минимуму 12 (стартовые
-        // колоды) — добор фармят отрядами. Двухцветным нужны ЕЩЁ и
-        // ресурсы: по 1 ресурсу каждой из двух стихий данжа (спека юзера
-        // W54 для «Рыжего леса»; W219, юзер: так у КАЖДОГО двухцветного —
-        // гейт раньше висел на флаге fury и работал только в «Рыжем лесу»;
-        // НЕ списываются — требование к герою, как и колода)
-        function caveResOk(c) {
-            return !(c && c.elems) || c.elems.every((e) =>
+        // колоды) — добор фармят отрядами. Двухцветное подземелье при
+        // ПЕРВОМ входе «открывается» (W220, юзер): арка забирает по 1
+        // ресурсу каждой из двух его стихий (W54 — гейт «Рыжего леса»,
+        // W219 — у всех двухцветных, прежде висел на флаге fury);
+        // открытое (G.world.cavesOpen, сейв) пускает по одной колоде.
+        // Одноцветные ресурсов не просят
+        function caveOpen(caveId) {
+            const c = globalThis.GAME_DATA.CAVES[caveId];
+            return !(c && c.elems)
+                || !!(G.world.cavesOpen && G.world.cavesOpen[caveId]);
+        }
+        // ресурсов на вход хватает: открыто — да, иначе ≥1 каждой стихии
+        function caveResOk(caveId) {
+            const c = globalThis.GAME_DATA.CAVES[caveId];
+            return caveOpen(caveId) || c.elems.every((e) =>
                 (G.resources && (G.resources[e] || 0)) >= 1);
         }
         function enterCave(cave) {
@@ -1590,12 +1598,23 @@
                 ? (G.run.floors || (G.run.floors = {}))[caveId] || 1 : 1;
             const need = D.caveDeckFor(caveId, floor);
             if (G.deck.length < need) return false; // мало карт — вход закрыт
-            if (!caveResOk(D.CAVES[caveId])) return false; // нет ресурсов стихий
+            if (!caveResOk(caveId)) return false; // нечем заплатить за открытие
             // W92 (юзер): сюжетный квест «чужие арки» — попадание в
             // двухцветное подземелье. Вызов ПОСЛЕ гейтов колоды/ресурсов:
             // дальше вход уже точно случится (сцена данжа)
             if (globalThis.GAME_QUESTS)
                 globalThis.GAME_QUESTS.onCaveEnter(G, caveId);
+            // открытие двухцветного (W220): плата — по ресурсу каждой из
+            // двух стихий, один раз за забег; тост — уже в подземелье
+            let openedNote = null;
+            if (!caveOpen(caveId)) {
+                const els = D.CAVES[caveId].elems;
+                for (const e of els) G.resources[e] -= 1;
+                (G.world.cavesOpen || (G.world.cavesOpen = {}))[caveId] = true;
+                openedNote = GAME_LOC.t("world.caveOpened", {
+                    a: GAME_LOC.t("res." + els[0]),
+                    b: GAME_LOC.t("res." + els[1]) });
+            }
             if (heroId !== null) {
                 G.world.heroPos = { x: COMPONENTS.positionX[heroId], y: COMPONENTS.positionY[heroId] };
             }
@@ -1625,6 +1644,11 @@
             // поправки первый кадр после кольца выбрасывал его в мир
             st.ladderCoolMs = 4000;
             G.dungeon = st;
+            // тост открытия: 5 с — с запасом на «прожиг» входа (~3 с);
+            // иначе гасим недоигранный тост прошлого визита — этаж из
+            // архива хранит его, и «Подземелье открыто!» всплывало снова
+            if (openedNote) { st.toast = openedNote; st.toastT = 5; }
+            else st.toastT = 0;
             G.cityOut = null; // stale-выход из города пещеру не перебивает (W60)
             if (ctx.sfx) ctx.sfx("coins"); // вход в подземелье (W34, юзер)
             // W60 (юзер): вход в подземелье — ДВУХФАЗНЫЙ «прожиг»: первая
@@ -2846,12 +2870,12 @@
                                 p.denyAt = p.soonAt = performance.now();
                                 soonCount++;
                                 if (ctx.sfx) ctx.sfx();
-                                // отказ двухцветного (W54, W219 — у всех):
-                                // без ресурсов его стихий — текст с ИХ
-                                // названиями, иначе — про колоду
+                                // отказ двухцветного (W54, W219, W220):
+                                // не открыто и нечем заплатить — текст с
+                                // ЕГО ресурсами, иначе — про колоду
                                 const cd = globalThis.GAME_DATA
                                     .CAVES[p.cave] || null;
-                                const noRes = !!cd && !caveResOk(cd);
+                                const noRes = !!cd && !caveResOk(p.cave);
                                 const floor = G.run.cave === p.cave
                                     ? (G.run.floors
                                         || (G.run.floors = {}))[p.cave] || 1

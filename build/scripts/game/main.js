@@ -690,6 +690,9 @@
                     // W200: собранные ресурсы стихий (ключ «gx:gy») —
                     // раскладка сидозависима, подбор переживает сейв
                     resTaken: {},
+                    // W220: открытые двухцветные подземелья (ключ — id
+                    // данжа): первый вход забирает ресурсы, дальше — нет
+                    cavesOpen: {},
                     // стихия, под которую выбрана точка появления: смена
                     // героя («Герои») переносит его в зону новой стихии
                     startElem: h.elems[0],
@@ -773,6 +776,9 @@
                     // W200: собранные ресурсы стихий (ключ «gx:gy»)
                     worldResTaken: this.world.resTaken
                         ? { ...this.world.resTaken } : null,
+                    // W220: открытые двухцветные подземелья
+                    worldCavesOpen: this.world.cavesOpen
+                        ? { ...this.world.cavesOpen } : null,
                     quests: this.quests ? {
                         active: this.quests.active,
                         done: { ...(this.quests.done || {}) },
@@ -1030,6 +1036,8 @@
                 // W200: собранные ресурсы стихий (нет в старом сейве —
                 // собранное появится заново, совместимость не ведётся)
                 resTaken: r.worldResTaken || null,
+                // W220: открытые двухцветные подземелья (плата уже внесена)
+                cavesOpen: r.worldCavesOpen || null,
                 heroPos: r.worldPos || null,
                 out: !!r.worldOut,
                 // W60: вход КАКОГО данжа ждать при out (сейв хранит)
