@@ -101,6 +101,13 @@
         // W60: первая половина «прожига» перехода между этажами — герой
         // стоит и триггеры лестниц/спусков молчат до смены сцены
         let floorLock = false;
+        // W216 (юзер): «вошёл в данж, постоял — выкинуло в мир». Спавн —
+        // ровно в TS от лестницы, внутри порога выхода TS×1.02 (W22), и по
+        // концу остывания стоящий герой выходил сам. Прибыл в пороге —
+        // выход «на предохранителе»: ladderHold = расстояние прибытия.
+        // Снимают его шаг К лестнице (ближе на TS/4) или уход из порога
+        // (дальше TS×1.25); стоять у лестницы можно сколько угодно
+        let ladderHold = null;
         let zoneRef = null; // клик-зона местности (тесты: clickAt)
         let pathLayer = null; // fx-слой следа клика (кольцо + точки маршрута)
 
@@ -1302,6 +1309,14 @@
                 // проход в стене (W52), st.ladder у города нет
                 if (!st.ladder && !st.city && st.spawn)
                     st.ladder = { x: st.spawn.x, y: st.spawn.y - TS };
+                // W216: прибыл в пороге лестницы (спавн, «Продолжить»,
+                // возврат из боя/колоды) — выход на предохранителе
+                ladderHold = null;
+                if (!st.city && st.ladder && st.heroPos) {
+                    const d0 = Math.hypot(st.ladder.x - st.heroPos.x,
+                        st.ladder.y - st.heroPos.y);
+                    if (d0 < TS * 1.02) ladderHold = d0;
+                }
                 if (!st.city && globalThis.GAME_QUESTS) {
                     globalThis.GAME_QUESTS.noteFloor(G, st.floor); // «Дно»: галочка дна
                 }
@@ -1815,12 +1830,18 @@
                 // возврате в подземелье
                 if (st.peaceMs > 0) st.peaceMs -= dt * 1000;
                 const psg = st.city ? st.exitPassage : null;
+                const ladD = !psg && st.ladder
+                    ? Math.hypot(st.ladder.x - hx, st.ladder.y - hy) : Infinity;
+                // W216: предохранитель снимается шагом к лестнице или
+                // уходом из порога (см. ladderHold)
+                if (ladderHold !== null
+                    && (ladD > TS * 1.25 || ladD < ladderHold - TS * 0.25))
+                    ladderHold = null;
                 const hitExit = psg
                     ? Math.floor(hy / TS) === psg.y
                         && Math.floor(hx / TS) >= psg.x0
                         && Math.floor(hx / TS) <= psg.x1
-                    : !!st.ladder
-                        && Math.hypot(st.ladder.x - hx, st.ladder.y - hy) < TS * 1.02;
+                    : ladderHold === null && ladD < TS * 1.02;
                 if (!st.win && !ctx.questModal && !floorLock && hitExit
                     && !(st.ladderCoolMs > 0)) {
                     const from = st.floor;
@@ -1989,6 +2010,9 @@
             deckNeed: (c, f) => deckNeed(c, f),
             // лестница наверх у старта этажа и предел глубины данжа (тесты)
             ladderAt: () => (G.dungeon && G.dungeon.ladder ? { ...G.dungeon.ladder } : null),
+            // W216 (пробы): предохранитель лестницы — расстояние прибытия
+            // в пороге выхода или null (выход взведён)
+            ladderHold: () => ladderHold,
             maxFloor: (cave) => caveOf(cave || (G.dungeon && G.dungeon.cave) || "gob").maxFloor,
             // город (тесты W34): районы, здания (пятна и двери), Глом
             cityInfo: () => {

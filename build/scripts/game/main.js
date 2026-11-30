@@ -980,7 +980,10 @@
                 if (!st) continue;
                 G.dungeonStates[st.cave + ":" + st.floor] = st;
             }
-            if (!G.dungeon) G.dungeon = G.dungeonStates[r.cave + ":" + r.floor] || null;
+            // dungeon: null — герой в открытом мире. Архивный этаж
+            // «run.cave:run.floor» вместо него НЕ подставлять (баг W216:
+            // после выхода из данжа этот этаж лежит в архиве, и сейв из
+            // мира поднимался в подземелье)
             if (G.dungeon && !G.dungeon.city)
                 G.dungeonStates[G.dungeon.cave + ":" + G.dungeon.floor] = G.dungeon;
             if (G.dungeon)
