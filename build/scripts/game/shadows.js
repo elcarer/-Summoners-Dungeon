@@ -181,16 +181,14 @@
         return e.ell[key];
     }
 
-    // Поставить тень g (PIXI.Graphics, в том же родителе, что спрайт) под
-    // спрайт: x, y — точка якоря спрайта у родителя (у персонажей мира —
-    // позиция сущности). style: { color, alpha, kind, pad: [px, py],
-    // maxRx } — pad: запас по краю в px экрана (командная тень поля боя
-    // выглядывает из-под фигуры, иначе цвет стороны не виден), maxRx —
-    // предел полуширины (не шире клетки). Эллипс перерисовывается, только
-    // когда сменился ряд кадра (разворот) или цвет. Нет замера — запасной
-    // эллипс «человечка» у низа кадра.
-    function place(g, sprite, x, y, style) {
-        if (!g || g.destroyed || !sprite || sprite.destroyed) return false;
+    // Эллипс тени под спрайтом в координатах его родителя: x, y — точка
+    // якоря спрайта у родителя (у персонажей мира — позиция сущности).
+    // style: { kind, pad: [px, py], maxRx } — pad: запас по краю в px
+    // экрана (командная тень поля боя выглядывает из-под фигуры, иначе цвет
+    // стороны не виден), maxRx — предел полуширины (не шире клетки).
+    // → { x, y, rx, ry, a, ok }: ok = false — замера нет, запасной эллипс
+    // «человечка» у низа кадра
+    function geom(sprite, x, y, style) {
         const tex = sprite.texture;
         const sx = Math.abs(sprite.scale.x), sy = Math.abs(sprite.scale.y);
         const fw = tex ? tex.frame.width : 0, fh = tex ? tex.frame.height : 0;
@@ -202,17 +200,129 @@
         const pad = style.pad || null;
         let rx = e.rx * sx + (pad ? pad[0] : 0), ry = e.ry * sy + (pad ? pad[1] : 0);
         if (style.maxRx && rx > style.maxRx) { ry *= style.maxRx / rx; rx = style.maxRx; }
-        const alpha = style.alpha * e.a;
-        if (g.__shRx !== rx || g.__shRy !== ry || g.__shC !== style.color
-            || g.__shA !== alpha) {
-            g.clear();
-            g.ellipse(0, 0, rx, ry);
-            g.fill({ color: style.color, alpha });
-            g.__shRx = rx; g.__shRy = ry; g.__shC = style.color; g.__shA = alpha;
-        }
-        g.position.set(x + dirX * (e.cx - ax * fw) * sx, y + (e.cy - ay * fh) * sy);
-        return ok;
+        return { x: x + dirX * (e.cx - ax * fw) * sx, y: y + (e.cy - ay * fh) * sy,
+            rx, ry, a: e.a, ok };
     }
 
-    globalThis.GAME_SHADOWS = { fit, place, measure };
+    // Поставить тень g (PIXI.Graphics, в том же родителе, что спрайт) под
+    // спрайт. style: { color, alpha } + поля geom. Эллипс перерисовывается,
+    // только когда сменился ряд кадра (разворот) или цвет
+    function place(g, sprite, x, y, style) {
+        if (!g || g.destroyed || !sprite || sprite.destroyed) return false;
+        const q = geom(sprite, x, y, style);
+        const alpha = style.alpha * q.a;
+        if (g.__shRx !== q.rx || g.__shRy !== q.ry || g.__shC !== style.color
+            || g.__shA !== alpha) {
+            g.clear();
+            g.ellipse(0, 0, q.rx, q.ry);
+            g.fill({ color: style.color, alpha });
+            g.__shRx = q.rx; g.__shRy = q.ry; g.__shC = style.color; g.__shA = alpha;
+        }
+        g.position.set(q.x, q.y);
+        return q.ok;
+    }
+
+    // ── ЦВЕТНОЕ СВЕЧЕНИЕ ТЕНИ (W224, командная тень поля боя) ──────────
+    // Юзер: «цвет теней под существами и постройками в бою невыразителен —
+    // сделай выразительное цветное свечение, чтобы сразу было понятно,
+    // какой стороне принадлежит юнит». Тёмный эллипс α 0.45 тонул в камне
+    // арены. Теперь тень того же размера и места (geom), из трёх слоёв:
+    //   body — мягкий диск насыщенного цвета стороны (обычное смешение),
+    //          к центру темнее (контактная тень у ног);
+    //   edge — цветной обод по краю эллипса и ореол наружу, обычное
+    //          смешение: на светлом мраморе («Небесный дворец») сложение
+    //          выгорает в белый — цвет стороны держит этот слой, а на тёмном
+    //          камне он не даёт ореолу уйти в розово-белый;
+    //   halo — тот же обод сложением цветов (add): на тёмном камне горит,
+    //          выглядывает из-под фигуры.
+    // Текстуры белые, общие на все тени (канвас, один раз на игру), цвет —
+    // tint. Эллиптические (GW×GH, сжатие как у теней) — не ужимаются втрое
+    // по высоте: тонкий обод не рябит.
+    const GW = 160, GH = 64;
+    const EB = 0.85; // край эллипса тени в радиусах текстуры body (α ½)
+    const EH = 0.66; // край эллипса тени в радиусах текстуры halo (обод)
+    const smooth = (a, b, v) => {
+        const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+    };
+    // радиальный профиль r ∈ [0, 1] → [яркость, альфа]
+    function radialTex(f) {
+        const cv = document.createElement("canvas");
+        cv.width = GW; cv.height = GH;
+        const c2 = cv.getContext("2d");
+        const im = c2.createImageData(GW, GH), d = im.data;
+        for (let y = 0; y < GH; y++) {
+            for (let x = 0; x < GW; x++) {
+                const r = Math.hypot((x + 0.5) / GW * 2 - 1, (y + 0.5) / GH * 2 - 1);
+                const [l, a] = r >= 1 ? [1, 0] : f(r);
+                const i = (y * GW + x) * 4;
+                d[i] = d[i + 1] = d[i + 2] = Math.round(255 * l);
+                d[i + 3] = Math.round(255 * Math.max(0, Math.min(1, a)));
+            }
+        }
+        c2.putImageData(im, 0, 0);
+        return PIXI.Texture.from(cv);
+    }
+    let glowTex = null;
+    function glowTextures() {
+        if (glowTex) return glowTex;
+        const g = (r, m, s) => Math.exp(-((r - m) / s) * ((r - m) / s));
+        glowTex = {
+            body: radialTex((r) => [0.4 + 0.6 * smooth(0, 0.75, r), 1 - smooth(0.7, 1, r)]),
+            halo: radialTex((r) => [1,
+                Math.min(1, g(r, EH, 0.05) + 0.5 * g(r, EH, 0.16)) * (1 - smooth(0.88, 1, r))]),
+        };
+        return glowTex;
+    }
+    // узел светящейся тени (контейнер body + edge + halo); ставит его
+    // placeGlow. Имена — не "body": так зовётся спрайт существа в узле
+    function glowNode() {
+        const t = glowTextures();
+        const c = new PIXI.Container();
+        const body = new PIXI.Sprite(t.body);
+        const edge = new PIXI.Sprite(t.halo);
+        const halo = new PIXI.Sprite(t.halo);
+        halo.blendMode = "add";
+        body.name = "glowBody";
+        edge.name = "glowEdge";
+        halo.name = "glowHalo";
+        for (const s of [body, edge, halo]) {
+            s.anchor.set(0.5);
+            s.eventMode = "none";
+        }
+        c.eventMode = "none";
+        c.addChild(body, edge, halo);
+        return c;
+    }
+    // эллипс x, y, rx, ry; style: { color — тело, glow — обод и ореол,
+    // alpha — тело, edgeAlpha — обод обычным смешением, glowAlpha — add }
+    function glowAt(c, x, y, rx, ry, style) {
+        if (!c || c.destroyed) return;
+        // по индексу, не деструктуризацией: заглушки sim_fast (Proxy-«дыры»)
+        // отдают пустой итератор — тело/обод/ореол были бы undefined
+        const body = c.children[0], edge = c.children[1], halo = c.children[2];
+        body.width = 2 * rx / EB; body.height = 2 * ry / EB;
+        for (const s of [edge, halo]) {
+            s.width = 2 * rx / EH; s.height = 2 * ry / EH;
+            s.tint = style.glow;
+        }
+        body.tint = style.color;
+        body.alpha = style.alpha;
+        edge.alpha = style.edgeAlpha;
+        halo.alpha = style.glowAlpha;
+        c.position.set(x, y);
+        c.__shRx = rx; c.__shRy = ry; c.__shC = style.color; // для проб
+    }
+    // светящаяся тень c (glowNode) под спрайт — как place; у летуна
+    // (kind "fly") бледнее на его множитель
+    function placeGlow(c, sprite, x, y, style) {
+        if (!c || c.destroyed || !sprite || sprite.destroyed) return false;
+        const q = geom(sprite, x, y, style);
+        glowAt(c, q.x, q.y, q.rx, q.ry, { color: style.color, glow: style.glow,
+            alpha: style.alpha * q.a, edgeAlpha: style.edgeAlpha * q.a,
+            glowAlpha: style.glowAlpha * q.a });
+        return q.ok;
+    }
+
+    globalThis.GAME_SHADOWS = { fit, geom, place, measure, glowNode, glowAt, placeGlow };
 })();

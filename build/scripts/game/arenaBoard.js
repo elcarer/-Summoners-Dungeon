@@ -421,20 +421,27 @@
             // У построек основание сплошное и широкое — запас больше
             const RING_PAD = [10, 4], RING_MAX = 48;
             const RING_PAD_BLD = [14, 6], RING_MAX_BLD = 58;
+            // W224 (юзер: «цвет теней в бою невыразителен — сделай
+            // выразительное цветное свечение, чтобы сразу было понятно, какой
+            // стороне принадлежит юнит»): тень — светящийся узел
+            // GAME_SHADOWS.glowNode: насыщенное «тело» цвета стороны, цветной
+            // обод с ореолом (держит цвет на светлом мраморе) и он же
+            // сложением (горит на тёмном камне). Размер и место — W223
+            const SIDE_GLOW = {
+                p: { color: 0x1a5fd0, glow: 0x2f8cff, alpha: 0.65, edgeAlpha: 0.75, glowAlpha: 0.7 },
+                e: { color: 0xc0201a, glow: 0xff3b2f, alpha: 0.65, edgeAlpha: 0.75, glowAlpha: 0.7 },
+            };
             const ringDraw = (g, u, body) => {
                 const b = u.def.type === "building";
-                const color = u.side === "p" ? 0x2f4f7a : 0x7a3430;
+                const st = SIDE_GLOW[u.side === "p" ? "p" : "e"];
                 const sheet = !b && sheetOf(u);
-                if (body && globalThis.GAME_SHADOWS.place(g, body, body.x, body.y, {
-                    color, alpha: 0.45, kind: b ? "bld" : sheet && sheet.fly ? "fly" : "",
+                const SH = globalThis.GAME_SHADOWS;
+                if (body && SH.placeGlow(g, body, body.x, body.y, {
+                    ...st, kind: b ? "bld" : sheet && sheet.fly ? "fly" : "",
                     pad: b ? RING_PAD_BLD : RING_PAD, maxRx: b ? RING_MAX_BLD : RING_MAX,
                 })) return;
                 // замера нет — прежний эллипс
-                g.__shRx = null;
-                g.position.set(0, 0);
-                g.clear();
-                g.ellipse(0, b ? BLD_FOOT - 10 : 12, b ? 52 : 45, 15);
-                g.fill({ color, alpha: 0.45 });
+                SH.glowAt(g, 0, b ? BLD_FOOT - 10 : 12, b ? 52 : 45, 15, st);
             };
             A.ringSync = function ringSync(u) {
                 const n = u && u.node;
@@ -462,7 +469,7 @@
                         s.position.set(0, BLD_FOOT);
                         s.eventMode = "none";
                         s.name = "bld";
-                        const ring = new PIXI.Graphics(); // под основанием спрайта
+                        const ring = globalThis.GAME_SHADOWS.glowNode(); // под основанием
                         ringDraw(ring, u, s);
                         ring.eventMode = "none";
                         ring.name = "ring";
@@ -497,7 +504,7 @@
                     body.eventMode = "none"; // клики уходят в клетки поля под существом
                     body.name = "body";
                     body.userData_face = face;
-                    const ring = new PIXI.Graphics(); // командная тень под ногами
+                    const ring = globalThis.GAME_SHADOWS.glowNode(); // командная тень под ногами
                     ringDraw(ring, u, body);
                     ring.eventMode = "none";
                     ring.name = "ring"; // переворот стороны (defectFlip) перекрашивает
