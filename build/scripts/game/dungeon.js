@@ -425,8 +425,6 @@
                 return c;
             }
             const shadow = new PIXI.Graphics();
-            shadow.circle(0, 0, 19);
-            shadow.fill({ color: 0x120d09, alpha: 0.55 });
             c.addChild(shadow);
             if (obj.type === "shop") {
                 const ring = new PIXI.Graphics();
@@ -436,7 +434,10 @@
             }
             if (obj.type === "npc") {
                 // Старина Глом (W30): Graphics-силуэт (портрет юзера —
-                // в окне диалога), золотое кольцо как у магазина
+                // в окне диалога) на тёмной подложке, золотое кольцо как у
+                // магазина
+                shadow.circle(0, 0, 19);
+                shadow.fill({ color: 0x120d09, alpha: 0.55 });
                 const ring = new PIXI.Graphics();
                 ring.circle(0, 0, 24);
                 ring.stroke({ width: 2.5, color: 0xcfa94e });
@@ -460,6 +461,13 @@
             sp.anchor.set(0.5);
             sp.scale.set(obj.type === "shop" ? 0.62 : 0.5);
             c.addChild(sp);
+            // W223 (юзер: тени — по тем, кто их отбрасывает): тень предмета
+            // — на полу под иконкой, по её силуэту (была тёмным кружком ЗА
+            // центром иконки — ореол, а не тень). Иконка качается, тень
+            // стоит на полу: покачивание objNodes в update её компенсирует
+            globalThis.GAME_SHADOWS.place(shadow, sp, 0, 0,
+                { color: 0x120d09, alpha: 0.5, kind: "bld" });
+            c.__shadow = shadow;
             c.position.set(obj.col * TS + TS / 2, obj.row * TS + TS / 2);
             c.zIndex = (obj.row + 1) * TS; // y-sort в пикселях, как у стен/героя
             return c;
@@ -473,6 +481,15 @@
             }
         }
 
+        // W223 (юзер): тень героя и Глома — по пикселям их кадра
+        // (GAME_SHADOWS, shadows.js): ширина фигуры и линия ног своего
+        // листа, разворот — свой ряд. x, y — точка ног (позиция сущности)
+        const SHADOW_STYLE = { color: 0x120d09, alpha: 0.45 };
+        function placeShadow(g, sprite, x, y) {
+            globalThis.GAME_SHADOWS.place(g, sprite, x, y, SHADOW_STYLE);
+            g.zIndex = y - 0.5;
+        }
+
         // Глом выходит из-за дома (W34): AnimatedSprite листа glom_256
         // (арт юзера, 4 ряда × 6 кадров), тот же контроллер персонажа,
         // что у героя и отрядов мира — ходьба и развороты сами
@@ -482,9 +499,7 @@
             glomNode = new PIXI.AnimatedSprite(sheet.animations.walk_front, false);
             glomNode.anchor.set(0.5, 1);
             glomNode.scale.set(0.375); // как герой — ~96px
-            glomShadow = new PIXI.Graphics();
-            glomShadow.ellipse(0, 0, 15, 6.5);
-            glomShadow.fill({ color: 0x120d09, alpha: 0.45 });
+            glomShadow = new PIXI.Graphics(); // эллипс ставит placeShadow (W223)
             layer.addChild(glomShadow);
             layer.addChild(glomNode);
             glomId = characters.spawn({
@@ -494,8 +509,7 @@
             ECS.addComponent(world, glomId, "ctrlVI", 0);
             ECS.addComponent(world, glomId, "ctrlVJ", 0);
             glomNode.zIndex = gl.y;
-            glomShadow.position.set(gl.x, gl.y - 4.5);
-            glomShadow.zIndex = gl.y - 0.5;
+            placeShadow(glomShadow, glomNode, gl.x, gl.y);
         }
 
         // Клетка выхода Глома (баг юзера W85): дверь дома вычисляется как
@@ -1378,7 +1392,8 @@
                     // (юзер: «дома должны просто стоять»); качаются только
                     // иконки-объекты данжа (куча/сундук/магазин-иконка)
                     if (o.build) continue;
-                    objNodes.push({ obj: o, node, base: node.y, phase: Math.random() * 6.28 });
+                    objNodes.push({ obj: o, node, base: node.y, phase: Math.random() * 6.28,
+                        shadow: node.__shadow || null, sy: node.__shadow ? node.__shadow.y : 0 });
                 }
                 worldContainer.addChild(layer);
                 // fx-слой следа клика — ПОВЕРХ всего этажа (включая стены):
@@ -1405,14 +1420,11 @@
                 ECS.addComponent(world, heroId, "ctrlVI", 0);
                 ECS.addComponent(world, heroId, "ctrlVJ", 0);
                 heroSprite = sprite;
-                // тень под героем (просил юзер): эллипс на точке ног,
-                // в y-sort сразу под спрайтом. Приподнята вверх на 0.7
-                // её высоты (просил юзер): 6.5×2 — полная высота эллипса
+                // тень под героем (просил юзер): эллипс у линии ног,
+                // в y-sort сразу под спрайтом; W223 — размер и место по
+                // кадру листа героя (placeShadow)
                 heroShadow = new PIXI.Graphics();
-                heroShadow.ellipse(0, 0, 15, 6.5);
-                heroShadow.fill({ color: 0x120d09, alpha: 0.45 });
-                heroShadow.position.set(st.heroPos.x, st.heroPos.y - 0.7 * 6.5 * 2);
-                heroShadow.zIndex = st.heroPos.y - 0.5;
+                placeShadow(heroShadow, sprite, st.heroPos.x, st.heroPos.y);
                 layer.addChild(heroShadow);
                 sprite.zIndex = st.heroPos.y; // y-sort со стенами (см. update)
                 layer.addChild(sprite);
@@ -1528,8 +1540,7 @@
                 // y-sort со стенами: низ героя (ноги) против нижней кромки
                 // клеток стен — с юга герой впереди, с севера уходит за стену
                 heroSprite.zIndex = hy;
-                heroShadow.position.set(hx, hy - 0.7 * 6.5 * 2); // тень приподнята (см. enter)
-                heroShadow.zIndex = hy - 0.5;
+                placeShadow(heroShadow, heroSprite, hx, hy); // разворот — свой ряд листа
 
                 // ── ведение по пути (клик-перемещение) ─────────────────────
                 // W60: во время «прожига» герой стоит (кольцо жнёт старый этаж)
@@ -1568,7 +1579,13 @@
                 }
                 for (const t of objNodes) {
                     t.phase += dt * 3;
-                    t.node.y = t.base + Math.sin(t.phase) * 2.5;
+                    const bob = Math.sin(t.phase) * 2.5;
+                    t.node.y = t.base + bob;
+                    // W223: тень стоит на полу (иконка выше — тень чуть меньше)
+                    if (t.shadow) {
+                        t.shadow.y = t.sy - bob;
+                        t.shadow.scale.set(1 + bob * 0.02);
+                    }
                 }
                 // тултип следует за жетоном врага (камера/покачивание живые):
                 // мировые → экранные → дизайн-координаты ui-слоя
@@ -1704,8 +1721,7 @@
                             gy2 = COMPONENTS.positionY[glomId];
                         gl.x = gx2; gl.y = gy2;
                         glomNode.zIndex = gy2;
-                        glomShadow.position.set(gx2, gy2 - 4.5);
-                        glomShadow.zIndex = gy2 - 0.5;
+                        placeShadow(glomShadow, glomNode, gx2, gy2);
                         if (gl.state === "walking") {
                             if (ctx.questModal) { // окно открыто — стоит
                                 COMPONENTS.ctrlVI[glomId] = 0;

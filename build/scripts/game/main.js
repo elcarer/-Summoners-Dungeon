@@ -355,7 +355,8 @@
             // листы Тлена юзера (просил юзер): зомби — zomb (dec122/142/149),
             // нетопыри — bat (dec123/132/146: Нетопырь, Вампир, Восставший нетопырь)
             zomb: await assets.loadCharacter("./images/sprites/zomb_256"),
-            bat: await assets.loadCharacter("./images/sprites/bat_256"),
+            // fly — летун (W223): тень на земле ниже фигуры, меньше и бледнее
+            bat: { ...(await assets.loadCharacter("./images/sprites/bat_256")), fly: true },
             // лист Чести юзера (просил юзер): существа стихии (Человек)
             // ходят рыцарем knight_256; «Конный рыцарь» (hon169) — новый
             // лист kni_hor_256 (W198, арт юзера)
@@ -1191,6 +1192,24 @@
             }),
             ready: true,
         };
+        // W223: тени считаются по пикселям листа (shadows.js) — замер
+        // ~10 мс на лист при первом показе. Заранее, по листу в простое:
+        // первый вход в мир и первый призыв существа без рывка
+        {
+            const warm = [...new Set([...Object.values(heroSheets),
+                ...Object.values(creatureSheets)])]
+                .map((sh) => sh.animations && sh.animations.walk_front
+                    && sh.animations.walk_front[0])
+                .filter(Boolean);
+            const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
+            const step = () => {
+                const t = warm.shift();
+                if (!t) return;
+                globalThis.GAME_SHADOWS.fit(t, "");
+                idle(step);
+            };
+            idle(step);
+        }
         // Меню — когда заставка доиграла или пропущена: экран в этот миг
         // чёрный, затем оверлей растворяется поверх меню. Сцену могли уже
         // выбрать (консоль, скрипт после __GAME.ready) — меню не навязываем

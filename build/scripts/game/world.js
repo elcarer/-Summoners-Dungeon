@@ -78,9 +78,14 @@
     // через экран по земле проносится его тень — к точке появления
     const OMEN_SEC = 5;
     const OMEN_FLY = 3; // пролёт тени через экран, с
-    const OMEN_SCALE = 1.5; // втрое крупнее дракона на карте (0.5)
+    const BOSS_SCALE = 0.5; // спрайт мирового босса на карте (кадр 256 → 128)
+    // W223 (юзер: «тени не совпадают с размерами тех, кто их отбрасывает»):
+    // тень знамения — РАЗМЕРОМ с самого дракона на карте (было ×3 — дракон
+    // выходил втрое меньше своей тени); размытие уменьшено с тем же
+    // множителем — иначе мелкий силуэт читается пятном (грабли W208)
+    const OMEN_SCALE = BOSS_SCALE;
     const OMEN_ALPHA = 0.5;
-    const OMEN_BLUR = 2.5; // мягкий край, но силуэт (крылья, хвост) читается
+    const OMEN_BLUR = 1; // мягкий край, но силуэт (крылья, хвост) читается
     const OMEN_FPS = 8; // взмахи крыльев тени (лист — 12 к/с)
     const WAND_AGGRO = TS * 4.5;
     const WAND_LEASH = TS * 9;
@@ -876,10 +881,17 @@
             const sprite = new PIXI.AnimatedSprite(sheet.animations.walk_front, false);
             sprite.anchor.set(0.5, 1);
             sprite.scale.set(0.375); // как герой (96×96)
-            const shadow = new PIXI.Graphics();
-            shadow.ellipse(0, 0, 15, 7);
-            shadow.fill({ color: 0x0e140c, alpha: 0.45 });
+            const shadow = new PIXI.Graphics(); // эллипс ставит placeShadow
             return { sprite, shadow, sheet };
+        }
+        // W223 (юзер): тень персонажа мира — по пикселям его кадра
+        // (GAME_SHADOWS, shadows.js): ширина фигуры и линия ног своего
+        // листа, разворот — свой ряд (конь вбок — длинная тень). x, y —
+        // точка ног (позиция сущности), y-sort — сразу под спрайтом
+        const SHADOW_STYLE = { color: 0x0e140c, alpha: 0.45 };
+        function placeShadow(g, sprite, x, y) {
+            globalThis.GAME_SHADOWS.place(g, sprite, x, y, SHADOW_STYLE);
+            g.zIndex = y - 0.5;
         }
 
         // W86 (тесты): каким листом реально рисуется отряд
@@ -1008,13 +1020,11 @@
             const sheet = bossSheet(st.enc);
             const sprite = new PIXI.AnimatedSprite(sheet.animations.walk_front, false);
             sprite.anchor.set(0.5, 1);
-            sprite.scale.set(0.5);
-            const shadow = new PIXI.Graphics();
-            shadow.ellipse(0, 0, 20, 9.3);
-            shadow.fill({ color: 0x0e140c, alpha: 0.45 });
+            sprite.scale.set(BOSS_SCALE);
+            const shadow = new PIXI.Graphics(); // эллипс ставит placeShadow
             const glow = new PIXI.Sprite(sprite.texture);
             glow.anchor.set(0.5, 1);
-            glow.scale.set(0.5 * 1.24);
+            glow.scale.set(BOSS_SCALE * 1.24);
             glow.tint = 0xff4a30;
             glow.blendMode = "add";
             glow.alpha = 0.45;
@@ -1028,8 +1038,7 @@
             s.sheetRef = sheet; // W86: ключ листа для тестов
             sprite.position.set(st.x, st.y);
             sprite.zIndex = st.y;
-            shadow.position.set(st.x, st.y - 13);
-            shadow.zIndex = st.y - 0.5;
+            placeShadow(shadow, sprite, st.x, st.y);
             glow.position.set(st.x, st.y);
             glow.zIndex = st.y - 0.4;
             objLayer.addChild(glow);
@@ -2037,8 +2046,7 @@
                         s.sheetRef = made.sheet; // W86: ключ листа для тестов
                         s.sprite.position.set(st.x, st.y);
                         s.sprite.zIndex = st.y;
-                        s.shadow.position.set(st.x, st.y - 9.8);
-                        s.shadow.zIndex = st.y - 0.5;
+                        placeShadow(s.shadow, s.sprite, st.x, st.y);
                         objLayer.addChild(s.shadow);
                         objLayer.addChild(s.sprite);
                         s.id = characters.spawn({
@@ -2077,8 +2085,7 @@
                     s.sheetRef = made.sheet; // W86: ключ листа для тестов
                     s.sprite.position.set(st.x, st.y);
                     s.sprite.zIndex = st.y;
-                    s.shadow.position.set(st.x, st.y - 9.8);
-                    s.shadow.zIndex = st.y - 0.5;
+                    placeShadow(s.shadow, s.sprite, st.x, st.y);
                     // красное свечение ВОКРУГ спрайта (W67, юзер): копия
                     // спрайта чуть больше ПОД спрайтом — светится кромка
                     // силуэта, а не тень-эллипс под ногами; кадр анимации
@@ -2152,11 +2159,9 @@
                 ECS.addComponent(world, heroId, "ctrlVI", 0);
                 ECS.addComponent(world, heroId, "ctrlVJ", 0);
                 // тень под героем (просил юзер): эллипс на точке ног
+                // W223: размер и место — по кадру листа героя (placeShadow)
                 heroShadow = new PIXI.Graphics();
-                heroShadow.ellipse(0, 0, 15, 7);
-                heroShadow.fill({ color: 0x0e140c, alpha: 0.45 });
-                heroShadow.position.set(hp.x, hp.y - 0.7 * 7 * 2); // приподнята на 0.7 высоты (просил юзер)
-                heroShadow.zIndex = hp.y - 0.5;
+                placeShadow(heroShadow, sprite, hp.x, hp.y);
                 objLayer.addChild(heroShadow);
                 objLayer.addChild(sprite);
                 // стрелка к цели активного задания (W31): позицию/направление
@@ -2413,8 +2418,7 @@
                 // только экран плюс запас, остальное — когда доедет)
                 updateChunks();
                 updatePoiVisibility();
-                heroShadow.position.set(hx, hy - 0.7 * 7 * 2);
-                heroShadow.zIndex = hy - 0.5;
+                placeShadow(heroShadow, heroSprite, hx, hy); // разворот — свой ряд листа
                 if (heroSprite) heroSprite.zIndex = hy;
                 // стрелка задания (W31): у героя, в сторону цели; у самой
                 // цели и при открытом диалоге приглушена/скрыта
@@ -2655,8 +2659,7 @@
                         const sx = COMPONENTS.positionX[s.id],
                             sy = COMPONENTS.positionY[s.id];
                         s.st.x = sx; s.st.y = sy; // сейв-состояние живёт с ним
-                        s.shadow.position.set(sx, sy - 9.8);
-                        s.shadow.zIndex = sy - 0.5;
+                        placeShadow(s.shadow, s.sprite, sx, sy);
                         // красное свечение охотничьего монстра (W67, юзер):
                         // копия спрайта ВОКРУГ него — кадр анимации и позиция
                         // следом за спрайтом, альфа пульсирует
@@ -2712,8 +2715,7 @@
                             COMPONENTS.positionY[s.id] = s.st.y;
                             COMPONENTS.ctrlVI[s.id] = 0;
                             COMPONENTS.ctrlVJ[s.id] = 0;
-                            s.shadow.position.set(s.st.x, s.st.y - 13);
-                            s.shadow.zIndex = s.st.y - 0.5;
+                            placeShadow(s.shadow, s.sprite, s.st.x, s.st.y);
                             s.sprite.position.set(s.st.x, s.st.y);
                             s.sprite.zIndex = s.st.y;
                             if (s.glow) {

@@ -408,15 +408,40 @@
                 sync();
                 return s;
             };
-            // Командная тень (синяя — игрок, красная — враг): у существа под
-            // ногами, у постройки — шире, у основания спрайта. Переворот
-            // стороны (flipVisual) перерисовывает её этой же функцией
+            // Командная тень (синяя — игрок, красная — враг). W223 (юзер:
+            // «тени не совпадают с размерами тех, кто их отбрасывает»):
+            // размер и место — по пикселям кадра (GAME_SHADOWS): у существа
+            // — линия ног и ширина фигуры его листа (росянка — маленькая,
+            // древоброд — большая, нетопырь — на земле под собой), у
+            // постройки — ширина её основания. Ряд кадра сменился (боковой
+            // шаг — setWalk, смена стороны — flipVisual) — тень следом: ringSync
             const BLD_FOOT = 40; // низ спрайта постройки от центра клетки
-            const ringDraw = (g, u) => {
+            // запас по краю (px): цвет стороны выглядывает из-под фигуры —
+            // у маленьких так же, как у больших; предел — не шире клетки.
+            // У построек основание сплошное и широкое — запас больше
+            const RING_PAD = [10, 4], RING_MAX = 48;
+            const RING_PAD_BLD = [14, 6], RING_MAX_BLD = 58;
+            const ringDraw = (g, u, body) => {
                 const b = u.def.type === "building";
+                const color = u.side === "p" ? 0x2f4f7a : 0x7a3430;
+                const sheet = !b && sheetOf(u);
+                if (body && globalThis.GAME_SHADOWS.place(g, body, body.x, body.y, {
+                    color, alpha: 0.45, kind: b ? "bld" : sheet && sheet.fly ? "fly" : "",
+                    pad: b ? RING_PAD_BLD : RING_PAD, maxRx: b ? RING_MAX_BLD : RING_MAX,
+                })) return;
+                // замера нет — прежний эллипс
+                g.__shRx = null;
+                g.position.set(0, 0);
                 g.clear();
                 g.ellipse(0, b ? BLD_FOOT - 10 : 12, b ? 52 : 45, 15);
-                g.fill({ color: u.side === "p" ? 0x2f4f7a : 0x7a3430, alpha: 0.45 });
+                g.fill({ color, alpha: 0.45 });
+            };
+            A.ringSync = function ringSync(u) {
+                const n = u && u.node;
+                if (!n || n.destroyed) return;
+                const ring = n.getChildByName("ring");
+                if (!ring) return;
+                ringDraw(ring, u, n.getChildByName("body") || n.getChildByName("bld"));
             };
             // Спрайт постройки поля боя (W212): свой у каждой карты —
             // images/structures/<img карты>.png (арт ×2, в бою 0.5).
@@ -431,17 +456,17 @@
                 if (u.def.type === "building") {
                     const tex = bldTex(u.def);
                     if (tex) {
-                        const ring = new PIXI.Graphics();
-                        ringDraw(ring, u);
-                        ring.eventMode = "none";
-                        ring.name = "ring";
-                        c.addChild(ring);
                         const s = new PIXI.Sprite(tex);
                         s.anchor.set(0.5, 1); // низ по центру, у нижнего края клетки
                         s.scale.set(0.5);
                         s.position.set(0, BLD_FOOT);
                         s.eventMode = "none";
                         s.name = "bld";
+                        const ring = new PIXI.Graphics(); // под основанием спрайта
+                        ringDraw(ring, u, s);
+                        ring.eventMode = "none";
+                        ring.name = "ring";
+                        c.addChild(ring);
                         c.addChild(s);
                     } else {
                         const g = new PIXI.Graphics();
@@ -464,11 +489,6 @@
                 }
                 if (spr) {
                     const face = u.side === "p" ? "walk_back" : "walk_front";
-                    const ring = new PIXI.Graphics(); // командная тень под ногами
-                    ringDraw(ring, u);
-                    ring.eventMode = "none";
-                    ring.name = "ring"; // переворот стороны (defectFlip) перекрашивает
-                    c.addChild(ring);
                     const body = new PIXI.AnimatedSprite(sheet.animations[face], false);
                     body.anchor.set(0.5, 0.85); // ноги (y≈0.93 кадра) чуть ниже центра клетки
                     body.scale.set(SPRITE_SCALE * (sheet.scale || 1));
@@ -477,6 +497,11 @@
                     body.eventMode = "none"; // клики уходят в клетки поля под существом
                     body.name = "body";
                     body.userData_face = face;
+                    const ring = new PIXI.Graphics(); // командная тень под ногами
+                    ringDraw(ring, u, body);
+                    ring.eventMode = "none";
+                    ring.name = "ring"; // переворот стороны (defectFlip) перекрашивает
+                    c.addChild(ring);
                     c.addChild(body);
                 } else {
                     const g = new PIXI.Graphics();
@@ -527,9 +552,10 @@
             // жетоны — цвет рамки. Общая для «Взбунтовавшегося меха»
             // (defectFlip) и «Тёмного контроля» (mindControl)
             A.flipVisual = function flipVisual(u) {
-                const ring = u.node.getChildByName("ring");
-                if (ring) ringDraw(ring, u);
-                if (u.def.type === "building") return; // постройке — только тень
+                if (u.def.type === "building") { // постройке — только тень
+                    ringSync(u);
+                    return;
+                }
                 const body = u.node.getChildByName("body");
                 if (body) {
                     const face = u.side === "p" ? "walk_back" : "walk_front";
@@ -539,6 +565,7 @@
                         body.gotoAndStop(0);
                         body.userData_face = face;
                     }
+                    ringSync(u); // цвет стороны и ряд нового взгляда
                 } else {
                     const g = u.node.children.find((ch) => ch instanceof PIXI.Graphics);
                     if (g) {
@@ -1513,6 +1540,7 @@
                 if (body.userData_face !== name) {
                     body.textures = sheet.animations[name];
                     body.userData_face = name;
+                    ringSync(u); // W223: боковой шаг — тень своего ряда
                 }
                 if (on) body.gotoAndPlay(0); else body.gotoAndStop(0);
             };
