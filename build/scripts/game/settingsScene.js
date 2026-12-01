@@ -9,6 +9,10 @@
 // Ползунки: значение 0..12 = номер последней золотой ячейки (12 ячеек
 // трека, биекция без округлений); звук применяется к мастеру движкового
 // аудио.
+// Экран слотов (W228, юзер): «Сохранить»/«Загрузить» открывают 10 слотов
+// (сетка 2×5 в окне panel1: лицо героя, имя, место, день/золото/колода,
+// дата); занятый слот при сохранении — перезапись с подтверждением,
+// загрузка при текущей игре — подтверждение, ✕ — удаление слота.
 (function () {
     // Координаты макета (центры, якорь 0.5)
     const TITLE_POS = { x: 960, y: 170 }; // panel2 557×73
@@ -21,8 +25,19 @@
     const PAIR_L = 795, PAIR_R = 1126;    // центры кнопок пары
     const BACK_Y = 974;                   // panel3 224×60
     const GOLD = 0xf0c96a, PARCH = 0xf3e6c2, PARCH_DIM = 0xd8c79d, MUTED = 0x8a7c5e;
+    const WARN = 0xef9f8c;                // отказ/ошибка в строке статуса
+    // Сетка слотов в окне panel1 (1014×639 вокруг WIN_POS): 2 колонки ×
+    // 5 рядов, слоты 1–5 слева сверху вниз, 6–10 справа
+    const CARD_W = 458, CARD_H = 100, CARD_GX = 14, CARD_GY = 10;
+    const GRID_X = WIN_POS.x - CARD_W - CARD_GX / 2;            // 495
+    const GRID_Y = WIN_POS.y - (5 * CARD_H + 4 * CARD_GY) / 2;  // 328
+    const NOTE_Y = 243;                   // строка подсказки/статуса над окном
 
-    function buildPanel(ctx, { onBack, onQuit, onFlee }) {
+    // onBack — «Назад»; onQuit — «В главное меню»; onFlee — «Убежать»
+    // (бой); saveWhy — ключ причины, почему сохраняться нельзя (бой/меню),
+    // null — можно; startMode — сразу экран слотов ("load" из главного
+    // меню): «Назад» с него ведёт к хозяину панели, а не к настройкам
+    function buildPanel(ctx, { onBack, onQuit, onFlee, saveWhy = null, startMode = null }) {
         const { G } = ctx;
         const { T, button, fit } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
@@ -56,10 +71,14 @@
             return el;
         }
 
-        // Два режима панели (просил юзер): main — сами настройки,
-        // blocks — список блоков сохранений для «Загрузить»
-        let panelMode = "main";
-        let savedName = null; // имя последнего сохранённого блока (подпись)
+        // Режимы панели: main — сами настройки; save/load — экран слотов
+        // сохранений (W228)
+        let panelMode = startMode || "main";
+        let note = null;  // строка статуса { text, color } до следующей перестройки
+        let fresh = 0;    // слот, только что записанный (золотая рамка)
+        let modal = null; // окно подтверждения { node, kind, n, yes }
+        let cards = [];   // карточки слотов (тесты): { n, empty, node, del }
+        let saveBtn = null, loadBtn = null; // кнопки прогресса главного экрана (тесты)
 
         // Титул + окно (окно глотает клики мимо рядов)
         function frame(titleKey) {
@@ -128,13 +147,16 @@
         }
 
         // Нижние кнопки panel3: одна — «Назад» (макет); с миром/подземельем
-        // добавляется «В главное меню»; в бою ещё и «Убежать»
+        // добавляется «В главное меню»; в бою ещё и «Убежать». Экран слотов
+        // — только «Назад»
         function bottomButtons() {
-            const backTap = () => (panelMode === "blocks" ? rebuild("main") : onBack());
             const mk = (x, lab, onTap) => outer.addChild(button(ctx, {
                 tex: "settings/panel3.png", label: lab, x, y: BACK_Y, fontSize: 24, onTap,
             }));
-            if (onQuit && onFlee) { // бой: «Назад» + «Убежать» + «В главное меню»
+            const backTap = () => (panelMode === "main" ? onBack() : slotsBack());
+            if (panelMode !== "main") {
+                mk(960, t("settings.back"), backTap);
+            } else if (onQuit && onFlee) { // бой: «Назад» + «Убежать» + «В главное меню»
                 mk(700, t("settings.back"), backTap);
                 mk(960, t("settings.flee").toUpperCase(), onFlee);
                 mk(1220, t("settings.quit").toUpperCase(), onQuit);
@@ -146,39 +168,248 @@
             }
         }
 
-        // Список блоков сохранений: клик по строке применяет блок
-        function rebuildBlocks() {
-            frame("settings.loadTitle");
-            const blocks = globalThis.GAME_META.listBlocks();
-            const MAX_ROWS = 8; // 8 строк в окне, старее — счётчиком ниже
-            blocks.slice(0, MAX_ROWS).forEach((b, i) => {
-                const y = 350 + i * 66;
-                const row = new PIXI.Graphics();
-                row.roundRect(540, y - 27, 840, 54, 10);
-                row.fill(0x2e2822);
-                row.stroke({ width: 3, color: 0x6b5c40 });
-                row.eventMode = "static";
-                row.on("pointertap", () => {
-                    if (ctx.sfx) ctx.sfx();
-                    const name = G.loadBlock(b.name);
-                    savedName = null;
-                    // блок с забегом уводит в игру — панель умрёт вместе
-                    // со сменой сцены; блок без забега (писался из меню)
-                    // применим только мету — возвращаемся к настройкам
-                    if (!outer.destroyed && name && !globalThis.GAME_META.loadRun())
-                        rebuild("main");
-                });
-                const nm = T(b.name, 27, PARCH);
-                nm.anchor.set(0.5);
-                nm.position.set(960, y);
-                nm.eventMode = "none";
-                outer.addChild(row, nm);
-            });
-            if (!blocks.length) {
-                outer.addChild(label(t("settings.noBlocks"), 960, 600, 25, MUTED));
-            } else if (blocks.length > MAX_ROWS) {
-                outer.addChild(label(t("settings.moreBlocks", { n: blocks.length - MAX_ROWS }), 960, 862, 19, MUTED));
+        // ── Экран слотов (W228) ─────────────────────────────────────────
+        const META = () => globalThis.GAME_META;
+        const p2 = (v) => String(v).padStart(2, "0");
+        function fmtTs(ts) {
+            const d = new Date(ts);
+            return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} `
+                + `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+        }
+        // где герой: подземелье и этаж / город с карты / зона мира
+        function placeText(info) {
+            if (info.place === "dungeon") {
+                const cd = globalThis.GAME_DATA.CAVES[info.cave];
+                const key = cd && globalThis.GAME_WORLDGEN.ELEM_CAVE_LABEL[cd.elem];
+                return t("settings.placeCave", { cave: key ? t(key) : String(info.cave), n: info.floor || 1 });
             }
+            if (info.place === "city") {
+                if (info.cap) return t("settings.placeCapital", { name: t(`world.capital.${info.elem}`) });
+                return info.name ? t("settings.placeCity", { name: info.name }) : t("city.name");
+            }
+            return info.elem ? t("settings.placeWorld", { zone: t(`elem.${info.elem}`) })
+                : t("world.title");
+        }
+        const heroName = (info) => globalThis.GAME_UI.heroTitle(info.hero || "gorbag");
+        // текущая игра есть (в G или автосейвом) — загрузка её заменит
+        const gameAtStake = () => !!G.live || !!META().loadRun();
+
+        // строка подсказки/статуса над окном слотов и под парами настроек
+        function noteLine(y, fallback, fallbackColor) {
+            const txt = note ? note.text : fallback;
+            if (!txt) return;
+            const el = T(txt, note ? 22 : 19, note ? note.color : fallbackColor,
+                { stroke: { color: 0x1c1207, width: 4 } });
+            el.anchor.set(0.5, 0.5);
+            el.position.set(960, y);
+            el.eventMode = "none";
+            fit(el, 980);
+            outer.addChild(el);
+        }
+
+        // Окно подтверждения поверх панели: «ДА» — действие, «НЕТ»/Escape —
+        // отмена. Затемнение под окном глотает клики по слотам
+        function ask(kind, n, title, sub, yes) {
+            closeModal();
+            const node = new PIXI.Container();
+            node.eventMode = "static";
+            const dim = new PIXI.Graphics().rect(-3000, -2000, 8000, 6000)
+                .fill({ color: 0x000000, alpha: 0.55 });
+            dim.eventMode = "static";
+            node.addChild(dim);
+            const BX = 960, BY = WIN_POS.y, BW = 700, BH = 250;
+            const box = new PIXI.Graphics();
+            box.roundRect(BX - BW / 2, BY - BH / 2, BW, BH, 16)
+                .fill({ color: 0x171310, alpha: 0.97 })
+                .stroke({ width: 4, color: 0x8a7346 });
+            box.eventMode = "static";
+            node.addChild(box);
+            const tt = T(title, 32, GOLD, { stroke: { color: 0x1c1207, width: 5 },
+                wordWrap: true, wordWrapWidth: BW - 60, align: "center" });
+            tt.anchor.set(0.5, 0);
+            tt.position.set(BX, BY - BH / 2 + 26);
+            tt.eventMode = "none";
+            node.addChild(tt);
+            if (sub) {
+                const st = T(sub, 21, PARCH_DIM, { wordWrap: true, wordWrapWidth: BW - 60, align: "center" });
+                st.anchor.set(0.5, 0);
+                st.position.set(BX, BY - BH / 2 + 80);
+                st.eventMode = "none";
+                node.addChild(st);
+            }
+            node.addChild(button(ctx, { tex: "settings/abutton.png", label: t("settings.yes"),
+                x: BX - 150, y: BY + BH / 2 - 52, fontSize: 24, labelColor: GOLD,
+                onTap: () => answer(true) }));
+            node.addChild(button(ctx, { tex: "settings/obutton.png", label: t("settings.no"),
+                x: BX + 150, y: BY + BH / 2 - 52, fontSize: 24, labelColor: PARCH,
+                onTap: () => answer(false) }));
+            outer.addChild(node);
+            modal = { node, kind, n, yes, title, sub };
+        }
+        function closeModal() {
+            if (!modal) return;
+            if (!modal.node.destroyed) modal.node.destroy({ children: true });
+            modal = null;
+        }
+        function answer(ok) {
+            if (!modal) return;
+            const yes = modal.yes;
+            closeModal();
+            if (ok) yes();
+        }
+
+        // Действия слотов. Сохранение: пустой — сразу, занятый — с
+        // подтверждением перезаписи; загрузка при текущей игре — с
+        // подтверждением (несохранённое пропадёт). Загрузка уводит в игру —
+        // панель умирает со сменой сцены (в бою — вместе с ареной)
+        function doSave(n) {
+            const ok = G.saveSlot(n);
+            fresh = ok ? n : 0;
+            note = ok ? { text: t("settings.savedSlot", { n }), color: GOLD }
+                : { text: t("settings.saveFail"), color: WARN };
+            rebuild();
+        }
+        function doLoad(n) {
+            const ok = G.loadSlot(n);
+            if (!ok && !outer.destroyed) {
+                note = { text: t("settings.loadFail"), color: WARN };
+                rebuild();
+            }
+        }
+        function tapSlot(n) {
+            if (modal || panelMode === "main") return;
+            const s = META().listSlots()[n - 1];
+            if (!s) return;
+            if (panelMode === "save") {
+                if (s.empty) doSave(n);
+                else ask("overwrite", n, t("settings.confirmOverwrite", { n }),
+                    t("settings.confirmOverwriteSub", {
+                        what: `${heroName(s.info)} — ${placeText(s.info)} (${fmtTs(s.ts)})`,
+                    }), () => doSave(n));
+            } else if (!s.empty) {
+                if (gameAtStake()) ask("load", n, t("settings.confirmLoad", { n }),
+                    t("settings.confirmLoadSub"), () => doLoad(n));
+                else doLoad(n);
+            }
+        }
+        function tapDelete(n) {
+            if (modal || panelMode === "main") return;
+            const s = META().listSlots()[n - 1];
+            if (!s || s.empty) return;
+            ask("delete", n, t("settings.confirmDelete", { n }), t("settings.confirmDeleteSub"), () => {
+                META().deleteSlot(n);
+                if (fresh === n) fresh = 0;
+                note = { text: t("settings.deletedSlot", { n }), color: PARCH_DIM };
+                rebuild();
+            });
+        }
+        // «Назад» со слотов: к настройкам, а открытым сразу на слотах
+        // (главное меню → «Загрузить») — к хозяину панели
+        function slotsBack() {
+            closeModal();
+            note = null;
+            fresh = 0;
+            if (startMode) onBack();
+            else rebuild("main");
+        }
+        // Escape: окно подтверждения → экран слотов → (false) хозяин сам
+        function back() {
+            if (modal) { closeModal(); return true; }
+            if (panelMode !== "main") { if (ctx.sfx) ctx.sfx(); slotsBack(); return true; }
+            return false;
+        }
+
+        // карточка слота: рамка-плашка, лицо героя, 4 строки, ✕ удаления
+        function slotCard(s, x, y) {
+            const c = new PIXI.Container();
+            c.position.set(x, y);
+            const bg = new PIXI.Graphics();
+            bg.roundRect(0, 0, CARD_W, CARD_H, 12)
+                .fill({ color: 0x221c17, alpha: 0.92 })
+                .stroke({ width: 3, color: 0x6b5c40 });
+            c.addChild(bg);
+            const glow = new PIXI.Graphics();
+            glow.roundRect(0, 0, CARD_W, CARD_H, 12).stroke({ width: 4, color: GOLD });
+            glow.alpha = fresh === s.n ? 1 : 0;
+            glow.eventMode = "none";
+            const txt = (str, size, color, px, py, ax = 0, maxW = 0) => {
+                const el = T(str, size, color);
+                el.anchor.set(ax, 0);
+                el.position.set(px, py);
+                el.eventMode = "none";
+                if (maxW) fit(el, maxW);
+                c.addChild(el);
+                return el;
+            };
+            let del = null;
+            if (s.empty) {
+                txt(t("settings.slot", { n: s.n }), 18, GOLD, 16, 8);
+                txt(t("settings.slotEmpty"), 24, MUTED, CARD_W / 2, 40, 0.5);
+            } else {
+                const info = s.info || {};
+                const h = globalThis.GAME_DATA.HEROES[info.hero];
+                if (h && h.img) {
+                    const face = new PIXI.Sprite(ctx.uiTex(`heroes/${h.img}.png`));
+                    face.scale.set(0.255); // 230×338 → 59×86
+                    face.position.set(10, 7);
+                    face.eventMode = "none";
+                    c.addChild(face);
+                }
+                const TX = 82, TW = CARD_W - TX - 14;
+                txt(t("settings.slot", { n: s.n }), 18, GOLD, TX, 6);
+                txt(fmtTs(s.ts), 17, MUTED, CARD_W - 42, 8, 1);
+                txt(heroName(info), 24, PARCH, TX, 27, 0, TW);
+                txt(placeText(info), 18, PARCH_DIM, TX, 55, 0, TW);
+                txt(t("settings.slotStats", { day: info.day || 0, gold: info.gold || 0,
+                    deck: info.deck || 0 }), 16, MUTED, TX, 78, 0, TW);
+                // ✕ — удалить слот (с подтверждением)
+                del = new PIXI.Container();
+                del.position.set(CARD_W - 20, 19);
+                const dg = new PIXI.Graphics().circle(0, 0, 13)
+                    .fill({ color: 0x3a1f18 }).stroke({ width: 2, color: 0x9a5a3a });
+                del.addChild(dg);
+                const dx = T("✕", 15, 0xf0d0b0);
+                dx.anchor.set(0.5);
+                dx.eventMode = "none";
+                del.addChild(dx);
+                del.eventMode = "static";
+                del.cursor = "pointer";
+                del.on("pointerover", () => { dg.tint = 0xffd27a; });
+                del.on("pointerout", () => { dg.tint = 0xffffff; });
+                del.on("pointertap", (e) => {
+                    e.stopPropagation();
+                    if (ctx.sfx) ctx.sfx();
+                    tapDelete(s.n);
+                });
+                c.addChild(del);
+            }
+            c.addChild(glow);
+            // пустой слот загрузить нечего — приглушён и глух к кликам
+            const live = !(s.empty && panelMode === "load");
+            if (live) {
+                c.eventMode = "static";
+                c.cursor = "pointer";
+                c.on("pointerover", () => { glow.alpha = 1; });
+                c.on("pointerout", () => { glow.alpha = fresh === s.n ? 1 : 0; });
+                c.on("pointertap", () => {
+                    if (ctx.sfx) ctx.sfx();
+                    tapSlot(s.n);
+                });
+            } else {
+                c.eventMode = "none";
+                c.alpha = 0.55;
+            }
+            outer.addChild(c);
+            cards.push({ n: s.n, empty: !!s.empty, node: c, del });
+        }
+
+        function rebuildSlots() {
+            frame(panelMode === "save" ? "settings.saveTitle" : "settings.loadTitle");
+            noteLine(NOTE_Y, t(panelMode === "save" ? "settings.saveHint" : "settings.loadHint"), PARCH_DIM);
+            META().listSlots().forEach((s, i) => {
+                const col = i < 5 ? 0 : 1, row = i % 5;
+                slotCard(s, GRID_X + col * (CARD_W + CARD_GX), GRID_Y + row * (CARD_H + CARD_GY));
+            });
             bottomButtons();
         }
 
@@ -198,9 +429,13 @@
         }
 
         function rebuild(nextMode) {
-            if (nextMode) panelMode = nextMode;
+            if (outer.destroyed) return;
+            if (nextMode && nextMode !== panelMode) { panelMode = nextMode; note = null; fresh = 0; }
+            modal = null; // узел окна умрёт вместе с детьми панели
+            cards = [];
+            saveBtn = loadBtn = null;
             for (const ch of outer.removeChildren()) ch.destroy({ children: true });
-            if (panelMode === "blocks") { rebuildBlocks(); return; }
+            if (panelMode !== "main") { rebuildSlots(); return; }
 
             frame("settings.title");
             slider("settings.sound", "sound", 0);
@@ -220,33 +455,61 @@
                 [t("settings.summonDrag").toUpperCase(), !!G.settings.dragSummon, PAIR_R, () => pickSummon(true)],
             ]);
 
-            // прогресс игры (просил юзер): «Сохранить» пишет датируемый
-            // блок всего прогресса (забег + мета), «Загрузить» открывает
-            // список блоков
-            pair(PAIR_ROWS[2], [
-                [t("settings.save"), true, PAIR_L, () => {
-                    if (ctx.sfx) ctx.sfx();
-                    savedName = G.saveBlockNow();
+            // прогресс игры (W228): «Сохранить»/«Загрузить» открывают экран
+            // 10 слотов. В бою и из главного меню сохраняться нельзя —
+            // кнопка приглушена и по клику объясняет почему (saveWhy)
+            saveBtn = outer.addChild(button(ctx, {
+                tex: saveWhy ? "settings/obutton.png" : "settings/abutton.png",
+                label: t("settings.save"), x: PAIR_L, y: PAIR_ROWS[2], fontSize: 22,
+                labelColor: saveWhy ? MUTED : GOLD,
+                onTap: () => {
+                    if (!saveWhy) { rebuild("save"); return; }
+                    note = { text: t(saveWhy), color: WARN };
                     rebuild();
-                }],
-                [t("settings.load"), false, PAIR_R, () => {
-                    if (ctx.sfx) ctx.sfx();
-                    rebuild("blocks");
-                }],
-            ]);
+                },
+            }));
+            loadBtn = outer.addChild(button(ctx, {
+                tex: "settings/obutton.png", label: t("settings.load"),
+                x: PAIR_R, y: PAIR_ROWS[2], fontSize: 22, labelColor: PARCH,
+                onTap: () => rebuild("load"),
+            }));
 
-            // вместо подписи о музыке — имя свежего блока (до закрытия панели)
-            const note = T(savedName ? t("settings.saved", { name: savedName })
-                : t("settings.musicNote"), 19, savedName ? GOLD : MUTED);
-            note.anchor.set(0.5, 0);
-            note.position.set(960, 838);
-            note.eventMode = "none";
-            outer.addChild(note);
+            // подпись о музыке; после отказа «Сохранить» — его причина
+            noteLine(850, t("settings.musicNote"), MUTED);
+            note = null; // причина живёт до следующей перестройки
 
             bottomButtons();
         }
         rebuild();
-        return { node: outer, rebuild, applySound, applyMusic, get mode() { return panelMode; } };
+        return {
+            node: outer, rebuild, applySound, applyMusic, back,
+            get mode() { return panelMode; },
+            // тест-хуки экрана слотов (W228)
+            test: {
+                cards: () => cards.map((c) => ({ n: c.n, empty: c.empty,
+                    x: c.node.x, y: c.node.y, alpha: c.node.alpha,
+                    texts: c.node.children.filter((n) => n.text !== undefined).map((n) => n.text),
+                    canDelete: !!c.del })),
+                tapSlot: (n) => {
+                    const c = cards.find((x) => x.n === n);
+                    if (c && c.node.eventMode === "static") c.node.emit("pointertap", {});
+                },
+                tapDelete: (n) => {
+                    const c = cards.find((x) => x.n === n);
+                    if (c && c.del) c.del.emit("pointertap", { stopPropagation() {} });
+                },
+                tapSave: () => { if (saveBtn && !saveBtn.destroyed) saveBtn.emit("pointertap"); },
+                tapLoad: () => { if (loadBtn && !loadBtn.destroyed) loadBtn.emit("pointertap"); },
+                modal: () => (modal ? { kind: modal.kind, n: modal.n,
+                    title: modal.title, sub: modal.sub } : null),
+                answer: (ok) => answer(!!ok),
+                texts: () => {
+                    const out = [];
+                    (function walk(n) { if (n.text) out.push(n.text); n.children.forEach(walk); })(outer);
+                    return out;
+                },
+            },
+        };
     }
 
     // Снимок текущей сцены в дизайн-разрешении 1920×1080 — подложка
@@ -276,19 +539,25 @@
 
         return {
             // Эскейп = «Назад» (просил юзер: кнопки «выход» меню — на клавише);
-            // в списке сохранений сначала возвращает к самим настройкам
+            // на экране слотов — шаг назад (окно подтверждения → слоты →
+            // настройки)
             update() {
                 if (!ctx.input.wasPressed("Escape")) return;
-                if (panel && panel.mode === "blocks") panel.rebuild("main");
-                else goBack();
+                if (!(panel && panel.back())) goBack();
             },
             enter() {
                 // «В главное меню» — только когда настройки открыты из
                 // мира или подземелья (из меню строка выхода уже есть)
-                const quit = (G.uiReturn === "dungeon" || G.uiReturn === "world")
+                const inGame = G.uiReturn === "dungeon" || G.uiReturn === "world";
+                const quit = inGame
                     ? () => { G.uiReturn = null; scenes.go("menu"); }
                     : undefined;
-                panel = buildPanel(ctx, { onBack: goBack, onQuit: quit });
+                // сохраняться — только из игры (мир/город/подземелье);
+                // главное меню → «Загрузить» открывает сразу слоты (G.uiSlots)
+                const startMode = G.uiSlots || null;
+                G.uiSlots = null;
+                panel = buildPanel(ctx, { onBack: goBack, onQuit: quit, startMode,
+                    saveWhy: inGame && G.live ? null : "settings.saveMenu" });
                 panel.applySound();
                 root = new PIXI.Container();
                 root.eventMode = "static";
@@ -330,12 +599,14 @@
                     panel && panel.rebuild();
                 },
                 state() { return { ...G.settings, lang: GAME_LOC.lang }; },
-                // блоки сохранений (кнопки «Сохранить»/«Загрузить», юзер)
-                blocks: () => globalThis.GAME_META.listBlocks(),
-                saveBlock: () => G.saveBlockNow(),
-                loadBlock: (name) => G.loadBlock(name),
-                openBlocks: () => panel && panel.rebuild("blocks"),
+                // слоты сохранений (W228): данные, прямые действия и экран
+                slots: () => globalThis.GAME_META.listSlots(),
+                saveSlot: (n) => G.saveSlot(n),
+                loadSlot: (n) => G.loadSlot(n),
+                deleteSlot: (n) => globalThis.GAME_META.deleteSlot(n),
+                openSlots: (mode) => panel && panel.rebuild(mode), // "save" | "load" | "main"
                 panelMode: () => (panel ? panel.mode : null),
+                panel: () => (panel ? panel.test : null),
             },
         };
     }

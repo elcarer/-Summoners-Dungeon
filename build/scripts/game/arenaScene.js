@@ -427,8 +427,11 @@
                 if (B) B.stopped = true;
                 // снапшот ДО teardown (W140): незавершённый бой пишется в
                 // сейв; завершённый — snapshotBattle гасит хвост, чтобы
-                // «Продолжить» не возвращало в оконченный бой
-                A.snapshotBattle();
+                // «Продолжить» не возвращало в оконченный бой. Загрузка
+                // слота из боя (W228) бой бросает: снапшот старого боя лёг
+                // бы поверх загруженного забега (api.dropBattle)
+                if (A.__dropSnap) A.__dropSnap = false;
+                else A.snapshotBattle();
                 window.removeEventListener("beforeunload", A.__snapOnUnload);
                 window.removeEventListener("pointerup", endCardDrag); // хвост незавершённого drag
                 window.removeEventListener("pointermove", sliderMove); // хвост шкалы
@@ -603,7 +606,9 @@
                     return;
                 }
                 if (overlay && B.phase !== "over" && ctx.input.wasPressed("Escape")) {
-                    closeOverlay();
+                    // настройки: сначала шаг назад по их экранам (окно
+                    // подтверждения → слоты → настройки), потом закрытие
+                    if (!(overlay.panel && overlay.panel.back())) closeOverlay();
                     return;
                 }
                 if (B.phase === "player" && B.selected !== null && ctx.input.wasPressed("Escape")) {

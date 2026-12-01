@@ -1808,7 +1808,9 @@
             const el = tw.elem || G.elem;
             const st = cityStateFor(el, tw.kind === "capital",
                 !!tw.spawnTown && el === G.elem);
-            st.exitTown = { gx: tw.gx, gy: tw.gy };
+            // имя — для подписи слота сохранения (W228): после «Продолжить»
+            // прямо в город карты мира ещё нет
+            st.exitTown = { gx: tw.gx, gy: tw.gy, name: tw.name || null };
             // прибытие у прохода-выхода (W52); 2с «остывание» выхода —
             // герой встаёт рядом с ним, и первый же кадр не выкидывает
             // в мир (тот же приём, что у входа в данж)

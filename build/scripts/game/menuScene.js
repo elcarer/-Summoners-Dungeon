@@ -45,12 +45,14 @@
                 // арт bg_corridor_1 (просил юзер W116). Кнопки 274×77 — В ОДНУ
                 // СТРОКУ ВНИЗУ ЭКРАНА (просил юзер W120 по скрину: две колонки
                 // выглядели несимметрично): ряд симметричен относительно 960,
-                // шаг 310 — центры 340/650/960/1270/1580, y=1000 (нижний край
-                // 1038, до строки «до встречи» на 1059 не доходит).
+                // y=1000 (нижний край 1038, до строки «до встречи» на 1059 не
+                // доходит). W228: шестая кнопка «Загрузить» (слоты сохранений)
+                // — шаг 300, центры 210/510/810/1110/1410/1710.
                 // «Войти» заменён парой «Продолжить»/«Новая игра» (просил юзер):
                 // продолжить можно сохранённый забег (sd_run, пишет G.saveRun),
                 // новая игра снимает сейв и начинает с 1-го этажа. Кнопки — в
                 // натуральном размере спрайта 274×77 (просил юзер).
+                const BX = (k) => 960 + (k - 2.5) * 300;
                 const menuInfo = [];
                 const addMenuBtn = (label, x, y, onTap) => {
                     const b = menuButton("button_menu.png", label, x, y, 1, onTap, 45);
@@ -66,23 +68,33 @@
                     return b;
                 };
                 const contEnabled = !!GAME_META.loadRun();
-                const bCont = addMenuBtn(t("menu.continue"), 340, 1000, () => {
+                const bCont = addMenuBtn(t("menu.continue"), BX(0), 1000, () => {
                     const r = GAME_META.loadRun();
                     if (!contEnabled || !r) return;
                     ctx.applySavedRun(r); // поднятие забега — см. applySavedRun
                 });
-                const bNew = addMenuBtn(t("menu.newGame"), 650, 1000, () => {
+                const bNew = addMenuBtn(t("menu.newGame"), BX(1), 1000, () => {
                     // герой задаёт стихию/стартовую колоду/жизни базы —
                     // сначала выбор героя (юзер)
                     scenes.go("heroPick");
                 });
-                const bDeck = addMenuBtn(t("menu.deck"), 960, 1000, () => scenes.go("deck"));
-                const bSet = addMenuBtn(t("menu.settings"), 1270, 1000, () => {
+                // «Загрузить» (W228): экран 10 слотов сохранений в окне
+                // настроек; пустые слоты — кнопка приглушена и молчит
+                const loadEnabled = GAME_META.hasSlots();
+                const bLoad = addMenuBtn(t("menu.load"), BX(2), 1000, () => {
+                    if (!loadEnabled) return;
+                    G.uiReturn = null;
+                    G.uiSlots = "load";
+                    globalThis.GAME_SETTINGS_SCENE.captureSettingsBg(ctx);
+                    scenes.go("settings");
+                });
+                const bDeck = addMenuBtn(t("menu.deck"), BX(3), 1000, () => scenes.go("deck"));
+                const bSet = addMenuBtn(t("menu.settings"), BX(4), 1000, () => {
                     // сзади настроек — затенённое меню (снимок живой сцены, юзер)
                     globalThis.GAME_SETTINGS_SCENE.captureSettingsBg(ctx);
                     scenes.go("settings");
                 });
-                const bExit = addMenuBtn(t("menu.exit"), 1580, 1000, () => {
+                const bExit = addMenuBtn(t("menu.exit"), BX(5), 1000, () => {
                     // выйти по-настоящему: в Electron window.close() закрывает
                     // окно (и приложение), браузер обычно запрещает закрытие
                     // вкладки, открытой не скриптом — тогда остаётся «До встречи»
@@ -98,14 +110,17 @@
                     titles: () => [], // заголовка кодом нет — вшит в арт (W116)
                     texts: () => menuRoot.children.filter((n) => n.text).map((n) => n.text),
                     continueEnabled: () => contEnabled,
+                    loadEnabled: () => loadEnabled,
                     press(name) {
-                        const b = name === "continue" ? bCont : name === "newGame" ? bNew : null;
+                        const b = name === "continue" ? bCont : name === "newGame" ? bNew
+                            : name === "load" ? bLoad : null;
                         if (b) b.emit("pointertap");
                     },
                     // тест-хук W22: узел кнопки меню (свечение addGlow)
                     btn(name) {
                         return name === "continue" ? bCont
                             : name === "newGame" ? bNew
+                            : name === "load" ? bLoad
                             : name === "deck" ? bDeck
                             : name === "settings" ? bSet
                             : name === "exit" ? bExit : null;
@@ -154,10 +169,11 @@
                 if (playIntro) {
                     reveal(bCont, 1.75, 0.5, 18, contEnabled ? 1 : 0.45);
                     reveal(bNew, 1.87, 0.5, 18);
-                    reveal(bDeck, 1.99, 0.5, 18);
-                    reveal(bSet, 2.11, 0.5, 18);
-                    reveal(bExit, 2.23, 0.5, 18);
-                    reveal(ver, 2.4, 0.4);
+                    reveal(bLoad, 1.99, 0.5, 18, loadEnabled ? 1 : 0.45);
+                    reveal(bDeck, 2.11, 0.5, 18);
+                    reveal(bSet, 2.23, 0.5, 18);
+                    reveal(bExit, 2.35, 0.5, 18);
+                    reveal(ver, 2.5, 0.4);
                     const CARD_DELAY = 0.15, CARD_DUR = 1.35;
                     const smooth = (k) => k * k * (3 - 2 * k); // мягкий ease
                     menuIntro = () => {
@@ -188,6 +204,7 @@
                     cardsBg.alpha = 1;
                     cardsBg.scale.set(cs); // финальный масштаб, без наезда 1.06
                     bCont.alpha = contEnabled ? 1 : 0.45; // приглушение недоступного «Продолжить»
+                    bLoad.alpha = loadEnabled ? 1 : 0.45; // и «Загрузить» без слотов
                     introDone = true; // хук intro() честно рапортует done
                 }
             },

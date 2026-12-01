@@ -406,18 +406,13 @@
         const savedMeta = GAME_META.loadMeta();
         const { DEFAULT_DECK, DEFAULT_COLLECTION, HERO_ORDER } = GAME_DATA;
 
-        // Стартовый герой «Новой игры» — ОТДЕЛЬНО от активного: активного
-        // можно сменить во вкладке «Герои» на завоёванного, и тогда старый
-        // фильтр «id === G.heroId» терял стартера из коллекции (баг).
-        function savedStarterId() {
-            if (savedMeta && HERO_ORDER.includes(savedMeta.starterId))
-                return savedMeta.starterId;
-            return HERO_ORDER[0];
-        }
-        // Нормализация меты (sd_meta или блока сохранения). Одно место
-        // для бута и загрузки блока из настроек — состояние применяется
-        // одинаково. Пустая колода — НОРМА для завоёванного героя
-        // (начинает без карт, просил юзер).
+        // Нормализация меты (sd_meta или слота сохранения). Одно место
+        // для бута и загрузки слота — состояние применяется одинаково.
+        // Пустая колода — НОРМА для завоёванного героя (начинает без карт,
+        // просил юзер). Стартовый герой «Новой игры» — ОТДЕЛЬНО от
+        // активного: активного можно сменить во вкладке «Герои» на
+        // завоёванного, и тогда старый фильтр «id === G.heroId» терял
+        // стартера из коллекции (баг).
         function buildMetaState(m) {
             return {
                 deck: m && Array.isArray(m.deck) ? m.deck : [...DEFAULT_DECK],
@@ -426,7 +421,7 @@
                 captured: m && Array.isArray(m.captured) ? m.captured : [],
                 // активный герой тоже переживает перезапуск (его меняют в «Героях»)
                 heroId: m && GAME_DATA.HEROES[m.activeHeroId] ? m.activeHeroId : "gorbag",
-                starterId: savedStarterId(),
+                starterId: m && HERO_ORDER.includes(m.starterId) ? m.starterId : HERO_ORDER[0],
             };
         }
         const metaState = buildMetaState(savedMeta);
@@ -575,7 +570,7 @@
             world, ECS, COMPONENTS, DATA, blocked, input: charInput, addSystem,
         });
 
-        // Нормализация меты — buildMetaState выше (общая с блоками сохранений)
+        // Нормализация меты — buildMetaState выше (общая со слотами сохранений)
 
         const G = {
             hero: { hp: 10, maxHp: 10 }, gold: 0,
@@ -599,8 +594,8 @@
             heroDecks: metaState.heroDecks,
             // завоёванные карты персонажей противников (просил юзер)
             captured: metaState.captured,
-            // забег поднят в G (бут — false; «Продолжить»/новая игра — true):
-            // «Сохранить» из настроек при live делает сначала штатный автосейв
+            // забег поднят в G (бут — false; «Продолжить»/новая игра/
+            // загрузка слота — true)
             live: false,
             dungeon: null, activeEnemy: null, battle: null,
             world: { heroPos: null, out: false, wander: null, wildLevel: {} }, // открытый мир: где герой + бродячие отряды
@@ -615,6 +610,7 @@
             draft: null, // мини-игра «Карта сокровищ»: picks/ePicks/objIdx
             draftBattle: false, // текущий бой — драфт-бой (итог ведёт в подземелье)
             uiReturn: null, // откуда открыты настройки/колода (кнопка «Назад»)
+            uiSlots: null, // "load": настройки открываются сразу на слотах (меню → «Загрузить», W228)
             quests: null, // сюжетная линия забега (GAME_QUESTS): active/done/announced/pending
             // миграция старых сейвов: колода без «колод по героям» —
             // становится колодой активного героя
@@ -625,12 +621,15 @@
             },
             // мета (коллекция/колоды/герои) — единая точка записи
             persistMeta() {
-                globalThis.GAME_META.saveMeta(this.collection, this.deck, {
+                globalThis.GAME_META.saveMeta(this.collection, this.deck, this.metaExtra());
+            },
+            metaExtra() {
+                return {
                     heroDecks: this.heroDecksOf(),
                     captured: this.captured,
                     activeHeroId: this.heroId,
                     starterId: this.starterId,
-                });
+                };
             },
             // смена активного героя (вкладка «Герои», просил юзер): колода
             // переключается на его собственную; у завоёванных героев она
@@ -728,9 +727,12 @@
             },
             // сейв забега (sd_run): этаж, герой, золото, подземелье целиком —
             // «Продолжить» в меню поднимает его (dungeon — простые данные,
-            // переживают JSON)
+            // переживают JSON); тот же снимок кладётся в слот сохранения
             saveRun() {
-                globalThis.GAME_META.saveRun({
+                globalThis.GAME_META.saveRun(this.runSnapshot());
+            },
+            runSnapshot() {
+                return {
                     floor: this.run.floor,
                     cave: this.run.cave,
                     floors: { ...this.run.floors },
@@ -798,38 +800,71 @@
                         // W31: прежде не писался и терялся при перезапуске
                         progress: { ...(this.quests.progress || {}) },
                     } : null,
+                };
+            },
+            // ── Слоты сохранений (W228, юзер): сохранить/перезаписать один
+            // из 10 слотов и загрузить его. Сохраняться можно в мире, городе
+            // и подземелье (экран слотов из их настроек); в бою и из главного
+            // меню — нельзя (кнопка объясняет почему, settingsScene)
+            // Сохранить текущую игру в слот n (занятый — перезапись; спрос
+            // подтверждения — на экране слотов). Сначала штатный автосейв —
+            // «Продолжить» и слот совпадают. true — записано
+            saveSlot(n) {
+                if (!this.live) return false;
+                this.saveRun();
+                this.persistMeta();
+                return globalThis.GAME_META.writeSlot(n, {
+                    info: this.slotInfo(),
+                    run: this.runSnapshot(),
+                    meta: globalThis.GAME_META.metaRecord(this.collection, this.deck, this.metaExtra()),
                 });
             },
-            // Кнопка «Сохранить» в настройках (просил юзер): весь прогресс
-            // игры — забег + мета — уходит в именованный блок с датой.
-            // live — сначала штатный автосейв, блок снимает свежее
-            // состояние; из меню без забега в G блок снимает sd_run/sd_meta
-            // с диска как есть. Возвращает имя созданного блока
-            saveBlockNow() {
-                if (this.live) { this.saveRun(); this.persistMeta(); }
-                return globalThis.GAME_META.saveBlock(
-                    globalThis.GAME_META.loadRun(),
-                    globalThis.GAME_META.loadMeta());
+            // Подпись слота для экрана сохранений: герой, где он (мир — зона
+            // стихии под ногами; город — имя с карты; подземелье — данж и
+            // этаж), день, золото, жизни, размер колоды. Тексты собираются
+            // при показе (язык мог смениться), имя города — как на карте
+            slotInfo() {
+                const info = { hero: this.heroId, day: this.days || 0, gold: this.gold || 0,
+                    hp: this.hero.hp, maxHp: this.hero.maxHp, deck: this.deck.length };
+                const d = this.dungeon, m = this.world && this.world.map;
+                if (d && d.city) {
+                    info.place = "city";
+                    info.elem = d.elem;
+                    info.cap = !!d.isCapital;
+                    if (d.exitTown && d.exitTown.name) info.name = d.exitTown.name; // world.js enterCity
+                } else if (d) {
+                    info.place = "dungeon";
+                    info.cave = d.cave;
+                    info.floor = d.floor;
+                } else {
+                    info.place = "world";
+                    const hp = this.world && this.world.heroPos;
+                    if (m && m.zone && hp) { // клетка мира — 32 px (world.js TS)
+                        const z = m.zone[Math.floor(hp.y / 32) * m.w + Math.floor(hp.x / 32)];
+                        if (z !== undefined) info.elem = globalThis.GAME_WORLDGEN.ELEMS[z];
+                    }
+                }
+                return info;
             },
-            // Кнопка «Загрузить» в настройках: блок сначала возвращается
-            // на диск (F5 поднимет именно его), затем мета и забег
-            // применяются к G — как при буте и «Продолжить». Блок без
-            // забега (писался из меню до начала игры) — только мета,
-            // сцена не меняется. Возвращает имя блока или null
-            loadBlock(name) {
-                const b = globalThis.GAME_META.readBlock(name);
-                if (!b) return null;
-                globalThis.GAME_META.restoreBlock(b);
-                const metaState = buildMetaState(b.meta);
-                this.deck = metaState.deck;
-                this.collection = metaState.collection;
-                this.heroDecks = metaState.heroDecks;
-                this.captured = metaState.captured;
-                this.heroId = metaState.heroId;
-                this.starterId = metaState.starterId;
-                if (b.run) applySavedRun(b.run);
-                else this.live = false;
-                return b.name;
+            // Загрузить слот n: забег и мета сначала ложатся на диск автосейвом
+            // (F5/«Продолжить» поднимут загруженную игру), затем применяются к
+            // G — как при «Продолжить». Из боя бой бросается БЕЗ снапшота:
+            // иначе выход арены записал бы старый бой поверх загруженного
+            // забега. Возвращает false, если слот пуст или повреждён
+            loadSlot(n) {
+                const s = globalThis.GAME_META.readSlot(n);
+                if (!s) return false;
+                if (scenes.current === "arena") arenaScene.api.dropBattle();
+                globalThis.GAME_META.restoreRun(s.run, s.meta);
+                const ms = buildMetaState(s.meta);
+                this.deck = ms.deck;
+                this.collection = ms.collection;
+                this.heroDecks = ms.heroDecks;
+                this.captured = ms.captured;
+                this.heroId = ms.heroId;
+                this.starterId = ms.starterId;
+                applySavedRun(s.run);
+                return true;
             },
             // поражение в бою: случайная карта колоды теряется НАВСЕГДА
             // (просил юзер — вместо сброса забега). Списывается и из
@@ -954,10 +989,10 @@
         ctx.scenes = scenes;
         const t = (k, v) => GAME_LOC.t(k, v);
 
-        // Поднять забег из сейва (sd_run или блока сохранения) в G и
+        // Поднять забег из сейва (sd_run или слота сохранения) в G и
         // продолжить игру: герой внутри пещер — в подземелье, иначе — в
-        // открытый мир. Одно место для «Продолжить» в меню и «Загрузить»
-        // в настройках (просил юзер).
+        // открытый мир. Одно место для «Продолжить» в меню и загрузки
+        // слота (G.loadSlot).
         function applySavedRun(r) {
             // бой продолжается с места выхода (W140, юзер): снапшот несёт
             // и контекст врага/драфта — арена поднимет бой прямо из него;
@@ -1090,7 +1125,7 @@
         // транзит между этажами: сцены не умеют перезаходить в себя
         // (createScenes игнорирует go() в текущую), лестница наверх ходит
         // этажами через этот ретранслятор. next — целевая сцена транзита
-        // (по умолчанию подземелье; «Загрузить» из настроек подставляет
+        // (по умолчанию подземелье; загрузка слота из настроек подставляет
         // и мир), после прогона сбрасывается обратно
         const floorSwap = {
             next: "dungeon",

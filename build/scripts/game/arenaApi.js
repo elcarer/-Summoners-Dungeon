@@ -48,6 +48,11 @@
                         vis: sliderVis !== null ? Math.round(sliderVis * 1000) / 1000 : null,
                         gliding: !!sliderGlide }
                     : null),
+                // загрузка слота сохранения из боя (W228, main.js loadSlot):
+                // ближайший exit() бросает бой без снапшота в сейв
+                dropBattle() { A.__dropSnap = true; },
+                // тест-хуки панели настроек открытого оверлея (экран слотов)
+                settingsPanel: () => (overlay && overlay.panel ? overlay.panel.test : null),
                 // тексты открытого оверлея (тесты: кнопки панели настроек)
                 panelTexts: () => {
                     if (!overlay) return null;

@@ -342,6 +342,7 @@
                 const node = new PIXI.Container();
                 let grid = null; // сетка карт (deck/edeck/discard) — для тестов
                 let pane = null; // скролл-панель просмотра (ховер-зум берёт сдвиг скролла)
+                let panel = null; // панель настроек (Escape шагает по её экранам)
                 node.eventMode = "static"; // глотает клики — поле под ним молчит
                 const dim = new PIXI.Graphics();
                 dim.rect(0, 0, 1280, 720);
@@ -353,14 +354,16 @@
                     // забег сохранён подземельем при уходе в бой — «Продолжить»
                     // в меню вернёт к тому же врагу, бой начнётся заново.
                     // «Убежать» (просил юзер): эффект как у проигрыша этого
-                    // боя (finish(false) — потеря карты, реванш с отступлением)
-                    const panel = globalThis.GAME_SETTINGS_SCENE.buildPanel(ctx, {
+                    // боя (finish(false) — потеря карты, реванш с отступлением).
+                    // Слоты сохранений (W228): в бою — только загрузка
+                    panel = globalThis.GAME_SETTINGS_SCENE.buildPanel(ctx, {
                         onBack: closeOverlay,
                         onQuit: () => { closeOverlay(); scenes.go("menu"); },
                         onFlee: () => {
                             closeOverlay();
                             if (B && B.phase !== "over") finish(false);
                         },
+                        saveWhy: "settings.saveBattle",
                     });
                     panel.applySound();
                     node.addChild(panel.node);
@@ -535,7 +538,7 @@
                     }));
                 }
                 root.addChild(node);
-                overlay = { name, node, grid, pane };
+                overlay = { name, node, grid, pane, panel };
             };
 
             A.drawBar = function drawBar(g, x, y, w, h, ratio, color) {

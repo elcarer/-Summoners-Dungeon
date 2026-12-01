@@ -1,11 +1,22 @@
 // МЕТА-МОДУЛЬ: настройки и прогресс игрока (коллекция карт, колода) —
 // переживают перезапуск (localStorage); на базовые сбрасываются кнопкой
 // «Новая игра» (resetRun в main.js пишет сюда базовые значения).
+// Сохранения (W228): автосейв забега sd_run («Продолжить») + 10 слотов
+// sd_save_1..10 — ручные сохранения игрока (снимок забега и меты).
 (function () {
     const LS_SETTINGS = "sd_settings";
     const LS_META = "sd_meta";
     const LS_RUN = "sd_run";
-    const LS_BLOCKS = "sd_blocks";
+    const SLOT_COUNT = 10;
+    const slotKey = (n) => "sd_save_" + n;
+
+    // Запись в localStorage без падения игры: квота сайта ~5.2 млн
+    // символов — переполнение не должно рвать бой или переход сцены
+    // посреди кадра. Возвращает true, если записалось
+    function put(key, value) {
+        try { localStorage.setItem(key, value); return true; }
+        catch (e) { console.warn("localStorage: не записан " + key, e); return false; }
+    }
 
     // dragSummon — способ розыгрыша карт: false — клик по карте + клик по
     // клетке; true — перетаскивание карты на клетку (drag&drop; W82 —
@@ -24,7 +35,7 @@
         } catch (e) { /* повреждённые — дефолт */ }
         return { ...DEFAULT_SETTINGS };
     }
-    function saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
+    function saveSettings(s) { put(LS_SETTINGS, JSON.stringify(s)); }
 
     function loadMeta() {
         try {
@@ -51,16 +62,19 @@
     // extra — { heroDecks, captured, activeHeroId, starterId }: колода
     // каждого героя своя (переключение героя в коллекции), захваченные
     // карты персонажей, активный и стартовый (выбранный при «Новой игре»)
-    // герои
-    function saveMeta(collection, deck, extra) {
-        localStorage.setItem(LS_META, JSON.stringify({
+    // герои. metaRecord — тот же объект для слота сохранения
+    function metaRecord(collection, deck, extra) {
+        return {
             collection,
             deck,
             heroDecks: (extra && extra.heroDecks) || undefined,
             captured: (extra && extra.captured) || undefined,
             activeHeroId: (extra && extra.activeHeroId) || undefined,
             starterId: (extra && extra.starterId) || undefined,
-        }));
+        };
+    }
+    function saveMeta(collection, deck, extra) {
+        put(LS_META, JSON.stringify(metaRecord(collection, deck, extra)));
     }
 
     // Количество копий карты в колоде
@@ -79,59 +93,153 @@
         } catch (e) { /* повреждённые — считаем, что сейва нет */ }
         return null;
     }
-    function saveRun(run) { localStorage.setItem(LS_RUN, JSON.stringify(run)); }
+    function saveRun(run) { put(LS_RUN, JSON.stringify(run)); }
     function clearRun() { localStorage.removeItem(LS_RUN); }
 
-    // Именованные блоки прогресса (кнопки «Сохранить»/«Загрузить» в
-    // настройках, просил юзер): блок снимает ВЕСЬ прогресс игры — забег
-    // (sd_run) и мету (sd_meta) — под именем-датой. Повторное сохранение
-    // в ту же минуту заменяет блок с тем же именем.
-    function loadBlocks() {
-        try {
-            const raw = JSON.parse(localStorage.getItem(LS_BLOCKS));
-            if (raw && typeof raw === "object" && Array.isArray(raw.blocks))
-                return raw.blocks.filter((b) => b && typeof b === "object" && typeof b.name === "string");
-        } catch (e) { /* повреждённые — считаем, что блоков нет */ }
-        return [];
-    }
-    function saveBlock(run, meta) {
-        const now = new Date();
-        const p2 = (n) => String(n).padStart(2, "0");
-        let name = `${p2(now.getDate())}.${p2(now.getMonth() + 1)}.${now.getFullYear()} `
-            + `${p2(now.getHours())}:${p2(now.getMinutes())}`;
-        // два сохранения в одну минуту — имена различаем счётчиком
-        const have = new Set(loadBlocks().map((b) => b.name));
-        if (have.has(name)) {
-            let n = 2;
-            while (have.has(`${name} (${n})`)) n++;
-            name += ` (${n})`;
+    // ── Сжатие слотов: LZW по байтам UTF-8, коды растущей ширины (до 18
+    // бит, словарь замораживается полным), упаковка по 15 бит в символ
+    // со сдвигом +32 — без управляющих символов и суррогатов. Забег —
+    // однотипный JSON (id карт, ряды клеток): ужимается в разы, и десять
+    // полных копий не упираются в квоту сайта. Заголовок — 4 символа:
+    // число кодов и длина в байтах (по 30 бит) ─────────────────────────
+    const LZ_MAX = 1 << 18;
+    const lzWidth = (k) => { // ширина k-го кода: вмещает 255 + k
+        const v = Math.min(255 + k, LZ_MAX - 1);
+        let w = 8;
+        while ((1 << w) <= v) w++;
+        return w;
+    };
+    function lzPack(str) {
+        const bytes = new TextEncoder().encode(str);
+        const out = [];
+        let acc = 0, accBits = 0, count = 0;
+        const emit = (code) => {
+            acc += code * 2 ** accBits;
+            accBits += lzWidth(count++);
+            while (accBits >= 15) {
+                const u = acc % 32768;
+                out.push(u + 32);
+                acc = (acc - u) / 32768;
+                accBits -= 15;
+            }
+        };
+        if (bytes.length) {
+            const dict = new Map();
+            let next = 256, w = bytes[0];
+            for (let i = 1; i < bytes.length; i++) {
+                const key = w * 256 + bytes[i];
+                const c = dict.get(key);
+                if (c !== undefined) { w = c; continue; }
+                emit(w);
+                if (next < LZ_MAX) dict.set(key, next++);
+                w = bytes[i];
+            }
+            emit(w);
         }
-        const blocks = loadBlocks().filter((b) => b.name !== name);
-        blocks.push({ name, ts: Date.now(), run: run || null, meta: meta || null });
-        localStorage.setItem(LS_BLOCKS, JSON.stringify({ blocks }));
-        return name;
+        if (accBits > 0) out.push(acc + 32);
+        const head = [count % 32768, Math.floor(count / 32768),
+            bytes.length % 32768, Math.floor(bytes.length / 32768)];
+        let s = String.fromCharCode(...head.map((u) => u + 32));
+        for (let i = 0; i < out.length; i += 8192)
+            s += String.fromCharCode.apply(null, out.slice(i, i + 8192));
+        return s;
     }
-    function listBlocks() {
-        return loadBlocks().slice().sort((a, b) => (b.ts || 0) - (a.ts || 0))
-            .map((b) => ({ name: b.name, ts: b.ts || 0 }));
+    function lzUnpack(s) {
+        const u = (i) => s.charCodeAt(i) - 32;
+        const count = u(0) + u(1) * 32768, n = u(2) + u(3) * 32768;
+        const out = new Uint8Array(n);
+        let pos = 4, acc = 0, accBits = 0, read = 0, o = 0;
+        const get = () => {
+            const w = lzWidth(read++);
+            while (accBits < w) { acc += u(pos++) * 2 ** accBits; accBits += 15; }
+            const p = 2 ** w, code = acc % p;
+            acc = (acc - code) / p;
+            accBits -= w;
+            return code;
+        };
+        // словарь — цепочки «префикс + байт»: запись строки идёт с хвоста
+        const prefix = new Int32Array(LZ_MAX), suffix = new Uint8Array(LZ_MAX),
+            first = new Uint8Array(LZ_MAX), len = new Int32Array(LZ_MAX);
+        for (let c = 0; c < 256; c++) { prefix[c] = -1; suffix[c] = c; first[c] = c; len[c] = 1; }
+        const write = (c) => {
+            for (let i = o + len[c] - 1, x = c; i >= o; i--, x = prefix[x]) out[i] = suffix[x];
+            o += len[c];
+        };
+        let next = 256;
+        if (count > 0) {
+            let prev = get();
+            write(prev);
+            for (let k = 1; k < count; k++) {
+                const c = get();
+                let fb;
+                if (c < next) { fb = first[c]; write(c); }
+                else { fb = first[prev]; write(prev); out[o++] = fb; } // код «из будущего»
+                if (next < LZ_MAX) {
+                    prefix[next] = prev; suffix[next] = fb;
+                    first[next] = first[prev]; len[next] = len[prev] + 1;
+                    next++;
+                }
+                prev = c;
+            }
+        }
+        if (o !== n) throw new Error("lzUnpack: длина не сошлась");
+        return new TextDecoder().decode(out);
     }
-    function readBlock(name) {
-        const b = loadBlocks().find((x) => x.name === name);
-        if (!b) return null;
-        return { name: b.name, ts: b.ts || 0, run: b.run || null, meta: b.meta || null };
+
+    // ── Слоты сохранений (W228, юзер: «нормальная система сохранений с 10
+    // слотами… как обычно устроено в других играх»). Слот — снимок ВСЕГО
+    // прогресса: забег (как sd_run) + мета (как sd_meta). Запись
+    // sd_save_<n>: { v, ts, info, data } — info (герой, место, день,
+    // золото…) лежит открыто для списка слотов, data — сжатый JSON
+    // { run, meta }. Сохранение в занятый слот перезаписывает его ─────
+    function readRec(n) {
+        try {
+            const raw = JSON.parse(localStorage.getItem(slotKey(n)));
+            if (raw && typeof raw === "object" && typeof raw.data === "string") return raw;
+        } catch (e) { /* битая запись — слот считается пустым */ }
+        return null;
     }
-    // Блок обратно на диск: «Загрузить» в настройках сначала восстанавливает
-    // sd_meta/sd_run из блока (F5 поднимет именно его), затем применяет к G.
-    // run/meta = null — честно пишем/снимаем: как было при сохранении блока
-    function restoreBlock(b) {
-        localStorage.setItem(LS_META, JSON.stringify(b.meta || null));
-        if (b.run) localStorage.setItem(LS_RUN, JSON.stringify(b.run));
-        else localStorage.removeItem(LS_RUN);
+    // список для экрана слотов: [{ n, empty } | { n, ts, info }] × 10
+    function listSlots() {
+        const out = [];
+        for (let n = 1; n <= SLOT_COUNT; n++) {
+            const r = readRec(n);
+            out.push(r ? { n, ts: r.ts || 0, info: r.info || {} } : { n, empty: true });
+        }
+        return out;
+    }
+    function hasSlots() {
+        for (let n = 1; n <= SLOT_COUNT; n++) if (readRec(n)) return true;
+        return false;
+    }
+    // запись слота; false — не влезло в хранилище (прежний слот цел)
+    function writeSlot(n, { info, run, meta }) {
+        if (!(n >= 1 && n <= SLOT_COUNT) || !run) return false;
+        const data = lzPack(JSON.stringify({ run, meta: meta || null }));
+        return put(slotKey(n), JSON.stringify({ v: 1, ts: Date.now(), info: info || {}, data }));
+    }
+    // полный слот { n, ts, info, run, meta } или null (пусто/повреждён)
+    function readSlot(n) {
+        const r = readRec(n);
+        if (!r) return null;
+        try {
+            const d = JSON.parse(lzUnpack(r.data));
+            if (d && d.run) return { n, ts: r.ts || 0, info: r.info || {}, run: d.run, meta: d.meta || null };
+        } catch (e) { console.warn("слот " + n + " повреждён", e); }
+        return null;
+    }
+    function deleteSlot(n) { localStorage.removeItem(slotKey(n)); }
+    // загрузка слота: забег и мета ложатся на диск автосейвом — F5 и
+    // «Продолжить» поднимут именно загруженную игру
+    function restoreRun(run, meta) {
+        put(LS_META, JSON.stringify(meta || null));
+        put(LS_RUN, JSON.stringify(run));
     }
 
     globalThis.GAME_META = {
-        loadSettings, saveSettings, loadMeta, saveMeta, countIn,
-        loadRun, saveRun, clearRun,
-        saveBlock, listBlocks, readBlock, restoreBlock,
+        loadSettings, saveSettings, loadMeta, saveMeta, metaRecord, countIn,
+        loadRun, saveRun, clearRun, restoreRun,
+        SLOT_COUNT, listSlots, hasSlots, writeSlot, readSlot, deleteSlot,
+        lzPack, lzUnpack, // тест-хуки кодека слотов
     };
 })();
