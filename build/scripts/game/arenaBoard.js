@@ -173,10 +173,13 @@
                 const c = new PIXI.Container();
                 const hi = new PIXI.Graphics();
                 c.addChild(hi);
-                const g = SCENE_GRID[curScene] || SCENE_GRID[1];
+                const g = sceneGrid();
 
+                // зона — описанный прямоугольник трапеции поля: точки вне
+                // клеток cellAt не находит — как клик мимо
+                const zx0 = Math.min(g.top[0], g.bot[0]), zx1 = Math.max(g.top[GRID], g.bot[GRID]);
                 const zone = new PIXI.Graphics();
-                zone.rect(g.cols[0], g.rows[0], g.cols[GRID] - g.cols[0], g.rows[GRID] - g.rows[0]);
+                zone.rect(zx0, g.rows[0], zx1 - zx0, g.rows[GRID] - g.rows[0]);
                 zone.fill({ color: 0xffffff, alpha: 0.001 });
                 zone.eventMode = "static";
                 zone.on("pointertap", (e) => {
@@ -210,6 +213,8 @@
             A.redrawHighlight = function redrawHighlight() {
                 const hi = root.board.userData.hi;
                 hi.clear();
+                // клетка подсветки — трапеция по наклонным швам арта (W222)
+                const cell = (col, row) => hi.poly(cellQuad(col, row));
                 // «Летучий остров» (hw270, W78): прицел активной способности
                 // без карты — подсветка СВОИХ существ (клик по ним возвращает
                 // в руку и даёт 2⚡). B.islandPick хранит сам остров
@@ -217,8 +222,7 @@
                     root.board.userData.baseZone.eventMode = "none";
                     for (const u of B.units) {
                         if (u.side !== "p" || !effCreature(u)) continue;
-                        const rc = cellRect(u.col, u.row);
-                        hi.rect(rc.x, rc.y, rc.w, rc.h);
+                        cell(u.col, u.row);
                         hi.fill({ color: 0x7dc95e, alpha: 0.4 });
                         hi.stroke({ width: 2, color: 0xa8e890 });
                     }
@@ -230,8 +234,7 @@
                     // бесплатный призыв из «Глубокого путешествия»: свободные
                     // клетки зоны призыва подсвечены, карта не в руке
                     for (const [col, r] of freeCells(deployRows("p"))) {
-                        const rc = cellRect(col, r);
-                        hi.rect(rc.x, rc.y, rc.w, rc.h);
+                        cell(col, r);
                         hi.fill({ color: 0x7dc95e, alpha: 0.28 });
                     }
                     return;
@@ -242,8 +245,7 @@
                     if (tg === "anyCell") { // стена костров — годится любая клетка
                         root.board.userData.baseZone.eventMode = "none";
                         for (let r = 0; r < GRID; r++) for (let col = 0; col < GRID; col++) {
-                            const rc = cellRect(col, r);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(col, r);
                             hi.fill({ color: 0xd0722c, alpha: 0.3 }); // огненная заливка
                         }
                         return;
@@ -255,8 +257,7 @@
                             ? nearBaseRows("p") : [...Array(GRID).keys()];
                         for (const r of rowsOk) for (let col = 0; col < GRID; col++) {
                             if (unitAt(col, r)) continue;
-                            const rc = cellRect(col, r);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(col, r);
                             hi.fill({ color: 0x7dc95e, alpha: 0.3 });
                         }
                         return;
@@ -266,15 +267,13 @@
                         root.board.userData.baseZone.eventMode = "none";
                         for (const u of B.units) {
                             if (!(u.ret > 0) || !spellAimable(u)) continue;
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: u.side === "p" ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
                             hi.stroke({ width: 2, color: 0xb07ad5 });
                         }
                         for (const s of ["p", "e"])
                             for (const d of (B.delayed[s] || [])) {
-                                const rc = cellRect(d.col, d.row);
-                                hi.rect(rc.x, rc.y, rc.w, rc.h);
+                                cell(d.col, d.row);
                                 hi.fill({ color: s === "p" ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
                                 hi.stroke({ width: 2, color: 0xb07ad5 });
                             }
@@ -291,8 +290,7 @@
                                 || (tg === "anyUnitDmg" && u.def.type === "building"
                                     && !def.spell.noBuildings);
                             if (!ok) continue;
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: u.side === "p" ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
                             hi.stroke({ width: 2, color: u.side === "p" ? 0xa8e890 : 0xef9f8c });
                         }
@@ -302,8 +300,7 @@
                         root.board.userData.baseZone.eventMode = "none";
                         for (const u of B.units) if (u.side === "p" && effCreature(u)
                             && spellAimable(u)) {
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: 0x7dc95e, alpha: 0.4 });
                             hi.stroke({ width: 2, color: 0xa8e890 });
                         }
@@ -313,8 +310,7 @@
                         root.board.userData.baseZone.eventMode = "static";
                         for (const u of B.units) {
                             if (!effCreature(u) || !spellAimable(u)) continue;
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: u.side === "p" ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
                             hi.stroke({ width: 2, color: u.side === "p" ? 0xa8e890 : 0xef9f8c });
                         }
@@ -327,16 +323,14 @@
                         root.board.userData.baseZone.eventMode = "none";
                         for (const u of B.units) if (u.side === "e"
                             && effCreature(u) && spellAimable(u)) {
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: 0xd05a3c, alpha: 0.4 });
                             hi.stroke({ width: 2, color: 0xef9f8c });
                         }
                         return;
                     }
                     for (const u of B.units) if (u.side === "e" && spellAimable(u)) {
-                        const rc = cellRect(u.col, u.row);
-                        hi.rect(rc.x, rc.y, rc.w, rc.h);
+                        cell(u.col, u.row);
                         hi.fill({ color: 0xd05a3c, alpha: 0.4 });
                         hi.stroke({ width: 2, color: 0xef9f8c });
                     }
@@ -352,8 +346,7 @@
                     if (selDef.trap.effect === "castRandom") { // руна: подсветка существ
                         for (const u of B.units) {
                             if (u.def.type !== "unit") continue;
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: 0xb07ad5, alpha: 0.3 });
                         }
                         return;
@@ -361,8 +354,7 @@
                     if (selDef.trap.effect === "ambushRise") { // hon196: свои постройки
                         for (const u of B.units) {
                             if (u.side !== "p" || u.def.type !== "building") continue;
-                            const rc = cellRect(u.col, u.row);
-                            hi.rect(rc.x, rc.y, rc.w, rc.h);
+                            cell(u.col, u.row);
                             hi.fill({ color: 0xb07ad5, alpha: 0.3 });
                         }
                         return;
@@ -370,15 +362,13 @@
                     // мина: любая пустая клетка
                     for (let r = 0; r < GRID; r++) for (let col = 0; col < GRID; col++) {
                         if (unitAt(col, r)) continue;
-                        const rc = cellRect(col, r);
-                        hi.rect(rc.x, rc.y, rc.w, rc.h);
+                        cell(col, r);
                         hi.fill({ color: 0xb07ad5, alpha: 0.3 }); // фиолетово, как «эпик»
                     }
                     return;
                 }
                 for (const [col, r] of freeCells(deployRows("p"))) {
-                    const rc = cellRect(col, r);
-                    hi.rect(rc.x, rc.y, rc.w, rc.h);
+                    cell(col, r);
                     hi.fill({ color: 0x7dc95e, alpha: 0.28 }); // без рамок, полупрозрачно
                 }
             };

@@ -377,7 +377,7 @@
                 if (back < 0 || back >= GRID) {
                     // выпад в СВОЮ базу на полклетки + пауза — как обычная
                     // атака базы, на 0.5с дольше (просил юзер)
-                    const g = SCENE_GRID[curScene] || SCENE_GRID[1];
+                    const g = sceneGrid();
                     const cp = cellXY(u.col, u.row);
                     const edgeY = u.side === "p" ? g.rows[GRID] : g.rows[0];
                     glide(u, cp.x, cp.y + (edgeY - cp.y) * 0.55);
@@ -568,7 +568,7 @@
                             // выпад в базу на полклетки + пауза: атака базы
                             // стала длиннее на 0.5с (просил юзер — существа
                             // слишком быстро били базу и исчезали)
-                            const g = SCENE_GRID[curScene] || SCENE_GRID[1];
+                            const g = sceneGrid();
                             const cp = cellXY(u.col, u.row);
                             const edgeY = side === "p" ? g.rows[0] : g.rows[GRID];
                             glide(u, cp.x, cp.y + (edgeY - cp.y) * 0.55);

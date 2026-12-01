@@ -627,10 +627,12 @@
                 return { x: (g.x - wt.tx) / wt.a, y: (g.y - wt.ty) / wt.d };
             };
 
+            // клетка под точкой — по тем же наклонным линиям, что подсветка
             A.cellAt = function cellAt(x, y) {
-                const g = SCENE_GRID[curScene] || SCENE_GRID[1];
+                const g = sceneGrid();
                 for (let r = 0; r < GRID; r++) if (y >= g.rows[r] && y < g.rows[r + 1])
-                    for (let c2 = 0; c2 < GRID; c2++) if (x >= g.cols[c2] && x < g.cols[c2 + 1]) return [c2, r];
+                    for (let c2 = 0; c2 < GRID; c2++)
+                        if (x >= gridX(c2, y) && x < gridX(c2 + 1, y)) return [c2, r];
                 return null;
             };
             A.canDropAt = function canDropAt(handIdx, col, row) {
@@ -853,8 +855,7 @@
                 dragFx.lineTo(aRx, aRy);
                 dragFx.closePath();
                 dragFx.fill({ color: col }); // сплошная стрелка (W90)
-                const rc = cellRect(c2, r2);
-                dragFx.rect(rc.x + 3, rc.y + 3, rc.w - 6, rc.h - 6);
+                dragFx.poly(cellQuad(c2, r2, 6)); // трапеция клетки (W222)
                 dragFx.fill({ color: ok ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
             };
             A.endCardDrag = function endCardDrag(ev) {
