@@ -194,8 +194,17 @@
             caveTex[id] = await assets.loadTexture(
                 `./images/objects/dungeons/${id}.png`);
         }));
-        // наблюдательная башня мира (арт юзера, W182): 96×103 ≈ 3×3 клетки
-        const towerTex = await assets.loadTexture("./images/objects/watchTower.png");
+        // наблюдательные башни мира (W225, юзер: своя у каждой стихии зоны,
+        // анимированная): images/objects/towers/<стихия>.png — корпус
+        // шириной 80–90 (футпринт 3×3) без полотнища флага и пламени,
+        // <стихия>_flag.png — полотнище (машет меш в world.js, makeTower)
+        const towerTex = {};
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
+            const [body, flag] = await Promise.all([
+                assets.loadTexture(`./images/objects/towers/${e}.png`),
+                assets.loadTexture(`./images/objects/towers/${e}_flag.png`)]);
+            towerTex[e] = { body, flag };
+        }));
         // кучки золота открытого мира (арт юзера, W199): 64×40 = 2×1 клетки
         const goldPileTex = await assets.loadTexture(
             "./images/resources/gold_pile.png");
@@ -930,7 +939,7 @@
             moatsCityTex, // мосты городов moats_64.png (64px, 1:1)
             mountainTex, // спрайты гор images/tiles/montain (слой объектов)
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
-            towerTex,    // наблюдательная башня images/objects/watchTower.png
+            towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
             sfx: gameSfx,   // ctx.sfx() — клик UI (step); ctx.sfx("chpoc") — событие

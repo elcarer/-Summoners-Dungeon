@@ -59,6 +59,30 @@
     // W185 (юзер): было 20, увеличено на 8)
     const TOWER_TRIGGER = 3.2; // радиус подхода, клетки
     const TOWER_REVEAL_R = 28; // радиус открытия обзора, клетки
+    // W225 (юзер): башня своя у каждой стихии зоны и живая — горит факел,
+    // вьётся флаг. Точки — от анкера спрайта (низ-центр футпринта 3×3),
+    // px мира: flag — верхний левый угол полотнища (кромка у древка),
+    // fires — огни [x, y основания пламени, h — высота языков, w — их
+    // ширина-множитель] (у Времени второй — газовый рожок на трубе).
+    // Пламя — pixelfx fire/beacon 1:1, pal — палитра тёмное→светлое
+    // (null — штатный оранжевый огонь). Числа — из нарезки арта
+    // (for_work/twr/build.py печатает их таблицей)
+    const TOWER_ART = {
+        strength: { flag: [3, -165], fires: [[-30, -47, 9, 1]], pal: null }, // факел на столбе
+        growth: { flag: [3, -133], fires: [[-24, -102, 8.5, 1]], pal: null }, // факел в лозе
+        wisdom: { flag: [4, -171], fires: [[-27, -47, 9, 1.2]], // чаша на рунном столбе
+            pal: ["#0b0a2e", "#16166a", "#2027a8", "#2f4ad8", "#4a7cf6",
+                "#7aaeff", "#aed2ff", "#dcecff", "#ffffff"] }, // синий магический
+        decay: { flag: [-2, -133], fires: [[-29, -100, 9, 1.2]], // железная клетка
+            pal: ["#04170f", "#082d1d", "#0d4a2e", "#137044", "#1fa35c",
+                "#3fd77c", "#86f5a6", "#cdfbd9", "#ffffff"] }, // зелёный призрачный
+        honor: { flag: [4, -165], fires: [[-28, -48, 9, 1.25]], pal: null }, // корзина на столбе
+        time: { flag: [3, -164], fires: [[-28, -50, 8.5, 1.15], [-26, -96, 4, 0.8]], pal: null },
+    };
+    // волна флага: размах у свободного края (px), частота (рад/с), сколько
+    // радиан фазы укладывается по длине полотнища, сдвиг фазы между рядами
+    // вершин (полотнище чуть «скручивается»)
+    const FLAG_AMP = 2.6, FLAG_W = 8, FLAG_K = 7, FLAG_TWIST = 0.45;
     // W177 (юзер): «мягкий» туман — скруглённые контуры и размытый край
     // (образец — скрин из HoMM). Силуэт неоткрытых клеток рисуется в
     // canvas в половинном масштабе со скруглениями, край размывается
@@ -127,6 +151,7 @@
         let chunkClock = 0; // часы LRU (свежесть использования чанка)
         let mapFrame = null; // рамка карты (не чанкируется)
         let poiNodes = null; // [{node,x,y}] — видимость POI вне экрана
+        let towerFlags = []; // флаги башен (W225): { node, buf, base, w, vx, ph }
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -813,19 +838,63 @@
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
         }
-        // наблюдательная башня (W182, юзер): арт 96×103 ≈ 3×3 клетки,
-        // анкер в низ footprint; подписи нет, вход не нужен — подход
-        // к башне открывает обзор (update -> fogTowerTick)
+        // наблюдательная башня (W182, юзер; W225 — своя у каждой стихии
+        // зоны): корпус шириной 80–90 на футпринте 3×3, анкер в низ
+        // footprint; поверх — полотнище флага (MeshPlane: волна от древка
+        // к краю, tickTowerFlags) и живое пламя факела (pixelfx
+        // fire/beacon, палитра стихии). Подписи нет, вход не нужен —
+        // подход к башне открывает обзор (update -> fogTowerTick)
         function makeTower(poi) {
             const c = new PIXI.Container();
             const s = GEN.KIND_SIZE.tower;
             const x0 = poi.gx - ((s.w - 1) >> 1), y0 = poi.gy - (s.h - 1);
-            const sp = new PIXI.Sprite(ctx.towerTex);
+            const art = TOWER_ART[poi.elem], tex = ctx.towerTex[poi.elem];
+            const sp = new PIXI.Sprite(tex.body);
             sp.anchor.set(0.5, 1);
             c.addChild(sp);
+            const VX = 10; // вершин по длине полотнища (по высоте — 3)
+            const flag = new PIXI.MeshPlane({ texture: tex.flag, verticesX: VX, verticesY: 3 });
+            flag.position.set(art.flag[0], art.flag[1]);
+            flag.eventMode = "none";
+            c.addChild(flag);
+            const buf = flag.geometry.getAttribute("aPosition").buffer;
+            towerFlags.push({ node: c, buf, base: Float32Array.from(buf.data),
+                w: tex.flag.width, vx: VX, ph: (poi.gx * 1.7 + poi.gy * 2.3) % 6.283 });
+            const FX = globalThis.GAME_FX;
+            if (FX && FX.available) {
+                art.fires.forEach(([fx, fy, fh, fw], i) => {
+                    const h = FX.spawn(c, "fire/beacon", {
+                        x: fx, y: fy, seed: poi.gx + poi.gy * 3 + i * 17,
+                        palette: art.pal || undefined, opts: { height: fh, width: fw },
+                    });
+                    if (h) h.sprite.label = "towerFire";
+                });
+            }
             c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
+        }
+        // волна флагов башен (W225): вершина полотнища смещается по
+        // вертикали синусом, бегущим от древка к краю (у древка — 0, к
+        // краю — FLAG_AMP), и чуть тянется к древку на гребнях; порыв —
+        // медленная модуляция размаха. Только видимые (POI вне экрана
+        // скрывает updatePoiVisibility)
+        function tickTowerFlags() {
+            const t = performance.now() / 1000;
+            for (const f of towerFlags) {
+                if (!f.node.visible || f.node.destroyed) continue;
+                const d = f.buf.data, b = f.base;
+                const gust = 0.72 + 0.28 * Math.sin(t * 0.83 + f.ph);
+                for (let i = 0; i < d.length; i += 2) {
+                    const u = b[i] / f.w; // 0 у древка → 1 у свободного края
+                    const row = Math.floor(i / 2 / f.vx);
+                    const a = t * FLAG_W - u * FLAG_K + f.ph + row * FLAG_TWIST;
+                    const amp = FLAG_AMP * gust * u;
+                    d[i] = b[i] - amp * 0.35 * (1 - Math.cos(a));
+                    d[i + 1] = b[i + 1] + amp * Math.sin(a);
+                }
+                f.buf.update();
+            }
         }
 
         // кучка золота открытого мира (W199, юзер): спрайт 64×40 = 2×1
@@ -1953,6 +2022,7 @@
                 fogG.eventMode = "none";
                 layer.addChild(fogG);
                 poiNodes = [];
+                towerFlags = []; // makeTower наполнит (W225)
                 for (const poi of map.pois) {
                     const node = poi.kind === "capital" ? makeCapital(poi)
                         : poi.kind === "town" ? makeTown(poi)
@@ -2278,6 +2348,7 @@
                 bossShadows = [];
                 omenBlur = null; // фильтр — новый на следующий вход
                 poiNodes = null;
+                towerFlags = []; // W225: меши флагов ушли со слоем сцены
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -2544,6 +2615,7 @@
                     bossDayTick(); // мировые боссы: спавн раз в 10 дней по очереди, уход (W136/W209)
                 }
                 updateBossShadows(ticker.deltaMS / 1000);
+                tickTowerFlags(); // W225: флаги наблюдательных башен вьются
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {

@@ -81,6 +81,13 @@
 `images/objects/dungeons/<id данжа>.png` (входы подземелий на карте мира,
 W210: свой спрайт у каждого из 12 данжей CAVES, ширина ≤192 = футпринт
 6 клеток, проём внизу по центру; грузит main.js → `ctx.caveTex[id]`),
+`images/objects/towers/<стихия>.png` + `<стихия>_flag.png` (наблюдательные
+башни мира, W225: своя у каждой стихии зоны; корпус шириной 80–90 на
+футпринте 3×3 без полотнища флага и пламени — полотнище машет мешем
+`PIXI.MeshPlane` (world.js `tickTowerFlags`, только у видимых POI), пламя —
+pixelfx `fire/beacon` 1:1 с палитрой стихии; точки флага и огней —
+`TOWER_ART` в world.js из вывода `for_work/twr/build.py`; грузит main.js →
+`ctx.towerTex[стихия] = { body, flag }`),
 `images/buildings/<стихия>/<file>.png` (здания городов, W211: у каждой из
 6 стихий свой набор в её архитектуре — town_hall/shop/armory/collect/
 glom_house; 384×320, ратуша 384×448 = пятно ×2 + 64 px запаса вверх,
