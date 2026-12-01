@@ -65,24 +65,20 @@
     // fires — огни [x, y основания пламени, h — высота языков, w — их
     // ширина-множитель] (у Времени второй — газовый рожок на трубе).
     // Пламя — pixelfx fire/beacon 1:1, pal — палитра тёмное→светлое
-    // (null — штатный оранжевый огонь). Числа — из нарезки арта
+    // (null — штатный оранжевый огонь; палитры — общие с городами,
+    // GAME_CITYFX.PAL, W226). Числа — из нарезки арта
     // (for_work/twr/build.py печатает их таблицей)
+    const CFX = globalThis.GAME_CITYFX; // живые города (worldCityFx.js, W226)
     const TOWER_ART = {
         strength: { flag: [3, -165], fires: [[-30, -47, 9, 1]], pal: null }, // факел на столбе
         growth: { flag: [3, -133], fires: [[-24, -102, 8.5, 1]], pal: null }, // факел в лозе
         wisdom: { flag: [4, -171], fires: [[-27, -47, 9, 1.2]], // чаша на рунном столбе
-            pal: ["#0b0a2e", "#16166a", "#2027a8", "#2f4ad8", "#4a7cf6",
-                "#7aaeff", "#aed2ff", "#dcecff", "#ffffff"] }, // синий магический
+            pal: CFX.PAL.blue }, // синий магический
         decay: { flag: [-2, -133], fires: [[-29, -100, 9, 1.2]], // железная клетка
-            pal: ["#04170f", "#082d1d", "#0d4a2e", "#137044", "#1fa35c",
-                "#3fd77c", "#86f5a6", "#cdfbd9", "#ffffff"] }, // зелёный призрачный
+            pal: CFX.PAL.green }, // зелёный призрачный
         honor: { flag: [4, -165], fires: [[-28, -48, 9, 1.25]], pal: null }, // корзина на столбе
         time: { flag: [3, -164], fires: [[-28, -50, 8.5, 1.15], [-26, -96, 4, 0.8]], pal: null },
     };
-    // волна флага: размах у свободного края (px), частота (рад/с), сколько
-    // радиан фазы укладывается по длине полотнища, сдвиг фазы между рядами
-    // вершин (полотнище чуть «скручивается»)
-    const FLAG_AMP = 2.6, FLAG_W = 8, FLAG_K = 7, FLAG_TWIST = 0.45;
     // W177 (юзер): «мягкий» туман — скруглённые контуры и размытый край
     // (образец — скрин из HoMM). Силуэт неоткрытых клеток рисуется в
     // canvas в половинном масштабе со скруглениями, край размывается
@@ -152,6 +148,7 @@
         let mapFrame = null; // рамка карты (не чанкируется)
         let poiNodes = null; // [{node,x,y}] — видимость POI вне экрана
         let towerFlags = []; // флаги башен (W225): { node, buf, base, w, vx, ph }
+        let cityFx = []; // живые города (W226): записи GAME_CITYFX.decorate
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -802,6 +799,7 @@
             sp.anchor.set(0.5, 1);
             sp.scale.set(288 / sp.texture.width);
             c.addChild(sp);
+            liven(c, sp, poi, "town");
             c.addChild(label(poi.name, 16, 0xf3e6c2, -195));
             c.position.set((poi.gx + 0.5) * TS, (poi.gy + 1) * TS);
             c.zIndex = (poi.gy + 1) * TS; // низ footprint — y-sort общий
@@ -817,10 +815,20 @@
             sp.anchor.set(0.5, 1);
             sp.scale.set(288 / sp.texture.width);
             c.addChild(sp);
+            liven(c, sp, poi, "cap");
             c.addChild(label(poi.name, 20, 0xf0c96a, -243));
             c.position.set((poi.gx + 0.5) * TS, (poi.gy + 1) * TS);
             c.zIndex = (poi.gy + 1) * TS; // низ footprint — y-sort общий
             return c;
+        }
+        // живой город (W226, юзер: «города и столицы … анимированными»):
+        // поверх спрайта — пламя, свет, флаги, руны, дым и частицы по
+        // таблице GAME_CITYFX.ART; спрайт остаётся children[0] (его
+        // текстуру берёт свечение стартового города). Анимирует
+        // CFX.tick в update — только видимые города
+        function liven(c, sp, poi, kind) {
+            const r = CFX.decorate(c, sp, poi, kind);
+            if (r) cityFx.push(r);
         }
         // вход в подземелье: свой спрайт у каждого данжа (W210, юзер) —
         // images/objects/dungeons/<poi.cave>.png, ширина ≤192 (футпринт
@@ -866,6 +874,7 @@
                     const h = FX.spawn(c, "fire/beacon", {
                         x: fx, y: fy, seed: poi.gx + poi.gy * 3 + i * 17,
                         palette: art.pal || undefined, opts: { height: fh, width: fw },
+                        pauseNode: c, // W226: вне экрана пламя стоит
                     });
                     if (h) h.sprite.label = "towerFire";
                 });
@@ -874,27 +883,13 @@
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
         }
-        // волна флагов башен (W225): вершина полотнища смещается по
-        // вертикали синусом, бегущим от древка к краю (у древка — 0, к
-        // краю — FLAG_AMP), и чуть тянется к древку на гребнях; порыв —
-        // медленная модуляция размаха. Только видимые (POI вне экрана
-        // скрывает updatePoiVisibility)
+        // волна флагов башен (W225): бегущая от древка к краю волна —
+        // общая с флагами городов (GAME_CITYFX.waveFlag, W226). Только
+        // видимые (POI вне экрана скрывает updatePoiVisibility)
         function tickTowerFlags() {
             const t = performance.now() / 1000;
-            for (const f of towerFlags) {
-                if (!f.node.visible || f.node.destroyed) continue;
-                const d = f.buf.data, b = f.base;
-                const gust = 0.72 + 0.28 * Math.sin(t * 0.83 + f.ph);
-                for (let i = 0; i < d.length; i += 2) {
-                    const u = b[i] / f.w; // 0 у древка → 1 у свободного края
-                    const row = Math.floor(i / 2 / f.vx);
-                    const a = t * FLAG_W - u * FLAG_K + f.ph + row * FLAG_TWIST;
-                    const amp = FLAG_AMP * gust * u;
-                    d[i] = b[i] - amp * 0.35 * (1 - Math.cos(a));
-                    d[i + 1] = b[i + 1] + amp * Math.sin(a);
-                }
-                f.buf.update();
-            }
+            for (const f of towerFlags)
+                if (f.node.visible && !f.node.destroyed) CFX.waveFlag(f, t);
         }
 
         // кучка золота открытого мира (W199, юзер): спрайт 64×40 = 2×1
@@ -2023,6 +2018,7 @@
                 layer.addChild(fogG);
                 poiNodes = [];
                 towerFlags = []; // makeTower наполнит (W225)
+                cityFx = []; // makeTown/makeCapital наполнят (W226)
                 for (const poi of map.pois) {
                     const node = poi.kind === "capital" ? makeCapital(poi)
                         : poi.kind === "town" ? makeTown(poi)
@@ -2349,6 +2345,7 @@
                 omenBlur = null; // фильтр — новый на следующий вход
                 poiNodes = null;
                 towerFlags = []; // W225: меши флагов ушли со слоем сцены
+                cityFx = []; // W226: украшения городов ушли со слоем сцены
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -2616,6 +2613,7 @@
                 }
                 updateBossShadows(ticker.deltaMS / 1000);
                 tickTowerFlags(); // W225: флаги наблюдательных башен вьются
+                CFX.tick(cityFx); // W226: живые города (только видимые)
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3368,6 +3366,9 @@
                     x: s.id !== null ? COMPONENTS.positionX[s.id] : null,
                     y: s.id !== null ? COMPONENTS.positionY[s.id] : null,
                 })),
+                // живые города (тесты, W226): записи украшений
+                // GAME_CITYFX.decorate (узел, пламя, свет, флаги, частицы)
+                cityFx: () => cityFx,
                 // подсветки мира (тесты, W67): стартовый город новой игры
                 // и кромка охотничьего монстра (копия спрайта, W67)
                 glowState: () => ({

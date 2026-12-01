@@ -64,6 +64,9 @@
         const hnd = {
             sprite: sp, inst: P.createFx(mod, opts), f: P.createFrame(w, h, 0, 0),
             cv, cx, im,
+            // W226: узел, скрытый (visible = false) — эффект стоит: огни
+            // башен и городов мира вне экрана не считаются и не рисуются
+            pauseNode: o.pauseNode || null,
             stop() { hnd.inst.stop(); },
             done() { return hnd.inst.done(); },
         };
@@ -100,6 +103,7 @@
                 FX.live.splice(i, 1);
                 continue;
             }
+            if (h.pauseNode && !h.pauseNode.visible) continue; // W226
             h.inst.update(dt);
             P.clearFrame(h.f);
             h.inst.draw(h.f, "front");
