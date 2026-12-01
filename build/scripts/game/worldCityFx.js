@@ -1,11 +1,16 @@
-// ЖИВЫЕ ГОРОДА ОТКРЫТОГО МИРА (W226, юзер: «сделай города и столицы в
-// открытом мире тоже анимированными … мерцание, развевающиеся флаги,
-// огонь») → globalThis.GAME_CITYFX. Грузится ДО world.js: тот берёт
-// отсюда палитры пламени (PAL) и волну флага (waveFlag) для башен W225.
+// ЖИВЫЕ ГОРОДА И ВХОДЫ В ПОДЗЕМЕЛЬЯ ОТКРЫТОГО МИРА → globalThis.GAME_CITYFX.
+// W226 (юзер: «сделай города и столицы в открытом мире тоже
+// анимированными … мерцание, развевающиеся флаги, огонь»); W227 (юзер:
+// «сделай входы в подземелья в открытом мире то же анимированными»).
+// Грузится ДО world.js: тот берёт отсюда палитры пламени (PAL) и волну
+// флага (waveFlag) для башен W225.
 //
 // Город мира — один спрайт юзера images/sities/<стихия>/{0,1}.png
-// (288 px, масштаб 1). Анимация кладётся поверх по таблице
-// ART[стихия][cap|town]; точки — пиксели спрайта (0,0 — левый верх):
+// (288 px, масштаб 1), вход в подземелье — images/objects/dungeons/<id>.png
+// (≤192 px, масштаб 1). Анимация кладётся поверх по таблицам
+// ART[стихия][cap|town] и CAVE[id данжа]; точки — пиксели спрайта
+// (0,0 — левый верх). Входам (W227) добавлены свои виды — после списка
+// W226 ниже. Виды W226:
 //  · fire   — живое пламя pixelfx fire/beacon 1:1 поверх нарисованного
 //             огня, смешивание add (A/B: обычное пачкало мягкий арт
 //             тёмными кромками языков), палитра PAL, свет под ним — glow
@@ -27,10 +32,31 @@
 //             wisps (души), sparkle (блики на пикселях предиката: вода,
 //             кристаллы, звёзды крыш, циферблат), leaves (листопад),
 //             vortex (спираль в воронку), birds (птицы/вороньё кружат).
+// Виды W227 (входы):
+//  · light  — карта свечения своих пикселей арта (обобщение runes):
+//             mode wave (волна по кругу), pulse (дышит), flash (вспышки
+//             молний), flicker (жар); area — рамка поиска пикселей;
+//  · spin   — вращение круга арта: копия с мягким краем поверх
+//             неподвижного оригинала (вихри порталов; keep — пиксели,
+//             что лежат поверх вращения: струя песка) или вырез (cut —
+//             шестерни в воздухе);
+//  · swing  — вырезанная деталь на фоне неба качается вокруг точки
+//             подвеса (клетка и крюк на цепях); bob — парит вверх-вниз;
+//             billow — нарисованный столб дыма над курганом вытягивается
+//             и колышется от основания (основание стоит — шва нет);
+//  · banner — знамя на стене/стволе: вырез полотнища по рядам, место в
+//             спрайте заплатывается соседями, полотнище колышет меш;
+//  · erase small — стереть мелкие оторванные детали (нарисованные птицы,
+//             искры — их заменяют живые);
+//  · частицы: eyes (глаза во тьме загораются и моргают), drips (капель
+//             с сосулек), stream (струя песка), snow, bats (летучие мыши),
+//             ripples (круги по воде), hand (секундная стрелка часов),
+//             clouds (облака плывут), sparks (искры), arcs (разряды
+//             молний — Graphics, перерисовка на смене разряда).
 // Частицы детерминированы: состояние i-й — функция времени (свой цикл и
-// сид цикла), без аллокаций в тике. Подготовка текстур (вырез флагов,
-// стирание дыма, карты свечения рун, точки бликов) — один раз на
-// тип города, кэш модуля переживает перевход в мир.
+// сид цикла), без аллокаций в тике. Подготовка текстур (вырезы, стирание,
+// карты свечения, точки бликов) — один раз на тип города или вход, кэш
+// модуля переживает перевход в мир.
 (function () {
     const TAU = Math.PI * 2;
 
@@ -70,6 +96,20 @@
         }
         f.buf.update();
     }
+    // знамя (W227) висит на перекладине: волна бежит сверху вниз, размах
+    // растёт к нижнему краю (выше кромки полотнища top — 0), нижний край
+    // чуть подтягивается на взмахе; gust — медленные порывы
+    function waveBanner(f, t) {
+        const d = f.buf.data, b = f.base, A = f.amp;
+        const gust = 0.7 + 0.3 * Math.sin(t * 0.77 + f.ph);
+        for (let i = 0; i < d.length; i += 2) {
+            const v = Math.max(0, (b[i + 1] - f.top) / (f.h - f.top));
+            const a = t * f.w0 - v * 2.6 + f.ph + (b[i] / f.w) * 0.5;
+            d[i] = b[i] + A * gust * Math.pow(v, 1.3) * Math.sin(a);
+            d[i + 1] = b[i + 1] - A * 0.15 * v * (1 - Math.cos(a));
+        }
+        f.buf.update();
+    }
 
     // предикаты пикселей арта (r, g, b, a)
     const span = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b);
@@ -88,6 +128,26 @@
         smoke: (r, g, b) => span(r, g, b) < 40,
         // светлый камень (остаётся в спрайте при вырезе флага)
         stone: (r, g, b) => span(r, g, b) < 30 && Math.max(r, g, b) > 80,
+        // W227 (входы):
+        // бирюза: руны и родник Подземных ключей, кольцо огней Магодрома
+        cyan: (r, g, b, a) => a > 150 && b > 170 && g > 150 && r < 150 && b - r > 50,
+        // ткань знамён: синяя (Белая пуща) и алая (Залы Чести)
+        blue: (r, g, b, a) => a > 100 && b > 90 && b > r + 40 && b > g + 5,
+        red: (r, g, b, a) => a > 100 && r > 110 && r > g + 50 && r > b + 40,
+        // золото: корона, купола, сундук
+        gold: (r, g, b, a) => a > 200 && r > 200 && g > 150 && b < 110 && r - b > 100,
+        // лава: яркий оранжево-красный
+        lava: (r, g, b, a) => a > 150 && r > 190 && g < 150 && b < 90 && r - g > 70,
+        // нарисованные молнии и разряды: голубое свечение
+        bolt: (r, g, b, a) => a > 100 && b > 170 && g > 170 && b - r > 25,
+        // струя песка поверх синего вихря, в т.ч. блёклая и смешанная с
+        // ним по краям (не синее синего вихря); только в полосе keepRect
+        sandy: (r, g, b, a) => a > 100 && ((r > 35 && r - b > -12)
+            || (r > 90 && r - b > -45 && g <= r + 10)),
+        // ядовитые испарения: яркая зелень
+        toxic: (r, g, b, a) => a > 60 && g > 150 && g - r > 40 && g - b > 40,
+        // светлый песок (горка на ступенях)
+        sandhi: (r, g, b, a) => a > 200 && r > 230 && g > 195 && b < 150,
     };
 
     // ── ТАБЛИЦА ГОРОДОВ ───────────────────────────────────────────────
@@ -258,6 +318,221 @@
         },
     };
 
+    // ── ТАБЛИЦА ВХОДОВ В ПОДЗЕМЕЛЬЯ (W227) ────────────────────────────
+    // ключ — id данжа (GAME_DATA.CAVES), точки — пиксели спрайта входа
+    // images/objects/dungeons/<id>.png (масштаб 1). Поля — как у городов,
+    // плюс: light: mode, pred, area, c/n/ry (wave), per, a, base;
+    //   spin: c — центр, r — радиус, soft — мягкий край копии, per — с на
+    //     оборот (минус — против часовой), keep — предикат неподвижного
+    //     поверх (только в рамке keepRect), cut — вырез (деталь на фоне неба);
+    //   billow: rect — вырез столба, base — середина основания, amp — рост,
+    //     skew — наклон (рад), per;
+    //   swing: rects — вырез, pivot — подвес, amp — размах (°), per;
+    //   bob: rect, amp (px), per; banner: rect, pred, gap — заливка
+    //     просветов ткани, pad/padY — обвод, amp (px), per;
+    //   eyes: area (у пар — свои участки по x), n — пар, gap — меж глаз,
+    //     ew — ширина глаза, per; drips: pts [x, y, пол];
+    //   stream: x, y0→y1, speed; snow/clouds: area; bats: x, y, rx, ry;
+    //   ripples: area, pred; hand: c, len, col; sparks: x, y, spread;
+    //   arcs: from — точки, dir/spread (°), len, rate — цикл разряда, p —
+    //     доля циклов с разрядом
+    const CAVE = {
+        // Гоблинские пещеры: факелы у проёма, во тьме — глаза гоблинов
+        gob: [
+            { fx: "fire", x: 52.5, y: 67, h: 9, w: 1, lr: 18, la: 0.4, emb: 3 },
+            { fx: "fire", x: 141, y: 67, h: 9, w: 1, lr: 18, la: 0.4, emb: 3 },
+            { fx: "smoke", x: 52.5, y: 55, n: 3, c: 0x4a423c, a: 0.25, r0: 1, r1: 3.5, life: 2.6, rise: 8, wind: 3 },
+            { fx: "smoke", x: 141, y: 55, n: 3, c: 0x4a423c, a: 0.25, r0: 1, r1: 3.5, life: 2.6, rise: 8, wind: 3 },
+            { fx: "eyes", area: [78, 76, 118, 102], n: 3, c: 0xff3a1a, gap: 4, ew: 2, per: 5.5 },
+        ],
+        // Роща Роста: фонари-цветы дышат, Хранитель открывает глаза,
+        // в дупле — зелёный свет, светлячки, листопад
+        grw: [
+            { fx: "glow", x: 66, y: 75.5, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.4 },
+            { fx: "glow", x: 120, y: 81, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.9 },
+            { fx: "glow", x: 149, y: 83, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.1 },
+            { fx: "glow", x: 130, y: 107, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.6 },
+            { fx: "glow", x: 53.5, y: 116.5, r: 11, c: 0xe2ff7a, mode: "pulse", a: 0.6, per: 4.2 },
+            { fx: "glow", x: 86.5, y: 61, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
+            { fx: "glow", x: 102.5, y: 61, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
+            { fx: "glow", x: 96, y: 134, r: 16, c: 0x7dff6a, mode: "pulse", a: 0.22, per: 5 },
+            { fx: "motes", x: 66, y: 78, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "motes", x: 130, y: 110, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "motes", x: 53.5, y: 119, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "fireflies", area: [12, 60, 182, 150], n: 9, c: 0xd8ff6a },
+            { fx: "leaves", area: [20, 4, 172, 44], n: 5, cs: [0x4f8f2a, 0x7cb83a, 0xb8cf4a] },
+        ],
+        // Подземные ключи: по рунам арки бежит свет, родник дышит
+        // бирюзой и идёт кругами, капель с сосулек, холодный пар,
+        // огоньки духов парят, блики на кристаллах
+        wis: [
+            { fx: "light", mode: "wave", pred: "cyan", area: [50, 28, 140, 106], c: [95, 80], n: 16, per: 4.2, a: 0.8, base: 0.15, ry: 1 },
+            { fx: "light", mode: "pulse", pred: "cyan", area: [56, 104, 146, 160], per: 3.4, a: 0.5, base: 0.25 },
+            { fx: "glow", x: 96, y: 118, r: 26, c: 0x43d3e3, mode: "pulse", a: 0.3, per: 3.4 },
+            { fx: "ripples", area: [72, 108, 122, 125], pred: "cyan", n: 2, c: 0xc8fcff },
+            { fx: "drips", pts: [[84, 70, 112], [105, 72, 114], [115, 70, 112]], c: 0xd8fbff, per: 3 },
+            { fx: "smoke", x: 96, y: 108, n: 5, c: 0xdff6ff, a: 0.18, r0: 3, r1: 9, life: 4.6, rise: -2.5, wind: 0, spread: 24 },
+            { fx: "bob", rect: [5, 33, 22, 60], amp: 2, per: 3.2 },
+            { fx: "bob", rect: [176, 64, 192, 92], amp: 2, per: 3.8 },
+            { fx: "glow", x: 13, y: 50, r: 10, c: 0x6fb8ff, mode: "pulse", a: 0.5, per: 3.2 },
+            { fx: "glow", x: 184, y: 83, r: 10, c: 0x6fb8ff, mode: "pulse", a: 0.5, per: 3.8 },
+            { fx: "glow", x: 42, y: 96.5, r: 9, c: 0x6fb8ff, mode: "pulse", a: 0.5, per: 2.7 },
+            { fx: "glow", x: 146.5, y: 67, r: 9, c: 0x6fb8ff, mode: "pulse", a: 0.5, per: 3 },
+            { fx: "motes", x: 42, y: 92, n: 2, c: 0xbfe0ff, spread: 2 },
+            { fx: "motes", x: 146.5, y: 62, n: 2, c: 0xbfe0ff, spread: 2 },
+            { fx: "sparkle", area: [140, 12, 172, 50], pred: "shine", n: 2, c: 0xffffff },
+            { fx: "sparkle", area: [34, 110, 62, 138], pred: "shine", n: 1, c: 0xffffff },
+            { fx: "sparkle", area: [138, 108, 166, 138], pred: "shine", n: 1, c: 0xffffff },
+        ],
+        // Земли мёртвых: зелёное пламя жаровен, глазницы черепов тлеют,
+        // из ворот по ступеням стелется туман, души, летучие мыши
+        dec: [
+            { fx: "fire", x: 46, y: 106, h: 11, w: 1.15, pal: "green", lr: 22, la: 0.45, emb: 3, ec: [0xa6ffb0, 0x1fa35c] },
+            { fx: "fire", x: 139.5, y: 106, h: 11, w: 1.15, pal: "green", lr: 22, la: 0.45, emb: 3, ec: [0xa6ffb0, 0x1fa35c] },
+            { fx: "glow", x: 62, y: 47.5, r: 2.5, c: 0x8dffb0, mode: "ghost", a: 0.9, per: 4.4, ph: 1 },
+            { fx: "glow", x: 64.5, y: 47.5, r: 2.5, c: 0x8dffb0, mode: "ghost", a: 0.9, per: 4.4, ph: 1 },
+            { fx: "glow", x: 124, y: 47.5, r: 2.5, c: 0x8dffb0, mode: "ghost", a: 0.9, per: 4.4, ph: 3.2 },
+            { fx: "glow", x: 126.5, y: 47.5, r: 2.5, c: 0x8dffb0, mode: "ghost", a: 0.9, per: 4.4, ph: 3.2 },
+            { fx: "glow", x: 91, y: 66, r: 18, c: 0x5fe8a0, mode: "pulse", a: 0.28, per: 4.2 },
+            { fx: "smoke", x: 91, y: 90, n: 7, c: 0xb8ffd4, a: 0.3, r0: 3, r1: 10, life: 5.5, rise: -3.2, wind: 0, spread: 18 },
+            { fx: "wisps", area: [20, 30, 170, 95], n: 4, c: 0x9dffd0 },
+            { fx: "bats", x: 100, y: 26, rx: 44, ry: 9, n: 3, c: 0x171220, per: 7 },
+        ],
+        // Белая пуща: синие знамёна с оленем колышутся на стволах, берёзы
+        // роняют листья, светлячки, блики на щитах, птицы над кронами
+        gh: [
+            { fx: "banner", rect: [25, 59, 40, 99], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 2.8 },
+            { fx: "banner", rect: [148, 57, 164, 98], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 3.1 },
+            { fx: "leaves", area: [4, 6, 48, 44], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
+            { fx: "leaves", area: [124, 6, 186, 44], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
+            { fx: "fireflies", area: [16, 40, 176, 140], n: 7, c: 0xe8ff9a },
+            { fx: "sparkle", area: [46, 86, 64, 110], pred: "star", n: 1, c: 0xffffff },
+            { fx: "sparkle", area: [126, 86, 144, 110], pred: "star", n: 1, c: 0xffffff },
+            { fx: "birds", x: 96, y: 16, rx: 64, ry: 9, n: 2, c: 0x3a3028, per: 12 },
+        ],
+        // Некро-раскопки: нарисованные столбы ядовитого дыма клубятся
+        // (вырез над курганом, рост и наклон от основания), с вершин
+        // срываются клочья, зелень дышит светом, фонари на лесах дрожат,
+        // из шахты — свечение и пузыри; мелкие нарисованные клочки стёрты
+        nec: [
+            { fx: "erase", small: 15 },
+            { fx: "billow", rect: [54, 4, 88, 27], base: [70, 27], amp: 0.14, skew: 0.1, per: 3.4 },
+            { fx: "billow", rect: [155, 33, 180, 58], base: [166, 58], amp: 0.14, skew: 0.12, per: 3.9 },
+            { fx: "billow", rect: [22, 33, 40, 56], base: [31, 56], amp: 0.14, skew: 0.12, per: 3.1 },
+            { fx: "light", mode: "pulse", pred: "toxic", area: [0, 27, 192, 110], per: 2.8, a: 0.7, base: 0.15, blur: 3 },
+            { fx: "smoke", x: 69, y: 10, n: 5, c: 0xb49ca4, a: 0.5, r0: 2, r1: 6, life: 3, rise: 5, wind: 2 },
+            { fx: "smoke", x: 168, y: 40, n: 4, c: 0xb49ca4, a: 0.45, r0: 2, r1: 5.5, life: 3, rise: 5, wind: 2 },
+            { fx: "smoke", x: 30, y: 38, n: 4, c: 0xb49ca4, a: 0.45, r0: 2, r1: 5.5, life: 3, rise: 5, wind: -2 },
+            { fx: "motes", x: 70, y: 22, n: 3, c: 0x9dff6a, spread: 5 },
+            { fx: "motes", x: 150, y: 74, n: 3, c: 0x9dff6a, spread: 8 },
+            { fx: "glow", x: 11.5, y: 81.5, r: 9, c: 0x9dff6a, mode: "fire", a: 0.6 },
+            { fx: "glow", x: 183, y: 91, r: 9, c: 0x9dff6a, mode: "fire", a: 0.6 },
+            { fx: "glow", x: 97, y: 116, r: 16, c: 0x6fe05a, mode: "pulse", a: 0.35, per: 3.6 },
+            { fx: "motes", x: 97, y: 120, n: 6, c: 0xb8ff7a, spread: 6 },
+        ],
+        // Залы Чести: огонь в чашах, алые знамёна с солнцем колышутся на
+        // стене, корона сияет, блики на доспехах статуй, голуби
+        hon: [
+            { fx: "fire", x: 37, y: 127, h: 13, w: 1.4, lr: 22, la: 0.45, emb: 4 },
+            { fx: "fire", x: 153.5, y: 128, h: 13, w: 1.4, lr: 22, la: 0.45, emb: 4 },
+            { fx: "banner", rect: [36, 29, 57, 77], pred: "red", gap: 3, pad: 1, amp: 1.2, per: 3.3 },
+            { fx: "banner", rect: [134, 29, 155, 76], pred: "red", gap: 3, pad: 1, amp: 1.2, per: 3.6 },
+            { fx: "glow", x: 95, y: 29, r: 11, c: 0xffd76a, mode: "pulse", a: 0.32, per: 3.2 },
+            { fx: "sparkle", area: [84, 20, 106, 36], pred: "gold", n: 2, c: 0xffffff },
+            { fx: "sparkle", area: [44, 66, 70, 118], pred: "star", n: 1, c: 0xffffff },
+            { fx: "sparkle", area: [122, 66, 148, 118], pred: "star", n: 1, c: 0xffffff },
+            { fx: "birds", x: 96, y: 12, rx: 58, ry: 7, n: 2, c: 0xf4f0e6, per: 10 },
+        ],
+        // Пески Времени: вихрь в портале вращается (струя песка поверх
+        // стоит) и втягивает искры, песок сыплется из часов, секундная
+        // стрелка, снег
+        tim: [
+            { fx: "spin", c: [92.5, 104], r: 19, soft: 6, per: -8, keep: "sandy", keepRect: [94, 60, 102, 140] },
+            { fx: "glow", x: 92.5, y: 104, r: 24, c: 0x7a6cff, mode: "pulse", a: 0.3, per: 4 },
+            { fx: "vortex", x: 92.5, y: 104, rx: 17, ry: 22, n: 8, c: 0xc8c0ff, life: 2.4 },
+            { fx: "stream", x: 96.5, y0: 50, y1: 57, n: 3, c: 0xffe08a, c2: 0xfff1c0, speed: 20 },
+            { fx: "stream", x: 97.5, y0: 68, y1: 136, n: 14, c: 0xffd870, c2: 0xfff1c0, speed: 46 },
+            { fx: "sparkle", area: [84, 132, 114, 172], pred: "sandhi", n: 2, c: 0xffffff },
+            { fx: "hand", c: [128, 108.5], len: 5, col: 0x6a1010 },
+            { fx: "snow", area: [8, 0, 180, 160], n: 10, c: 0xffffff },
+        ],
+        // Рыжий лес: древо горит — живое пламя в кроне и у корней, дым,
+        // искры вихрем, жар из логова и глаза зверя во тьме
+        sgr: [
+            { fx: "erase", small: 25 },
+            { fx: "fire", x: 136, y: 27, h: 9, w: 1.4, lr: 16, la: 0.35, emb: 2 },
+            { fx: "fire", x: 37, y: 25, h: 7, w: 1.1, lr: 14, la: 0.3, emb: 2 },
+            { fx: "fire", x: 62, y: 35, h: 7, w: 1.1, lr: 14, la: 0.3 },
+            { fx: "fire", x: 24.5, y: 87, h: 9, w: 1, lr: 14, la: 0.3, emb: 2 },
+            { fx: "fire", x: 116, y: 66, h: 6, w: 1, lr: 12, la: 0.3 },
+            { fx: "fire", x: 156, y: 63, h: 7, w: 1, lr: 12, la: 0.3, emb: 2 },
+            { fx: "glow", x: 71.5, y: 58, r: 7, c: 0xff8a2a, mode: "fire", a: 0.45 },
+            { fx: "glow", x: 61, y: 70, r: 7, c: 0xff8a2a, mode: "fire", a: 0.45 },
+            { fx: "glow", x: 159.5, y: 38, r: 7, c: 0xff8a2a, mode: "fire", a: 0.45 },
+            { fx: "fire", x: 46, y: 119, h: 13, w: 2.2, lr: 26, la: 0.45, emb: 5 },
+            { fx: "fire", x: 130.5, y: 109, h: 9, w: 1.3, lr: 18, la: 0.4, emb: 3 },
+            { fx: "fire", x: 152.5, y: 123, h: 11, w: 1.2, lr: 18, la: 0.4, emb: 3 },
+            { fx: "smoke", x: 46, y: 102, n: 5, c: 0x3a322c, a: 0.32, r0: 2, r1: 7, life: 4, rise: 10, wind: 5 },
+            { fx: "smoke", x: 142, y: 98, n: 5, c: 0x3a322c, a: 0.3, r0: 2, r1: 7, life: 4, rise: 10, wind: 5 },
+            { fx: "sparks", x: 90, y: 40, n: 8, spread: 55, v: [8, 16], life: [1.6, 2.6], wind: 4 },
+            { fx: "glow", x: 101, y: 130, r: 18, c: 0xff6a20, mode: "pulse", a: 0.28, per: 3.8 },
+            { fx: "eyes", area: [92, 120, 110, 134], n: 1, c: 0xffb020, gap: 5, ew: 2, per: 7 },
+        ],
+        // Небесный дворец: нарисованные молнии вспыхивают, со шпилей бьют
+        // новые разряды, шар дышит, в дверях — свет и золотая пыль, белая
+        // стая кружит (нарисованная стёрта), у подножия плывут облака
+        hw: [
+            { fx: "erase", small: 40 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [28, 8, 50, 54], per: 2.6, a: 1, base: 0.2 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [52, 2, 72, 36], per: 3.1, a: 1, base: 0.2 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [104, 0, 126, 30], per: 2.9, a: 1, base: 0.2 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [136, 10, 172, 48], per: 3.4, a: 1, base: 0.2 },
+            { fx: "arcs", from: [[45, 50], [62, 31], [112, 25], [141, 43]], dir: -90, spread: 70, len: [10, 22], rate: 1.1, p: 0.6, c: 0x8ff8ff },
+            { fx: "glow", x: 92, y: 13.5, r: 15, c: 0x8ff0ff, mode: "pulse", a: 0.55, per: 2.4 },
+            { fx: "motes", x: 92, y: 17, n: 3, c: 0xcfffff, spread: 5 },
+            { fx: "glow", x: 102, y: 96, r: 16, c: 0xfff0b0, mode: "pulse", a: 0.4, per: 3.8 },
+            { fx: "motes", x: 102, y: 112, n: 3, c: 0xffe9a0, spread: 4 },
+            { fx: "sparkle", area: [70, 25, 130, 75], pred: "gold", n: 2, c: 0xffffff },
+            { fx: "birds", x: 118, y: 28, rx: 46, ry: 11, n: 5, c: 0xf8f8f8, per: 13 },
+            { fx: "clouds", area: [8, 116, 184, 150], n: 5, c: 0xf2f6ff, a: 0.55, r: 7 },
+        ],
+        // Магодром: тесла-катушки — шары дышат, разряды вспыхивают и бьют
+        // новые; по кольцу огней двери бежит свет (кольцо будто
+        // вращается); шестерни в воздухе вертятся; секундная стрелка;
+        // сердце автоматона; пар из труб
+        wt: [
+            { fx: "glow", x: 30, y: 22, r: 11, c: 0x8fe8ff, mode: "pulse", a: 0.55, per: 1.7 },
+            { fx: "glow", x: 159.5, y: 21, r: 11, c: 0x8fe8ff, mode: "pulse", a: 0.55, per: 1.9 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [12, 4, 50, 36], per: 1.6, a: 1, base: 0.25 },
+            { fx: "light", mode: "flash", pred: "bolt", area: [141, 3, 180, 36], per: 1.8, a: 1, base: 0.25 },
+            { fx: "arcs", from: [[30, 22], [159.5, 21]], dir: -90, spread: 220, len: [8, 17], rate: 0.45, p: 0.85, c: 0x9ff4ff },
+            { fx: "light", mode: "wave", pred: "cyan", area: [62, 68, 130, 126], c: [96, 101], n: 18, per: 3, a: 0.85, base: 0.2, ry: 1 },
+            { fx: "light", mode: "pulse", pred: "cyan", area: [58, 124, 134, 142], per: 3, a: 0.5, base: 0.3 },
+            { fx: "spin", c: [135.5, 14.5], r: 9.5, cut: true, per: 9 },
+            { fx: "spin", c: [145, 27], r: 4.5, cut: true, per: -4.5 },
+            { fx: "spin", c: [7.5, 74], r: 8.5, cut: true, per: -8 },
+            { fx: "spin", c: [183.5, 59], r: 6.5, cut: true, per: 7 },
+            { fx: "hand", c: [95, 32], len: 11, col: 0x5a1010 },
+            { fx: "glow", x: 154.5, y: 95, r: 6, c: 0x7ff0ff, mode: "pulse", a: 0.7, per: 1.8 },
+            { fx: "glow", x: 152.5, y: 82, r: 3, c: 0x9ff8ff, mode: "twinkle", a: 0.6 },
+            { fx: "steam", x: 54, y: 32, n: 3, burst: 5, c: 0xf2f2f2, a: 0.4, life: 1.4, rise: 12, r0: 1, r1: 3 },
+            { fx: "steam", x: 137, y: 34, n: 3, burst: 6.5, c: 0xf2f2f2, a: 0.4, life: 1.4, rise: 12, r0: 1, r1: 3 },
+        ],
+        // Портал в бездну: воронка вращается и затягивает искры, лава
+        // дышит жаром, искры летят из лавы, клетка и крюк на цепях
+        // качаются
+        dstr: [
+            { fx: "spin", c: [95, 74], r: 37, soft: 8, per: -14 },
+            { fx: "vortex", x: 95, y: 74, rx: 34, ry: 36, n: 12, c: 0xff8a3a, life: 2.2, turns: 1.4 },
+            { fx: "glow", x: 95, y: 74, r: 46, c: 0xff4a1a, mode: "pulse", a: 0.22, per: 3.2 },
+            { fx: "light", mode: "pulse", pred: "lava", area: [0, 20, 192, 167], per: 3.2, a: 0.55, base: 0.35 },
+            { fx: "sparks", x: 101, y: 146, n: 6, spread: 12 },
+            { fx: "sparks", x: 95, y: 114, n: 4, spread: 30 },
+            { fx: "swing", rects: [[169, 24, 178, 41], [161, 39, 187, 81]], pivot: [173.5, 20], amp: 2.5, per: 4.4 },
+            { fx: "swing", rects: [[15, 22, 27, 69]], pivot: [20.5, 17], amp: 3, per: 3.7 },
+        ],
+    };
+
     // ── общие текстуры (холсты; живут весь сеанс) ─────────────────────
     function canvas(w, h) {
         const c = document.createElement("canvas");
@@ -304,32 +579,42 @@
         lx.fillStyle = "#fff";
         lx.fillRect(0, 0, 2, 1);
         lx.fillRect(1, 1, 2, 1);
-        // птица вдали 5×3: крылья вверх «V» и крылья вразлёт «‾v‾»
+        // птица вдали 5×3: крылья вверх «V» и крылья вразлёт «‾v‾»;
+        // летучая мышь 7×3 (W227): крылья вверх и вниз
         const bird = (rows) => {
-            const b = canvas(5, 3), bx = b.getContext("2d");
+            const b = canvas(rows[0].length, rows.length), bx = b.getContext("2d");
             bx.fillStyle = "#fff";
             rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "X") bx.fillRect(x, y, 1, 1); }));
             return texOf(b, true);
         };
+        // круг по воде (W227): эллипс-кольцо 21×9
+        const rg = canvas(21, 9), rx = rg.getContext("2d");
+        rx.strokeStyle = "#fff";
+        rx.lineWidth = 1;
+        rx.beginPath();
+        rx.ellipse(10.5, 4.5, 9.5, 3.5, 0, 0, TAU);
+        rx.stroke();
         TX = { glow: texOf(g), puff: texOf(p), dot: texOf(d, true),
-            star: texOf(s, true), leaf: texOf(l, true),
+            star: texOf(s, true), leaf: texOf(l, true), ring: texOf(rg),
             birdUp: bird(["X...X", ".X.X.", "..X.."]),
-            birdFlat: bird([".....", "XX.XX", "..X.."]) };
+            birdFlat: bird([".....", "XX.XX", "..X.."]),
+            batUp: bird(["XX...XX", ".XXXXX.", "...X..."]),
+            batDown: bird(["...X...", ".XXXXX.", "XX...XX"]) };
         return TX;
     }
 
-    // ── подготовка текстуры типа города (раз на стихию+вид) ──────────
+    // ── подготовка текстуры типа (раз на тип: «стихия|вид» города или
+    // «cave|id» входа) ─────────────────────────────────────────────────
     const kits = new Map();
-    function kit(elem, kind, tex) {
-        const key = elem + "|" + kind;
+    // виды, которым нужны пиксели арта (вырез/стирание/карта/копия)
+    const PX_FX = new Set(["flag", "erase", "runes", "light", "spin", "swing", "bob", "billow", "banner"]);
+    function kit(key, items, tex) {
         let K = kits.get(key);
         if (K && K.src === tex) return K;
-        const items = (ART[elem] && ART[elem][kind]) || [];
         K = { src: tex, body: tex, per: [] };
         kits.set(key, K);
         const res = tex && tex.source && tex.source.resource;
-        const needPx = items.some((it) => it.fx === "flag" || it.fx === "erase"
-            || it.fx === "runes" || it.pred);
+        const needPx = items.some((it) => PX_FX.has(it.fx) || it.pred);
         if (!needPx || !res) return K;
         const W = tex.source.pixelWidth || tex.source.width;
         const H = tex.source.pixelHeight || tex.source.height;
@@ -341,11 +626,22 @@
         } catch (e) { return K; }
         const px = im.data, px0 = px.slice(); // px0 — исходник для предикатов
         let cut = false;
+        // порядок таблицы важен: вырезы и стирание правят px (тело
+        // спрайта), карты свечения, точки и копии вихрей читают исходник px0
         items.forEach((it, idx) => {
-            if (it.fx === "flag") { K.per[idx] = cutFlag(it, px, W); cut = true; }
-            else if (it.fx === "erase") { erase(it, px, W); cut = true; }
-            else if (it.fx === "runes") K.per[idx] = runeSectors(it, px0, W, H);
-            else if (it.pred) K.per[idx] = { pts: points(it, px0, W, H) };
+            switch (it.fx) {
+                case "flag": K.per[idx] = cutFlag(it, px, W); cut = true; break;
+                case "erase": if (it.small) eraseSmall(it.small, px, W, H); else erase(it, px, W);
+                    cut = true; break;
+                case "runes": case "light": K.per[idx] = lightMap(it, px0, W, H); break;
+                case "banner": K.per[idx] = cutBanner(it, px, W, H); cut = true; break;
+                case "swing": case "bob": case "billow": K.per[idx] = cutPart(it, px, W, H); cut = true; break;
+                case "spin":
+                    if (it.cut) { K.per[idx] = cutPart(it, px, W, H); cut = true; }
+                    else K.per[idx] = spinCopy(it, px0, W, H);
+                    break;
+                default: if (it.pred) K.per[idx] = { pts: points(it, px0, W, H) };
+            }
         });
         if (cut) {
             cx.putImageData(im, 0, 0);
@@ -395,16 +691,19 @@
         for (let i = 0; i < out.length; i += 2 * step) thin.push(out[i], out[i + 1]);
         return thin;
     }
-    // карта свечения рун: пиксели предиката, высветленные к белому, с
-    // размытым ореолом; разложены по секторам угла вокруг центра волны
-    // (кольцо сплющено: y × ry), у каждого сектора — своя текстура по
-    // его рамке
-    function runeSectors(it, px, W, H) {
-        const [cx0, cy0] = it.c, n = it.n || 12, ry = it.ry || 1.8;
+    // карта свечения (руны W226, light W227): пиксели предиката в рамке
+    // area, высветленные к белому, с размытым ореолом. Волна (runes,
+    // light wave) — разложены по n секторам угла вокруг центра c (кольцо
+    // сплющено: y × ry), у каждого сектора — своя текстура по его рамке;
+    // прочие режимы light — один сектор на всю карту
+    function lightMap(it, px, W, H) {
+        const wave = it.fx === "runes" || (it.mode || "wave") === "wave";
+        const [cx0, cy0] = it.c || [W / 2, H / 2], n = wave ? (it.n || 12) : 1, ry = it.ry || 1.8;
         const P = PRED[it.pred || "rune"];
+        const [ax0, ay0, ax1, ay1] = it.area || [0, 0, W, H];
         const L = Array.from({ length: n }, () => []);
-        for (let y = 0; y < H; y++)
-            for (let x = 0; x < W; x++) {
+        for (let y = Math.max(0, ay0); y < Math.min(H, ay1); y++)
+            for (let x = Math.max(0, ax0); x < Math.min(W, ax1); x++) {
                 const i = (y * W + x) * 4;
                 if (!P(px[i], px[i + 1], px[i + 2], px[i + 3])) continue;
                 let a = Math.atan2((y - cy0) * ry, x - cx0) / TAU;
@@ -421,12 +720,12 @@
             }
             const w = bx1 - bx0 + 1 + pad * 2, h = by1 - by0 + 1 + pad * 2;
             const m = canvas(w, h), mx = m.getContext("2d");
-            const mim = mx.createImageData(w, h), md = mim.data;
+            const mim = mx.createImageData(w, h), md = mim.data, lift = it.lift ?? 0.35;
             for (let q = 0; q < S.length; q += 3) {
                 const i = S[q], j = ((S[q + 2] - by0 + pad) * w + (S[q + 1] - bx0 + pad)) * 4;
-                md[j] = px[i] + (255 - px[i]) * 0.35;
-                md[j + 1] = px[i + 1] + (255 - px[i + 1]) * 0.35;
-                md[j + 2] = px[i + 2] + (255 - px[i + 2]) * 0.35;
+                md[j] = px[i] + (255 - px[i]) * lift;
+                md[j + 1] = px[i + 1] + (255 - px[i + 1]) * lift;
+                md[j + 2] = px[i + 2] + (255 - px[i + 2]) * lift;
                 md[j + 3] = 255;
             }
             mx.putImageData(mim, 0, 0);
@@ -442,6 +741,162 @@
         return { sectors: out, n };
     }
 
+    // ── вырезы и копии деталей входов (W227) ───────────────────────────
+    function bufCanvas(buf, w, h) {
+        const cv = canvas(w, h);
+        cv.getContext("2d").putImageData(new ImageData(buf, w, h), 0, 0);
+        return cv;
+    }
+    // заплатка ряда: пиксели [a..b] ряда y — линейно между соседями слева
+    // (a−1) и справа (b+1); соседа нет (край, прозрачно) — копия другого
+    function fillSpan(px, W, y, a, b) {
+        const li = a > 0 ? (y * W + a - 1) * 4 : -1, ri = b < W - 1 ? (y * W + b + 1) * 4 : -1;
+        const A0 = li >= 0 && px[li + 3] ? li : -1, B0 = ri >= 0 && px[ri + 3] ? ri : -1;
+        const A = A0 >= 0 ? A0 : B0, B = B0 >= 0 ? B0 : A0;
+        for (let x = a; x <= b; x++) {
+            const i = (y * W + x) * 4;
+            if (A < 0) { px[i + 3] = 0; continue; }
+            const u = (x - a + 1) / (b - a + 2);
+            for (let c = 0; c < 4; c++) px[i + c] = px[A + c] + (px[B + c] - px[A + c]) * u;
+        }
+    }
+    // вырез детали на фоне неба: рамки rect/rects или круг c+r, опц.
+    // предикат; пиксели — в свою текстуру (охват формы), в спрайте на их
+    // месте прозрачно (цепи, клетка, шестерни и огоньки в воздухе)
+    function cutPart(it, px, W, H) {
+        const P = it.pred ? PRED[it.pred] : null;
+        let rects = it.rects || (it.rect ? [it.rect] : []), inS = null;
+        if (it.c) {
+            const [cx0, cy0] = it.c, r = it.r;
+            rects = [[Math.floor(cx0 - r), Math.floor(cy0 - r), Math.ceil(cx0 + r), Math.ceil(cy0 + r)]];
+            inS = (x, y) => (x + 0.5 - cx0) ** 2 + (y + 0.5 - cy0) ** 2 <= r * r;
+        }
+        let x0 = W, y0 = H, x1 = 0, y1 = 0;
+        for (const q of rects) {
+            x0 = Math.min(x0, Math.max(0, q[0])); y0 = Math.min(y0, Math.max(0, q[1]));
+            x1 = Math.max(x1, Math.min(W, q[2])); y1 = Math.max(y1, Math.min(H, q[3]));
+        }
+        const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
+        const buf = new Uint8ClampedArray(w * h * 4);
+        let n = 0;
+        for (const q of rects)
+            for (let y = Math.max(0, q[1]); y < Math.min(H, q[3]); y++)
+                for (let x = Math.max(0, q[0]); x < Math.min(W, q[2]); x++) {
+                    const i = (y * W + x) * 4;
+                    if (!px[i + 3] || (inS && !inS(x, y))
+                        || (P && !P(px[i], px[i + 1], px[i + 2], px[i + 3]))) continue;
+                    const j = ((y - y0) * w + (x - x0)) * 4;
+                    buf[j] = px[i]; buf[j + 1] = px[i + 1]; buf[j + 2] = px[i + 2]; buf[j + 3] = px[i + 3];
+                    px[i + 3] = 0;
+                    n++;
+                }
+        return { tex: texOf(bufCanvas(buf, w, h)), x: x0, y: y0, w, h, px: n };
+    }
+    // копия круга (вихрь портала) с мягким краем: вращается ПОВЕРХ
+    // неподвижного оригинала — край смешивается с ним, дыр нет. keep —
+    // пиксели предиката (струя песка): в копии заплатаны соседями по ряду
+    // и ложатся поверх вращения отдельной неподвижной текстурой
+    function spinCopy(it, px, W, H) {
+        const [cx0, cy0] = it.c, r = it.r, soft = it.soft ?? 5;
+        const x0 = Math.floor(cx0 - r), y0 = Math.floor(cy0 - r);
+        const w = Math.ceil(cx0 + r) - x0, h = Math.ceil(cy0 + r) - y0;
+        const P = it.keep ? PRED[it.keep] : null, KR = it.keepRect;
+        const buf = new Uint8ClampedArray(w * h * 4);
+        const keep = P ? new Uint8ClampedArray(w * h * 4) : null;
+        let n = 0, kn = 0;
+        for (let y = 0; y < h; y++) {
+            let run = -1; // начало заплатки (keep-пиксели ряда)
+            for (let x = 0; x <= w; x++) {
+                const X = x0 + x, Y = y0 + y, j = (y * w + x) * 4;
+                let isKeep = false;
+                if (x < w && X >= 0 && Y >= 0 && X < W && Y < H) {
+                    const dd = Math.hypot(X + 0.5 - cx0, Y + 0.5 - cy0), i = (Y * W + X) * 4;
+                    if (dd <= r && px[i + 3]) {
+                        buf[j] = px[i]; buf[j + 1] = px[i + 1]; buf[j + 2] = px[i + 2];
+                        buf[j + 3] = px[i + 3] * Math.min(1, (r - dd) / soft);
+                        n++;
+                        if (P && (!KR || (X >= KR[0] && X < KR[2] && Y >= KR[1] && Y < KR[3]))
+                            && P(px[i], px[i + 1], px[i + 2], px[i + 3])) {
+                            keep[j] = px[i]; keep[j + 1] = px[i + 1]; keep[j + 2] = px[i + 2];
+                            keep[j + 3] = px[i + 3];
+                            isKeep = true;
+                            kn++;
+                        }
+                    }
+                }
+                if (isKeep) { if (run < 0) run = x; continue; }
+                if (run >= 0) { // заплатка [run..x−1] цветом соседей по ряду
+                    const a = run - 1, b = x, ja = (y * w + a) * 4, jb = (y * w + b) * 4;
+                    const A = a >= 0 && buf[ja + 3] ? ja : -1, B = b < w && buf[jb + 3] ? jb : -1;
+                    for (let q = run; q < x; q++) {
+                        const jq = (y * w + q) * 4, u = (q - run + 1) / (x - run + 1);
+                        const S = A >= 0 ? A : B, E = B >= 0 ? B : A;
+                        if (S < 0) continue;
+                        for (let c = 0; c < 3; c++) buf[jq + c] = buf[S + c] + (buf[E + c] - buf[S + c]) * u;
+                    }
+                    run = -1;
+                }
+            }
+        }
+        return { tex: texOf(bufCanvas(buf, w, h)), keep: kn ? texOf(bufCanvas(keep, w, h)) : null,
+            x: x0, y: y0, w, h, px: n, kn };
+    }
+    // знамя на стене/стволе: по рядам рамки — пролёты ткани (пиксели
+    // предиката, просветы ≤ gap залиты — эмблема, обвод; у крайних +pad,
+    // и padY рядов ниже последнего — обвод хвоста) уходят в текстуру меша;
+    // в спрайте пролёт заплатан соседями слева/справа (камень стены,
+    // кора) — на взмахе открывается «стена», а не дыра
+    function cutBanner(it, px, W, H) {
+        const [x0, y0, x1, y1] = it.rect, P = PRED[it.pred];
+        const gap = it.gap ?? 3, pad = it.pad ?? 1, padY = it.padY ?? 1;
+        const w = x1 - x0, h = y1 - y0, buf = new Uint8ClampedArray(w * h * 4);
+        let last = null, after = 0, n = 0, top = -1;
+        for (let y = y0; y < Math.min(H, y1); y++) {
+            let segs = [];
+            for (let x = x0; x < x1; x++) {
+                const i = (y * W + x) * 4;
+                if (px[i + 3] < 100 || !P(px[i], px[i + 1], px[i + 2], px[i + 3])) continue;
+                const s = segs[segs.length - 1];
+                if (s && x - s[1] - 1 <= gap) s[1] = x; else segs.push([x, x]);
+            }
+            if (segs.length) {
+                segs[0][0] = Math.max(x0, segs[0][0] - pad);
+                segs[segs.length - 1][1] = Math.min(x1 - 1, segs[segs.length - 1][1] + pad);
+                last = segs; after = 0;
+            } else if (last && after < padY) { segs = last; after++; } else continue;
+            if (top < 0) top = y - y0;
+            for (const [a, b] of segs) {
+                for (let x = a; x <= b; x++) {
+                    const i = (y * W + x) * 4, j = ((y - y0) * w + (x - x0)) * 4;
+                    buf[j] = px[i]; buf[j + 1] = px[i + 1]; buf[j + 2] = px[i + 2]; buf[j + 3] = px[i + 3];
+                    n++;
+                }
+                fillSpan(px, W, y, a, b);
+            }
+        }
+        return { tex: texOf(bufCanvas(buf, w, h), true), x: x0, y: y0, w, h, px: n, top: Math.max(0, top) };
+    }
+    // стереть мелкие оторванные детали (связность по 8 соседям, альфа > 0):
+    // нарисованные птицы и искры — их заменяют живые
+    function eraseSmall(maxN, px, W, H) {
+        const seen = new Uint8Array(W * H), st = [], comp = [];
+        for (let s = 0; s < W * H; s++) {
+            if (seen[s] || !px[s * 4 + 3]) continue;
+            seen[s] = 1; st.push(s); comp.length = 0;
+            while (st.length) {
+                const q = st.pop(), qx = q % W, qy = (q - qx) / W;
+                comp.push(q);
+                for (let dy = -1; dy <= 1; dy++)
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = qx + dx, ny = qy + dy, nq = ny * W + nx;
+                        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[nq] || !px[nq * 4 + 3]) continue;
+                        seen[nq] = 1; st.push(nq);
+                    }
+            }
+            if (comp.length <= maxN) for (const q of comp) px[q * 4 + 3] = 0;
+        }
+    }
+
     // ── украшение города ──────────────────────────────────────────────
     // псевдослучайное 0..1 от трёх чисел (стабильно во времени)
     function rnd(a, b, c) {
@@ -454,22 +909,25 @@
         const c = (a & 255) + ((b & 255) - (a & 255)) * u;
         return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(c);
     }
-    // c — контейнер города (анкер — низ-центр спрайта), sp — его спрайт
-    // (остаётся children[0]: свечение стартового города берёт его
-    // текстуру), kind — "cap" | "town". Слои поверх спрайта: свет → руны
-    // → флаги → огонь → дым → частицы (подпись города кладётся после).
-    // Возвращает запись для tick или null (нет данных — город статичен)
+    // c — контейнер города или входа (анкер — низ-центр спрайта), sp —
+    // его спрайт (остаётся children[0]: свечение стартового города берёт
+    // его текстуру), kind — "cap" | "town" (таблица ART[стихия]) или
+    // "cave" (таблица CAVE[poi.cave], W227). Слои поверх спрайта: детали
+    // (вращение, качание, знамёна) → свет → карты свечения → флаги →
+    // огонь → дым → частицы → разряды (подпись кладётся после).
+    // Возвращает запись для tick или null (нет данных — объект статичен)
     function decorate(c, sp, poi, kind) {
-        const items = ART[poi.elem] && ART[poi.elem][kind];
+        const cave = kind === "cave";
+        const items = cave ? CAVE[poi.cave] : ART[poi.elem] && ART[poi.elem][kind];
         if (!items || !items.length || !sp || !sp.texture || !globalThis.PIXI) return null;
         const T = textures();
-        const K = kit(poi.elem, kind, sp.texture);
+        const K = kit(cave ? "cave|" + poi.cave : poi.elem + "|" + kind, items, sp.texture);
         sp.texture = K.body;
         const k = sp.scale.x, W = K.body.width, H = K.body.height;
         const X = (x) => (x - W / 2) * k, Y = (y) => (y - H) * k;
         const seed = (poi.gx * 7919 + poi.gy * 104729) % 1009;
         const rec = { node: c, poi, kind, k, X, Y, seed, ph: seed * 0.731,
-            glows: [], flags: [], runes: [], parts: [],
+            glows: [], geo: [], flags: [], runes: [], parts: [],
             fireItems: [], fireH: [], fireLayer: null, lit: false };
         const layer = (name) => {
             const l = new PIXI.Container();
@@ -493,33 +951,89 @@
             h.scale.set((r * 2 * k) / 64);
             return h;
         };
+        // 0) детали (W227) сразу над спрайтом: вращение кругов (копия
+        // вихря с мягким краем / вырезанная шестерня), качание и парение
+        // вырезанных деталей, знамёна на меше
+        if (has("spin", "swing", "bob", "billow", "banner")) {
+            const L = layer("geo");
+            items.forEach((it, idx) => {
+                const q = K.per[idx];
+                if (!q) return;
+                if (it.fx === "banner") {
+                    const m = new PIXI.MeshPlane({ texture: q.tex, verticesX: 3, verticesY: 8 });
+                    m.eventMode = "none";
+                    m.label = "caveBanner";
+                    m.position.set(X(q.x), Y(q.y));
+                    m.scale.set(k);
+                    L.addChild(m);
+                    const buf = m.geometry.getAttribute("aPosition").buffer;
+                    rec.geo.push({ mode: "banner", sp: m, buf, base: Float32Array.from(buf.data),
+                        w: q.w, h: q.h, top: q.top, amp: it.amp || 1.4,
+                        w0: TAU / (it.per || 3), ph: rnd(idx, 5, seed) * TAU });
+                    return;
+                }
+                if (!["spin", "swing", "bob", "billow"].includes(it.fx)) return;
+                const s = add(L, q.tex);
+                s.scale.set(k);
+                if (it.fx === "billow") { // столб дыма клубится от основания
+                    const [bx, by] = it.base;
+                    s.anchor.set((bx - q.x) / q.w, (by - q.y) / q.h);
+                    s.position.set(X(bx), Y(by));
+                    rec.geo.push({ mode: "billow", sp: s, k, amp: it.amp ?? 0.12, sk: it.skew ?? 0.1,
+                        per: it.per || 3.5, p: rnd(idx, 9, seed) * TAU });
+                    return;
+                }
+                if (it.fx === "bob") {
+                    s.position.set(X(q.x), Y(q.y));
+                    rec.geo.push({ mode: "bob", sp: s, x: s.x, y: s.y, amp: it.amp || 2,
+                        per: it.per || 3, p: rnd(idx, 8, seed) * TAU });
+                    return;
+                }
+                const [ax, ay] = it.fx === "spin" ? it.c : it.pivot;
+                s.anchor.set((ax - q.x) / q.w, (ay - q.y) / q.h);
+                s.position.set(X(ax), Y(ay));
+                if (it.fx === "spin") {
+                    rec.geo.push({ mode: "spin", sp: s, per: it.per || 10, p: rnd(idx, 6, seed) * TAU });
+                    if (q.keep) { // неподвижное поверх вращения (струя песка)
+                        const kk = add(L, q.keep);
+                        kk.position.set(X(q.x), Y(q.y));
+                        kk.scale.set(k);
+                    }
+                } else {
+                    rec.geo.push({ mode: "swing", sp: s, amp: ((it.amp || 2.5) * Math.PI) / 180,
+                        per: it.per || 4, p: rnd(idx, 7, seed) * TAU });
+                }
+            });
+        }
         // 1) свет: glow таблицы и свет под огнями
         if (has("glow") || items.some((it) => it.fx === "fire" && it.lr !== 0)) {
             const L = layer("light");
-            const glow = (x, y, r, col, mode, a, per) => {
+            const glow = (x, y, r, col, mode, a, per, ph) => {
                 const g = halo(L, col, r);
                 g.position.set(X(x), Y(y));
                 g.alpha = a;
                 rec.glows.push({ sp: g, mode, a, s: g.scale.x, per: per || 3,
-                    p: rnd(x, y, seed) * TAU });
+                    p: ph !== undefined ? ph : rnd(x, y, seed) * TAU });
             };
             for (const it of items) {
-                if (it.fx === "glow") glow(it.x, it.y, it.r, it.c, it.mode || "lamp", it.a ?? 0.5, it.per);
+                if (it.fx === "glow") glow(it.x, it.y, it.r, it.c, it.mode || "lamp", it.a ?? 0.5, it.per, it.ph);
                 else if (it.fx === "fire" && it.lr !== 0)
                     glow(it.x, it.y - it.h * 0.45, it.lr || 18, LIGHT[it.pal || "fire"],
                         "fire", it.la ?? 0.35);
             }
         }
-        // 2) руны: секторы карты свечения, волна бежит по кругу
+        // 2) карты свечения: руны (волна по кругу секторов) и light W227
+        // (волна / дыхание / вспышки молний / жар)
         items.forEach((it, idx) => {
-            if (it.fx !== "runes" || !K.per[idx]) return;
+            if ((it.fx !== "runes" && it.fx !== "light") || !K.per[idx]) return;
             const L = layer("runes"), R = K.per[idx];
+            const mode = it.fx === "runes" ? "wave" : it.mode || "wave";
             for (const q of R.sectors) {
                 const s = add(L, q.tex, undefined, "add");
                 s.position.set(X(q.x), Y(q.y));
                 s.scale.set(k);
-                rec.runes.push({ sp: s, s: q.s, n: R.n, per: it.per || 5,
-                    a: it.a ?? 0.75, base: it.base ?? 0.12 });
+                rec.runes.push({ sp: s, s: q.s, n: R.n, per: it.per || 5, mode,
+                    a: it.a ?? 0.75, base: it.base ?? 0.12, p: rnd(idx, 4, seed) * 10 });
             }
         });
         // 3) флаги: вырезанные полотнища на меше
@@ -549,7 +1063,8 @@
                 if (it.fx !== "smoke" && it.fx !== "steam") continue;
                 const sps = [];
                 for (let i = 0; i < (it.n || 5); i++) {
-                    const s = add(L, T.puff, it.c ?? 0x8a8478);
+                    // blend add (W227) — светящиеся ядовитые испарения
+                    const s = add(L, T.puff, it.c ?? 0x8a8478, it.blend);
                     s.anchor.set(0.5);
                     s.visible = false;
                     sps.push(s);
@@ -559,23 +1074,35 @@
             }
         }
         // 6) частицы (свечение add)
-        const PL = items.some((it) => !["glow", "fire", "runes", "flag", "erase",
-            "smoke", "steam"].includes(it.fx) || (it.fx === "fire" && it.emb)) ? layer("parts") : null;
+        const NOPART = ["glow", "fire", "runes", "light", "flag", "erase", "smoke", "steam",
+            "spin", "swing", "bob", "billow", "banner"];
+        const PL = items.some((it) => !NOPART.includes(it.fx) || (it.fx === "fire" && it.emb))
+            ? layer("parts") : null;
         const box = (a) => [X(a[0]), Y(a[1]), X(a[2]), Y(a[3])];
         items.forEach((it, idx) => {
             const sd = rnd(idx, it.n || 1, seed) * 50;
             if (it.fx === "fire" && it.emb) {
+                // искры костра; ec — свои цвета (зелёное пламя склепа, W227)
+                const [c1, c2] = it.ec || [0xffd36b, 0xff4a1a];
                 const sps = [];
-                for (let i = 0; i < it.emb; i++) sps.push({ dot: add(PL, T.dot, 0xffd36b, "add") });
+                for (let i = 0; i < it.emb; i++) sps.push({ dot: add(PL, T.dot, c1, "add") });
                 rec.parts.push({ kind: "rise", sps, x: X(it.x), y: Y(it.y - it.h * 0.6), seed: sd,
-                    it: { v: [12, 22], life: [0.8, 1.3], c: 0xffd36b, c2: 0xff4a1a,
+                    it: { v: [12, 22], life: [0.8, 1.3], c: c1, c2,
                         spread: 1.5 * (it.w || 1), wind: 5, fade: "lin" } });
+            } else if (it.fx === "sparks") {
+                // искры вихрем (W227): лава, горящая крона
+                const sps = [];
+                for (let i = 0; i < (it.n || 5); i++) sps.push({ dot: add(PL, T.dot, it.c ?? 0xffd36b, "add") });
+                rec.parts.push({ kind: "rise", sps, x: X(it.x), y: Y(it.y), seed: sd,
+                    it: { v: it.v || [10, 20], life: it.life || [1, 1.8], c: it.c ?? 0xffd36b,
+                        c2: it.c2 ?? 0xff4a1a, spread: it.spread || 4, wind: it.wind ?? 4,
+                        sw: 3, swa: 2, fade: "lin" } });
             } else if (it.fx === "motes") {
                 const sps = [];
                 for (let i = 0; i < (it.n || 4); i++)
                     sps.push({ halo: halo(PL, it.c, 3), dot: add(PL, T.dot, it.c, "add") });
                 rec.parts.push({ kind: "rise", sps, x: X(it.x), y: Y(it.y), seed: sd,
-                    it: { v: [4, 8], life: [2.2, 3.4], c: it.c, spread: it.spread || 4,
+                    it: { v: it.v || [4, 8], life: [2.2, 3.4], c: it.c, spread: it.spread || 4,
                         wind: 0, sw: 2, swa: 1.5, fade: "sin" } });
             } else if (it.fx === "fireflies" || it.fx === "wisps" || it.fx === "vortex") {
                 const sps = [];
@@ -601,10 +1128,71 @@
                     sps.push(s);
                 }
                 rec.parts.push({ kind: "leaves", it, sps, seed: sd, area: box(it.area) });
-            } else if (it.fx === "birds") {
+            } else if (it.fx === "birds" || it.fx === "bats") {
                 const sps = [];
-                for (let i = 0; i < (it.n || 3); i++) sps.push(add(PL, T.birdFlat, it.c ?? 0x34303a));
-                rec.parts.push({ kind: "birds", it, sps, seed: sd, x: X(it.x), y: Y(it.y) });
+                const tx = it.fx === "bats" ? T.batUp : T.birdFlat;
+                for (let i = 0; i < (it.n || 3); i++) sps.push(add(PL, tx, it.c ?? 0x34303a));
+                rec.parts.push({ kind: it.fx, it, sps, seed: sd, x: X(it.x), y: Y(it.y) });
+            } else if (it.fx === "eyes") {
+                // пара глаз: две точки (ширина ew) и общий ореол
+                const sps = [];
+                for (let i = 0; i < (it.n || 2); i++) {
+                    const d = { h: halo(PL, it.c, (it.gap || 3) + 3),
+                        l: add(PL, T.dot, it.c, "add"), r: add(PL, T.dot, it.c, "add") };
+                    d.l.scale.set((it.ew || 1) * k, k);
+                    d.r.scale.set((it.ew || 1) * k, k);
+                    sps.push(d);
+                }
+                rec.parts.push({ kind: "eyes", it, sps, seed: sd, area: box(it.area) });
+            } else if (it.fx === "drips") {
+                // капля и два брызга на каждую сосульку
+                const sps = it.pts.map(([x, y, fy]) => ({ x: X(x), y: Y(y), fy: Y(fy),
+                    dot: add(PL, T.dot, it.c ?? 0xd8fbff), s1: add(PL, T.dot, it.c ?? 0xd8fbff),
+                    s2: add(PL, T.dot, it.c ?? 0xd8fbff) }));
+                rec.parts.push({ kind: "drips", it, sps, seed: sd });
+            } else if (it.fx === "stream" || it.fx === "snow") {
+                const sps = [];
+                for (let i = 0; i < (it.n || 10); i++)
+                    sps.push(add(PL, T.dot, i % 2 && it.c2 !== undefined ? it.c2 : it.c ?? 0xffffff));
+                rec.parts.push(it.fx === "stream"
+                    ? { kind: "stream", it, sps, seed: sd, x: X(it.x), y0: Y(it.y0), y1: Y(it.y1) }
+                    : { kind: "snow", it, sps, seed: sd, area: box(it.area) });
+            } else if (it.fx === "ripples") {
+                const sps = [];
+                for (let i = 0; i < (it.n || 2); i++) {
+                    const s = add(PL, T.ring, it.c ?? 0xffffff, "add");
+                    s.anchor.set(0.5);
+                    s.visible = false;
+                    sps.push(s);
+                }
+                rec.parts.push({ kind: "ripples", it, sps, seed: sd, X, Y,
+                    pts: (K.per[idx] && K.per[idx].pts) || [] });
+            } else if (it.fx === "hand") {
+                // секундная стрелка: столбик 1×len от оси часов
+                const s = add(PL, T.dot, it.col ?? 0x301010);
+                s.anchor.set(0.5, 1);
+                s.scale.set(k, it.len * k);
+                s.position.set(X(it.c[0]), Y(it.c[1]));
+                rec.parts.push({ kind: "hand", it, sps: [s], seed: sd });
+            } else if (it.fx === "clouds") {
+                const sps = [];
+                for (let i = 0; i < (it.n || 4); i++) {
+                    const s = add(PL, T.puff, it.c ?? 0xffffff);
+                    s.anchor.set(0.5);
+                    s.scale.set((((it.r || 6) * (0.7 + 0.6 * rnd(i, 4, sd))) * 2 * k) / 16);
+                    sps.push(s);
+                }
+                rec.parts.push({ kind: "clouds", it, sps, seed: sd, area: box(it.area) });
+            } else if (it.fx === "arcs") {
+                // разряды: один Graphics на набор точек, перерисовка — только
+                // на смене разряда (сигнатура активных циклов)
+                const g = new PIXI.Graphics();
+                g.eventMode = "none";
+                g.blendMode = "add";
+                g.label = "caveArcs";
+                PL.addChild(g);
+                rec.parts.push({ kind: "arcs", it, sps: [], g, seed: sd, sig: -1,
+                    from: it.from.map(([x, y]) => [X(x), Y(y)]), act: new Array(it.from.length).fill(-1) });
             }
         });
         return rec;
@@ -659,17 +1247,102 @@
             case "twinkle": // огоньки гирлянды — каждый в своём ритме
                 f = 0.55 + 0.45 * Math.sin(t * (1.6 + (p % 1.3)) + p * 3);
                 break;
+            case "wake": { // W227: глаза Хранителя — полцикла темно, потом
+                // медленно разгораются и гаснут
+                const s = Math.max(0, Math.sin((t * TAU) / g.per + p));
+                f = s * s * s;
+                break;
+            }
             default: f = 1;
         }
         g.sp.alpha = g.a * f;
     }
-    // волна по рунам: яркая полоса (гаусс по секторам) обходит кольцо
-    function stepRune(q, t) {
-        const ph = (((t / q.per) % 1) + 1) % 1;
-        let d = Math.abs(ph - q.s / q.n);
-        if (d > 0.5) d = 1 - d;
-        const z = d * q.n, band = Math.exp(-(z * z) / 3.9);
-        q.sp.alpha = q.a * (q.base + (1 - q.base) * band);
+    // вспышка молнии (0..1): раз в цикл per — удар в случайный момент
+    // цикла (часть циклов пустая), два пика и спад за 0,42 с
+    function flashAt(t, per, p) {
+        const T = t + p, cyc = Math.floor(T / per), d = T - cyc * per - per * (0.05 + 0.55 * rnd(cyc, 3, p));
+        if (d < 0 || d > 0.42 || rnd(cyc, 5, p) < 0.25) return 0;
+        if (d < 0.04) return d / 0.04;
+        if (d < 0.09) return 1 - 0.75 * ((d - 0.04) / 0.05);
+        if (d < 0.13) return 0.25 + 0.65 * ((d - 0.09) / 0.04);
+        return 0.9 * (1 - (d - 0.13) / 0.29);
+    }
+    // карты свечения: wave — яркая полоса (гаусс по секторам) обходит
+    // кольцо (руны W226); W227: pulse — дышит, flicker — жар дрожит,
+    // flash — вспышки молний
+    function stepLight(q, t) {
+        let f;
+        switch (q.mode) {
+            case "pulse": f = 0.5 + 0.5 * Math.sin((t * TAU) / q.per + q.p); break;
+            case "flicker":
+                f = 0.6 + 0.2 * Math.sin(t * 9.3 + q.p) + 0.12 * Math.sin(t * 15.1 + q.p * 2.3)
+                    + 0.08 * Math.sin(t * 23.7 + q.p * 1.7);
+                break;
+            case "flash": f = flashAt(t, q.per, q.p); break;
+            default: {
+                const ph = (((t / q.per) % 1) + 1) % 1;
+                let d = Math.abs(ph - q.s / q.n);
+                if (d > 0.5) d = 1 - d;
+                const z = d * q.n;
+                f = Math.exp(-(z * z) / 3.9);
+            }
+        }
+        q.sp.alpha = q.a * (q.base + (1 - q.base) * f);
+    }
+    // детали W227: вращение, качание (+вторая гармоника — живее), парение
+    // по целым пикселям, знамя
+    function stepGeo(q, t) {
+        switch (q.mode) {
+            case "spin": q.sp.rotation = (t / q.per) * TAU + q.p; break;
+            case "swing":
+                q.sp.rotation = q.amp * (Math.sin((t * TAU) / q.per + q.p)
+                    + 0.22 * Math.sin((t * TAU * 2.3) / q.per + q.p * 1.7));
+                break;
+            case "bob":
+                q.sp.position.set(q.x + Math.round(0.6 * Math.sin((t * TAU) / (q.per * 1.7) + q.p)),
+                    q.y + Math.round(q.amp * Math.sin((t * TAU) / q.per + q.p)));
+                break;
+            case "banner": waveBanner(q, t); break;
+            case "billow": { // вытягивается вверх и колышется вбок, основание стоит
+                const w = TAU / q.per;
+                q.sp.scale.y = q.k * (1 + q.amp * (0.5 + 0.5 * Math.sin(t * w + q.p)));
+                q.sp.skew.x = q.sk * Math.sin(t * w * 0.63 + q.p * 1.3);
+                break;
+            }
+        }
+    }
+    // разряд молнии: ломаная от точки по направлению (dir ± spread/2),
+    // ореол + яркая сердцевина, иногда ветка; во второй половине
+    // разряда — тусклее (мерцание)
+    const BOLT = [];
+    function drawBolt(g, e, j, cyc, half) {
+        const it = e.it, [ox, oy] = e.from[j], s = e.seed + j * 7.13, col = it.c ?? 0x8ff8ff;
+        const ang = (((it.dir ?? -90) + (rnd(j, cyc, s) - 0.5) * (it.spread ?? 80)) * Math.PI) / 180;
+        const [l0, l1] = it.len || [10, 20], len = l0 + (l1 - l0) * rnd(j, cyc, s + 1);
+        const ex = ox + Math.cos(ang) * len, ey = oy + Math.sin(ang) * len;
+        const m = 3 + Math.round(len / 5), nx = -Math.sin(ang), ny = Math.cos(ang), jag = it.jag ?? 2.4;
+        BOLT.length = 0;
+        for (let q = 0; q <= m; q++) {
+            const u = q / m, off = q === 0 || q === m ? 0 : (rnd(q, cyc, s + 2) - 0.5) * 2 * jag;
+            BOLT.push(ox + (ex - ox) * u + nx * off, oy + (ey - oy) * u + ny * off);
+        }
+        const path = () => {
+            g.moveTo(BOLT[0], BOLT[1]);
+            for (let q = 2; q < BOLT.length; q += 2) g.lineTo(BOLT[q], BOLT[q + 1]);
+        };
+        path();
+        g.stroke({ width: 3, color: col, alpha: half ? 0.14 : 0.3 });
+        path();
+        g.stroke({ width: 1, color: half ? col : 0xffffff, alpha: half ? 0.55 : 1 });
+        if (rnd(j, cyc, s + 9) < 0.5) { // ветка от излома
+            const q = 2 * (1 + Math.floor(rnd(j, cyc, s + 10) * (m - 1)));
+            const bx = BOLT[q], by = BOLT[q + 1], bl = len * 0.4;
+            const ba = ang + (rnd(j, cyc, s + 11) > 0.5 ? 0.75 : -0.75);
+            g.moveTo(bx, by);
+            g.lineTo(bx + Math.cos(ba) * bl * 0.5 + nx * 1.2, by + Math.sin(ba) * bl * 0.5 + ny * 1.2);
+            g.lineTo(bx + Math.cos(ba) * bl, by + Math.sin(ba) * bl);
+            g.stroke({ width: 1, color: col, alpha: half ? 0.4 : 0.75 });
+        }
     }
     const STEP = {
         // клубы дыма/пара: всплывают, растут, сносит ветром вправо;
@@ -804,10 +1477,151 @@
                 sp.tint = it.cs[Math.floor(rnd(i, cyc, e.seed + 2) * it.cs.length)];
             });
         },
+        // ── W227 (входы) ──
+        // летучие мыши: петляют вокруг точки (рваный полёт), часто машут
+        bats(e, t) {
+            const it = e.it, P = it.per || 6;
+            e.sps.forEach((sp, i) => {
+                const p = rnd(i, 1, e.seed) * TAU, w = (TAU / P) * (0.8 + 0.4 * rnd(i, 2, e.seed));
+                const x = e.x + Math.sin(t * w + p) * it.rx + Math.sin(t * w * 2.9 + p * 1.7) * 3;
+                const y = e.y + Math.sin(t * w * 1.6 + p * 0.7) * it.ry + Math.sin(t * 4.3 + i) * 1.5;
+                sp.texture = Math.sin(t * 22 + i * 2.1) > 0 ? e.T.batUp : e.T.batDown;
+                sp.position.set(Math.round(x) - 3, Math.round(y) - 1);
+            });
+        },
+        // глаза во тьме: пара загорается в случайном месте рамки, моргает,
+        // в середине показа косится вбок, гаснет; между показами — темно
+        eyes(e, t) {
+            const it = e.it, [x0, y0, x1, y1] = e.area, L = it.per || 6, gap = it.gap || 3;
+            const n = e.sps.length, ew = it.ew || 1;
+            // у каждой пары свой участок рамки по x — пары не слипаются
+            const sw = (x1 - x0) / n, slot = sw > gap + ew + 1;
+            e.sps.forEach((d, i) => {
+                const T = t + rnd(i, 1, e.seed) * L + i * L * 0.37;
+                const cyc = Math.floor(T / L), age = T - cyc * L;
+                const on0 = L * (0.2 + 0.3 * rnd(i, cyc, e.seed + 5)), on1 = L * 0.94;
+                let a = 0;
+                if (age > on0 && age < on1) {
+                    a = Math.min(1, (age - on0) / 0.35, (on1 - age) / 0.4);
+                    const bl = (age - on0 + rnd(i, cyc, e.seed + 3) * 1.7) % 1.7;
+                    if (bl < 0.13) a *= 0.04; // моргнул
+                }
+                const x = Math.round(slot ? x0 + i * sw + rnd(i, cyc, e.seed + 1) * (sw - gap - ew)
+                    : x0 + rnd(i, cyc, e.seed + 1) * (x1 - x0 - gap - ew));
+                const y = Math.round(y0 + rnd(i, cyc, e.seed + 2) * (y1 - y0));
+                const look = age > on0 + (on1 - on0) * 0.55 ? (rnd(i, cyc, e.seed + 4) > 0.5 ? 1 : -1) : 0;
+                d.l.position.set(x + look, y);
+                d.r.position.set(x + gap + look, y);
+                d.l.alpha = d.r.alpha = a;
+                d.h.position.set(x + look + (gap + ew) / 2, y + 0.5);
+                d.h.alpha = a * 0.7;
+            });
+        },
+        // капель: капля набухает на кончике сосульки, срывается (ускорение),
+        // у пола — два брызга; пауза до следующей
+        drips(e, t) {
+            const it = e.it, L = it.per || 3, g = it.g || 140;
+            e.sps.forEach((d, i) => {
+                const Li = L * (0.7 + 0.6 * rnd(i, 1, e.seed));
+                const T = t + rnd(i, 2, e.seed) * Li, cyc = Math.floor(T / Li), age = T - cyc * Li;
+                const grow = 0.5 * Li, fall = Math.sqrt((2 * Math.max(1, d.fy - d.y)) / g);
+                d.s1.visible = d.s2.visible = false;
+                d.dot.visible = true;
+                if (age < grow) {
+                    d.dot.position.set(d.x, d.y);
+                    d.dot.scale.set(1, 1);
+                    d.dot.alpha = (0.9 * age) / grow;
+                } else if (age < grow + fall) {
+                    const tf = age - grow;
+                    d.dot.position.set(d.x, Math.round(d.y + 0.5 * g * tf * tf));
+                    d.dot.scale.set(1, tf > 0.06 ? 2 : 1);
+                    d.dot.alpha = 0.95;
+                } else if (age < grow + fall + 0.22) {
+                    const u = (age - grow - fall) / 0.22;
+                    d.dot.visible = false;
+                    d.s1.visible = d.s2.visible = true;
+                    d.s1.position.set(Math.round(d.x - 1 - u * 2), Math.round(d.fy - 2 * Math.sin(Math.PI * u)));
+                    d.s2.position.set(Math.round(d.x + 1 + u * 2), Math.round(d.fy - 2 * Math.sin(Math.PI * u)));
+                    d.s1.alpha = d.s2.alpha = 0.8 * (1 - u);
+                } else d.dot.visible = false;
+            });
+        },
+        // струя песка: песчинки бегут сверху вниз с дрожью по x
+        stream(e, t) {
+            const it = e.it, n = e.sps.length, len = Math.max(1, e.y1 - e.y0), v = it.speed || 36;
+            e.sps.forEach((sp, i) => {
+                const U = (t * v) / len + i / n + (rnd(i, 0, e.seed) * 0.6) / n;
+                const cyc = Math.floor(U), u = U - cyc;
+                sp.position.set(e.x + Math.round((rnd(i, cyc, e.seed) - 0.5) * (it.w || 1.6)),
+                    Math.round(e.y0 + u * len));
+                sp.alpha = Math.min(1, u * 8, (1 - u) * 8) * (it.a ?? 1);
+            });
+        },
+        // снег: хлопья падают медленно и покачиваются
+        snow(e, t) {
+            const it = e.it, [x0, y0, x1, y1] = e.area;
+            e.sps.forEach((sp, i) => {
+                const v = 5 + 5 * rnd(i, 1, e.seed), L = (y1 - y0) / v;
+                const T = t + rnd(i, 2, e.seed) * L, cyc = Math.floor(T / L), age = T - cyc * L, u = age / L;
+                sp.position.set(Math.round(x0 + rnd(i, cyc, e.seed) * (x1 - x0) + Math.sin(age * 1.3 + i) * 3),
+                    Math.round(y0 + age * v));
+                sp.alpha = Math.min(1, u * 5, (1 - u) * 5) * (it.a ?? 0.85);
+            });
+        },
+        // круги по воде: кольцо растёт из точки предиката и тает
+        ripples(e, t) {
+            const it = e.it, P = e.pts, L = it.life || 2;
+            e.sps.forEach((sp, i) => {
+                const Li = L * (0.8 + 0.4 * rnd(i, 0, e.seed)), T = t + rnd(i, 9, e.seed) * Li;
+                const cyc = Math.floor(T / Li), u = (T - cyc * Li) / Li;
+                if (P.length < 2) { sp.visible = false; return; }
+                const j = Math.floor(rnd(i, cyc, e.seed) * (P.length / 2)) * 2;
+                sp.visible = true;
+                sp.position.set(e.X(P[j]) + 0.5, e.Y(P[j + 1]) + 0.5);
+                sp.scale.set((0.2 + 0.8 * u) * (it.s || 1));
+                sp.alpha = (it.a ?? 0.7) * (1 - u) * Math.min(1, u * 8);
+            });
+        },
+        // секундная стрелка: шаг раз в секунду (быстрый доворот)
+        hand(e, t) {
+            const s = Math.floor(t);
+            e.sps[0].rotation = (s + Math.min(1, (t - s) * 7)) * (TAU / 60);
+        },
+        // облака: клочья плывут вдоль полосы и тают у её концов
+        clouds(e, t) {
+            const it = e.it, [x0, y0, x1, y1] = e.area, span = x1 - x0;
+            e.sps.forEach((sp, i) => {
+                const v = (it.v || 3) * (0.7 + 0.6 * rnd(i, 1, e.seed));
+                const u = ((((t * v) / span + rnd(i, 2, e.seed)) % 1) + 1) % 1;
+                sp.position.set(x0 + u * span,
+                    y0 + rnd(i, 3, e.seed) * (y1 - y0) + Math.sin(t * 0.6 + i) * 1.5);
+                sp.alpha = (it.a ?? 0.5) * Math.sin(Math.PI * u);
+            });
+        },
+        // разряды: у каждой точки свой цикл rate; в цикле — разряд
+        // 0,06–0,16 с (доля циклов p); Graphics перерисовывается только
+        // при смене набора разрядов
+        arcs(e, t) {
+            const it = e.it, O = e.from;
+            let sig = 0;
+            for (let j = 0; j < O.length; j++) {
+                const L = (it.rate || 0.6) * (0.7 + 0.6 * rnd(j, 1, e.seed));
+                const T = t + rnd(j, 2, e.seed) * L, cyc = Math.floor(T / L), age = T - cyc * L;
+                const dur = 0.06 + 0.1 * rnd(j, cyc, e.seed + 5);
+                const on = age < dur && rnd(j, cyc, e.seed + 6) < (it.p ?? 0.75);
+                e.act[j] = on ? cyc * 2 + (age > dur * 0.5 ? 1 : 0) : -1;
+                sig = (sig * 31 + e.act[j] + 1) % 1000000007;
+            }
+            if (sig === e.sig) return;
+            e.sig = sig;
+            e.g.clear();
+            for (let j = 0; j < O.length; j++)
+                if (e.act[j] >= 0) drawBolt(e.g, e, j, Math.floor(e.act[j] / 2), e.act[j] % 2);
+        },
     };
 
-    // тик всех украшенных городов: только видимые (POI вне экрана
-    // прячет updatePoiVisibility мира); первое появление — пламя
+    // тик всех украшенных городов и входов: только видимые (POI вне
+    // экрана прячет updatePoiVisibility мира); первое появление — пламя
     function tick(list) {
         if (!list || !list.length) return;
         const t = performance.now() / 1000;
@@ -816,8 +1630,9 @@
             if (!r.lit) light(r);
             const tt = t + r.ph;
             for (const g of r.glows) stepGlow(g, tt);
+            for (const q of r.geo) stepGeo(q, tt);
             for (const f of r.flags) waveFlag(f, t);
-            for (const q of r.runes) stepRune(q, tt);
+            for (const q of r.runes) stepLight(q, tt);
             for (const e of r.parts) {
                 if (!e.T) e.T = TX;
                 STEP[e.kind](e, tt);
@@ -825,6 +1640,6 @@
         }
     }
 
-    globalThis.GAME_CITYFX = { ART, PAL, PRED, FLAG, waveFlag, decorate, tick, kit,
+    globalThis.GAME_CITYFX = { ART, CAVE, PAL, PRED, FLAG, waveFlag, decorate, tick, kit,
         kits: () => kits };
 })();

@@ -149,6 +149,7 @@
         let poiNodes = null; // [{node,x,y}] — видимость POI вне экрана
         let towerFlags = []; // флаги башен (W225): { node, buf, base, w, vx, ph }
         let cityFx = []; // живые города (W226): записи GAME_CITYFX.decorate
+        let caveFx = []; // живые входы подземелий (W227): записи того же decorate
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -825,15 +826,18 @@
         // поверх спрайта — пламя, свет, флаги, руны, дым и частицы по
         // таблице GAME_CITYFX.ART; спрайт остаётся children[0] (его
         // текстуру берёт свечение стартового города). Анимирует
-        // CFX.tick в update — только видимые города
+        // CFX.tick в update — только видимые города. W227: kind "cave" —
+        // вход в подземелье (таблица GAME_CITYFX.CAVE), своя очередь caveFx
         function liven(c, sp, poi, kind) {
             const r = CFX.decorate(c, sp, poi, kind);
-            if (r) cityFx.push(r);
+            if (r) (kind === "cave" ? caveFx : cityFx).push(r);
         }
         // вход в подземелье: свой спрайт у каждого данжа (W210, юзер) —
         // images/objects/dungeons/<poi.cave>.png, ширина ≤192 (футпринт
         // 6×4 клетки), анкер в низ footprint, имя данжа над верхом спрайта.
-        // Триггер входа — якорь-клетка (нижняя средняя, перед входом)
+        // Триггер входа — якорь-клетка (нижняя средняя, перед входом).
+        // W227 (юзер): вход живой — огни, вихри, молнии, знамёна, туман,
+        // частицы по таблице GAME_CITYFX.CAVE (liven, до подписи)
         function makeCave(poi) {
             const c = new PIXI.Container();
             const s = GEN.KIND_SIZE.dungeon;
@@ -841,6 +845,7 @@
             const sp = new PIXI.Sprite(ctx.caveTex[poi.cave] || ctx.caveTex.gob);
             sp.anchor.set(0.5, 1);
             c.addChild(sp);
+            liven(c, sp, poi, "cave");
             c.addChild(label(poi.name, 16, 0xffe9b0, -sp.height - 4));
             c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
@@ -2019,6 +2024,7 @@
                 poiNodes = [];
                 towerFlags = []; // makeTower наполнит (W225)
                 cityFx = []; // makeTown/makeCapital наполнят (W226)
+                caveFx = []; // makeCave наполнит (W227)
                 for (const poi of map.pois) {
                     const node = poi.kind === "capital" ? makeCapital(poi)
                         : poi.kind === "town" ? makeTown(poi)
@@ -2346,6 +2352,7 @@
                 poiNodes = null;
                 towerFlags = []; // W225: меши флагов ушли со слоем сцены
                 cityFx = []; // W226: украшения городов ушли со слоем сцены
+                caveFx = []; // W227: украшения входов ушли со слоем сцены
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -2614,6 +2621,7 @@
                 updateBossShadows(ticker.deltaMS / 1000);
                 tickTowerFlags(); // W225: флаги наблюдательных башен вьются
                 CFX.tick(cityFx); // W226: живые города (только видимые)
+                CFX.tick(caveFx); // W227: живые входы подземелий (только видимые)
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3369,6 +3377,9 @@
                 // живые города (тесты, W226): записи украшений
                 // GAME_CITYFX.decorate (узел, пламя, свет, флаги, частицы)
                 cityFx: () => cityFx,
+                // живые входы подземелий (тесты, W227): записи того же
+                // GAME_CITYFX.decorate (детали, свет, карты, частицы)
+                caveFx: () => caveFx,
                 // подсветки мира (тесты, W67): стартовый город новой игры
                 // и кромка охотничьего монстра (копия спрайта, W67)
                 glowState: () => ({
