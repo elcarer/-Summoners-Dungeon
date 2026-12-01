@@ -761,6 +761,11 @@
                     // бродячие отряды: жив/мёртв и позиции (геометрия — из сида)
                     worldWander: this.world.wander
                         ? JSON.parse(JSON.stringify(this.world.wander)) : null,
+                    // W229: убитые мировые драконы и отложенное прощание
+                    // (дракон остаётся на карте после боя до диалога)
+                    worldBossKilled: this.world.bossKilled
+                        ? { ...this.world.bossKilled } : null,
+                    worldBossFarewell: this.world.bossFarewell || null,
                     // дикие враги: уровень видов (победы над одноимёнными
                     // усиливают всех — W29); составы колод — в worldWander
                     worldWild: this.world.wildLevel
@@ -799,6 +804,8 @@
                         // прогресс (счётчик диких побед, чек-лист «Дно») —
                         // W31: прежде не писался и терялся при перезапуске
                         progress: { ...(this.quests.progress || {}) },
+                        // W229: финальная «Звезда» ждёт конца цепочки Глома
+                        finalPending: !!this.quests.finalPending,
                     } : null,
                 };
             },
@@ -1089,6 +1096,10 @@
                 outCave: r.worldOutCave || null,
                 // отряды: жив/мёртв и позиции
                 wander: r.worldWander || null,
+                // W229: убитые драконы и отложенное прощание (дракон жив
+                // на карте до диалога после награды)
+                bossKilled: r.worldBossKilled || null,
+                bossFarewell: r.worldBossFarewell || null,
                 // стихия точки появления (W31): смена героя — перенос
                 // в зону новой стихии (world.enter)
                 startElem: r.worldStartElem || null,
@@ -1166,6 +1177,7 @@
                 dialog: () => globalThis.GAME_QUESTS.dialogInfo(),
                 tap: () => globalThis.GAME_QUESTS.tap(),
                 tapDecline: () => globalThis.GAME_QUESTS.tapDecline(),
+                tapDragon: (which) => globalThis.GAME_QUESTS.tapDragon(which),
                 modal: () => (ctx.questModal || 0) > 0,
                 close: () => globalThis.GAME_QUESTS.forcedClose(ctx),
                 review: () => globalThis.GAME_QUESTS.showReview(ctx),

@@ -1300,6 +1300,17 @@
                 "glom|Take your gold, summoner. I have nothing left to teach you. The road ahead is yours; mine leads back underground.",
             ],
             "quest.q6.reward": "Reward: 50 gold",
+            // W229 (user): final storyline — the dragon starts the Star quest
+            // after the victory; these are the spec lines verbatim
+            "quest.q7.name": "The Star",
+            "quest.q7.text": "The dragon acknowledged your resolve and gave you its gift. Now find the Star — it will show the way to free the dragons.",
+            "quest.q7.goal": "Find the Star",
+            "quest.q7.reward": "Reward: the dragons' freedom",
+            "dragon.name": "Dragon",
+            "dragon.ask": "Traveler! Are you ready to face my trial and prove your resolve in battle?",
+            "dragon.fight": "To battle!",
+            "dragon.decline": "Decline",
+            "dragon.farewell": "You have proven your resolve! Take my gift, find the Star and set us free!",
             "city.name": "Town",
             "city.npcName": "Old Glom",
             "settings.title": "SETTINGS",

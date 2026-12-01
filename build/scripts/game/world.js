@@ -1027,6 +1027,56 @@
             scenes.go("arena");
         }
 
+        // ── Диалог с мировым драконом (W229, юзер) ───────────────────────
+        // Касание Акралона/Матузорга больше не начинает бой само: сначала
+        // реплика «Путник! Готов ли ты…» и кнопки «В бой!» / «Отказаться».
+        // Отказ — дракон улетает за ближайший край карты; прилетит в свой
+        // следующий цикл (bossKilled не ставится). «В бой!» — обычный бой
+        // мирового босса через fightSquad.
+        function dragonTalk(s) {
+            const Q = globalThis.GAME_QUESTS;
+            if (!Q || !Q.dragonTalk) { fightSquad(s); return; }
+            Q.dragonTalk(ctx, s.enc,
+                () => { fightSquad(s); },
+                () => { dragonRefuse(s); });
+        }
+        function dragonLeave(s) {
+            if (!s || !s.st) return;
+            const x = s.id !== null ? COMPONENTS.positionX[s.id] : s.st.x;
+            const y = s.id !== null ? COMPONENTS.positionY[s.id] : s.st.y;
+            const e = bossExitPoint(x, y);
+            s.aggro = false;
+            s.st.peaceful = true;
+            s.st.phase = "leave";
+            s.st.tx = e.x;
+            s.st.ty = e.y;
+            G.world.battleCool = performance.now() + 1500;
+        }
+        function dragonRefuse(s) {
+            dragonLeave(s);
+            if (G.saveRun) G.saveRun();
+        }
+        // Прощание после победы: после экрана трофея дракон благодарит,
+        // затем улетает за край и больше не появляется (bossKilled).
+        // Ждёт, пока закроются другие модальные окна (награда Глома).
+        function maybeDragonFarewell() {
+            const enc = G.world.bossFarewell;
+            if (!enc || ctx.questModal || worldLock) return;
+            const Q = globalThis.GAME_QUESTS;
+            if (!Q || !Q.dragonFarewell) return;
+            // именно живой st этого босса (в мире бывает только один на enc;
+            // сравнение по ссылке защищает от старого отряда-хвоста)
+            const st = G.world.wander && G.world.wander["boss:" + enc];
+            const s = squads.find((q) => q.kind === "boss" && q.enc === enc
+                && (!st || q.st === st));
+            Q.dragonFarewell(ctx, enc, () => {
+                G.world.bossFarewell = null;
+                if (s) dragonLeave(s);
+                else if (st) st.alive = false;
+                if (G.saveRun) G.saveRun();
+            });
+        }
+
         // ── МИРОВЫЕ БОССЫ (W136, спека юзера) ─────────────────────────────
         // Появляются каждые 10 игровых дней (начиная с 10-го) ПО ОЧЕРЕДИ
         // (W209, юзер): 10-й — Акралон, 20-й — Матузорг, 30-й — снова
@@ -2727,6 +2777,10 @@
                         && sq.active.length);
                 }
 
+                // W229: прощание дракона после победы — до контактов отрядов,
+                // чтобы диалог не перебивался новой встречей с тем же боссом
+                maybeDragonFarewell();
+
                 // ── бродячие отряды: патруль, погоня, касание — бой ────────
                 // (просил юзер). Ходят по сетке 4 направлениями: BFS-путь
                 // ведём виртуальными осями ctrlVI/VJ — контроллер characters
@@ -2758,7 +2812,14 @@
                         // (просил юзер волна 15 — успеть отбежать)
                         if (dHero < TS * 0.85
                             && performance.now() >= (G.world.battleCool || 0)) {
-                            fightSquad(s); return;
+                            // W229: дракон сначала говорит, а не бьёт сразу;
+                            // отказавший/прощающийся дракон (peaceful) больше
+                            // не вступает в контакт, пока улетает
+                            if (s.kind === "boss") {
+                                if (!s.st.peaceful) { dragonTalk(s); return; }
+                            } else {
+                                fightSquad(s); return;
+                            }
                         }
                         // ── мировой босс в полёте (W136): прямая линия
                         // к цели, над препятствиями — позиция пишется

@@ -887,13 +887,38 @@
                             G.activeEnemy.alive = false;
                             // бродячий отряд открытого мира: побеждён —
                             // снят с карты навсегда (состояние — в сейве)
-                            if (G.activeEnemy.wander && G.world.wander)
+                            if (G.activeEnemy.wander && G.world.wander
+                                && !G.activeEnemy.worldBoss)
                                 G.world.wander[G.activeEnemy.wander].alive = false;
                             // мировой босс (W136): побеждён — больше
                             // никогда не появляется (реестр в сейве мира)
                             if (G.activeEnemy.worldBoss && G.world) {
                                 G.world.bossKilled = G.world.bossKilled || {};
-                                G.world.bossKilled[G.activeEnemy.enc] = true;
+                                const enc = G.activeEnemy.enc;
+                                G.world.bossKilled[enc] = true;
+                                // W229 (юзер): дракон не умирает — после
+                                // награды он благодарит героя и улетает за
+                                // край. Оставляем его живым на карте до
+                                // прощания (world.js maybeDragonFarewell),
+                                // но без агро/новых боёв.
+                                G.world.bossFarewell = enc;
+                                const key = G.activeEnemy.wander
+                                    || ("boss:" + enc);
+                                const st = G.world.wander
+                                    && G.world.wander[key];
+                                if (st) {
+                                    st.alive = true;
+                                    st.peaceful = true;
+                                    st.aggro = false;
+                                    if (st.x === undefined && G.activeEnemy.x !== undefined)
+                                        st.x = G.activeEnemy.x;
+                                    if (st.y === undefined && G.activeEnemy.y !== undefined)
+                                        st.y = G.activeEnemy.y;
+                                }
+                                // W229: финальная линия «Звезда» — квест
+                                // начинает сама победа над драконом
+                                if (globalThis.GAME_QUESTS)
+                                    globalThis.GAME_QUESTS.startFinalQuest(G);
                             }
                             // дикий враг открытого мира (просил юзер W29):
                             // победа усиливает ВСЕХ одноимённых живых —

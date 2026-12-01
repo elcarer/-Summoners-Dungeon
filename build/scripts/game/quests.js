@@ -1,5 +1,5 @@
 // СИСТЕМА КВЕСТОВ И ДИАЛОГОВ — линейка «Путь призывателя» (W30, юзер).
-// Цепочка из 4 заданий живёт в ЗАБЕГЕ (G.quests, сейв sd_run). Задания
+// Цепочка заданий живёт в ЗАБЕГЕ (G.quests, сейв sd_run). Задания
 // ВЫДАЁТ NPC «Старина Глом» в городе (talkTo — вызов из объекта npc в
 // городе): автозапуск анонса при входе в мир/подземелье убран. Окно
 // награды по-прежнему открывается ПОСЛЕ экрана трофея (pending = квест
@@ -29,6 +29,12 @@
 // (W219/W220), Карта сокровищ — на месте хозяина последнего этажа.
 // Меняешь caveDeckFor, maxFloor, caveOpen/caveResOk (world.js) или
 // спавн карты — правь и quest.* в locRu/locEn.
+// W229 (юзер): начало финальной линейки — контакт с мировым драконом
+// (Акралон/Матузорг) открывает диалог «В бой!»/«Отказаться»; победа
+// начинает квест q7 «Звезда», после экрана трофея дракон прощается и
+// улетает за край карты навсегда. Цепочка Глома (q1–q6) не ломается:
+// если она ещё не закрыта, q7 ждёт в finalPending и включается после
+// награды за q6.
 (function () {
     // kind: "wild" — победы над БРОДЯЧИМИ отрядами открытого мира
     // (счётчик kills), "win" — победа над любым врагом подземелья своей
@@ -47,10 +53,18 @@
         { id: "q5", kind: "multiEnter", gold: 20 },
         // W218: последний квест цепочки — с прощальным эпилогом Глома
         { id: "q6", kind: "multiBoss", gold: 50, epilog: true },
+        // W229 (юзер): финальная линейка — квест «Звезда» после победы
+        // над мировым драконом. Глом его не выдаёт, nextOf(q6) к нему НЕ
+        // ведёт: включается только победой (startFinalQuest).
+        { id: "q7", kind: "dragonStar", gold: 0 },
     ];
+    const FINAL = "q7";
     const nextOf = (id) => {
         const i = QUESTS.findIndex((q) => q.id === id);
-        return i >= 0 && i + 1 < QUESTS.length ? QUESTS[i + 1].id : null;
+        if (i < 0 || i + 1 >= QUESTS.length) return null;
+        const next = QUESTS[i + 1].id;
+        // q7 — не «следующий у Глома», а финальная линия от дракона
+        return next === FINAL ? null : next;
     };
 
     // Состояние на новый забег: первый квест активен и ещё не взят —
@@ -58,7 +72,7 @@
     function fresh() {
         return {
             active: QUESTS[0].id, done: {}, announced: false, pending: null,
-            progress: {},
+            progress: {}, finalPending: false,
         };
     }
     // Подъём из сейва: null — квесты явно выключены (профиль без квестов).
@@ -77,12 +91,41 @@
             pending: QUESTS.some((q) => q.id === saved.pending) ? saved.pending : null,
             progress: saved.progress && typeof saved.progress === "object"
                 ? { ...saved.progress } : {},
+            finalPending: saved.finalPending === true,
         };
     }
 
     function caveOfElem(elem) {
         const CAVES = globalThis.GAME_DATA.CAVES;
         return Object.keys(CAVES).find((k) => CAVES[k].elem === elem) || "gob";
+    }
+    // ── Финальная линейка (W229) ────────────────────────────────────────
+    // Победа над мировым драконом запускает q7 «Звезда». Квест Глома
+    // (q1–q6) не прерывается: если он ещё активен, финальный ждёт в
+    // finalPending и включится после награды за q6 (buildFinal). Игрок
+    // увидит его в свитке заданий (HUD-руна / разговор с Гломом).
+    function startFinalQuest(G) {
+        if (!G.quests || (G.quests.done && G.quests.done[FINAL])) return false;
+        if (G.quests.active === FINAL) {
+            G.quests.announced = true; // уже идёт — просто не «теряем» его
+            return true;
+        }
+        if (!G.quests.active) {
+            G.quests.active = FINAL;
+            G.quests.announced = true; // задание взято у дракона, не у Глома
+            G.quests.finalPending = false;
+        } else if (!G.quests.finalPending) {
+            G.quests.finalPending = true;
+        }
+        if (G.saveRun) G.saveRun();
+        return true;
+    }
+    // имя дракона для окна диалога (enc.akralon.title / enc.matuzorg.title)
+    function dragonTitle(enc) {
+        const D = globalThis.GAME_DATA;
+        const heroId = D.ENCOUNTERS[enc] && D.ENCOUNTERS[enc].hero;
+        return heroId ? globalThis.GAME_UI.foeTitle(heroId)
+            : GAME_LOC.t("dragon.name");
     }
     // Имя босса подземелья фракции игрока — подстановка в текст квеста.
     // «Самый страшный враг» — босс данжа; у данжа БЕЗ босса — герой
@@ -349,6 +392,8 @@
         }
         const q = QUESTS.find((x) => x.id === G.quests.active);
         if (!q || !G.quests.announced) return null;
+        // W229: у финальной «Звезды» пока нет точки на карте
+        if (q.kind === "dragonStar") return null;
         if (q.kind === "wild") {
             // (W45, юзер) стрелка — только к КОНКРЕТНОЙ цели квеста, а не
             // «к любому дикому»: q1 не имеет монстра-цели (победи любых 3),
@@ -459,6 +504,146 @@
         return sp;
     }
 
+    // портрет мирового дракона — его карта героя (heroes/90, heroes/91);
+    // файла нет — силуэт Глома, окно не падает
+    function dragonPortrait(ctx, enc) {
+        try {
+            const D = globalThis.GAME_DATA;
+            const heroId = D.ENCOUNTERS[enc] && D.ENCOUNTERS[enc].hero;
+            const h = D.HEROES[heroId];
+            const tex = ctx.uiTex(`heroes/${h.img}.png`);
+            const sp = new PIXI.Sprite(tex);
+            sp.anchor.set(0.5, 1);
+            sp.scale.set(Math.min(230 / Math.max(tex.height, 1),
+                260 / Math.max(tex.width, 1)));
+            return sp;
+        } catch (e) {
+            return npcPortrait(ctx);
+        }
+    }
+
+    // ── Диалог с мировым драконом (W229) ────────────────────────────────
+    // Встреча в открытом мире: реплика дракона в новелльном окне, затем
+    // две кнопки «В бой!» / «Отказаться». Прощание после победы — та же
+    // сцена с одной кнопкой «Закрыть». ctx.questModal глушит мир, как у
+    // диалогов Глома. cur — общий: второе окно поверх первого не встаёт.
+    function openDragonDialog(ctx, { enc, farewell, onFight, onDecline, onDone }) {
+        if (!ctx || !ctx.G || cur) return false;
+        const G = ctx.G;
+        const node = new PIXI.Container();
+        node.eventMode = "static";
+        const dim = new PIXI.Graphics();
+        dim.rect(-3000, -2000, 7920, 5080); // с запасом за 1920×1080
+        dim.fill({ color: 0x000000, alpha: 0.6 });
+        node.addChild(dim);
+        const vn = new PIXI.Container();
+        const bx = 960 - VN_W / 2, by = 1080 - VN_BOTTOM - VN_H;
+        const panel = new PIXI.Graphics();
+        panel.roundRect(bx, by, VN_W, VN_H, 18);
+        panel.fill({ color: 0x171310, alpha: 0.96 });
+        panel.stroke({ width: 4, color: 0x6b5c40 });
+        vn.addChild(panel);
+        const npc = dragonPortrait(ctx, enc);
+        npc.position.set(bx + 160, by + VN_H - 22);
+        npc.eventMode = "none";
+        vn.addChild(npc);
+        const hero = heroPortrait(ctx, G);
+        hero.position.set(bx + VN_W - 160, by + VN_H - 22);
+        hero.eventMode = "none";
+        vn.addChild(hero);
+        const txX = Math.round(npc.x + npc.width / 2 + VN_PAD);
+        const txR = Math.round(hero.x - hero.width / 2 - VN_PAD);
+        const txW = Math.max(360, txR - txX);
+        const nameL = T("", 26, 0xf0c96a,
+            { stroke: { color: 0x241505, width: 6 } });
+        nameL.anchor.set(0, 0);
+        nameL.position.set(txX, by + 26);
+        nameL.eventMode = "none";
+        vn.addChild(nameL);
+        const body = T("", 26, 0xf3e6c2,
+            { wordWrap: true, wordWrapWidth: txW, align: "left" });
+        body.anchor.set(0, 0);
+        body.position.set(txX, by + 64);
+        body.eventMode = "none";
+        vn.addChild(body);
+        const hint = T(GAME_LOC.t("quest.next"), 20, 0x8c7f60);
+        hint.anchor.set(1, 0.5);
+        hint.position.set(txR, by + VN_H - 26);
+        hint.eventMode = "none";
+        vn.addChild(hint);
+        node.addChild(vn);
+        cur = {
+            kind: farewell ? "dragonFarewell" : "dragonAsk",
+            dragonEnc: enc, ctx, node, phase: "lines",
+            lines: [{ who: "dragon",
+                text: GAME_LOC.t(farewell ? "dragon.farewell" : "dragon.ask") }],
+            li: 0, shown: 0, typing: false, acc: 0,
+            primary: null, escapeBtn: null, fightBtn: null,
+            vn, npcSp: npc, heroSp: hero, nameL, body, hint, typer: null,
+            onFight, onDecline, onDone,
+        };
+        node.on("pointertap", () => advance());
+        // печатание по буквам — как в диалогах Глома (W31): ~42 знака/сек,
+        // Пробел ускоряет (W79). Один тикер на открытое окно.
+        cur.typer = (tk) => {
+            if (!cur || cur.phase !== "lines" || !cur.typing) return;
+            cur.acc += tk.deltaMS;
+            const full = cur.lines[cur.li].text;
+            const step = spaceHeld ? 3 : 24;
+            while (cur.typing && cur.acc >= step) {
+                cur.acc -= step;
+                cur.shown++;
+                if (cur.shown >= full.length) cur.typing = false;
+            }
+            cur.body.text = full.slice(0, cur.shown);
+            if (!cur.typing) cur.hint.visible = true;
+        };
+        PIXI.Ticker.shared.add(cur.typer);
+        startLine(0);
+        ctx.ui.addChild(node);
+        ctx.questModal = (ctx.questModal || 0) + 1;
+        return true;
+    }
+
+    // кнопки выбора после реплики дракона (в том же окне, под текстом)
+    function buildDragonChoices() {
+        if (!cur || !cur.dragonEnc) return;
+        cur.phase = "choice";
+        if (cur.typer) { PIXI.Ticker.shared.remove(cur.typer); cur.typer = null; }
+        cur.hint.visible = false;
+        const { button } = globalThis.GAME_UI;
+        const t = (k) => GAME_LOC.t(k);
+        const by = 1080 - VN_BOTTOM - VN_H;
+        const cy = by + VN_H - 66;
+        const mk = (label, x, onTap) => {
+            const b = button(cur.ctx, { tex: "button_menu.png", label, x,
+                y: cy, scale: 0.85, onTap });
+            cur.node.addChild(b);
+            return b;
+        };
+        const pick = (cb) => {
+            const fn = cb;
+            closeDialog();
+            if (fn) fn();
+        };
+        if (cur.kind === "dragonAsk") {
+            cur.fightBtn = mk(t("dragon.fight"), 960 - 200,
+                () => pick(cur.onFight));
+            cur.escapeBtn = mk(t("dragon.decline"), 960 + 200,
+                () => pick(cur.onDecline));
+        } else {
+            cur.escapeBtn = mk(t("quest.close"), 960,
+                () => pick(cur.onDone));
+        }
+    }
+
+    function dragonTalk(ctx, enc, onFight, onDecline) {
+        return openDragonDialog(ctx, { enc, onFight, onDecline });
+    }
+    function dragonFarewell(ctx, enc, onDone) {
+        return openDragonDialog(ctx, { enc, farewell: true, onDone });
+    }
+
     // реплика: имя говорящего, текст, подсветка портрета, подсказка «далее»
     function startLine(i) {
         cur.li = i;
@@ -467,11 +652,14 @@
         cur.shown = 0;
         cur.typing = full.length > 0;
         cur.acc = 0;
-        cur.nameL.text = speakerName(cur.ctx.G, L.who);
+        cur.nameL.text = cur.dragonEnc
+            ? dragonTitle(cur.dragonEnc)
+            : speakerName(cur.ctx.G, L.who);
         cur.body.text = "";
         cur.hint.visible = false;
         // говорящий подсвечен, слушающий притушен (новелльный приём)
-        cur.npcSp.alpha = L.who === "glom" ? 1 : 0.4;
+        const left = cur.dragonEnc ? "dragon" : "glom";
+        cur.npcSp.alpha = L.who === left ? 1 : 0.4;
         cur.heroSp.alpha = L.who === "hero" ? 1 : 0.4;
     }
 
@@ -486,6 +674,7 @@
             return;
         }
         if (cur.li + 1 < cur.lines.length) startLine(cur.li + 1);
+        else if (cur.dragonEnc) buildDragonChoices();
         else buildFinal();
     }
 
@@ -653,8 +842,18 @@
                 if (q.rare) grantCards(G, 1, true);
                 G.quests.done[q.id] = true;
                 G.quests.pending = null;
-                G.quests.active = nextOf(q.id);
-                G.quests.announced = false; // следующий квест выдаёт Глом
+                // W229: если финальная «Звезда» уже открыта драконом, а
+                // цепочка Глома только что закончилась — включаем её сразу;
+                // иначе обычный следующий квест (у q6 следующего нет)
+                const next = nextOf(q.id);
+                if (!next && G.quests.finalPending) {
+                    G.quests.active = FINAL;
+                    G.quests.announced = true;
+                    G.quests.finalPending = false;
+                } else {
+                    G.quests.active = next;
+                    G.quests.announced = false; // следующий квест выдаёт Глом
+                }
                 if (ctx.sfx) ctx.sfx("coins");
                 if (G.saveRun) G.saveRun();
                 closeDialog();
@@ -814,15 +1013,37 @@
         QUESTS, fresh, revive, onBattleWin, onSceneEnter, talkTo,
         showReview, forcedClose, bossName, markDraft, noteFloor, arrowTarget,
         onCaveEnter, // W92: вход в двухцветное подземелье (world.enterCave)
+        // W229: диалоги мировых драконов (world.js) и финальная линия
+        startFinalQuest, dragonTalk, dragonFarewell,
         stateOf: (G) => (G.quests ? {
             active: G.quests.active, done: { ...(G.quests.done || {}) },
             announced: !!G.quests.announced, pending: G.quests.pending || null,
             progress: { ...(G.quests.progress || {}) },
+            finalPending: !!G.quests.finalPending,
         } : null),
         dialogInfo: () => {
             if (!cur) return null;
-            const q = QUESTS.find((x) => x.id === cur.questId);
             const L = cur.phase === "lines" ? cur.lines[cur.li] : null;
+            // W229: окно дракона — без квеста Глома и панели награды
+            if (cur.dragonEnc) {
+                return {
+                    kind: cur.kind, enc: cur.dragonEnc,
+                    phase: cur.phase, line: cur.li + 1, lines: cur.lines.length,
+                    typing: cur.phase === "lines" ? cur.typing : false,
+                    speaker: L ? L.who : null,
+                    name: dragonTitle(cur.dragonEnc),
+                    header: null,
+                    text: cur.phase === "lines" ? cur.body.text : cur.lines[0].text,
+                    buttons: cur.phase === "choice"
+                        ? (cur.kind === "dragonAsk"
+                            ? [GAME_LOC.t("dragon.fight"),
+                                GAME_LOC.t("dragon.decline")]
+                            : [GAME_LOC.t("quest.close")])
+                        : [],
+                    modal: (cur.ctx.questModal || 0) > 0,
+                };
+            }
+            const q = QUESTS.find((x) => x.id === cur.questId);
             return {
                 kind: cur.kind, questId: cur.questId,
                 phase: cur.phase, line: cur.li + 1, lines: cur.lines.length,
@@ -866,7 +1087,20 @@
         tap: () => {
             if (!cur) return false;
             if (cur.phase === "lines") { advance(); return true; }
+            if (cur.dragonEnc) {
+                // W229: Эскейп в выборе — «Отказаться»/«Закрыть» (без боя)
+                if (cur.escapeBtn) cur.escapeBtn.emit("pointertap");
+                return true;
+            }
             if (cur.primary) cur.primary.emit("pointertap");
+            return true;
+        },
+        // пробы: нажать кнопку диалога дракона (fight|decline|close)
+        tapDragon: (which) => {
+            if (!cur || !cur.dragonEnc || cur.phase !== "choice") return false;
+            const b = which === "fight" ? cur.fightBtn : cur.escapeBtn;
+            if (!b) return false;
+            b.emit("pointertap");
             return true;
         },
         // пробы: отказ от выдачи (квест остаётся невзятым)
