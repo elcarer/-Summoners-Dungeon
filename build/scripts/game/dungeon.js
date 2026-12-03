@@ -88,6 +88,7 @@
         // подъём/спуск меняет G.dungeon ДО переключения сцены — тогда
         // heroPos в exit() пишет уже не этому состоянию
         let objNodes = []; // спрайты объектов комнат (куча/сундук/магазин)
+        let bldFx = []; // живые здания города (W231): записи GAME_CITYFX.decorate
         // Глом в городе (W34): живой агент у своего дома в столице.
         // Скрыт, пока герой не подойдёт к дому; выходит, идёт к герою,
         // начинает разговор. Сущность characters — как у отрядов мира
@@ -417,11 +418,20 @@
             const c = new PIXI.Container();
             if (obj.build) {
                 const sp = new PIXI.Sprite(uiTex(`buildings/${obj.build}`));
+                sp.label = "bld:" + obj.build; // текстуру может подменить decorate (вырезы)
                 sp.anchor.set(0.5, 1); // низ-центр: стоит на кромке пятна
                 sp.scale.set(0.5); // W36: здание вдвое меньше (пятно 3×2 / 3×3)
                 sp.position.set((obj.gx + obj.w / 2) * TS, (obj.gy + obj.h) * TS);
                 c.addChild(sp);
                 c.zIndex = (obj.gy + obj.h) * TS - 0.5; // y-sort: герой за/перед
+                // W231 (юзер): живые здания — огонь, свет окон, флаги и
+                // знамёна, дым труб, шестерни и частицы поверх спрайта
+                // (worldCityFx.js, таблица BLD[стихия][тип] — cityBldFx.js);
+                // спрайт остаётся children[0]
+                const CFX = globalThis.GAME_CITYFX;
+                const r = CFX && CFX.decorate(c, sp, { elem: obj.build.split("/")[0],
+                    type: obj.type, gx: obj.gx, gy: obj.gy }, "bld");
+                if (r) bldFx.push(r);
                 return c;
             }
             const shadow = new PIXI.Graphics();
@@ -1385,6 +1395,7 @@
                     tokens.push({ enemy: e, node: tok, base: tok.y, phase: Math.random() * 6.28 });
                 }
                 objNodes = [];
+                bldFx = []; // makeObjectNode наполнит (W231)
                 for (const o of st.objects) if (!o.taken) {
                     const node = makeObjectNode(o);
                     layer.addChild(node);
@@ -1497,6 +1508,7 @@
                 if (layer) { layer.destroy({ children: true }); layer = null; }
                 tokens = [];
                 objNodes = [];
+                bldFx = []; // W231: украшения зданий ушли со слоем сцены
                 if (uiHud) { uiHud.destroy({ children: true }); uiHud = null; }
                 worldContainer.visible = false;
             },
@@ -1577,6 +1589,8 @@
                     t.phase += dt * 3;
                     t.node.y = t.base + Math.sin(t.phase) * 3;
                 }
+                // W231: живые здания города (огонь, свет, флаги, частицы)
+                if (bldFx.length) globalThis.GAME_CITYFX.tick(bldFx);
                 for (const t of objNodes) {
                     t.phase += dt * 3;
                     const bob = Math.sin(t.phase) * 2.5;
@@ -2045,6 +2059,8 @@
                     glom: st.glom ? { ...st.glom } : null,
                 };
             },
+            // W231 (пробы): записи живых зданий города (GAME_CITYFX.decorate)
+            bldFx: () => bldFx,
             // кузница/ратуша (тесты W40): окно открыто?, тапы кнопок
             cityObjWin: () => ({ open: !!winNode, type: winObj && winObj.type }),
             forgeTap: (w) => { if (winRefs && winRefs.forge) winRefs.forge.tap(w); },

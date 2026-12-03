@@ -53,6 +53,15 @@
 //             ripples (круги по воде), hand (секундная стрелка часов),
 //             clouds (облака плывут), sparks (искры), arcs (разряды
 //             молний — Graphics, перерисовка на смене разряда).
+// W231 (юзер: «сделай здания в городах анимированными, по принципу как ты
+// проанимировал подземелья и города в открытом мире»): тем же движком
+// оживают здания сцены города (dungeon.js, makeObjectNode → decorate(…,
+// "bld")); таблица BLD[стихия][тип здания] — отдельный файл данных
+// cityBldFx.js (грузится следом). Спрайт здания — 384 px арта в масштабе
+// 0.5 на кромке пятна: точки таблиц переводятся от позиции и анкера
+// спрайта. Новые виды: meteor (падающая звезда), butterflies (бабочки);
+// поля: hand — per/sweep/hw, eyes — eh, spin — r0 (крутится только
+// кольцо шестерни, циферблат в середине стоит), light — ph (своя фаза).
 // Частицы детерминированы: состояние i-й — функция времени (свой цикл и
 // сид цикла), без аллокаций в тике. Подготовка текстур (вырезы, стирание,
 // карты свечения, точки бликов) — один раз на тип города или вход, кэш
@@ -148,6 +157,31 @@
         toxic: (r, g, b, a) => a > 60 && g > 150 && g - r > 40 && g - b > 40,
         // светлый песок (горка на ступенях)
         sandhi: (r, g, b, a) => a > 200 && r > 230 && g > 195 && b < 150,
+        // W231 (здания городов):
+        // всё в рамке (стереть нарисованный дым целиком, с контуром —
+        // рамка строго над трубой)
+        any: () => true,
+        // светящиеся знаки рун на камнях: светло-голубые до белого (пол
+        // Мудрости — голубой, но темнее: b < 235)
+        glyph: (r, g, b, a) => a > 200 && b > 238 && g > 200 && r > 150,
+        // блики латуни (кольца планетария Времени)
+        brass: (r, g, b, a) => a > 200 && r > 180 && g > 150 && b < 150 && r - b > 60,
+        // блики серебра: шлемы, латы (серое без цвета, светлое)
+        silver: (r, g, b, a) => a > 200 && span(r, g, b) < 30 && Math.max(r, g, b) > 160,
+        // тёмно-синяя ткань знамён (Мудрость, Время)
+        navy: (r, g, b, a) => a > 100 && b > 70 && b - r > 25 && b - g > 20 && r < 110,
+        // зелёная ткань знамён Роста
+        cloth: (r, g, b, a) => a > 100 && g > 70 && g - r > 25 && g - b > 15,
+        // розово-лиловые окна Мудрости
+        pink: (r, g, b, a) => a > 150 && r > 170 && b > 170 && g < 170,
+        // непрозрачное тело (фонарь без нарисованного ореола вокруг)
+        opaque: (r, g, b, a) => a > 220,
+        // спирали галактики и туманности: яркое сине-белое и лавандовое
+        nebula: (r, g, b, a) => a > 200 && b > 170 && (r > 120 || g > 150),
+        // жар горна: оранжево-жёлтое пламя и угли
+        forge: (r, g, b, a) => a > 150 && r > 210 && g > 90 && b < 120 && r - b > 120,
+        // тёплый свет окон: жёлто-оранжевый
+        warm: (r, g, b, a) => a > 150 && r > 200 && g > 140 && b < 150 && r - b > 80,
     };
 
     // ── ТАБЛИЦА ГОРОДОВ ───────────────────────────────────────────────
@@ -599,12 +633,15 @@
             birdUp: bird(["X...X", ".X.X.", "..X.."]),
             birdFlat: bird([".....", "XX.XX", "..X.."]),
             batUp: bird(["XX...XX", ".XXXXX.", "...X..."]),
-            batDown: bird(["...X...", ".XXXXX.", "XX...XX"]) };
+            batDown: bird(["...X...", ".XXXXX.", "XX...XX"]),
+            // бабочка 3×2 (W231): крылья раскрыты «V» и сложены (ребро)
+            bflyOpen: bird(["X.X", "XXX"]),
+            bflyShut: bird([".X.", ".X."]) };
         return TX;
     }
 
-    // ── подготовка текстуры типа (раз на тип: «стихия|вид» города или
-    // «cave|id» входа) ─────────────────────────────────────────────────
+    // ── подготовка текстуры типа (раз на тип: «стихия|вид» города,
+    // «cave|id» входа или «bld|стихия|тип» здания города, W231) ─────────
     const kits = new Map();
     // виды, которым нужны пиксели арта (вырез/стирание/карта/копия)
     const PX_FX = new Set(["flag", "erase", "runes", "light", "spin", "swing", "bob", "billow", "banner"]);
@@ -767,9 +804,12 @@
         const P = it.pred ? PRED[it.pred] : null;
         let rects = it.rects || (it.rect ? [it.rect] : []), inS = null;
         if (it.c) {
-            const [cx0, cy0] = it.c, r = it.r;
+            const [cx0, cy0] = it.c, r = it.r, r0 = it.r0 || 0; // r0 — кольцо (W231)
             rects = [[Math.floor(cx0 - r), Math.floor(cy0 - r), Math.ceil(cx0 + r), Math.ceil(cy0 + r)]];
-            inS = (x, y) => (x + 0.5 - cx0) ** 2 + (y + 0.5 - cy0) ** 2 <= r * r;
+            inS = (x, y) => {
+                const d2 = (x + 0.5 - cx0) ** 2 + (y + 0.5 - cy0) ** 2;
+                return d2 <= r * r && d2 >= r0 * r0;
+            };
         }
         let x0 = W, y0 = H, x1 = 0, y1 = 0;
         for (const q of rects) {
@@ -795,9 +835,10 @@
     // копия круга (вихрь портала) с мягким краем: вращается ПОВЕРХ
     // неподвижного оригинала — край смешивается с ним, дыр нет. keep —
     // пиксели предиката (струя песка): в копии заплатаны соседями по ряду
-    // и ложатся поверх вращения отдельной неподвижной текстурой
+    // и ложатся поверх вращения отдельной неподвижной текстурой. r0 (W231)
+    // — кольцо: середина (циферблат в шестерне) не копируется и стоит
     function spinCopy(it, px, W, H) {
-        const [cx0, cy0] = it.c, r = it.r, soft = it.soft ?? 5;
+        const [cx0, cy0] = it.c, r = it.r, soft = it.soft ?? 5, r0 = it.r0 || 0;
         const x0 = Math.floor(cx0 - r), y0 = Math.floor(cy0 - r);
         const w = Math.ceil(cx0 + r) - x0, h = Math.ceil(cy0 + r) - y0;
         const P = it.keep ? PRED[it.keep] : null, KR = it.keepRect;
@@ -811,9 +852,10 @@
                 let isKeep = false;
                 if (x < w && X >= 0 && Y >= 0 && X < W && Y < H) {
                     const dd = Math.hypot(X + 0.5 - cx0, Y + 0.5 - cy0), i = (Y * W + X) * 4;
-                    if (dd <= r && px[i + 3]) {
+                    if (dd <= r && dd >= r0 && px[i + 3]) {
                         buf[j] = px[i]; buf[j + 1] = px[i + 1]; buf[j + 2] = px[i + 2];
-                        buf[j + 3] = px[i + 3] * Math.min(1, (r - dd) / soft);
+                        buf[j + 3] = px[i + 3] * Math.min(1, (r - dd) / soft,
+                            r0 ? (dd - r0) / Math.max(1, soft * 0.5) : 1);
                         n++;
                         if (P && (!KR || (X >= KR[0] && X < KR[2] && Y >= KR[1] && Y < KR[3]))
                             && P(px[i], px[i + 1], px[i + 2], px[i + 3])) {
@@ -911,20 +953,33 @@
     }
     // c — контейнер города или входа (анкер — низ-центр спрайта), sp —
     // его спрайт (остаётся children[0]: свечение стартового города берёт
-    // его текстуру), kind — "cap" | "town" (таблица ART[стихия]) или
-    // "cave" (таблица CAVE[poi.cave], W227). Слои поверх спрайта: детали
-    // (вращение, качание, знамёна) → свет → карты свечения → флаги →
-    // огонь → дым → частицы → разряды (подпись кладётся после).
+    // его текстуру), kind — "cap" | "town" (таблица ART[стихия]),
+    // "cave" (таблица CAVE[poi.cave], W227) или "bld" — здание сцены
+    // города (W231: BLD[poi.elem][poi.type], poi = { elem, type, gx, gy }).
+    // Слои поверх спрайта: детали (вращение, качание, знамёна) → свет →
+    // карты свечения → флаги → огонь → дым → частицы → разряды (подпись
+    // кладётся после).
+    // Единицы: точки, рамки, радиусы glow, высота огня и размахи деталей —
+    // пиксели АРТА (× масштаб спрайта k); скорости, разлёт, радиусы клубов
+    // и облёты частиц — пиксели СЦЕНЫ (у городов мира и входов k = 1 —
+    // одно и то же; у зданий города k = 0.5).
     // Возвращает запись для tick или null (нет данных — объект статичен)
     function decorate(c, sp, poi, kind) {
-        const cave = kind === "cave";
-        const items = cave ? CAVE[poi.cave] : ART[poi.elem] && ART[poi.elem][kind];
+        const cave = kind === "cave", bld = kind === "bld";
+        const items = cave ? CAVE[poi.cave]
+            : bld ? API.BLD[poi.elem] && API.BLD[poi.elem][poi.type]
+            : ART[poi.elem] && ART[poi.elem][kind];
         if (!items || !items.length || !sp || !sp.texture || !globalThis.PIXI) return null;
         const T = textures();
-        const K = kit(cave ? "cave|" + poi.cave : poi.elem + "|" + kind, items, sp.texture);
+        const K = kit(cave ? "cave|" + poi.cave : bld ? "bld|" + poi.elem + "|" + poi.type
+            : poi.elem + "|" + kind, items, sp.texture);
         sp.texture = K.body;
         const k = sp.scale.x, W = K.body.width, H = K.body.height;
-        const X = (x) => (x - W / 2) * k, Y = (y) => (y - H) * k;
+        // пиксель арта → координаты контейнера — от позиции и анкера
+        // спрайта (город и вход мира: низ-центр в (0, 0); здание города —
+        // низ-центр на кромке пятна внутри своего контейнера, W231)
+        const ox = sp.x - sp.anchor.x * W * k, oy = sp.y - sp.anchor.y * H * k;
+        const X = (x) => ox + x * k, Y = (y) => oy + y * k;
         const seed = (poi.gx * 7919 + poi.gy * 104729) % 1009;
         const rec = { node: c, poi, kind, k, X, Y, seed, ph: seed * 0.731,
             glows: [], geo: [], flags: [], runes: [], parts: [],
@@ -951,6 +1006,9 @@
             h.scale.set((r * 2 * k) / 64);
             return h;
         };
+        // ореол частицы — в пикселях сцены, как сама точка (W231: у
+        // зданий k = 0.5, ореол не должен сжиматься вдвое)
+        const phalo = (l, col, r) => halo(l, col, r / k);
         // 0) детали (W227) сразу над спрайтом: вращение кругов (копия
         // вихря с мягким краем / вырезанная шестерня), качание и парение
         // вырезанных деталей, знамёна на меше
@@ -1032,8 +1090,10 @@
                 const s = add(L, q.tex, undefined, "add");
                 s.position.set(X(q.x), Y(q.y));
                 s.scale.set(k);
+                // ph (W231) — своя фаза: соседние карты загораются по
+                // очереди (руны камней вокруг академии)
                 rec.runes.push({ sp: s, s: q.s, n: R.n, per: it.per || 5, mode,
-                    a: it.a ?? 0.75, base: it.base ?? 0.12, p: rnd(idx, 4, seed) * 10 });
+                    a: it.a ?? 0.75, base: it.base ?? 0.12, p: it.ph ?? rnd(idx, 4, seed) * 10 });
             }
         });
         // 3) флаги: вырезанные полотнища на меше
@@ -1100,7 +1160,7 @@
             } else if (it.fx === "motes") {
                 const sps = [];
                 for (let i = 0; i < (it.n || 4); i++)
-                    sps.push({ halo: halo(PL, it.c, 3), dot: add(PL, T.dot, it.c, "add") });
+                    sps.push({ halo: phalo(PL, it.c, 3), dot: add(PL, T.dot, it.c, "add") });
                 rec.parts.push({ kind: "rise", sps, x: X(it.x), y: Y(it.y), seed: sd,
                     it: { v: it.v || [4, 8], life: [2.2, 3.4], c: it.c, spread: it.spread || 4,
                         wind: 0, sw: 2, swa: 1.5, fade: "sin" } });
@@ -1108,7 +1168,7 @@
                 const sps = [];
                 const hr = it.fx === "wisps" ? 4 : it.fx === "vortex" ? 2.5 : 3.5;
                 for (let i = 0; i < (it.n || 8); i++)
-                    sps.push({ halo: halo(PL, it.c, hr), dot: add(PL, T.dot, it.c, "add") });
+                    sps.push({ halo: phalo(PL, it.c, hr), dot: add(PL, T.dot, it.c, "add") });
                 rec.parts.push({ kind: it.fx, it, sps, seed: sd,
                     area: it.area ? box(it.area) : null, x: X(it.x || 0), y: Y(it.y || 0) });
             } else if (it.fx === "sparkle") {
@@ -1137,10 +1197,11 @@
                 // пара глаз: две точки (ширина ew) и общий ореол
                 const sps = [];
                 for (let i = 0; i < (it.n || 2); i++) {
-                    const d = { h: halo(PL, it.c, (it.gap || 3) + 3),
+                    const d = { h: phalo(PL, it.c, (it.gap || 3) + 3),
                         l: add(PL, T.dot, it.c, "add"), r: add(PL, T.dot, it.c, "add") };
-                    d.l.scale.set((it.ew || 1) * k, k);
-                    d.r.scale.set((it.ew || 1) * k, k);
+                    // ew/eh — ширина и высота глаза в пикселях арта (eh — W231)
+                    d.l.scale.set((it.ew || 1) * k, (it.eh || 1) * k);
+                    d.r.scale.set((it.ew || 1) * k, (it.eh || 1) * k);
                     sps.push(d);
                 }
                 rec.parts.push({ kind: "eyes", it, sps, seed: sd, area: box(it.area) });
@@ -1168,12 +1229,30 @@
                 rec.parts.push({ kind: "ripples", it, sps, seed: sd, X, Y,
                     pts: (K.per[idx] && K.per[idx].pts) || [] });
             } else if (it.fx === "hand") {
-                // секундная стрелка: столбик 1×len от оси часов
+                // секундная стрелка: столбик hw×len (пиксели арта, hw — W231)
+                // от оси часов
                 const s = add(PL, T.dot, it.col ?? 0x301010);
                 s.anchor.set(0.5, 1);
-                s.scale.set(k, it.len * k);
+                s.scale.set((it.hw || 1) * k, it.len * k);
                 s.position.set(X(it.c[0]), Y(it.c[1]));
                 rec.parts.push({ kind: "hand", it, sps: [s], seed: sd });
+            } else if (it.fx === "meteor") {
+                // W231: падающая звезда — голова и хвост из точек
+                const sps = [];
+                for (let i = 0; i < (it.n || 6); i++) {
+                    const s = add(PL, T.dot, it.c ?? 0xffffff, "add");
+                    s.visible = false;
+                    sps.push(s);
+                }
+                rec.parts.push({ kind: "meteor", it, sps, seed: sd, area: box(it.area) });
+            } else if (it.fx === "butterflies") {
+                // W231: бабочки порхают у цветов (цвет — из набора cs)
+                const sps = [];
+                for (let i = 0; i < (it.n || 2); i++) {
+                    const cs = it.cs || [0xffffff];
+                    sps.push(add(PL, T.bflyOpen, cs[i % cs.length]));
+                }
+                rec.parts.push({ kind: "butterflies", it, sps, seed: sd, area: box(it.area) });
             } else if (it.fx === "clouds") {
                 const sps = [];
                 for (let i = 0; i < (it.n || 4); i++) {
@@ -1582,10 +1661,49 @@
                 sp.alpha = (it.a ?? 0.7) * (1 - u) * Math.min(1, u * 8);
             });
         },
-        // секундная стрелка: шаг раз в секунду (быстрый доворот)
+        // секундная стрелка: шаг раз в секунду (быстрый доворот); W231:
+        // per — секунд на оборот (60), sweep — плавный ход без шагов
         hand(e, t) {
+            const P = e.it.per || 60;
+            if (e.it.sweep) { e.sps[0].rotation = (t / P) * TAU; return; }
             const s = Math.floor(t);
-            e.sps[0].rotation = (s + Math.min(1, (t - s) * 7)) * (TAU / 60);
+            e.sps[0].rotation = (s + Math.min(1, (t - s) * 7)) * (TAU / P);
+        },
+        // W231: падающая звезда — раз в цикл per (часть циклов пустая)
+        // голова пролетает len px по направлению dir (°) за dur с, хвост
+        // из точек тянется следом и тает
+        meteor(e, t) {
+            const it = e.it, L = it.per || 5, D = it.dur || 0.55, n = e.sps.length;
+            const T = t + rnd(1, 2, e.seed) * L, cyc = Math.floor(T / L);
+            const age = T - cyc * L - (L - D) * rnd(cyc, 4, e.seed);
+            if (age < 0 || age > D || rnd(cyc, 5, e.seed) < (it.skip ?? 0.25)) {
+                for (let i = 0; i < n; i++) e.sps[i].visible = false;
+                return;
+            }
+            const [x0, y0, x1, y1] = e.area, u = age / D;
+            const sx = x0 + rnd(cyc, 6, e.seed) * (x1 - x0), sy = y0 + rnd(cyc, 7, e.seed) * (y1 - y0);
+            const a = ((it.dir ?? 155) * Math.PI) / 180, len = it.len || 26;
+            const ca = Math.cos(a), sa = Math.sin(a), gap = it.gap || 1.5;
+            const hx = sx + ca * len * u, hy = sy + sa * len * u, f = Math.sin(Math.PI * u);
+            for (let i = 0; i < n; i++) {
+                const s = e.sps[i], back = Math.min(i * gap, len * u); // хвост не длиннее пути
+                s.visible = true;
+                s.position.set(Math.round(hx - ca * back), Math.round(hy - sa * back));
+                s.alpha = f * (1 - i / n) * (it.a ?? 1);
+            }
+        },
+        // W231: бабочки — петляют по фигурам Лиссажу с дрожью и часто
+        // машут крыльями (раскрыты / ребро)
+        butterflies(e, t) {
+            const [x0, y0, x1, y1] = e.area, s = e.seed;
+            e.sps.forEach((sp, i) => {
+                const cx = x0 + rnd(i, 1, s) * (x1 - x0), cy = y0 + rnd(i, 2, s) * (y1 - y0);
+                const rx = 6 + 10 * rnd(i, 3, s), ry = 3 + 5 * rnd(i, 4, s), w = 0.35 + 0.35 * rnd(i, 5, s);
+                const x = cx + rx * Math.sin(t * w + i * 2.3) + 2 * Math.sin(t * 2.7 + i);
+                const y = cy + ry * Math.sin(t * w * 1.53 + i * 1.1) + 1.5 * Math.sin(t * 7.9 + i * 0.7);
+                sp.texture = Math.sin(t * (13 + 5 * rnd(i, 6, s)) + i) > -0.2 ? e.T.bflyOpen : e.T.bflyShut;
+                sp.position.set(Math.round(x) - 1, Math.round(y) - 1);
+            });
         },
         // облака: клочья плывут вдоль полосы и тают у её концов
         clouds(e, t) {
@@ -1640,6 +1758,7 @@
         }
     }
 
-    globalThis.GAME_CITYFX = { ART, CAVE, PAL, PRED, FLAG, waveFlag, decorate, tick, kit,
-        kits: () => kits };
+    // BLD (W231) — таблица зданий городов, наполняет cityBldFx.js
+    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, PAL, PRED, FLAG, waveFlag,
+        decorate, tick, kit, kits: () => kits };
 })();
