@@ -444,7 +444,7 @@
                 for (const u of B.units.slice()) {
                     if (!u.def.spellGrow || u.side !== side
                         || !B.units.includes(u)) continue;
-                    honorRelayAct(u, () => {
+                    staffRelicAct(u, () => honorRelayAct(u, () => {
                         u.bonusAtk = (u.bonusAtk || 0) + u.def.spellGrow;
                         u.hp += u.def.spellGrow;
                         recalcAuras();
@@ -459,7 +459,7 @@
                         sfx("chpoc");
                         onBuff(u, u.def.spellGrow, u.def.spellGrow); // «Белая пуща» (W61)
                         return true;
-                    });
+                    }));
                 }
                 // «Элементаль молнии» (hw266, W77 спека юзера): когда ВЛАДЕЛЕЦ
                 // разыгрывает ЗАКЛИНАНИЕ, бьёт 1 урон случайному врагу
@@ -469,7 +469,7 @@
                 for (const u of B.units.slice()) {
                     if (!u.def.castZap || u.side !== side
                         || !B.units.includes(u)) continue;
-                    honorRelayAct(u, () => { zapRandomFoe(u); return true; });
+                    staffRelicAct(u, () => honorRelayAct(u, () => { zapRandomFoe(u); return true; }));
                 }
                 // «Техномагия» (wtMagic, W80 спека юзера): когда ВЛАДЕЛЕЦ
                 // разыгрывает заклинание, призовите токен «Сервитор» 1/1
@@ -518,7 +518,7 @@
                 for (const u of B.units.slice()) {
                     if (!u.def.castZap || u.side !== side
                         || !B.units.includes(u)) continue;
-                    honorRelayAct(u, () => { zapRandomFoe(u); return true; });
+                    staffRelicAct(u, () => honorRelayAct(u, () => { zapRandomFoe(u); return true; }));
                 }
             };
             // «Магопуты» (hwMagebonds, firstCardVoid, W77 спека юзера):

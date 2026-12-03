@@ -286,5 +286,28 @@
                   trap: { event: "onEnemySpellAim", effect: "reflectSpell" },
                   kind: "control", rarity: "epic", elem: "wisdom",
                   color: 0x2e4a72, img: "wisdom/120" },
+        // «Заряд энергии» (wis303): 0⚡, +1 энергия. Когда карта СБРАСЫВАЕТСЯ
+        // (эффектом/переполнением руки), она разыгрывается из сброса —
+        // тот же эффект (+1⚡) и хук «заклинание разыграно» (noteDiscard).
+        wis303: { type: "spell", cost: 0,
+                  spell: { target: "none", gainEnergy: 1, discardPlay: true },
+                  kind: "resource", rarity: "common", elem: "wisdom",
+                  color: 0x4a7ac0, img: "wisdom/303" },
+        // «Посох-реликвия» (wis304): существо получает эффект «повтори
+        // действие ещё 1 раз» — перемещение (доп. шаг), атака (доп. удар)
+        // и срабатывание способности (staffRelicAct). Держится до гибели/
+        // «Извлечения духа»; повторный посох ничего не добавляет.
+        wis304: { type: "spell", cost: 2,
+                  spell: { target: "anyUnit", staffRelic: true },
+                  kind: "buff", rarity: "rare", elem: "wisdom",
+                  color: 0x4a7ac0, img: "wisdom/304" },
+        // «Живой фолиант» (wis305): Элементаль 3/3. Активация кликом в свой
+        // ход: сбросить карту с руки и выбрать — сдвинуться на 1 клетку
+        // вперёд или атаковать существо впереди (tomeAct — arenaActions).
+        wis305: { type: "unit", cost: 4, atk: 3, hp: 3, speed: 1,
+                  creature: "goblin", sheet: "spirit", tome: true,
+                  subtype: "elemental", // подтип — по спеке юзера
+                  rarity: "epic", elem: "wisdom",
+                  color: 0x3a6ea8, img: "wisdom/305" },
     };
 })();

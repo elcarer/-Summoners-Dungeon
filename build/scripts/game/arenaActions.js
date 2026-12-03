@@ -75,6 +75,7 @@
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
                 tagPanelClose(); // панель «Экспериментов» не переживает смену хода (W79)
                 projPanelClose(); // панель «Проекции прошлого» — туда же (W81)
+                tomePanelClose(); // «Живой фолиант»: выбор действия — туда же
                 closeDropPanel(); // панель скидывания «бичей» — туда же (W95)
                 B.dropPending = null; // отложенная панель тоже не переживает ход
                 refreshHud();
@@ -510,6 +511,158 @@
                 tokenPanelClose();
                 if (sel !== null) castSpell(sel, target);
                 else deselect();
+            };
+
+            // ── «Живой фолиант» (wis305): активация кликом в свой ход —
+            // сбросить карту с руки и выбрать одно из двух: существо шагает
+            // на 1 клетку вперёд (как шаг марша, с afterMoved: ловушки/
+            // «Выстрел») или атакует врага прямо перед собой (полный
+            // attackMarchTarget, включая «Посох-реликвию»). Частоту спека
+            // не ограничивает — цена каждой активации одна карта руки
+            // (как у «Склепа»); «Посох-реликвия» удваивает шаг, а атаку
+            // повторяет обычный staffAttackEcho внутри attackMarchTarget.
+            A.tomePanelClose = function tomePanelClose() {
+                if (root && root.tomePanel && !root.tomePanel.destroyed)
+                    root.tomePanel.destroy({ children: true });
+                if (root) root.tomePanel = null;
+                if (B) B.tomePick = null;
+            };
+            A.tomeDir = function tomeDir(u) { return u.side === "p" ? -1 : 1; };
+            // шаг возможен только на СВОБОДНУЮ клетку поля (в базу — это
+            // уже «атака», кнопка «Переместиться» на краю не работает)
+            A.tomeMoveOk = function tomeMoveOk(u) {
+                if (!u || !B.units.includes(u)) return false;
+                const ahead = u.row + tomeDir(u);
+                return ahead >= 0 && ahead < GRID && !unitAt(u.col, ahead);
+            };
+            // атака — враг прямо впереди или база противника за краем поля
+            A.tomeAttackOk = function tomeAttackOk(u) {
+                if (!u || !B.units.includes(u)) return false;
+                const ahead = u.row + tomeDir(u);
+                if (ahead < 0 || ahead >= GRID) return true;
+                const occ = unitAt(u.col, ahead);
+                return !!occ && occ.side !== u.side;
+            };
+            // Клик по своему фолианту: сначала сброс карты (панель руки),
+            // затем панель выбора действия. Нет карт/действий — заклинание
+            // не открывается, карта не тратится
+            A.tomeStart = function tomeStart(u) {
+                if (!B || B.phase !== "player" || B.tomePick || !u
+                    || !B.units.includes(u) || u.side !== "p"
+                    || !u.def.tome) return false;
+                if (!B.hand.length) {
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 84, GAME_LOC.t("tome.noCards"), 0x8cd0ef);
+                    return false;
+                }
+                if (!tomeMoveOk(u) && !tomeAttackOk(u)) {
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 84, GAME_LOC.t("tome.noAction"), 0x8cd0ef);
+                    return false;
+                }
+                B.tomePick = u;
+                buildDiscardPanel("tome");
+                return true;
+            };
+            // Панель выбора после сброса: «Переместиться» / «Атаковать»
+            A.tomePanelOpen = function tomePanelOpen(u) {
+                if (!B || !u || !B.units.includes(u)) return;
+                tomePanelClose();
+                B.tomePick = u;
+                const panel = new PIXI.Container();
+                const bg = new PIXI.Graphics();
+                bg.roundRect(960 - 340, 196, 680, 152, 14);
+                bg.fill({ color: 0x1a2433, alpha: 0.93 });
+                bg.stroke({ width: 3, color: 0x8cd0ef });
+                panel.addChild(bg);
+                const cap = T(GAME_LOC.t("tome.choice.title"), 24, 0xf3e6c2,
+                    { stroke: { color: 0x1c1207, width: 4 } });
+                cap.anchor.set(0.5);
+                cap.position.set(960, 228);
+                cap.eventMode = "none";
+                panel.addChild(cap);
+                const btn = (label, x, mode) => globalThis.GAME_UI.button(ctx, {
+                    tex: "button_menu.png", label, x, y: 296,
+                    scale: 0.86, fontSize: 30,
+                    onTap: () => tomeChoose(mode),
+                });
+                panel.addChild(btn(GAME_LOC.t("tome.choice.move"), 960 - 158, "move"));
+                panel.addChild(btn(GAME_LOC.t("tome.choice.attack"), 960 + 158, "attack"));
+                root.tomePanel = panel;
+                root.addChild(panel); // поверх поля; умрёт вместе с root
+            };
+            // Кнопка панели: невозможное действие — подсказка, панель ждёт
+            // другого выбора (сброшенная карта уже в сбросе, как в спеке)
+            A.tomeChoose = async function tomeChoose(mode) {
+                const u = B && B.tomePick;
+                if (!u || !B.units.includes(u)) { tomePanelClose(); return false; }
+                // проверяем заново: цель могла исчезнуть от эффекта сброса
+                if (!(mode === "move" ? tomeMoveOk(u) : tomeAttackOk(u))) {
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 84, GAME_LOC.t("tome.noAction"), 0x8cd0ef);
+                    return false;
+                }
+                tomePanelClose();
+                return tomeAct(u, mode);
+            };
+            // Само действие. false — действие не разрешилось (панель/ИИ уже
+            // уплатили цену сбросом; повторной активации в этот ход нет).
+            A.tomeAct = async function tomeAct(u, mode) {
+                if (!B || !u || !B.units.includes(u) || !u.def.tome) return false;
+                const dir = tomeDir(u);
+                if (mode === "move") {
+                    let moved = false;
+                    for (let i = 0; i < (u.staffRelic ? 2 : 1); i++) {
+                        if (B.stopped || !B.units.includes(u) || !tomeMoveOk(u)) break;
+                        const fromCol = u.col, fromRow = u.row;
+                        u.lastMoveDir = [0, dir];
+                        u.row += dir;
+                        moved = true;
+                        const p = cellXY(u.col, u.row);
+                        glide(u, p.x, p.y);
+                        setWalk(u, true); // «к врагу»: игрок — спина, враг — анфас
+                        sfx("step");
+                        await delay(0.52 / animK());
+                        if (B.stopped || !B.units.includes(u)) break;
+                        afterMoved(u); // обычное перемещение-событие
+                        siegeFollowAct(u, fromCol, fromRow); // «Осадная башня» едет следом
+                        genMoveGain(u); // «Генерация N»: перемещение
+                        if (checkEnd()) break;
+                    }
+                    if (!moved) return false;
+                    refreshHud();
+                    redrawHighlight();
+                    return true;
+                }
+                if (mode !== "attack" || !tomeAttackOk(u)) return false;
+                const ahead = u.row + dir;
+                const occ = ahead >= 0 && ahead < GRID ? unitAt(u.col, ahead) : null;
+                const p = cellXY(u.col, u.row);
+                floatText(p.x, p.y - 84,
+                    "✎ " + GAME_LOC.t("tome.choice.attack"), 0xffd98c);
+                if (ahead < 0 || ahead >= GRID) {
+                    // выпад в базу противника — как марш: полклетки вперёд,
+                    // урон базе, существо уходит с поля
+                    const g = sceneGrid();
+                    const edgeY = u.side === "p" ? g.rows[0] : g.rows[GRID];
+                    glide(u, p.x, p.y + (edgeY - p.y) * 0.55);
+                    setWalk(u, true);
+                    await delay(0.5 / animK());
+                    if (B.stopped || !B.units.includes(u)) return true;
+                    logPlay(u.side, cardIdOf(u.def),
+                        { base: true, side: u.side === "p" ? "e" : "p" }, "attack");
+                    baseHit(u.side, u);
+                    triggerAttackTraps(u);
+                    axeStrike(u);
+                    removeUnit(u);
+                    soulRiverLeave(u);
+                } else if (occ) {
+                    attackMarchTarget(u, occ); // полный набор хуков атаки
+                }
+                refreshHud();
+                redrawHighlight();
+                checkEnd();
+                return true;
             };
 
             // ── «Эксперименты» (wt271, W79 — спека юзера) ────────────────
@@ -951,6 +1104,13 @@
                     if (cb && cb.side === "p" && cb.def.type === "building"
                         && cb.def.lab) {
                         labActivate("p", cb);
+                        return;
+                    }
+                    // «Живой фолиант» (wis305): клик по своему существу —
+                    // сброс карты и выбор «переместиться/атаковать»
+                    if (cb && cb.side === "p" && cb.def.type === "unit"
+                        && cb.def.tome) {
+                        tomeStart(cb);
                         return;
                     }
                     // «Летучий остров» (hw270): клик по острову открывает

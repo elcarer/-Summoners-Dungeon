@@ -685,6 +685,9 @@
                 if (s.target === "tagPick" && !aiTagPickPlan()) return false;
                 // «Управление временем» (tim223) — жетонов на поле нет вообще
                 if (s.tokenShift && !aiTokenPick()) return false;
+                // «Посох-реликвия» (wis304): нужно своё существо без посоха
+                if (s.staffRelic && !B.units.some((v) => v.side === "e"
+                    && v.def.type === "unit" && !v.staffRelic)) return false;
                 // «Поток маны» — без своих ловушек энергии не даёт
                 if (s.energyPerTrap && !B.traps.e.length) return false;
                 // «Нехватка воздуха» — нужен хоть один урон у существ игрока

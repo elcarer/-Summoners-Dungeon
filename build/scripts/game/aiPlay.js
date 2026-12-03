@@ -19,6 +19,7 @@
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
                 tagPanelClose(); // панель «Экспериментов» не переживает смену хода (W79)
                 projPanelClose(); // панель «Проекции прошлого» — туда же (W81)
+                tomePanelClose(); // «Живой фолиант»: выбор действия — туда же
                 cryptRefund("p"); // «Склеп»: не разыгранная игроком карта — назад в сброс
                 portalRefund("p"); // «Мастер порталов»: не разыгранная карта — на верх колоды
                 layoutHand();
@@ -389,6 +390,37 @@
                     if (isle && pool.length)
                         islandActivate("e", isle,
                             pool[(Math.random() * pool.length) | 0]);
+                }
+                // «Живой фолиант» (wis305): сбросить карту и выбрать действие.
+                // Атака врага/базы впереди — приоритет; шаг в пустую клетку —
+                // только когда в руке есть чем пожертвовать (оставляем хотя
+                // бы одну карту). Правила частоту не ограничивают, но ИИ
+                // активирует каждый фолиант один раз за полуход
+                for (const tm of B.units.filter((v) => v.side === "e"
+                    && v.def.tome)) {
+                    if (B.stopped || B.phase === "over") break;
+                    if (!B.eHand.length) break;
+                    const mode = tomeAttackOk(tm) ? "attack"
+                        : (tomeMoveOk(tm) && B.eHand.length > 1 ? "move" : null);
+                    if (!mode) continue;
+                    let di = (Math.random() * B.eHand.length) | 0;
+                    if (AI_W.dscPickOn && A.aiDiscardOne) {
+                        let bs = null;
+                        for (let i = 0; i < B.eHand.length; i++) {
+                            const v = aiDiscardOne("e", B.eHand[i]);
+                            if (bs === null || v < bs) { bs = v; di = i; }
+                        }
+                    }
+                    const id = B.eHand.splice(di, 1)[0];
+                    flyEnemyDiscard();
+                    B.eDiscard.push(id);
+                    noteDiscard(1, "e", [id], "discard");
+                    B.scorch.e.delete(id); // метка ушла вместе с картой
+                    refreshHud();
+                    await delay(0.25 / animK());
+                    if (B.stopped) break;
+                    await tomeAct(tm, mode);
+                    refreshHud();
                 }
                 // W213 (баг юзера): добора «в тупике» больше нет. Прежний
                 // tryRefill при ≥3⚡ и пустом кармане даром тянул по 4 карты

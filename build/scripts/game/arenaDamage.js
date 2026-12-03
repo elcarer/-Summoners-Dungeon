@@ -629,6 +629,7 @@
                 if (u.frozen) n++;
                 if (u.spellWard) n++;
                 if (u.exhuming) n++;
+                if (u.staffRelic) n++;
                 return n;
             };
             // Снять ВСЕ свойства/эффекты цели; возвращает, сколько снято, —
@@ -657,13 +658,14 @@
                 if (u.entangle) { u.entangle = 0; n++; }
                 if (u.frozen) { u.frozen = 0; n++; }
                 if (u.spellWard) { u.spellWard = false; n++; removeWardMark(u); }
+                if (u.staffRelic) { u.staffRelic = false; n++; removeStaffMark(u); }
                 if (u.exhuming) { u.exhuming = 0; n++; updateExhumingMark(u); }
                 // «Иллюзия» (wis108): без способности связь с источником
                 // больше не действует — смерть источника её не убивает
                 if (u.illusionOf) u.illusionOf = null;
                 for (const m of ["sporeMark", "enchMark", "auraMark", "protectMark", "berserkMark",
                     "confuseMark", "venomMark", "poisonMark", "entangleMark", "frozenMark",
-                    "exhumingMark"]) {
+                    "exhumingMark", "staffMark"]) {
                     const node = u.node.getChildByName(m);
                     if (node) node.destroy({ children: true });
                 }
@@ -1218,16 +1220,24 @@
 
 
             A.baseHit = function baseHit(side, u) {
-                sfx("crash");
-                procEnchantFire(u); // «Огненное дыхание» срабатывает и на базе
-                procSpores(u, u.curAtk); // споры: удар по чужой базе бьёт и свою
-                // «Тараномобиль» (tim212): удар по базе противника — двойной урон
-                const baseDmg = u.curAtk * (u.def.siegeDouble ? 2 : 1);
-                damageBase(side === "p" ? "e" : "p", baseDmg,
-                    side === "p"
-                        ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
-                        : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e });
-                bigStomp(u); // «Большой размер» (sgrBig): существо 6+⚔ атакует базу — +1 урон базе
+                const strike = () => {
+                    sfx("crash");
+                    procEnchantFire(u); // «Огненное дыхание» срабатывает и на базе
+                    procSpores(u, u.curAtk); // споры: удар по чужой базе бьёт и свою
+                    // «Тараномобиль» (tim212): удар по базе противника — двойной урон
+                    const baseDmg = u.curAtk * (u.def.siegeDouble ? 2 : 1);
+                    damageBase(side === "p" ? "e" : "p", baseDmg,
+                        side === "p"
+                            ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
+                            : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e });
+                    bigStomp(u); // «Большой размер» (sgrBig): существо 6+⚔ атакует базу — +1 урон базе
+                };
+                strike();
+                if (u.staffRelic) { // «Посох-реликвия»: удар по базе ещё раз
+                    floatText(cellXY(u.col, u.row).x, cellXY(u.col, u.row).y - 96,
+                        "×2", 0xffd98c);
+                    strike();
+                }
             };
 
             // «Ярость природы» (Рыжий лес, W54 — спека юзера; текст в HUD

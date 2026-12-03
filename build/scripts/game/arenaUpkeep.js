@@ -380,7 +380,7 @@
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.stormer
                         || !B.units.includes(u)) continue;
-                    stormerTick(u);
+                    staffRelicAct(u, () => stormerTick(u));
                 }
                 // «Торговец» (hon183): добор + сброс по выбору; способность
                 // существа Чести — герой-релей может разрешить её дважды
@@ -388,7 +388,7 @@
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.tradeDraw
                         || !B.units.includes(u)) continue;
-                    honorRelayAct(u, () => tradeDrawTick(u));
+                    staffRelicAct(u, () => honorRelayAct(u, () => tradeDrawTick(u)));
                 }
                 // «Песчаный дух» (wis109): в начале хода владельца теряет
                 // 1 урон и 1 жизнь. Урон — постоянная убыль (atkPenalty),
@@ -396,21 +396,24 @@
                 // прочие реакции на удар не срабатывают). На 0♥ погибает.
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.sandDecay || !B.units.includes(u)) continue;
-                    u.atkPenalty = (u.atkPenalty || 0) - 1;
-                    u.hp -= 1;
-                    recalcAuras();
-                    const an = u.node.getChildByName("atk");
-                    if (an) an.text = String(u.curAtk);
-                    const hn = u.node.getChildByName("hp");
-                    if (hn) hn.text = String(Math.max(0, u.hp));
-                    const p = cellXY(u.col, u.row);
-                    floatText(p.x, p.y - 60, "−1⚔ −1♥", 0xef9f8c);
-                    punch(u.node);
-                    sfx("chpoc");
-                    // убыль — способность Элементаля: «Сонм духов» (wisSpirits)
-                    // за первое её срабатывание в бою даёт владельцу карту
-                    // (даже если Дух погибает от этой же убыли)
-                    heroElementalDraw(u);
+                    staffRelicAct(u, () => {
+                        u.atkPenalty = (u.atkPenalty || 0) - 1;
+                        u.hp -= 1;
+                        recalcAuras();
+                        const an = u.node.getChildByName("atk");
+                        if (an) an.text = String(u.curAtk);
+                        const hn = u.node.getChildByName("hp");
+                        if (hn) hn.text = String(Math.max(0, u.hp));
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 60, "−1⚔ −1♥", 0xef9f8c);
+                        punch(u.node);
+                        sfx("chpoc");
+                        // убыль — способность Элементаля: «Сонм духов» (wisSpirits)
+                        // за первое её срабатывание в бою даёт владельцу карту
+                        // (даже если Дух погибает от этой же убыли)
+                        heroElementalDraw(u);
+                        return true;
+                    });
                     if (u.hp <= 0) killUnit(u, null);
                 }
                 // «Полевой медик» (hon195): в начале хода владельца случайно
@@ -421,7 +424,7 @@
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.medicHeal
                         || !B.units.includes(u)) continue;
-                    honorRelayAct(u, () => medicHealTick(u));
+                    staffRelicAct(u, () => honorRelayAct(u, () => medicHealTick(u)));
                 }
                 refreshHud();
             };

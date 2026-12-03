@@ -652,6 +652,20 @@
                         sfx("chpoc");
                         return true;
                     }
+                    if (def.spell.staffRelic) { // «Посох-реликвия» (wis304):
+                        // существо повторяет перемещение/атаку/способность.
+                        // Только настоящие существа (не постройки), повторный
+                        // посох не складывается — эффект уже висит
+                        if (u.def.type !== "unit") return false;
+                        u.staffRelic = true;
+                        addStaffMark(u);
+                        floatText(p.x, p.y - 66,
+                            "↻ " + GAME_LOC.t("card.wis304.name"), 0x8cd0ef);
+                        punch(u.node);
+                        sfx("chpoc");
+                        onEffectGain(u); // «Изменённый» (W84): полученный посох
+                        return true;
+                    }
                     if (def.spell.airShield) { // «Воздушный щит» (hw263, W75):
                         // цель не получает урона, кроме обычных атак —
                         // читает damageUnit (arenaDamage); держится до
@@ -996,6 +1010,13 @@
                     B.eEnergy -= got;
                     B.energy += got;
                     floatText(960, 60, `−${got}⚡`, 0xff8f6e);
+                    floatText(960, 840, `+${got}⚡`, 0xffd98c);
+                    punch(root.hud);
+                    sfx("chpoc");
+                }
+                if (def.spell.gainEnergy) { // «Заряд энергии» (wis303): +N⚡
+                    const got = def.spell.gainEnergy;
+                    B.energy += got;
                     floatText(960, 840, `+${got}⚡`, 0xffd98c);
                     punch(root.hud);
                     sfx("chpoc");

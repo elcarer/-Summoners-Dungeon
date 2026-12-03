@@ -155,7 +155,7 @@
                         lastSpell: B.lastSpell.p,
                         journeySummon: B.journeySummon,
                         eDeck: B.eDeck.length,
-                        units: B.units.map((u) => ({ side: u.side, id: cardIdOf(u.def), col: u.col, row: u.row, hp: u.hp, atk: u.curAtk, type: u.def.type, spr: !!u.node.getChildByName("body"), ench: !!u.enchantFire, berserk: u.berserk || 0, confused: u.confused || 0, venom: u.venom || 0, poison: u.poison || 0, entangle: u.entangle || 0, frozen: u.frozen || 0, frozenMark: !!u.node.getChildByName("frozenMark"), ward: !!u.spellWard, token: !!u.token, exhuming: u.exhuming || 0, exhumingMark: !!u.node.getChildByName("exhumingMark"), ret: u.ret || 0, returnMark: !!u.node.getChildByName("returnMark") })),
+                        units: B.units.map((u) => ({ side: u.side, id: cardIdOf(u.def), col: u.col, row: u.row, hp: u.hp, atk: u.curAtk, type: u.def.type, spr: !!u.node.getChildByName("body"), ench: !!u.enchantFire, berserk: u.berserk || 0, confused: u.confused || 0, venom: u.venom || 0, poison: u.poison || 0, entangle: u.entangle || 0, frozen: u.frozen || 0, frozenMark: !!u.node.getChildByName("frozenMark"), ward: !!u.spellWard, token: !!u.token, exhuming: u.exhuming || 0, exhumingMark: !!u.node.getChildByName("exhumingMark"), ret: u.ret || 0, returnMark: !!u.node.getChildByName("returnMark"), staff: !!u.staffRelic, staffMark: !!u.node.getChildByName("staffMark"), tome: !!u.def.tome })),
                         traps: { p: B.traps.p.length, e: B.traps.e.length },
                         // эффекты висящих ловушек (тесты: «Отмена заклинания/
                         // призыва» и др. — какие ловушки на поле)
@@ -485,6 +485,18 @@
                 // тест-хуки «Торговца» (hon183): панель сброса по выбору
                 _openTradePanel() { buildDiscardPanel("trade"); return true; },
                 _pickDiscard(idx) { pickDiscard(idx); return true; },
+                // тест-хуки «Живого фолианта» (wis305): панель выбора действия
+                tomeState: () => ({
+                    pick: B && B.tomePick && B.units.includes(B.tomePick)
+                        ? { col: B.tomePick.col, row: B.tomePick.row }
+                        : null,
+                    open: !!(root && root.tomePanel && !root.tomePanel.destroyed),
+                    mode: B ? B.discardMode || null : null,
+                }),
+                async _tomeChoose(mode) {
+                    if (!B || !B.tomePick) return false;
+                    return tomeChoose(mode);
+                },
                 // тест-хуки «Мастера порталов» (tim231): панель Да/Нет
                 portalState: () => ({
                     open: !!portalPanel,

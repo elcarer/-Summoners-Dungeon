@@ -58,6 +58,9 @@
                 // соседнюю клетку носителя
                 summonMark: { name: "spell.summonMark.name",
                     desc: "spell.summonMark.desc", val: (u) => u.summonN || 0 },
+                // «Посох-реликвия» (wis304): повтор действий существа
+                staffMark: { name: "status.staffRelic.name",
+                    desc: "status.staffRelic.desc", val: () => 0 },
             };
             A.effectTip = null; // { key, node }
             A.effectTipHide = function effectTipHide() {
@@ -1012,14 +1015,16 @@
                 frame.fill({ color: 0x171310, alpha: 0.96 });
                 frame.stroke({ width: 3, color: 0x6b5c40 });
                 node.addChild(frame);
-                const title = T(t(mode === "trade" ? "trade.discard.title" : "discard.title"),
+                const titleKey = mode === "trade" ? "trade.discard.title"
+                    : mode === "tome" ? "tome.discard.title" : "discard.title";
+                const title = T(t(titleKey),
                     39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
                 title.anchor.set(0.5, 0);
                 title.position.set(960, 273);
                 title.eventMode = "none";
                 node.addChild(title);
-                const hint = T(mode === "trade"
-                    ? t("trade.discard.hint")
+                const hint = T(mode === "trade" ? t("trade.discard.hint")
+                    : mode === "tome" ? t("tome.discard.hint")
                     : t("discard.hint", { n: B.hand.length - HAND_MAX }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 339);
@@ -1067,6 +1072,20 @@
                     if (pn) flyToDiscard(cardId, { x: pn.x, y: pn.y, r: 0, s: 0.825 });
                 }
                 sfx("chpoc");
+                // «Живой фолиант» (wis305): карта сброшена (noteDiscard выше
+                // уже отработал — «Заряд энергии» wis303 сыграется), теперь
+                // выбор действия существа
+                if (B.discardMode === "tome") {
+                    const tu = B.tomePick;
+                    B.tomePick = null;
+                    closeDiscardPanel();
+                    layoutHand();
+                    refreshHud();
+                    // цена уплачена сбросом; панель выбора действия (смена
+                    // хода/снапшот закроют её, как и прочие панели)
+                    if (tu && B.units.includes(tu)) tomePanelOpen(tu);
+                    return;
+                }
                 if (B.discardMode === "trade") {
                     // «Торговец»: ровно один сброс за очередь; остались ещё
                     // Торговцы в этом начале хода — следующая очередь

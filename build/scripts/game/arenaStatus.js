@@ -109,6 +109,7 @@
                     triggerAttackTraps(attacker); // руна: существо атаковало
                     vampireHeal(attacker); // «Вампир»: после атаки
                     axeStrike(attacker); // «Лабрис основателя» (wt279, W81)
+                    staffAttackEcho(attacker, victim); // «Посох-реликвия»: удар ещё раз
                 } finally {
                     A.spellCasting = wasCasting;
                 }
@@ -264,6 +265,7 @@
                 if (u.bonusAtk)
                     pool.push({ uKey: "bonusAtk", val: u.bonusAtk });
                 if (u.crushGrant) pool.push({ uKey: "crushGrant", val: true });
+                if (u.staffRelic) pool.push({ uKey: "staffRelic", val: true });
                 if (u.tagOver && u.tagOver.counterSpike != null)
                     pool.push({ tagKey: "counterSpike",
                         val: u.tagOver.counterSpike });
@@ -292,6 +294,10 @@
                         if (mark) mark.destroy({ children: true });
                     }
                     if (st.uKey === "exhuming") updateExhumingMark(u);
+                    if (st.uKey === "staffRelic") {
+                        u.staffRelic = false;
+                        removeStaffMark(u);
+                    }
                     if (st.uKey === "bonusAtk") {
                         recalcAuras();
                         const an = u.node.getChildByName("atk");
@@ -328,6 +334,10 @@
                         if (an) an.text = String(v.curAtk);
                     }
                     if (st.uKey === "crushGrant") v.crushGrant = true;
+                    if (st.uKey === "staffRelic") {
+                        v.staffRelic = true;
+                        addStaffMark(v);
+                    }
                     if (st.tagKey !== undefined) {
                         if (!v.tagOver) v.tagOver = {};
                         v.tagOver[st.tagKey] = tagVal(v, st.tagKey) + st.val;
@@ -511,6 +521,31 @@
             };
             A.removeWardMark = function removeWardMark(u) {
                 const mark = u.node && u.node.getChildByName("wardMark");
+                if (mark) mark.destroy({ children: true });
+            };
+            // «Посох-реликвия» (wis304): метка «↻» — существо повторяет
+            // перемещение/атаку/способность (сам эффект — u.staffRelic,
+            // см. staffRelicAct/staffAttackEcho в arenaCombat/arenaFlow)
+            A.addStaffMark = function addStaffMark(u) {
+                if (!u || !u.node || u.node.getChildByName("staffMark")) return;
+                const mark = new PIXI.Container();
+                mark.name = "staffMark";
+                mark.eventMode = "none";
+                const g = new PIXI.Graphics();
+                g.circle(0, 0, 13.5);
+                g.fill({ color: 0x3a2f6f });
+                g.stroke({ width: 3, color: 0xd9b45c });
+                mark.addChild(g);
+                const tx = T("↻", 18, 0xffe9b0);
+                tx.anchor.set(0.5);
+                mark.addChild(tx);
+                mark.position.set(0, -54);
+                u.node.addChild(mark);
+                const p = cellXY(u.col, u.row);
+                fxEvent("buff", { x: p.x, y: p.y - 12, color: 0xd9b45c, scale: 0.72 });
+            };
+            A.removeStaffMark = function removeStaffMark(u) {
+                const mark = u.node && u.node.getChildByName("staffMark");
                 if (mark) mark.destroy({ children: true });
             };
 

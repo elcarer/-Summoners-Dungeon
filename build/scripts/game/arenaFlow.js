@@ -402,6 +402,7 @@
                     frostAttack(u, occ); // «Снежный элементаль»: −1⚔ цели
                     frostNeighbors(u); // «Старший ледовик»: лёд соседям-существам
                     triggerAttackTraps(u);
+                    staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
                     refreshHud();
                     checkEnd();
                     return;
@@ -485,6 +486,7 @@
                 ogrGrow(u); // «Проросший огр»: +2⚔/+2♥ после атаки
                 bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
                         axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
             };
 
             A.marchSide = async function marchSide(side) {
@@ -541,13 +543,16 @@
                             ogrGrow(u); // «Проросший огр»: +2⚔/+2♥ после атаки
                             bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
                         axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                            staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
                             refreshHud();
                             if (checkEnd()) return;
                         }
                     // «Герой прошлого» (tim232): полученная «Скорость 1»
                     // (spdBonus) складывается с собственной скоростью
                     } else for (let step = 0;
-                        step < (u.def.speed || 0) + (u.spdBonus || 0); step++) {
+                        step < (u.def.speed || 0) + (u.spdBonus || 0)
+                            + (u.staffRelic
+                                ? (u.def.speed || 0) + (u.spdBonus || 0) : 0); step++) {
                         if (B.stopped || !B.units.includes(u)) break;
                         // «Крепость» (hon176): существо по соседству с чужой
                         // крепостью не перемещается — весь марш уходит в
@@ -641,6 +646,7 @@
                                 ogrGrow(u); // «Проросший огр»: +2⚔/+2♥ после атаки
                                 bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
                         axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                                staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
                                 refreshHud();
                                 if (checkEnd()) return;
                             }

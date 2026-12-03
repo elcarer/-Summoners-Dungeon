@@ -1154,6 +1154,62 @@
                 }
                 sfx("chpoc");
             };
+            // «Посох-реликвия» (wis304): существо с меткой staffRelic
+            // повторяет СРАБОТАВШУЮ способность ещё 1 раз. Обёртка по образцу
+            // heroMageDouble: fn возвращает false, если эффект не разрешился
+            // (нет цели/клетки/карт) — тогда повтора нет. Флаг __staffBusy
+            // защищает от вложенного повтора (способность сама зовёт staffRelicAct).
+            A.staffRelicAct = function staffRelicAct(u, fn) {
+                if (!B || !u || !u.staffRelic || u.__staffBusy) return fn();
+                if (!B.units.includes(u)) return fn();
+                u.__staffBusy = true;
+                try {
+                    const first = fn();
+                    if (first === false) return false;
+                    if (!B.units.includes(u)) return first;
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 96, "×2", 0xffd98c);
+                    sfx("chpoc");
+                    fn();
+                    return first;
+                } finally {
+                    u.__staffBusy = false;
+                }
+            };
+            // «Посох-реликвия»: повтор АТАКИ по выжившей соседней цели —
+            // полный набор хуков удара (attackMarchTarget). Цель погибла/
+            // отошла/атакующий исчез — повтор не разрешается.
+            A.staffAttackEcho = function staffAttackEcho(u, occ) {
+                if (!B || !u || !u.staffRelic || u.__staffAtkBusy) return;
+                if (!B.units.includes(u) || !occ || !B.units.includes(occ)
+                    || occ.side === u.side) return;
+                if (Math.abs(u.col - occ.col) + Math.abs(u.row - occ.row) !== 1) return;
+                u.__staffAtkBusy = true;
+                try {
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 96, "×2", 0xffd98c);
+                    sfx("chpoc");
+                    attackMarchTarget(u, occ);
+                } finally {
+                    u.__staffAtkBusy = false;
+                }
+            };
+            // «Когда вы скидываете эту карту, сыграйте её» (wis303): карта
+            // уже лежит в сбросе, поэтому остаётся там; эффект исполняется
+            // (энергия) и зовётся общий хук «заклинание разыграно».
+            A.discardPlayCard = function discardPlayCard(side, id) {
+                const def = CARDS[id];
+                if (!def || !def.spell || !def.spell.discardPlay) return false;
+                const got = def.spell.gainEnergy || 0;
+                if (got) {
+                    if (side === "p") B.energy += got; else B.eEnergy += got;
+                    floatText(960, side === "p" ? 840 : 240, `+${got}⚡`, 0xffd98c);
+                    punch(root.hud);
+                    sfx("chpoc");
+                }
+                afterSpellPlayed(side);
+                return true;
+            };
             // kind — вид выхода карты в сброс (W97, терминология юзера):
             // "discard" — СБРОС карты (скинутая эффектом или переполнением
             // руки >7 в конце хода); null — остальное (розыгранная карта,
@@ -1195,12 +1251,15 @@
                 // (эффектом/переполнением), разыгранные не считаются
                 if (kind === "discard") for (const v of B.units.slice()) {
                     if (!v.def.slimeGain || !B.units.includes(v)) continue;
-                    v.bonusAtk = (v.bonusAtk || 0) + n;
-                    recalcAuras(); // обновит и бейдж урона
-                    const p = cellXY(v.col, v.row);
-                    floatText(p.x, p.y - 39, `+${n}⚔`, 0x9fd489);
-                    punch(v.node);
-                    onBuff(v, n, 0); // «Белая пуща» (W61)
+                    staffRelicAct(v, () => {
+                        v.bonusAtk = (v.bonusAtk || 0) + n;
+                        recalcAuras(); // обновит и бейдж урона
+                        const p = cellXY(v.col, v.row);
+                        floatText(p.x, p.y - 39, `+${n}⚔`, 0x9fd489);
+                        punch(v.node);
+                        onBuff(v, n, 0); // «Белая пуща» (W61)
+                        return true;
+                    });
                 }
                 // «Проклятые артефакты» (dec138): СВОЯ сброшенная карта
                 // запоминается постройкой (ids — карты, реально ушедшие
@@ -1255,6 +1314,9 @@
                 // СБРОСАХ (kind === "discard"; разыгранные карты сбросом
                 // не считаются — терминология юзера W97) ────────────────
                 if (side && ids && ids.length && kind === "discard") {
+                    // «Заряд энергии» (wis303): скинутая карта играется из
+                    // сброса — +1⚡ и общий хук «заклинание разыграно»
+                    for (const id of ids) discardPlayCard(side, id);
                     // «Гаргул» (dstr295): скинутый с руки гаргул РАЗЫГРЫВАЕТСЯ
                     // — удаляется из сброса и призывается в свободную клетку
                     // своих рядов (нет клетки — остаётся в сбросе). Розыгрыш

@@ -60,14 +60,17 @@
                 if (side) A.heroFirstTrapEnergy(side);
                 for (const u of B.units.slice()) {
                     if (!u.def || !u.def.trapGrow || !B.units.includes(u)) continue;
-                    u.bonusAtk = (u.bonusAtk || 0) + 1;
-                    recalcAuras();
-                    const p = cellXY(u.col, u.row);
-                    floatText(p.x, p.y - 39, "+1⚔", 0x9fd489);
-                    punch(u.node);
-                    sfx("chpoc");
-                    onBuff(u, 1, 0); // «Белая пуща» (W61)
-                    heroElementalDraw(u); // «Сонм духов»: способность элементаля
+                    staffRelicAct(u, () => {
+                        u.bonusAtk = (u.bonusAtk || 0) + 1;
+                        recalcAuras();
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 39, "+1⚔", 0x9fd489);
+                        punch(u.node);
+                        sfx("chpoc");
+                        onBuff(u, 1, 0); // «Белая пуща» (W61)
+                        heroElementalDraw(u); // «Сонм духов»: способность элементаля
+                        return true;
+                    });
                 }
             };
 

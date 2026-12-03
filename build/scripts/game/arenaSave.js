@@ -69,6 +69,7 @@
                 if (portalPanel) closePortalPanel();
                 if (dropPanel) closeDropPanel();
                 tokenPanelClose(); tagPanelClose(); projPanelClose();
+                tomePanelClose(); // «Живой фолиант»: выбор действия отменён
                 if (overlay) closeOverlay();
                 B.selected = null;
                 B.spellTarget = false;
@@ -238,6 +239,8 @@
                     0xeedcff, -36, -54, String(u.confused));
                 if (u.spellWard) badge("wardMark", 0x1e3a5f, 0x8cd0ef,
                     0x8cd0ef, 36, -54, "✦");
+                if (u.staffRelic) badge("staffMark", 0x3a2f6f, 0xd9b45c,
+                    0xffe9b0, 0, -54, "↻");
                 if (u.enchantFire) badge("enchMark", 0x8a4a1e, 0xffb06a,
                     0xffd98c, 18, -54, "🔥");
                 // значениями из юнита — штатные рисовалки (без побочек)

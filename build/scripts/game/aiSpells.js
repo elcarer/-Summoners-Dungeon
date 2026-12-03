@@ -687,6 +687,28 @@
                         sfx("chpoc");
                         return;
                     }
+                    // «Посох-реликвия» (wis304): лучшему своему существу без
+                    // посоха — ценность по угрозе (атакует и срабатывает)
+                    if (s.staffRelic) {
+                        const own = spellTargets(B.units.filter((v) => v.side === "e"
+                            && v.def.type === "unit" && !v.staffRelic));
+                        let best = own.slice()
+                            .sort((a, b) => aiThreat(b) - aiThreat(a)
+                                || (b.def.speed || 0) - (a.def.speed || 0)
+                                || a.row - b.row)[0];
+                        if (focus && own.includes(focus)) best = focus;
+                        if (!best) return;
+                        aimOff(best);
+                        best.staffRelic = true;
+                        addStaffMark(best);
+                        const sp = cellXY(best.col, best.row);
+                        floatText(sp.x, sp.y - 66,
+                            "↻ " + GAME_LOC.t("card.wis304.name"), 0x8cd0ef);
+                        punch(best.node);
+                        sfx("chpoc");
+                        onEffectGain(best); // «Изменённый» (W84): полученный посох
+                        return;
+                    }
                     const own = spellTargets(B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"
                         && (!s.enchantFire || !v.enchantFire)
@@ -1005,6 +1027,13 @@
                     B.energy -= got;
                     B.eEnergy += got;
                     floatText(960, 840, `−${got}⚡`, 0xff5f4e);
+                    floatText(960, 60, `+${got}⚡`, 0xffd98c);
+                    punch(root.hud);
+                    sfx("chpoc");
+                }
+                if (s.gainEnergy) { // «Заряд энергии» (wis303): +N⚡
+                    const got = s.gainEnergy;
+                    B.eEnergy += got;
                     floatText(960, 60, `+${got}⚡`, 0xffd98c);
                     punch(root.hud);
                     sfx("chpoc");
