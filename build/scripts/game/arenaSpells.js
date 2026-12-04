@@ -1120,6 +1120,11 @@
                     }
                     sfx("chpoc");
                 }
+                if (def.spell.lavaTsunami) { // «Лавовое цунами» (str311, W234):
+                    // своих — в жертву, врагам — урон по числу погибших
+                    lavaTsunamiCast("p");
+                    return true;
+                }
                 if (def.spell.aoeDmg) { // «Раскалённые обломки»: всем вражеским существам и постройкам
                     const dmg = def.spell.aoeDmg + altarBonus("p");
                     // первое уронное заклинание — +1 ко ВСЕМ ударам этого каста;

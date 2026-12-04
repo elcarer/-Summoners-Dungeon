@@ -469,6 +469,16 @@
                     discardMode: B ? B.discardMode || null : null,
                 }),
                 ritualPick(idx) { return pickRitualSummon(idx); },
+                // «Огр-людоед» (str310, W234): панель выбора жертвы
+                ogreState: () => ({
+                    open: !!ogrePanel,
+                    picking: !!(B && B.picking),
+                    choices: ogreChoices.map((v) => ({ id: cardIdOf(v.def),
+                        col: v.col, row: v.row, atk: v.curAtk, hp: v.hp,
+                        self: v === ogreSource })),
+                }),
+                ogrePick(idx) { return pickOgre(idx); },
+                ogreEscape() { return ogreEscape(); },
                 // тест-хук: upkeep стороны (начало её хода: грибницы, костры)
                 _upkeep(side) { upkeep(side); return true; },
                 // тест-хук: честный эффект вражеского заклинания (проба

@@ -308,7 +308,7 @@
             elem: "Стихия:", type: "Тип:", rarity: "Редкость:", cost: "Цена:",
             sub: "Подтип:", tokens: "токены (без лица)",
             subNone: "без подтипа",
-            subNames: { goblin: "Гоблин", animal: "Животное", elf: "Эльф",
+            subNames: { goblin: "Гоблин", ogre: "Огр", animal: "Животное", elf: "Эльф",
                 plant: "Растение", elemental: "Элементаль", mage: "Маг",
                 skeleton: "Скелет", zombie: "Зомби", gnome: "Гном",
                 human: "Человек", ghost: "Призрак" },
@@ -347,7 +347,7 @@
             elem: "Element:", type: "Type:", rarity: "Rarity:", cost: "Cost:",
             sub: "Subtype:", tokens: "tokens (no face)",
             subNone: "no subtype",
-            subNames: { goblin: "Goblin", animal: "Animal", elf: "Elf",
+            subNames: { goblin: "Goblin", ogre: "Ogre", animal: "Animal", elf: "Elf",
                 plant: "Plant", elemental: "Elemental", mage: "Mage",
                 skeleton: "Skeleton", zombie: "Zombie", gnome: "Gnome",
                 human: "Human", ghost: "Ghost" },
@@ -987,7 +987,7 @@
             state.type, (tp) => t("type." + tp));
         chipSet($("rarityBtns"), ["common", "rare", "epic", "legendary"],
             state.rarity, (r) => t("rarity." + r));
-        chipSet($("subBtns"), ["goblin", "animal", "elf", "plant", "elemental",
+        chipSet($("subBtns"), ["goblin", "ogre", "animal", "elf", "plant", "elemental",
             "mage", "skeleton", "zombie", "gnome", "human", "ghost", "none"],
             state.subtype, (s) => s === "none" ? T("subNone") : T("subNames")[s]);
         chipSet($("kindBtns"), ["damage", "buff", "debuff", "search", "copy", "control",

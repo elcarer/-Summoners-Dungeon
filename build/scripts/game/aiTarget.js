@@ -937,6 +937,16 @@
                     && v.def.type === "unit")).length) return false;
                 // дротик/варево/огнешар — только если есть цель
                 if (s.target === "anyUnitDmg" && !aiDmgTargets(def).length) return false;
+                // «Лавовое цунами» (str311, W234): без своих существ урона
+                // нет; если бить некого (нет вражеских объектов и база не
+                // добивается) — карту держим
+                if (s.lavaTsunami) {
+                    const own = B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit" && B.units.includes(v)).length;
+                    if (!own) return false;
+                    if (!B.units.some((v) => v.side === "p" && B.units.includes(v))
+                        && B.playerBase > own) return false;
+                }
                 // «Гоблинская тату» (dstr296, W100) — своего существа нет:
                 // метку «Призыва» вешать не на кого
                 if (s.summonMark && !B.units.some((v) => v.side === "e"

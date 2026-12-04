@@ -1446,7 +1446,8 @@
                         || s.sacrifice || s.copyLast || s.stormAll
                         || s.purge || s.stealEnergy || s.fireflies
                         || s.growthHand || s.nova || s.debuffEnemyAtkAll
-                        || s.mindTorture || s.iceStrike || s.mindControl) return 2;
+                        || s.mindTorture || s.iceStrike || s.mindControl
+                        || s.lavaTsunami) return 2;
                     if (s.buffAtk || s.buffAtkByHp || s.berserk || s.buffAllAtk
                         || s.enchantFire || s.cocoon || s.venom
                         || s.axeAmp || s.rot || s.transformPack
@@ -2239,6 +2240,11 @@
                     let v = 1.5 + (d.cost || 0) * 0.15;
                     if (s.baseDmg) v += s.baseDmg * 1.2;
                     if (s.aoeDmg) v += s.aoeDmg * 1.4;
+                    // «Лавовое цунами» (str311, W234): урон = числу своих
+                    // существ, но они погибают — оценка умеренная
+                    if (s.lavaTsunami) v += 1.0 + Math.min(6, B && B.units
+                        ? B.units.filter((u) => u.side === "e"
+                            && u.def.type === "unit").length : 0) * 0.35;
                     if (s.dmg) v += s.dmg * 1.1;
                     if (s.drainAll) v += 1.5;
                     // «Гроза»: ценнее при запасе энергии и целях у игрока

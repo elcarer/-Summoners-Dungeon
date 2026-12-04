@@ -451,6 +451,9 @@
                 closeRunesPanel();
                 closeStumpPanel();
                 closeJourneyPanel(); // узел умрёт вместе с root — снимаем ссылки
+                ogrePanel = null; // «Огр-людоед»: узел умер вместе с root
+                ogreChoices.length = 0;
+                ogreSource = null;
                 monolithPanel = null; // панель монолита умерла с root; очередь неактуальна
                 monolithQueue.length = 0;
                 monolithCost = null;
@@ -614,6 +617,7 @@
                     else if (captivatePanel) closeCaptivatePanel(); // «Плен» — без удаления
                     else if (resurrectPanel) closeResurrectPanel(); // «Воскрешение» — без выбора
                     else if (ritualPanel) closeRitualPanel(); // «Обряд перемен» — без выбора
+                    else if (ogrePanel) ogreEscape(); // «Огр-людоед» — гибнет сам Огр
                     else if (seekPanel) finishSeek(); // «Поиск знаний» — взять, что выбрано
                     else if (grimPanel) closeGrimPanel(); // «Гримуар инея» — выбор сделан, просто закрыть
                     else closeRunesPanel(); // «Поиск рун» — отмена выбора

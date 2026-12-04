@@ -1298,6 +1298,8 @@
                     else if (def.ability === "shaman") summonShaman(u); // шаман гоблинов
                     else if (def.ability === "spiritSummoner") summonSpiritCaller(u); // призыватель духов
                     else if (def.ability === "bombling") summonBombling(u); // бомблинг
+                    else if (def.seekGoblin) summonCaveWarden(u); // «Пещерный дозорный» (W234)
+                    else if (def.ogreChoice) summonOgre(u); // «Огр-людоед» (W234)
                     else if (def.waterMage) heroMageDouble(u, () => summonWaterMage(u)); // водный маг
                     else if (def.illusion) heroMageDouble(u, () => summonIllusion(u)); // иллюзия
                     // «Мехо-иллюзия» (wt272, W79): копия соседа — ПОСЛЕ
@@ -1320,6 +1322,7 @@
                         || def.illusion || def.copyNeighbor
                         || def.lakeMaid || def.sulfurBurst
                         || def.fireSnipe || def.rootGrab
+                        || def.seekGoblin || def.ogreChoice
                         || def.healArrive || def.nearSpeed || def.axeArrive
                         || def.statPoints) // W57: «Огнелис/Огнемедведь» —
                         // «после призыва даются очки» тоже срабатывание

@@ -150,9 +150,11 @@
                 title.position.set(960, 297);
                 title.eventMode = "none";
                 node.addChild(title);
-                const hint = T(t(seekTitle === "seekTime.title"
-                    ? "seekTime.hint"
-                    : "seek.hint", { n: seekTop.length, left: seekPicks }), 25, 0xd8c79d);
+                const hintKey = seekTitle === "seekTime.title" ? "seekTime.hint"
+                    : seekTitle === "seekGoblin.title" ? "seekGoblin.hint"
+                    : "seek.hint";
+                const hint = T(t(hintKey,
+                    { n: seekTop.length, left: seekPicks }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 354);
                 hint.eventMode = "none";
@@ -1312,6 +1314,128 @@
                 sfx("chpoc");
                 layoutHand();
                 refreshHud();
+                checkEnd();
+                return true;
+            };
+
+            // ── «Огр-людоед» (str310, W234 — спека юзера): при приходе на
+            // поле боя владелец выбирает, кого убить, — ЛЮБОЕ своё существо
+            // или самого Огра. Панель показывает карты всех своих существ
+            // поля (текущие ⚔/♥ — подписью под картой); клик — гибель
+            // выбранного. Escape — выбор по умолчанию: гибнет сам Огр
+            // (эффект обязателен, «без выбора» оставить нельзя).
+            A.ogrePanel = null;
+            A.ogreChoices = [];
+            A.ogreSource = null;
+            A.closeOgrePanel = function closeOgrePanel() {
+                ogreChoices = [];
+                ogreSource = null;
+                if (B) B.picking = false;
+                if (!ogrePanel) return;
+                ogrePanel.destroy({ children: true });
+                ogrePanel = null;
+            };
+            A.openOgrePanel = function openOgrePanel(src) {
+                closeOgrePanel();
+                if (!B || !B.units.includes(src)) return false;
+                const choices = B.units.filter((v) => v.side === src.side
+                    && v.def.type === "unit" && B.units.includes(v));
+                if (!choices.length) return false;
+                B.picking = true;
+                ogreChoices = choices.slice();
+                ogreSource = src;
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                node.addChild(stumpFrame());
+                const title = T(t("ogre.title"), 39, 0xf0c96a,
+                    { stroke: { color: 0x241505, width: 7.5 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 262);
+                title.eventMode = "none";
+                node.addChild(title);
+                const hint = T(t("ogre.hint"), 25, 0xd8c79d);
+                hint.anchor.set(0.5, 0);
+                hint.position.set(960, 320);
+                hint.eventMode = "none";
+                node.addChild(hint);
+                const m = choices.length;
+                const cols = Math.min(7, m);
+                const rows = Math.ceil(m / cols);
+                const scale = Math.min(0.55, 580 / (rows * 495));
+                const cw = 337 * scale, ch = 495 * scale;
+                const gapX = 12, gapY = 26;
+                const totalW = cols * cw + (cols - 1) * gapX;
+                const x0 = 960 - totalW / 2 + cw / 2;
+                const y0 = 390 + ch / 2;
+                choices.forEach((v, idx) => {
+                    const c = new PIXI.Container();
+                    const id = cardIdOf(v.def);
+                    const face = id ? globalThis.GAME_UI.cardFace(ctx, id, { scale })
+                        : (() => { // служебный жетон без карты каталога
+                            const fb = new PIXI.Container();
+                            const g = new PIXI.Graphics();
+                            g.roundRect(-168, -247, 336, 494, 18);
+                            g.fill({ color: 0x2a2018 });
+                            g.stroke({ width: 4, color: 0x8a6a3a });
+                            fb.addChild(g);
+                            const nm = T(id ? GAME_LOC.t(`card.${id}.name`) : "…",
+                                30, 0xf3e6c2, { align: "center", wordWrap: true,
+                                    wordWrapWidth: 300 });
+                            nm.anchor.set(0.5);
+                            fb.addChild(nm);
+                            fb.scale.set(scale);
+                            return fb;
+                        })();
+                    c.addChild(face);
+                    const stat = T(`${v.curAtk}⚔ ${Math.max(0, v.hp)}♥`, 22,
+                        0xf3e6c2, { stroke: { color: 0x1c1207, width: 4 } });
+                    stat.anchor.set(0.5, 0);
+                    stat.position.set(0, ch / 2 + 2);
+                    stat.eventMode = "none";
+                    c.addChild(stat);
+                    c.position.set(x0 + (idx % cols) * (cw + gapX),
+                        y0 + Math.floor(idx / cols) * (ch + gapY));
+                    c.eventMode = "static";
+                    c.cursor = "pointer";
+                    c.hitArea = new PIXI.Rectangle(-cw / 2, -ch / 2,
+                        cw, ch + 30);
+                    c.on("pointertap", () => pickOgre(idx));
+                    node.addChild(c);
+                });
+                root.addChild(node);
+                ogrePanel = node;
+                return true;
+            };
+            A.pickOgre = function pickOgre(idx) {
+                if (!B || !B.picking || !ogrePanel) return false;
+                const u = ogreChoices[idx];
+                if (!u) return false;
+                closeOgrePanel();
+                if (!B.units.includes(u)) return true;
+                const p = cellXY(u.col, u.row);
+                const id = cardIdOf(u.def);
+                killUnit(u, null);
+                floatText(p.x, p.y - 66,
+                    id ? GAME_LOC.t(`card.${id}.name`) : "☠", 0xef9f8c);
+                sfx("chpoc");
+                checkEnd();
+                return true;
+            };
+            A.ogreEscape = function ogreEscape() {
+                const src = ogreSource;
+                closeOgrePanel();
+                if (!B || !src || !B.units.includes(src)) return false;
+                const p = cellXY(src.col, src.row);
+                const id = cardIdOf(src.def);
+                killUnit(src, null);
+                floatText(p.x, p.y - 66,
+                    id ? GAME_LOC.t(`card.${id}.name`) : "☠", 0xef9f8c);
+                sfx("chpoc");
                 checkEnd();
                 return true;
             };

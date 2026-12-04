@@ -194,5 +194,23 @@
                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "epic", elem: "strength",
                  color: 0xb0402e, img: "strength/40" },
+        // W234 (спека юзера): карты Силы 309–311
+        str309: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                  creature: "goblin", seekGoblin: 6,
+                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "common", elem: "strength",
+                  color: 0x9c4a3a, img: "strength/309" },
+        str310: { type: "unit", cost: 5, atk: 7, hp: 7, speed: 1,
+                  creature: "ogre", ogreChoice: true,
+                  subtype: "ogre", // подтип — по спеке юзера (cards.txt)
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "strength",
+                  color: 0x9c4a3a, img: "strength/310" },
+        str311: { type: "spell", cost: 4,
+                  spell: { target: "none", lavaTsunami: true },
+                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "epic", elem: "strength",
+                  color: 0xb0402e, img: "strength/311" },
     };
 })();

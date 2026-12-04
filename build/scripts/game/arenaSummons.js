@@ -334,6 +334,78 @@
                 return ok;
             };
 
+            // «Пещерный дозорный» (str309, W234 — спека юзера): когда
+            // приходит на поле боя, смотрит верхние 6 карт колоды владельца
+            // и берёт одну карту Гоблина в руку. Игрок выбирает сам —
+            // панель «Поиска знаний» с фильтром (как «Поиск во времени»);
+            // ИИ (и возврат не в свой ход) берёт лучшую по aiCardPower.
+            // Остальные карты возвращаются наверх колоды в прежнем порядке.
+            A.summonCaveWarden = function summonCaveWarden(u) {
+                if (!B.units.includes(u)) return false;
+                const isGoblinCard = (id) => {
+                    const d = CARDS[id];
+                    return !!d && (d.subtype === "goblin" || isGoblin(d));
+                };
+                const n = u.def.seekGoblin || 6;
+                if (u.side === "p" && B.phase === "player"
+                    && !B.picking && !B.stopped) {
+                    openSeekPanel(n, 1, isGoblinCard, "seekGoblin.title");
+                    return true;
+                }
+                const deck = u.side === "p" ? B.deck : B.eDeck;
+                const hand = u.side === "p" ? B.hand : B.eHand;
+                const k = Math.min(n, deck.length);
+                const top = k ? deck.splice(deck.length - k, k) : [];
+                if (!top.length) return false;
+                let bi = -1, bs = -Infinity;
+                for (let i = 0; i < top.length; i++) {
+                    if (!isGoblinCard(top[i])) continue;
+                    const sc = A.aiCardPower ? A.aiCardPower(CARDS[top[i]], u.side) : 0;
+                    if (sc > bs) { bs = sc; bi = i; }
+                }
+                if (bi >= 0) {
+                    const id = top[bi];
+                    top.splice(bi, 1);
+                    hand.push(id);
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 69, GAME_LOC.t(`card.${id}.name`), 0x9fd489);
+                    sfx("chpoc");
+                    if (u.side === "p") { layoutHand(); refreshHud(); }
+                }
+                deck.push(...top); // остаток — наверх колоды в прежнем порядке
+                return bi >= 0;
+            };
+
+            // «Огр-людоед» (str310, W234 — спека юзера): когда приходит на
+            // поле боя, владелец убивает ОДНО своё существо — любое, включая
+            // самого Огра (выбор игрока). Игрок выбирает панелью (карты
+            // существ поля); ИИ и возврат не в свой ход — самое слабое своё
+            // существо (aiOwnValue). Единственное своё существо (сам Огр)
+            // умирает без панели — выбирать не из чего.
+            A.summonOgre = function summonOgre(u) {
+                if (!B.units.includes(u)) return false;
+                const choices = B.units.filter((v) => v.side === u.side
+                    && v.def.type === "unit" && B.units.includes(v));
+                if (!choices.length) return false;
+                if (u.side === "p" && B.phase === "player"
+                    && !B.picking && !B.stopped && choices.length > 1) {
+                    return openOgrePanel(u);
+                }
+                let pick = choices[0], bs = Infinity;
+                for (const v of choices) {
+                    const sc = A.aiOwnValue ? A.aiOwnValue(v)
+                        : (v.def.cost || 0) * 0.6 + v.curAtk + v.hp;
+                    if (sc < bs) { bs = sc; pick = v; }
+                }
+                const p = cellXY(pick.col, pick.row);
+                const id = cardIdOf(pick.def);
+                killUnit(pick, null);
+                floatText(p.x, p.y - 66,
+                    id ? GAME_LOC.t(`card.${id}.name`) : "☠", 0xef9f8c);
+                sfx("chpoc");
+                return true;
+            };
+
             // «Гоблинская приманка»: существо врага, шагающее С КЛЕТКИ, соседней
             // с ловушкой, сходит на клетку приманки вместо намеченной — и получает
             // 1 урона. Приманка одноразовая; занятая клетка приманки не манит.

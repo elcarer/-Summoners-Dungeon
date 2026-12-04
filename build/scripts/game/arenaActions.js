@@ -1512,6 +1512,39 @@
                 return false;
             };
 
+            // «Лавовое цунами» (str311, W234 — спека юзера): убивает ВСЕХ
+            // своих существ (каскады смерти штатные, killUnit; «Ремонт»
+            // спасает — не считается), затем каждое вражеское существо,
+            // постройка и вражеская база получают урон = числу погибших.
+            // Урон точный, без бонусов алтаря/героя (как у «Рождения
+            // феникса» и «Горящих рунокамней» — счётные эффекты).
+            // Возвращает число погибших своих существ.
+            A.lavaTsunamiCast = function lavaTsunamiCast(side) {
+                if (!B || B.stopped || B.phase === "over") return 0;
+                const foe = side === "p" ? "e" : "p";
+                let n = 0;
+                for (const v of B.units.slice()) {
+                    if (!v || v.side !== side || v.def.type !== "unit"
+                        || !B.units.includes(v)) continue;
+                    if (killUnit(v, null)) n += 1;
+                    if (B.stopped || B.phase === "over") return n;
+                }
+                if (n <= 0) return 0;
+                A.fxHint = "mass"; // массовый урон — Impact frame
+                try {
+                    for (const v of B.units.slice()) {
+                        if (v.side === side || !B.units.includes(v)) continue;
+                        damageUnit(v, n, null, "rocket");
+                        if (B.stopped || B.phase === "over") return n;
+                    }
+                } finally { A.fxHint = null; }
+                damageBase(foe, n, foe === "p"
+                    ? { x: 960, y: 840, fill: 0xff5f4e }
+                    : { x: 960, y: 240, fill: 0xffb26e });
+                sfx("chpoc");
+                return n;
+            };
+
             // «Рождение феникса» (sg244, W55): уничтожить ВСЕ постройки на
             // поле (обе стороны — в спеке «все постройки»), посчитать
             // погибших; в случайной пустой клетке поля появляется Элементаль

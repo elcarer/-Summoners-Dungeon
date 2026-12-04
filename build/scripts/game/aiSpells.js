@@ -909,6 +909,11 @@
                     phoenixRise("e");
                     return;
                 }
+                if (s.lavaTsunami) { // «Лавовое цунами» (str311, W234):
+                    // своих — в жертву, игроку — урон по числу погибших
+                    lavaTsunamiCast("e");
+                    return;
+                }
                 if (s.rootSummon) { // «Эльф корней» (sg247): Эльф 1/1 +
                     // опутывание случайного существа игрока (summonRootElf)
                     rootElfSpawn("e");
