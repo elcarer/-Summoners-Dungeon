@@ -674,6 +674,30 @@
                 q.on("pointerover", () => { if (!q.destroyed) q.scale.set(1.15); });
                 q.on("pointerout", () => { if (!q.destroyed) q.scale.set(1); });
             }
+            // W233: Лучевой компас — как в мире (иконка с числом левее руны);
+            // луч горит только в открытом мире, здесь клик — подсказка
+            const qComp = hudIcon("icon_compass.png", 372, 141, () => {
+                if (!G.dungeon) return;
+                G.dungeon.toast = GAME_LOC.t("dungeon.compassWorld");
+                G.dungeon.toastT = 2.2;
+            }, 0.62);
+            const compN = new PIXI.Text({ text: "0", style: { fontFamily: "Kereru",
+                fontSize: 20, fill: 0xffe2a8, stroke: { color: 0x1c1207, width: 5 } } });
+            compN.anchor.set(0.5);
+            compN.position.set(17, 15); // нижний правый угол иконки
+            compN.eventMode = "none";
+            qComp.addChild(compN);
+            qComp.visible = false; // до первой синхронизации (update)
+            qComp.on("pointerover", () => {
+                if (qComp.destroyed) return;
+                qComp.scale.set(1.15);
+                slotTip.show(GAME_LOC.t("hud.compassTip", { n: G.compass || 0 }), 372, 190);
+            });
+            qComp.on("pointerout", () => {
+                if (!qComp.destroyed) qComp.scale.set(1);
+                slotTip.hide();
+            });
+            panel.addChild(qComp);
             // настройки доступны и из подземелья; «Назад» вернёт сюда.
             // Колода — по кружку героя (как по прежней карте, просил юзер)
             c.addChild(hudIcon("icon_setting.png", 1839, 66, () => {
@@ -731,7 +755,7 @@
             toast.alpha = 0;
             c.addChild(toast);
             c.userData = { floorT, featT, goldT, resT, toast, qRune, qSide,
-                panel, heroFull, heroT: 0, heroA: 0 };
+                qComp, compN, panel, heroFull, heroT: 0, heroA: 0 };
             heroHolder.on("pointerover", () => { c.userData.heroT = 1; });
             heroHolder.on("pointerout", () => { c.userData.heroT = 0; });
             heroHolder.on("pointertap", () => {
@@ -1661,6 +1685,11 @@
                     qud.qRune.visible = qOn;
                     qud.qSide.visible = !!(sq && sq.active
                         && sq.active.length);
+                    // W233: Лучевой компас — пока есть хоть один
+                    const nComp = G.compass || 0;
+                    qud.qComp.visible = nComp > 0;
+                    if (qud.compN.text !== String(nComp))
+                        qud.compN.text = String(nComp);
                 }
 
                 // ── триггеры: окно объекта, враги, выход ───────────────────
@@ -1976,6 +2005,10 @@
             clickAt: (x, y) => zoneRef && zoneRef.emit("pointertap",
                 { global: layer ? layer.toGlobal({ x, y }) : { x, y } }),
             worldToScreen: (x, y) => (layer ? layer.toGlobal({ x, y }) : null),
+            // W233 (тесты): иконка Лучевого компаса в HUD подземелья
+            compassIcon: () => (uiHud && uiHud.userData.qComp
+                ? { node: uiHud.userData.qComp, visible: uiHud.userData.qComp.visible,
+                    n: uiHud.userData.compN.text } : null),
             // тултип врага: тест-хук «наведение в мировых координатах» + состояние
             hoverAt(x, y) {
                 hoverCheck({ x, y });

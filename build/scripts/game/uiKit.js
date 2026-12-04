@@ -781,7 +781,10 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         node.eventMode = "none";
         return {
             node,
-            show(text, slotX) { // slotX — центр слота в координатах панели
+            // slotX — центр слота в координатах панели; y — верх плашки
+            // (по умолчанию под рядом слотов; W233: иконки дощечки — ниже
+            // неё, чтобы плашка не закрывала саму иконку)
+            show(text, slotX, y = 102) {
                 txt.text = text;
                 const w = txt.width + 28, h = txt.height + 22;
                 bg.clear();
@@ -790,7 +793,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
                 bg.stroke({ width: 3, color: 0x6b5c40 });
                 // не заезжает на кольцо героя (правый край ~211)
                 node.position.set(
-                    Math.max(260, Math.min(slotX - w / 2, 696 - w)), 102);
+                    Math.max(260, Math.min(slotX - w / 2, 696 - w)), y);
                 node.alpha = 1;
             },
             hide() { node.alpha = 0; },

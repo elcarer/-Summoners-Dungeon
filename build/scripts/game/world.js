@@ -109,6 +109,20 @@
     const OMEN_FPS = 8; // взмахи крыльев тени (лист — 12 к/с)
     const WAND_AGGRO = TS * 4.5;
     const WAND_LEASH = TS * 9;
+    // W233 (юзер): вход в финальное подземелье «Путь звезды» — Лестница
+    // звезды (images/objects/star_gate.png, 168×289, анкер — низ по центру).
+    // Ставится ОДИН раз за забег, когда открывается квест q8, в случайную
+    // доступную точку суши; на мини-карте его нет. Помост — 5×3 клетки
+    // (непроходим, как здание), якорь g = { gx, gy } — нижний ряд помоста
+    // по центру; касание помоста — заглушка «пока закрыт» (подземелье
+    // сделаем потом)
+    const GATE_HALF = 2; // клеток от центра помоста до края по x
+    const GATE_ROWS = 3; // рядов помоста (нижний — gy)
+    const GATE_MIN_HERO = [40, 20, 0]; // от героя, клеток (по ступеням ослабления)
+    const GATE_POI_GAP = 10; // от якорей городов/подземелий/башен, клеток
+    // Лучевой компас (W233): клик по иконке в мире — луч к входу горит
+    // 5 с, затем компас тратится
+    const COMPASS_SEC = 5;
 
     // палитры зон: крыши городов и цвет чащ на мини-карте — у каждой
     // стихии свой характер (земля зон и ЛЕСНЫЕ МАССИВЫ — тайлы
@@ -187,6 +201,10 @@
         let poiGlows = []; // жёлтые свечения городов-адресатов писем (W40)
         let startGlow = null; // свечение стартового города новой игры (W67)
         let sideArrows = null; // стрелки побочных квестов: red/yellow (W40)
+        let starGate = null; // узел входа «Путь звезды»: { node, poi, fx } (W233)
+        let gateDenyAt = 0; // последняя надпись «пока закрыт» (кулдаун 2.5 с)
+        let gateDenyCount = 0; // сколько раз вход сказал «пока закрыт» (тесты)
+        let compassFx = null; // луч Лучевого компаса: { t, node } (W233)
 
         // карта мира живёт в забеге: генерится по сиду один раз и
         // переживает переходы сцены (сейв хранит только сид)
@@ -314,7 +332,14 @@
             if (!map || gx < 0 || gy < 0 || gx >= map.w || gy >= map.h) return false;
             const ch = map.rows[gy][gx];
             if (ch === "#" || ch === "~") return false;
+            if (gateBlocks(gx, gy)) return false; // помост «Пути звезды» (W233)
             return !cellBlocked(map, gx, gy);
+        }
+        // W233: клетка под помостом Лестницы звезды (5×3, непроходим)
+        function gateBlocks(gx, gy) {
+            const g = G.world.starGate;
+            return !!g && gy <= g.gy && gy > g.gy - GATE_ROWS
+                && Math.abs(gx - g.gx) <= GATE_HALF;
         }
         function bfsPath(sx, sy, tx, ty) {
             const map = G.world.map, W = map.w, H = map.h;
@@ -598,10 +623,18 @@
         function revealPoiFootprints() {
             const map = G.world.map;
             let any = false;
-            for (const poi of map.pois) {
+            // W233: Лестница звезды — вся её рамка (помост + столб лестницы
+            // до звезды), чтобы туман не резал высокий спрайт
+            const sg = G.world.starGate;
+            const gatePoi = sg ? { gate: true, gx: sg.gx, gy: sg.gy } : null;
+            for (const poi of gatePoi ? [...map.pois, gatePoi] : map.pois) {
                 const f = GEN.KIND_SIZE[poi.kind] || { w: 1, h: 1 };
-                const fx0 = poi.gx - 1, fy0 = poi.gy - 1;
-                const fx1 = poi.gx + f.w, fy1 = poi.gy + f.h;
+                let fx0 = poi.gx - 1, fy0 = poi.gy - 1;
+                let fx1 = poi.gx + f.w, fy1 = poi.gy + f.h;
+                if (poi.gate) {
+                    fx0 = poi.gx - GATE_HALF - 1; fx1 = poi.gx + GATE_HALF + 1;
+                    fy0 = poi.gy - 9; fy1 = poi.gy + 1;
+                }
                 let hit = false;
                 for (let y = Math.max(0, fy0); y <= Math.min(map.h - 1, fy1) && !hit; y++)
                     for (let x = Math.max(0, fx0); x <= Math.min(map.w - 1, fx1); x++)
@@ -926,6 +959,121 @@
             c.position.set((p.gx + 0.5) * TS, (p.gy + 1) * TS);
             c.zIndex = (p.gy + 1) * TS; // низ клетки — y-sort общий
             return c;
+        }
+
+        // ── ВХОД «ПУТЬ ЗВЕЗДЫ» (W233, юзер) ─────────────────────────────
+        // Случайная доступная точка суши: помост 5×3 и кольцо вокруг —
+        // ровная земля (не дорога/лес/горы/болото/вода, не тело города),
+        // над помостом — без леса и гор (лестница уходит в небо), до
+        // городов/подземелий/башен ≥ GATE_POI_GAP, до кучек/ресурсов ≥ 3,
+        // клетка перед помостом достижима от героя. Предпочтение — ещё
+        // не открытые туманом места и подальше от героя (ступени
+        // GATE_MIN_HERO: 40 → 20 → 0 клеток); выбор — Math.random, точка
+        // запоминается в забеге (G.world.starGate)
+        function pickStarGate(hx, hy) {
+            const map = G.world.map, W = map.w, H = map.h;
+            let sx = Math.floor(hx / TS), sy = Math.floor(hy / TS);
+            if (!walkable(sx, sy)) {
+                const f = freeCellNear(hx, hy);
+                sx = Math.floor(f.x / TS); sy = Math.floor(f.y / TS);
+            }
+            // достижимые клетки от героя
+            const reach = new Uint8Array(W * H);
+            if (walkable(sx, sy)) {
+                const q = [sy * W + sx];
+                reach[q[0]] = 1;
+                for (let qi = 0; qi < q.length; qi++) {
+                    const i = q[qi], x = i % W, y = (i / W) | 0;
+                    if (x > 0 && !reach[i - 1] && walkable(x - 1, y)) { reach[i - 1] = 1; q.push(i - 1); }
+                    if (x < W - 1 && !reach[i + 1] && walkable(x + 1, y)) { reach[i + 1] = 1; q.push(i + 1); }
+                    if (y > 0 && !reach[i - W] && walkable(x, y - 1)) { reach[i - W] = 1; q.push(i - W); }
+                    if (y < H - 1 && !reach[i + W] && walkable(x, y + 1)) { reach[i + W] = 1; q.push(i + W); }
+                }
+            }
+            const terAt = (x, y) => map.ter[y * W + x];
+            const flat = (x, y) => terAt(x, y) === T.GROUND && walkable(x, y);
+            const noTall = (x, y) => terAt(x, y) !== T.FOREST && terAt(x, y) !== T.MOUNTAIN;
+            const anchors = map.pois.map((p) => [p.gx, p.gy]);
+            const smalls = [...(map.goldPiles || []), ...(map.resNodes || [])]
+                .map((p) => [p.gx, p.gy]);
+            const cand = [];
+            for (let ay = 12; ay < H - 4; ay++) {
+                for (let ax = 8; ax < W - 8; ax++) {
+                    if (!reach[(ay + 1) * W + ax]) continue; // подход спереди
+                    let ok = true;
+                    // помост и кольцо вокруг — ровная свободная земля
+                    for (let y = ay - GATE_ROWS; y <= ay + 1 && ok; y++)
+                        for (let x = ax - GATE_HALF - 1; x <= ax + GATE_HALF + 1; x++)
+                            if (!flat(x, y)) { ok = false; break; }
+                    // столб лестницы над помостом — без деревьев и гор
+                    for (let y = ay - 9; y < ay - GATE_ROWS && ok; y++)
+                        for (let x = ax - 2; x <= ax + 2; x++)
+                            if (!noTall(x, y)) { ok = false; break; }
+                    if (!ok) continue;
+                    if (anchors.some(([px, py]) =>
+                        Math.hypot(px - ax, py - ay) < GATE_POI_GAP)) continue;
+                    if (smalls.some(([px, py]) =>
+                        Math.abs(px - ax) <= GATE_HALF + 3 && py >= ay - GATE_ROWS - 2
+                        && py <= ay + 2)) continue;
+                    cand.push([ax, ay]);
+                }
+            }
+            if (!cand.length) return null;
+            const fogged = (c) => !fogSeen || !fogSeen[c[1] * W + c[0]];
+            for (const min of GATE_MIN_HERO) {
+                for (const wantFog of [true, false]) {
+                    const pool = cand.filter((c) =>
+                        Math.hypot(c[0] - sx, c[1] - sy) >= min
+                        && (!wantFog || fogged(c)));
+                    if (pool.length) {
+                        const [gx, gy] = pool[(Math.random() * pool.length) | 0];
+                        return { gx, gy };
+                    }
+                }
+            }
+            return null;
+        }
+        // узел входа: спрайт Лестницы звезды, живой свет (GAME_CITYFX.CAVE
+        // .star — liven, W227), подпись над звездой; низ спрайта — низ
+        // помоста (нижняя кромка ряда gy), y-sort общий с городами
+        function makeStarGate(g) {
+            const c = new PIXI.Container();
+            const sp = new PIXI.Sprite(ctx.starGateTex);
+            sp.anchor.set(0.5, 1);
+            c.addChild(sp);
+            const poi = { kind: "starGate", cave: "star", gx: g.gx, gy: g.gy };
+            const before = caveFx.length;
+            liven(c, sp, poi, "cave");
+            c.addChild(label(GAME_LOC.t("world.starGate.name"), 16, 0xfff1c0,
+                -sp.height - 4));
+            c.position.set((g.gx + 0.5) * TS, (g.gy + 1) * TS);
+            c.zIndex = (g.gy + 1) * TS;
+            return { node: c, poi, fx: caveFx.length > before ? caveFx[caveFx.length - 1] : null };
+        }
+        // квест q8 открыт — поставить вход (раз за забег) и показать его
+        function ensureStarGate(hx, hy) {
+            const Q = globalThis.GAME_QUESTS;
+            if (!objLayer || starGate || !Q || !Q.starPathOpen(G)) return false;
+            if (!G.world.starGate) {
+                const g = pickStarGate(hx, hy);
+                if (!g) return false;
+                G.world.starGate = g;
+                // вход в уже открытом месте — показать его целиком (туман)
+                if (fogSeen && revealPoiFootprints()) {
+                    G.world.fog = fogEncode();
+                    if (fogMini && fogMini.dirty) {
+                        fogMini.tex.source.update();
+                        fogMini.dirty = false;
+                    }
+                    if (uiHud) drawFog(); // вход открылся посреди сцены
+                }
+                if (G.saveRun) G.saveRun();
+            }
+            starGate = makeStarGate(G.world.starGate);
+            objLayer.addChild(starGate.node);
+            if (poiNodes) poiNodes.push({ node: starGate.node, poi: starGate.poi,
+                x: starGate.node.x, y: starGate.node.y });
+            return true;
         }
 
         // отряд-страж (просил юзер): полноценный персонаж мира —
@@ -1316,6 +1464,89 @@
             floaties.push({ node: t, t: 0 });
         }
 
+        // ── ЛУЧЕВОЙ КОМПАС (W233, юзер) ─────────────────────────────────
+        // Клик по иконке в мире: COMPASS_SEC секунд у героя горит луч к
+        // входу «Путь звезды» (поверх тумана — указывает и в неоткрытое),
+        // потом компас тратится. Пока квест не открыт (входа нет) — компас
+        // молчит и не тратится; повторный клик во время луча — тоже нет
+        function useCompass() {
+            if (heroId === null || !(G.compass > 0) || worldLock) return false;
+            const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
+            if (compassFx) {
+                floatText(GAME_LOC.t("world.compass.busy"), hx, hy, 0xcfe0ea);
+                return false;
+            }
+            if (!G.world.starGate) {
+                floatText(GAME_LOC.t("world.compass.idle"), hx, hy, 0xcfe0ea);
+                return false;
+            }
+            compassFx = { t: 0, node: makeCompassRay() };
+            fxLayer.addChild(compassFx.node);
+            tickCompass(0); // первый кадр — уже в нужную сторону
+            if (ctx.sfx) ctx.sfx("chpoc");
+            return true;
+        }
+        // луч: мягкий широкий шлейф + яркая сердцевина (add), искры бегут
+        // по лучу от героя, золотой наконечник — в стиле стрелок заданий
+        function makeCompassRay() {
+            const c = new PIXI.Container();
+            c.eventMode = "none";
+            c.label = "compassRay";
+            const beam = new PIXI.Graphics();
+            beam.poly([22, -11, 250, -3, 250, 3, 22, 11]);
+            beam.fill({ color: 0xffd76a, alpha: 0.2 });
+            beam.poly([22, -4, 250, -1, 250, 1, 22, 4]);
+            beam.fill({ color: 0xfff6d6, alpha: 0.65 });
+            beam.blendMode = "add";
+            c.addChild(beam);
+            const sparks = [];
+            for (let i = 0; i < 5; i++) {
+                const s = new PIXI.Graphics();
+                s.circle(0, 0, 2.4);
+                s.fill({ color: 0xffffff });
+                s.blendMode = "add";
+                c.addChild(s);
+                sparks.push(s);
+            }
+            const head = new PIXI.Graphics();
+            head.moveTo(20, 0); head.lineTo(-12, -13);
+            head.lineTo(-6, 0); head.lineTo(-12, 13);
+            head.lineTo(20, 0);
+            head.fill({ color: 0xfff0a8 });
+            head.stroke({ width: 2, color: 0x5a3a08 });
+            head.position.set(84, 0);
+            c.addChild(head);
+            c.userData = { beam, sparks, head };
+            return c;
+        }
+        // кадр луча: у героя, к помосту входа; появление 0.3 с, угасание
+        // в последние 0.5 с; по истечении — компас потрачен
+        function tickCompass(dt) {
+            if (!compassFx) return;
+            compassFx.t += dt;
+            const g = G.world.starGate;
+            if (compassFx.t >= COMPASS_SEC || !g || heroId === null) {
+                if (!compassFx.node.destroyed) compassFx.node.destroy({ children: true });
+                compassFx = null;
+                G.compass = Math.max(0, (G.compass || 0) - 1);
+                if (G.saveRun) G.saveRun();
+                return;
+            }
+            const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
+            const tx = (g.gx + 0.5) * TS, ty = (g.gy - 0.5) * TS; // середина помоста
+            const n = compassFx.node, u = n.userData, t = compassFx.t;
+            n.position.set(hx, hy - 30);
+            n.rotation = Math.atan2(ty - (hy - 30), tx - hx);
+            n.alpha = Math.max(0, Math.min(1, t / 0.3, (COMPASS_SEC - t) / 0.5));
+            u.beam.alpha = 0.78 + 0.22 * Math.sin(t * 6.5);
+            u.head.scale.set(1.45 + 0.12 * Math.sin(t * 9));
+            u.sparks.forEach((s, i) => {
+                const k = ((t * 0.9 + i / u.sparks.length) % 1);
+                s.position.set(30 + k * 215, 0);
+                s.alpha = Math.sin(k * Math.PI);
+            });
+        }
+
         // ── Подсказка на бродячем отряде (просил юзер): W141 — общее окно
         // противника (GAME_UI.deckTip, как в подземелье): карта героя + имя,
         // база, размер колоды + табличка колоды с зумом полной карты по
@@ -1500,6 +1731,28 @@
                 q.on("pointerover", () => { if (!q.destroyed) q.scale.set(1.15); });
                 q.on("pointerout", () => { if (!q.destroyed) q.scale.set(1); });
             }
+            // W233 (юзер): Лучевой компас — иконка с числом на дощечке левее
+            // руны; видна, пока компасы есть. Клик — луч к входу «Путь
+            // звезды» на 5 с, затем компас тратится; наведение — подсказка
+            // под дощечкой
+            const qComp = hudIcon("icon_compass.png", 372, 141, () => useCompass(), 0.62);
+            const compN = new PIXI.Text({ text: "0", style: { fontFamily: "Kereru",
+                fontSize: 20, fill: 0xffe2a8, stroke: { color: 0x1c1207, width: 5 } } });
+            compN.anchor.set(0.5);
+            compN.position.set(17, 15); // нижний правый угол иконки
+            compN.eventMode = "none";
+            qComp.addChild(compN);
+            qComp.visible = false; // до первой синхронизации (update)
+            qComp.on("pointerover", () => {
+                if (qComp.destroyed) return;
+                qComp.scale.set(1.15);
+                slotTip.show(GAME_LOC.t("hud.compassTip", { n: G.compass || 0 }), 372, 190);
+            });
+            qComp.on("pointerout", () => {
+                if (!qComp.destroyed) qComp.scale.set(1);
+                slotTip.hide();
+            });
+            panel.addChild(qComp);
             // настройки доступны и из мира; «Назад» вернёт сюда. Колода —
             // по кружку героя (как по прежней карте, просил юзер)
             const settingsBtn = hudIcon("icon_setting.png", 1839, 66, () => {
@@ -1575,7 +1828,7 @@
             // из полноэкранного в оконный letterbox-полосы канваса
             // отодвигали панель и настройки от краёв)
             c.userData = { goldT, resT, mini, panel, settingsBtn, qRune, qSide,
-                dayT, heroFull, heroT: 0, heroA: 0 };
+                qComp, compN, dayT, heroFull, heroT: 0, heroA: 0 };
             heroHolder.on("pointerover", () => { c.userData.heroT = 1; });
             heroHolder.on("pointerout", () => { c.userData.heroT = 0; });
             heroHolder.on("pointertap", () => {
@@ -1899,7 +2152,8 @@
                 ctx.collide.ts = TS; // после подземелья (клетка 64) — шаг мира
                 // ходьба (в т.ч. клавиатурой) тоже respectит тело городов
                 // (W42) — данж при входе сбрасывает extra
-                ctx.collide.extra = (gx, gy) => cellBlocked(map, gx, gy);
+                ctx.collide.extra = (gx, gy) => cellBlocked(map, gx, gy)
+                    || gateBlocks(gx, gy); // помост «Пути звезды» (W233)
                 // точка появления: вышедший из подземелья герой стоит
                 // у входа ТОГО данжа; новая игра — клетка у случайного
                 // ГОРОДА (не столицы, просил юзер), общая для всех стихий.
@@ -2084,6 +2338,10 @@
                     poiNodes.push({ node, poi, x: node.x, y: node.y });
                     objLayer.addChild(node);
                 }
+                // W233: вход «Путь звезды» — при открытом квесте q8 (место
+                // выбирается один раз за забег и живёт в сейве)
+                starGate = null;
+                ensureStarGate(hp.x, hp.y);
                 // кучки золота (W199): узлы в общем y-sort слое; подобранные
                 // (G.world.goldTaken) при входе не рисуются
                 pileNodes = [];
@@ -2376,6 +2634,12 @@
             },
             exit() {
                 worldLock = false;
+                // W233: луч компаса не догорел — компас всё равно потрачен
+                if (compassFx) {
+                    compassFx = null; // узел уходит вместе со слоем сцены
+                    G.compass = Math.max(0, (G.compass || 0) - 1);
+                }
+                starGate = null; // узел входа уходит вместе со слоем сцены
                 if (heroId !== null) {
                     G.world.heroPos = { x: COMPONENTS.positionX[heroId], y: COMPONENTS.positionY[heroId] };
                 }
@@ -2565,6 +2829,10 @@
                         questArrow.zIndex = hy + 2;
                     } else questArrow.visible = false;
                 }
+                // W233: луч Лучевого компаса (5 с) и вход «Путь звезды»,
+                // если квест открылся прямо в мире (награда q6 у входа)
+                tickCompass(ticker.deltaMS / 1000);
+                if (!starGate) ensureStarGate(hx, hy);
                 // стрелки побочных квестов ратуши (W40): красная — ближайший
                 // живой охотничий монстр, жёлтая — город-адресат письма;
                 // скрыты при модальном диалоге; свой чекбокс — в окне
@@ -2775,11 +3043,21 @@
                     qud.qRune.visible = qOn;
                     qud.qSide.visible = !!(sq && sq.active
                         && sq.active.length);
+                    // W233: Лучевой компас — пока есть хоть один
+                    const nComp = G.compass || 0;
+                    qud.qComp.visible = nComp > 0;
+                    if (qud.compN.text !== String(nComp))
+                        qud.compN.text = String(nComp);
                 }
 
                 // W229: прощание дракона после победы — до контактов отрядов,
                 // чтобы диалог не перебивался новой встречей с тем же боссом
                 maybeDragonFarewell();
+                // W233: окно нового задания «Путь звезды» — после прощания
+                // второго дракона (и прочих окон), один раз
+                if (G.quests && G.quests.notice && !G.world.bossFarewell
+                    && !ctx.questModal && !worldLock)
+                    globalThis.GAME_QUESTS.showNotice(ctx);
 
                 // ── бродячие отряды: патруль, погоня, касание — бой ────────
                 // (просил юзер). Ходят по сетке 4 направлениями: BFS-путь
@@ -2971,6 +3249,30 @@
                 // ПЕРВЫЙ в списке POI. Теперь собираем всех подходящих и
                 // входим в БЛИЖАЙШИЙ (ничья — пещера: её радиус жёстче,
                 // герой целился именно в неё)
+                // W233: помост Лестницы звезды — касание с любой стороны
+                // (расстояние до прямоугольника помоста): подземелья ещё
+                // нет — надпись «Путь звезды пока закрыт…» (кулдаун 2.5 с),
+                // факт находки — в G.world.starGate.found
+                const sg = G.world.starGate;
+                if (sg && starGate) {
+                    const dx = Math.max((sg.gx - GATE_HALF) * TS - hx, 0,
+                        hx - (sg.gx + GATE_HALF + 1) * TS);
+                    const dy = Math.max((sg.gy - GATE_ROWS + 1) * TS - hy, 0,
+                        hy - (sg.gy + 1) * TS);
+                    if (Math.hypot(dx, dy) < TS * 0.7) {
+                        if (!sg.found) {
+                            sg.found = true;
+                            if (G.saveRun) G.saveRun();
+                        }
+                        if (performance.now() - gateDenyAt > 2500) {
+                            gateDenyAt = performance.now();
+                            gateDenyCount++;
+                            if (ctx.sfx) ctx.sfx();
+                            floatText(GAME_LOC.t("world.starGate.closed"),
+                                (sg.gx + 0.5) * TS, (sg.gy - 0.5) * TS, 0xfff1c0);
+                        }
+                    }
+                }
                 let bestPoi = null, bestKind = null, bestD = Infinity;
                 for (const p of G.world.map.pois) {
                     const c = px(p);
@@ -3443,6 +3745,39 @@
                 // живые входы подземелий (тесты, W227): записи того же
                 // GAME_CITYFX.decorate (детали, свет, карты, частицы)
                 caveFx: () => caveFx,
+                // W233 (тесты): вход «Путь звезды» (место, узел, живой свет,
+                // непроходимый помост), Лучевые компасы, луч и иконка HUD
+                starGate: () => {
+                    const ud = uiHud && uiHud.userData;
+                    const n = starGate && starGate.node;
+                    return {
+                        gate: G.world.starGate ? { ...G.world.starGate } : null,
+                        node: !!(n && !n.destroyed),
+                        inLayer: !!(n && objLayer && n.parent === objLayer),
+                        visible: n ? n.visible : null,
+                        x: n ? n.x : null, y: n ? n.y : null,
+                        w: n ? n.children[0].width : null,
+                        h: n ? n.children[0].height : null,
+                        fx: !!(starGate && starGate.fx),
+                        fxParts: starGate && starGate.fx
+                            ? { glows: starGate.fx.glows.length,
+                                runes: starGate.fx.runes.length,
+                                parts: starGate.fx.parts.length } : null,
+                        label: n ? (n.children.find((ch) => ch.text !== undefined
+                            && ch.text === GAME_LOC.t("world.starGate.name")) || {}).text || null : null,
+                        compass: G.compass || 0,
+                        ray: compassFx ? { t: compassFx.t,
+                            rot: compassFx.node.rotation, alpha: compassFx.node.alpha,
+                            x: compassFx.node.x, y: compassFx.node.y,
+                            onFx: compassFx.node.parent === fxLayer } : null,
+                        icon: ud && ud.qComp ? { visible: ud.qComp.visible,
+                            n: ud.compN.text, x: ud.qComp.x, y: ud.qComp.y } : null,
+                        deny: gateDenyCount,
+                        blocks: (gx, gy) => gateBlocks(gx, gy),
+                    };
+                },
+                useCompass: () => useCompass(),
+                compassIcon: () => (uiHud && uiHud.userData.qComp) || null,
                 // подсветки мира (тесты, W67): стартовый город новой игры
                 // и кромка охотничьего монстра (копия спрайта, W67)
                 glowState: () => ({

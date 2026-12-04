@@ -63,6 +63,8 @@
             "settings/abutton2", "settings/obutton2",
             // панель героя/ресурсов мира и подземелий (арт юзера, W120)
             "settings/panel9",
+            // W233: Лучевой компас — иконка HUD (72) и крупная для трофея
+            "icon_compass", "compass_big",
         ];
         say("арт интерфейса…");
         await frame();
@@ -208,6 +210,10 @@
         // кучки золота открытого мира (арт юзера, W199): 64×40 = 2×1 клетки
         const goldPileTex = await assets.loadTexture(
             "./images/resources/gold_pile.png");
+        // вход в финальное подземелье «Путь звезды» (W233): Лестница звезды
+        // 168×289, анкер — низ по центру; ставит world.js (квест q8)
+        const starGateTex = await assets.loadTexture(
+            "./images/objects/star_gate.png");
         // города мира: images/sities/<стихия>/{0,1}.png — спрайты юзера
         // (0.png — столица 192×160, 1.png — обычный город 192×128);
         // стихии — ключи ELEM_LOGO (тот же канонический список)
@@ -575,6 +581,8 @@
         const G = {
             hero: { hp: 10, maxHp: 10 }, gold: 0,
             days: 0, // счётчик дней в открытом мире (W60, юзер)
+            // W233: Лучевые компасы (одноразовые, за боссов подземелий)
+            compass: 0,
             // ресурсы стихий и бустеры кузницы (W40, просил юзер): на начало
             // игры нули; ресурсы дают побочные квесты ратуши, тратятся в
             // кузнице города (3 → бустер стихии города)
@@ -679,6 +687,7 @@
                 this.hero.hp = this.hero.maxHp;
                 this.gold = 0;
                 this.days = 0; // дни открытого мира — с нуля (W60)
+                this.compass = 0; // Лучевые компасы — с нуля (W233)
                 // ресурсы стихий и бустеры — с нуля (W40)
                 for (const e of Object.keys(this.resources)) this.resources[e] = 0;
                 for (const e of Object.keys(this.boosters)) this.boosters[e] = 0;
@@ -742,6 +751,7 @@
                     hero: { hp: this.hero.hp, maxHp: this.hero.maxHp },
                     gold: this.gold,
                     days: this.days || 0, // дни открытого мира (W60)
+                    compass: this.compass || 0, // Лучевые компасы (W233)
                     // ресурсы стихий/бустеры (W40) и побочные квесты ратуши
                     resources: { ...this.resources },
                     boosters: { ...this.boosters },
@@ -766,6 +776,10 @@
                     worldBossKilled: this.world.bossKilled
                         ? { ...this.world.bossKilled } : null,
                     worldBossFarewell: this.world.bossFarewell || null,
+                    // W233: вход «Путь звезды» (клетка-якорь, ставится раз
+                    // за забег при открытии квеста q8)
+                    worldStarGate: this.world.starGate
+                        ? { ...this.world.starGate } : null,
                     // дикие враги: уровень видов (победы над одноимёнными
                     // усиливают всех — W29); составы колод — в worldWander
                     worldWild: this.world.wildLevel
@@ -806,6 +820,8 @@
                         progress: { ...(this.quests.progress || {}) },
                         // W229: финальная «Звезда» ждёт конца цепочки Глома
                         finalPending: !!this.quests.finalPending,
+                        // W233: окно нового задания ещё не показано
+                        notice: this.quests.notice || null,
                     } : null,
                 };
             },
@@ -983,6 +999,7 @@
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
+            starGateTex, // вход «Путь звезды» images/objects/star_gate.png (W233)
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
             sfx: gameSfx,   // ctx.sfx() — клик UI (step); ctx.sfx("chpoc") — событие
             music: gameMusic, // музыка сцены: "menu" | "world" | "dungeon" | "battle"
@@ -1024,6 +1041,7 @@
             G.hero = { hp: r.hero.hp, maxHp: r.hero.maxHp };
             G.gold = r.gold || 0;
             G.days = r.days || 0;
+            G.compass = r.compass || 0; // Лучевые компасы (W233)
             // ресурсы стихий/бустеры (W40)
             G.resources = r.resources;
             G.boosters = r.boosters;
@@ -1100,6 +1118,8 @@
                 // на карте до диалога после награды)
                 bossKilled: r.worldBossKilled || null,
                 bossFarewell: r.worldBossFarewell || null,
+                // W233: вход «Путь звезды»
+                starGate: r.worldStarGate || null,
                 // стихия точки появления (W31): смена героя — перенос
                 // в зону новой стихии (world.enter)
                 startElem: r.worldStartElem || null,

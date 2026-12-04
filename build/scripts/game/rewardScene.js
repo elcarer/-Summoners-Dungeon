@@ -9,6 +9,7 @@
         const { T, cardFace, dimBg, button, cardZoomer } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
         let root = null, options = [], picked = null, draftMode = false, wonHero = null;
+        let compassGain = 0; // W233: Лучевые компасы, полученные в этом бою
         // правило UI: наведение на карту — копия растёт до полного размера
         // (host-функция: root пересоздаётся в rebuild)
         const zoomer = cardZoomer(ctx, { host: () => root });
@@ -119,6 +120,31 @@
                 root.addChild(nm);
             }
 
+            // W233: Лучевой компас за хозяина подземелья — справа от
+            // трофеев (симметрично карте персонажа слева): крупная иконка,
+            // имя предмета и «+1 (всего: N)»
+            if (compassGain > 0) {
+                const name = T(t("reward.compass"), 26, 0xf0c96a,
+                    { stroke: { color: 0x1c1207, width: 6 } });
+                name.anchor.set(0.5, 0);
+                name.position.set(1745, 380);
+                name.eventMode = "none";
+                root.addChild(name);
+                const ic = new PIXI.Sprite(ctx.uiTex("compass_big.png"));
+                ic.anchor.set(0.5);
+                ic.position.set(1745, 500);
+                ic.eventMode = "none";
+                root.addChild(ic);
+                const got = T(t("reward.compassGot",
+                    { n: compassGain, total: G.compass || 0 }), 24, 0xffe2a8,
+                { stroke: { color: 0x1c1207, width: 5 } });
+                got.anchor.set(0.5, 0);
+                got.position.set(1745, 588);
+                got.eventMode = "none";
+                root.addChild(got);
+                root.userData = { compass: { name: name.text, got: got.text } };
+            }
+
             options.forEach((id, i) => {
                 const isPicked = picked === i;
                 let x, y, sc;
@@ -167,6 +193,9 @@
             picked: () => picked,
             pick: choose,
             zoomState: () => zoomer.state(), // ховер-зум (тесты)
+            // W233 (тесты): строка Лучевого компаса на экране трофея
+            compass: () => (root && root.userData && root.userData.compass
+                ? { ...root.userData.compass, gain: compassGain } : null),
             cardNodes: () => (root
                 ? root.children.filter((n) => n.userData && n.userData.cardId
                     && !n.destroyed)
@@ -196,6 +225,10 @@
                     // G.wonHero) — показывается один раз
                     wonHero = G.wonHero || null;
                     G.wonHero = null;
+                    // Лучевой компас за хозяина подземелья (W233) — тоже
+                    // показывается один раз
+                    compassGain = G.compassGain || 0;
+                    G.compassGain = 0;
                 }
                 rebuild();
             },

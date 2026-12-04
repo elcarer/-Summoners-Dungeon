@@ -182,6 +182,9 @@
         forge: (r, g, b, a) => a > 150 && r > 210 && g > 90 && b < 120 && r - b > 120,
         // тёплый свет окон: жёлто-оранжевый
         warm: (r, g, b, a) => a > 150 && r > 200 && g > 140 && b < 150 && r - b > 80,
+        // W233: светлые кромки ступеней Лестницы звезды — сливочно-золотые
+        // (облако и мрамор помоста голубее: у них b > r)
+        stair: (r, g, b, a) => a > 200 && r > 228 && g > 205 && b > 140 && r >= b + 8,
     };
 
     // ── ТАБЛИЦА ГОРОДОВ ───────────────────────────────────────────────
@@ -371,6 +374,27 @@
     //   arcs: from — точки, dir/spread (°), len, rate — цикл разряда, p —
     //     доля циклов с разрядом
     const CAVE = {
+        // W233: Лестница звезды — вход «Путь звезды» (world.js, квест q8):
+        // свет бежит по ступеням вверх (light rise — полосы по высоте),
+        // руны шести камней горят цветами стихий по кругу колеса (Сила,
+        // Рост, Честь, Мудрость, Время, Тлен — фазы убывают: огонь идёт по
+        // кругу), звезда дышит и искрит, вдоль лестницы всплывают золотые
+        // искры, у облака плывут клочья
+        star: [
+            { fx: "light", mode: "rise", pred: "stair", area: [55, 66, 113, 238], n: 16, per: 2.4, a: 0.6, base: 0.12, lift: 0.5 },
+            { fx: "glow", x: 49, y: 177, r: 7, c: 0xff4a3a, mode: "pulse", a: 0.85, per: 4.2, ph: 5.24 },
+            { fx: "glow", x: 119, y: 177, r: 7, c: 0x7dff5a, mode: "pulse", a: 0.85, per: 4.2, ph: 4.19 },
+            { fx: "glow", x: 141, y: 197, r: 7, c: 0xfff4c0, mode: "pulse", a: 0.85, per: 4.2, ph: 3.14 },
+            { fx: "glow", x: 134, y: 228, r: 7, c: 0x5aa8ff, mode: "pulse", a: 0.85, per: 4.2, ph: 2.09 },
+            { fx: "glow", x: 31, y: 225, r: 7, c: 0xffb03a, mode: "pulse", a: 0.85, per: 4.2, ph: 1.05 },
+            { fx: "glow", x: 26, y: 195, r: 7, c: 0xb880ff, mode: "pulse", a: 0.85, per: 4.2, ph: 0 },
+            { fx: "glow", x: 83, y: 23, r: 34, c: 0xffe7a0, mode: "pulse", a: 0.5, per: 3 },
+            { fx: "glow", x: 83, y: 23, r: 13, c: 0xffffff, mode: "twinkle", a: 0.65 },
+            { fx: "sparkle", area: [60, 0, 108, 48], pred: "star", n: 2, c: 0xffffff },
+            { fx: "motes", x: 83, y: 230, n: 6, c: 0xfff0b0, spread: 16, v: [18, 30] },
+            { fx: "motes", x: 83, y: 72, n: 3, c: 0xffffff, spread: 9 },
+            { fx: "clouds", area: [40, 34, 128, 64], n: 3, c: 0xf2f6ff, a: 0.45, r: 6 },
+        ],
         // Гоблинские пещеры: факелы у проёма, во тьме — глаза гоблинов
         gob: [
             { fx: "fire", x: 52.5, y: 67, h: 9, w: 1, lr: 18, la: 0.4, emb: 3 },
@@ -380,21 +404,24 @@
             { fx: "eyes", area: [78, 76, 118, 102], n: 3, c: 0xff3a1a, gap: 4, ew: 2, per: 5.5 },
         ],
         // Роща Роста: фонари-цветы дышат, Хранитель открывает глаза,
-        // в дупле — зелёный свет, светлячки, листопад
+        // в дупле — зелёный свет, светлячки, листопад.
+        // W233 (юзер: срезанный верх): спрайт 206×249 с дорисованной
+        // кроной (масштаб и низ прежние) — точки W227 сдвинуты на
+        // (+8.3, +88.5), листопад — из новой кроны
         grw: [
-            { fx: "glow", x: 66, y: 75.5, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.4 },
-            { fx: "glow", x: 120, y: 81, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.9 },
-            { fx: "glow", x: 149, y: 83, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.1 },
-            { fx: "glow", x: 130, y: 107, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.6 },
-            { fx: "glow", x: 53.5, y: 116.5, r: 11, c: 0xe2ff7a, mode: "pulse", a: 0.6, per: 4.2 },
-            { fx: "glow", x: 86.5, y: 61, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
-            { fx: "glow", x: 102.5, y: 61, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
-            { fx: "glow", x: 96, y: 134, r: 16, c: 0x7dff6a, mode: "pulse", a: 0.22, per: 5 },
-            { fx: "motes", x: 66, y: 78, n: 2, c: 0xeaffa0, spread: 2 },
-            { fx: "motes", x: 130, y: 110, n: 2, c: 0xeaffa0, spread: 2 },
-            { fx: "motes", x: 53.5, y: 119, n: 2, c: 0xeaffa0, spread: 2 },
-            { fx: "fireflies", area: [12, 60, 182, 150], n: 9, c: 0xd8ff6a },
-            { fx: "leaves", area: [20, 4, 172, 44], n: 5, cs: [0x4f8f2a, 0x7cb83a, 0xb8cf4a] },
+            { fx: "glow", x: 74.3, y: 164, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.4 },
+            { fx: "glow", x: 128.3, y: 169.5, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.9 },
+            { fx: "glow", x: 157.3, y: 171.5, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.1 },
+            { fx: "glow", x: 138.3, y: 195.5, r: 10, c: 0xe2ff7a, mode: "pulse", a: 0.55, per: 3.6 },
+            { fx: "glow", x: 61.8, y: 205, r: 11, c: 0xe2ff7a, mode: "pulse", a: 0.6, per: 4.2 },
+            { fx: "glow", x: 94.8, y: 149.5, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
+            { fx: "glow", x: 110.8, y: 149.5, r: 4, c: 0xa6ff5a, mode: "wake", a: 0.9, per: 9, ph: 0 },
+            { fx: "glow", x: 104.3, y: 222.5, r: 16, c: 0x7dff6a, mode: "pulse", a: 0.22, per: 5 },
+            { fx: "motes", x: 74.3, y: 166.5, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "motes", x: 138.3, y: 198.5, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "motes", x: 61.8, y: 207.5, n: 2, c: 0xeaffa0, spread: 2 },
+            { fx: "fireflies", area: [20, 149, 190, 239], n: 9, c: 0xd8ff6a },
+            { fx: "leaves", area: [22, 10, 186, 80], n: 6, cs: [0x4f8f2a, 0x7cb83a, 0xb8cf4a] },
         ],
         // Подземные ключи: по рунам арки бежит свет, родник дышит
         // бирюзой и идёт кругами, капель с сосулек, холодный пар,
@@ -434,15 +461,19 @@
         ],
         // Белая пуща: синие знамёна с оленем колышутся на стволах, берёзы
         // роняют листья, светлячки, блики на щитах, птицы над кронами
+        // W233 (юзер: срезанный верх): спрайт 199×190 с дорисованными
+        // верхушками стволов, берёз и перилами площадки (масштаб и низ
+        // прежние) — точки W227 сдвинуты на (+7.3, +36.8), листопад — из
+        // новых крон, птицы — над новой макушкой
         gh: [
-            { fx: "banner", rect: [25, 59, 40, 99], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 2.8 },
-            { fx: "banner", rect: [148, 57, 164, 98], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 3.1 },
-            { fx: "leaves", area: [4, 6, 48, 44], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
-            { fx: "leaves", area: [124, 6, 186, 44], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
-            { fx: "fireflies", area: [16, 40, 176, 140], n: 7, c: 0xe8ff9a },
-            { fx: "sparkle", area: [46, 86, 64, 110], pred: "star", n: 1, c: 0xffffff },
-            { fx: "sparkle", area: [126, 86, 144, 110], pred: "star", n: 1, c: 0xffffff },
-            { fx: "birds", x: 96, y: 16, rx: 64, ry: 9, n: 2, c: 0x3a3028, per: 12 },
+            { fx: "banner", rect: [32, 97, 48, 136], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 2.8 },
+            { fx: "banner", rect: [155, 96, 171, 135], pred: "blue", gap: 7, pad: 1, amp: 1.5, per: 3.1 },
+            { fx: "leaves", area: [6, 14, 58, 80], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
+            { fx: "leaves", area: [128, 14, 192, 80], n: 3, cs: [0x7fbf3f, 0xa8d05a, 0xd8c85a] },
+            { fx: "fireflies", area: [23, 77, 183, 177], n: 7, c: 0xe8ff9a },
+            { fx: "sparkle", area: [53, 123, 71, 147], pred: "silver", n: 1, c: 0xffffff }, // у перерисованного щита белых бликов мало — светлый металл
+            { fx: "sparkle", area: [133, 123, 151, 147], pred: "star", n: 1, c: 0xffffff },
+            { fx: "birds", x: 103, y: 10, rx: 64, ry: 9, n: 2, c: 0x3a3028, per: 12 },
         ],
         // Некро-раскопки: нарисованные столбы ядовитого дыма клубятся
         // (вырез над курганом, рост и наклон от основания), с вершин
@@ -733,8 +764,11 @@
     // light wave) — разложены по n секторам угла вокруг центра c (кольцо
     // сплющено: y × ry), у каждого сектора — своя текстура по его рамке;
     // прочие режимы light — один сектор на всю карту
+    // W233: mode rise — n полос по высоте рамки (снизу вверх): волна
+    // бежит вверх (свет по ступеням Лестницы звезды)
     function lightMap(it, px, W, H) {
-        const wave = it.fx === "runes" || (it.mode || "wave") === "wave";
+        const rise = it.mode === "rise";
+        const wave = it.fx === "runes" || (it.mode || "wave") === "wave" || rise;
         const [cx0, cy0] = it.c || [W / 2, H / 2], n = wave ? (it.n || 12) : 1, ry = it.ry || 1.8;
         const P = PRED[it.pred || "rune"];
         const [ax0, ay0, ax1, ay1] = it.area || [0, 0, W, H];
@@ -743,6 +777,11 @@
             for (let x = Math.max(0, ax0); x < Math.min(W, ax1); x++) {
                 const i = (y * W + x) * 4;
                 if (!P(px[i], px[i + 1], px[i + 2], px[i + 3])) continue;
+                if (rise) {
+                    const v = (Math.min(H, ay1) - 1 - y) / Math.max(1, Math.min(H, ay1) - Math.max(0, ay0));
+                    L[Math.min(n - 1, Math.floor(v * n))].push(i, x, y);
+                    continue;
+                }
                 let a = Math.atan2((y - cy0) * ry, x - cx0) / TAU;
                 if (a < 0) a += 1;
                 L[Math.min(n - 1, Math.floor(a * n))].push(i, x, y);

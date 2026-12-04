@@ -35,6 +35,12 @@
 // улетает за край карты навсегда. Цепочка Глома (q1–q6) не ломается:
 // если она ещё не закрыта, q7 ждёт в finalPending и включается после
 // награды за q6.
+// W233 (юзер): победа над ОБОИМИ драконами (в любом порядке) закрывает q7
+// и открывает q8 «Путь звезды» — найти вход в финальное подземелье. Квест
+// виден в свитке Глома; после прощания второго дракона один раз всплывает
+// окно нового задания (notice). Вход (Лестница звезды) world.js ставит в
+// случайную доступную точку мира, на мини-карте его нет — путь к нему
+// показывает Лучевой компас (награда за любого босса подземелья).
 (function () {
     // kind: "wild" — победы над БРОДЯЧИМИ отрядами открытого мира
     // (счётчик kills), "win" — победа над любым врагом подземелья своей
@@ -57,14 +63,18 @@
         // над мировым драконом. Глом его не выдаёт, nextOf(q6) к нему НЕ
         // ведёт: включается только победой (startFinalQuest).
         { id: "q7", kind: "dragonStar", gold: 0 },
+        // W233 (юзер): оба дракона побеждены — найти вход «Путь звезды».
+        // Пока подземелья нет, квест остаётся активным (вход — заглушка)
+        { id: "q8", kind: "starPath", gold: 0 },
     ];
     const FINAL = "q7";
+    const STAR = "q8";
     const nextOf = (id) => {
         const i = QUESTS.findIndex((q) => q.id === id);
         if (i < 0 || i + 1 >= QUESTS.length) return null;
         const next = QUESTS[i + 1].id;
-        // q7 — не «следующий у Глома», а финальная линия от дракона
-        return next === FINAL ? null : next;
+        // q7/q8 — не «следующие у Глома», а финальная линия от драконов
+        return next === FINAL || next === STAR ? null : next;
     };
 
     // Состояние на новый забег: первый квест активен и ещё не взят —
@@ -72,7 +82,7 @@
     function fresh() {
         return {
             active: QUESTS[0].id, done: {}, announced: false, pending: null,
-            progress: {}, finalPending: false,
+            progress: {}, finalPending: false, notice: null,
         };
     }
     // Подъём из сейва: null — квесты явно выключены (профиль без квестов).
@@ -92,6 +102,7 @@
             progress: saved.progress && typeof saved.progress === "object"
                 ? { ...saved.progress } : {},
             finalPending: saved.finalPending === true,
+            notice: QUESTS.some((q) => q.id === saved.notice) ? saved.notice : null,
         };
     }
 
@@ -104,21 +115,50 @@
     // (q1–q6) не прерывается: если он ещё активен, финальный ждёт в
     // finalPending и включится после награды за q6 (buildFinal). Игрок
     // увидит его в свитке заданий (HUD-руна / разговор с Гломом).
+    // W233: побеждены ли ВСЕ мировые драконы (реестр world.bossKilled)
+    function dragonsDone(G) {
+        const B = globalThis.GAME_DATA.WORLD_BOSSES || [];
+        const K = (G.world && G.world.bossKilled) || {};
+        return B.length > 0 && B.every((e) => K[e]);
+    }
+    // какой квест финальной линии сейчас положен: оба дракона — q8, иначе q7
+    const finalId = (G) => (dragonsDone(G) ? STAR : FINAL);
+    // включить положенный квест финальной линии (место квеста свободно):
+    // q8 закрывает q7 и один раз показывает окно нового задания (notice)
+    function activateFinal(G) {
+        const want = finalId(G);
+        if (want === STAR) {
+            G.quests.done[FINAL] = true;
+            G.quests.notice = STAR;
+        }
+        G.quests.active = want;
+        G.quests.announced = true; // задание даёт дракон, не Глом
+        G.quests.finalPending = false;
+        return want;
+    }
     function startFinalQuest(G) {
-        if (!G.quests || (G.quests.done && G.quests.done[FINAL])) return false;
-        if (G.quests.active === FINAL) {
-            G.quests.announced = true; // уже идёт — просто не «теряем» его
+        if (!G.quests) return false;
+        const Q = G.quests;
+        const want = finalId(G);
+        if (Q.done[want]) return false;
+        if (Q.active === want) {
+            Q.announced = true; // уже идёт — просто не «теряем» его
             return true;
         }
-        if (!G.quests.active) {
-            G.quests.active = FINAL;
-            G.quests.announced = true; // задание взято у дракона, не у Глома
-            G.quests.finalPending = false;
-        } else if (!G.quests.finalPending) {
-            G.quests.finalPending = true;
+        if (!Q.active || Q.active === FINAL) {
+            // свободно или идёт «Звезда», а второй дракон только что пал —
+            // W233: q7 выполнен, дальше «Путь звезды»
+            activateFinal(G);
+        } else if (!Q.finalPending) {
+            Q.finalPending = true; // ждёт конца цепочки Глома
         }
         if (G.saveRun) G.saveRun();
         return true;
+    }
+    // открыт ли «Путь звезды» (квест идёт или выполнен) — world.js ставит вход
+    function starPathOpen(G) {
+        return !!(G && G.quests && (G.quests.active === STAR
+            || (G.quests.done && G.quests.done[STAR])));
     }
     // имя дракона для окна диалога (enc.akralon.title / enc.matuzorg.title)
     function dragonTitle(enc) {
@@ -392,8 +432,9 @@
         }
         const q = QUESTS.find((x) => x.id === G.quests.active);
         if (!q || !G.quests.announced) return null;
-        // W229: у финальной «Звезды» пока нет точки на карте
-        if (q.kind === "dragonStar") return null;
+        // W229: у финальной «Звезды» пока нет точки на карте. W233: вход
+        // «Путь звезды» стрелка не выдаёт — его показывает Лучевой компас
+        if (q.kind === "dragonStar" || q.kind === "starPath") return null;
         if (q.kind === "wild") {
             // (W45, юзер) стрелка — только к КОНКРЕТНОЙ цели квеста, а не
             // «к любому дикому»: q1 не имеет монстра-цели (победи любых 3),
@@ -705,8 +746,11 @@
         header.position.set(960, top + 28);
         header.eventMode = "none";
         cur.node.addChild(header);
-        if (cur.kind === "reward") {
-            const done = T(t("quest.doneHeader"), 20, 0x8c7f60);
+        // подзаголовок: награда — «выполнено», окно нового задания (W233) —
+        // «новое задание»
+        if (cur.kind === "reward" || cur.kind === "notice") {
+            const done = T(t(cur.kind === "reward" ? "quest.doneHeader"
+                : "quest.newHeader"), 20, 0x8c7f60);
             done.anchor.set(0.5, 0);
             done.position.set(960, top + 82);
             done.eventMode = "none";
@@ -772,8 +816,9 @@
             });
             y = Math.min(cy + hh + 12, CAP);
         }
-        // чекбокс стрелки-указателя — в окне ПРОСМОТРА (W31, юзер)
-        if (cur.kind === "review") {
+        // чекбокс стрелки-указателя — в окне ПРОСМОТРА (W31, юзер); у
+        // финальной линии стрелки нет (W233) — нет и чекбокса
+        if (cur.kind === "review" && q.kind !== "dragonStar" && q.kind !== "starPath") {
             const on = () => !!(G.settings && G.settings.questArrow !== false);
             const box = new PIXI.Graphics();
             const mark = new PIXI.Graphics();
@@ -830,7 +875,7 @@
                 if (G.saveRun) G.saveRun();
                 closeDialog();
             }, 0.95);
-        } else if (cur.kind === "review") {
+        } else if (cur.kind === "review" || cur.kind === "notice") {
             cur.primary = mkBtn(t("quest.close"), 960, () => closeDialog(), 0.95);
         } else { // reward: золото/карты, следующий квест ждёт Глома
             cur.primary = mkBtn(t("quest.claim"), 960, () => {
@@ -844,12 +889,12 @@
                 G.quests.pending = null;
                 // W229: если финальная «Звезда» уже открыта драконом, а
                 // цепочка Глома только что закончилась — включаем её сразу;
-                // иначе обычный следующий квест (у q6 следующего нет)
+                // иначе обычный следующий квест (у q6 следующего нет).
+                // W233: оба дракона уже пали — сразу «Путь звезды» (q7
+                // засчитан) и окно нового задания следом за этим
                 const next = nextOf(q.id);
                 if (!next && G.quests.finalPending) {
-                    G.quests.active = FINAL;
-                    G.quests.announced = true;
-                    G.quests.finalPending = false;
+                    activateFinal(G);
                 } else {
                     G.quests.active = next;
                     G.quests.announced = false; // следующий квест выдаёт Глом
@@ -857,6 +902,7 @@
                 if (ctx.sfx) ctx.sfx("coins");
                 if (G.saveRun) G.saveRun();
                 closeDialog();
+                if (G.quests.notice) showNotice(ctx);
             }, 0.95);
         }
         // для dialogInfo/проб
@@ -1009,17 +1055,34 @@
         return true;
     }
 
+    // W233: окно нового задания финальной линии — один раз, когда квест
+    // открылся (после прощания второго дракона в мире или сразу за
+    // наградой q6). Флаг снимается при показе
+    function showNotice(ctx) {
+        const G = ctx && ctx.G;
+        if (!G || !G.quests || !G.quests.notice || cur) return false;
+        const id = G.quests.notice;
+        G.quests.notice = null;
+        if (G.saveRun) G.saveRun();
+        if (G.quests.active !== id) return false; // квест уже сменился
+        openDialog(ctx, { kind: "notice", questId: id });
+        return true;
+    }
+
     globalThis.GAME_QUESTS = {
         QUESTS, fresh, revive, onBattleWin, onSceneEnter, talkTo,
         showReview, forcedClose, bossName, markDraft, noteFloor, arrowTarget,
         onCaveEnter, // W92: вход в двухцветное подземелье (world.enterCave)
         // W229: диалоги мировых драконов (world.js) и финальная линия
         startFinalQuest, dragonTalk, dragonFarewell,
+        // W233: «Путь звезды» — окно нового задания, открыт ли вход
+        showNotice, starPathOpen, dragonsDone,
         stateOf: (G) => (G.quests ? {
             active: G.quests.active, done: { ...(G.quests.done || {}) },
             announced: !!G.quests.announced, pending: G.quests.pending || null,
             progress: { ...(G.quests.progress || {}) },
             finalPending: !!G.quests.finalPending,
+            notice: G.quests.notice || null,
         } : null),
         dialogInfo: () => {
             if (!cur) return null;
@@ -1076,6 +1139,10 @@
                             + cur.body.style.wordWrapWidth)),
                 } : null,
                 arrowOn: cur.checkbox ? !!cur.checkbox() : null,
+                // W233: подзаголовок окна («новое задание» / «выполнено»)
+                sub: cur.phase === "final" && (cur.kind === "notice" || cur.kind === "reward")
+                    ? GAME_LOC.t(cur.kind === "notice" ? "quest.newHeader" : "quest.doneHeader")
+                    : null,
                 buttons: cur.phase === "final"
                     ? (cur.kind === "announce"
                         ? [GAME_LOC.t("quest.decline"), GAME_LOC.t("quest.accept")]

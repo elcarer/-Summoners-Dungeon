@@ -1332,6 +1332,21 @@
             "quest.q7.text": "The dragon acknowledged your resolve and gave you its gift. Now find the Star — it will show the way to free the dragons.",
             "quest.q7.goal": "Find the Star",
             "quest.q7.reward": "Reward: the dragons' freedom",
+            // W233 (user): both dragons defeated — find the entrance to the
+            // final dungeon, the Star Path (not on the minimap; the Ray
+            // Compass from dungeon masters points the way)
+            "quest.q8.name": "The Star Path",
+            "quest.q8.text": "Both dragons have acknowledged your resolve, and their gifts have answered: somewhere in the world the Star Stairway has come down from the sky — the way onto the Star Path. No map will show it. A Ray Compass will point the way: every defeated dungeon master leaves one behind.",
+            "quest.q8.goal": "Find the entrance to the Star Path dungeon",
+            "quest.q8.reward": "Reward: the road to the Star",
+            "world.starGate.name": "The Star Path",
+            "world.starGate.closed": "The Star Path is closed for now…",
+            "world.compass.idle": "The compass is silent: the Star Path is not open yet",
+            "world.compass.busy": "The compass is already pointing the way",
+            "dungeon.compassWorld": "The compass only works in the open world",
+            "hud.compassTip": "Ray Compass ({n}). Click it in the open world: for 5 seconds a ray points the way to the Star Stairway. Single use; every defeated dungeon master leaves a new one.",
+            "reward.compass": "Ray Compass",
+            "reward.compassGot": "+{n} (total: {total})",
             "dragon.name": "Dragon",
             "dragon.ask": "Traveler! Are you ready to face my trial and prove your resolve in battle?",
             "dragon.fight": "To battle!",
