@@ -738,6 +738,14 @@
                 if (s.resurrect && !B.eDiscard.some((id) => CARDS[id]
                     && CARDS[id].type === "unit" && !bubbleBlocked("e", id)
                     && aiUnitSpot(CARDS[id]))) return false;
+                // «Обряд перемен» (tim307) — нужно своё существо для возврата
+                // и карта существа в сбросе для призыва
+                if (s.ritualTrade
+                    && !spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit")).length) return false;
+                if (s.ritualTrade && !B.eDiscard.some((id) => CARDS[id]
+                    && CARDS[id].type === "unit" && !bubbleBlocked("e", id)))
+                    return false;
                 // «Аура света» (hon199) — своё существо с соседом-врагом,
                 // иначе свету некого жечь
                 if (s.lightAura && !B.units.some((v) => v.side === "e"

@@ -419,6 +419,10 @@
                 // «Воскрешение» (hon200): в своём сбросе нет карты призыва —
                 // воскрешать нечего (как у «Поднятия мёртвых»)
                 if (def.spell.resurrect && !unitsInDiscard("p").length) return false;
+                // «Обряд перемен» (tim307): в сбросе должна быть карта
+                // существа — иначе призывать после возврата/сброса некого
+                // (как у «Воскрешения»; карта и энергия целы)
+                if (def.spell.ritualTrade && !unitsInDiscard("p").length) return false;
                 // «Управление временем» (tim223): жетон выбран кликом,
                 // направление — панелька (target {col, row, dir})
                 if (def.spell.tokenShift) {
@@ -902,6 +906,24 @@
                     const u = unitAt(target.col, target.row);
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     wolfVolley(u);
+                }
+                if (def.spell.target === "ownUnit" && def.spell.ritualTrade) {
+                    // «Обряд перемен» (tim307, просил юзер): 1) вернуть
+                    // выбранное СВОЁ существо в руку (штатный bounceUnit:
+                    // «Гном-копейщик» и «Река душ» срабатывают как всегда);
+                    // 2) игрок сбрасывает карту с руки (панель, после того
+                    // как сама карта уйдёт в сброс — ritualAfterCast);
+                    // 3) существо из сброса призывается в освободившуюся
+                    // клетку (панель, pickRitualSummon). Клетку запоминаем
+                    // ДО возврата — каскады (Призрак «Реки душ») могли её
+                    // занять, тогда призыва не будет
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "unit") return false;
+                    B.ritual = { col: u.col, row: u.row, opened: false };
+                    bounceUnit(u);
+                    sfx("chpoc");
+                    return true;
                 }
                 if (def.spell.target === "ownUnit" && def.spell.sacrifice) { // жертва: убить своё, ударить соседей
                     if (!target || target.col === undefined) return false;
@@ -1432,6 +1454,7 @@
                 }
                 A.recalcAuras(); // «Каток» (tim236): сброс мог стать короче
                 floatText(960, 640, `🔥 ${GAME_LOC.t(`card.${cardId}.name`)}`, 0xffb26e);
+                if (B.ritual) ritualAfterCast(); // «Обряд перемен» в повторе
             };
 
             A.castSpell = function castSpell(handIdx, target) {
@@ -1561,6 +1584,9 @@
                 redrawHighlight();
                 refreshHud();
                 checkEnd();
+                // «Обряд перемен» (tim307): карта уже ушла в сброс и рука
+                // пересобрана — открываем панель сброса карты с руки
+                if (B.ritual) ritualAfterCast();
                 // «Огненный бич»/«Игра в кости» (dstr291/292, W95): панель
                 // скидывания ЛЮБОГО количества карт — поверх, после того
                 // как карта ушла в сброс и рука пересобрана (эффект

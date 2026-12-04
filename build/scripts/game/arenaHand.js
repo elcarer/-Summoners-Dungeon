@@ -689,7 +689,8 @@
                     || tg === "anyUnitOrFoe" || tg === "enemyUnit"
                     || tg === "ownUnit" || tg === "ownBuilding"
                     || tg === "anyObj";
-                const effectOk = !sdef.spell.iceStrike || !!iceStrikeVictim(u);
+                const effectOk = (!sdef.spell.iceStrike || !!iceStrikeVictim(u))
+                    && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"));
                 return !!u && typeOk && sideOk && known && effectOk;
             };
             // Подсказка «−X» у шкалы энергии (просил юзер): курсор на карте
@@ -1016,7 +1017,8 @@
                 frame.stroke({ width: 3, color: 0x6b5c40 });
                 node.addChild(frame);
                 const titleKey = mode === "trade" ? "trade.discard.title"
-                    : mode === "tome" ? "tome.discard.title" : "discard.title";
+                    : mode === "tome" ? "tome.discard.title"
+                    : mode === "ritual" ? "ritual.discard.title" : "discard.title";
                 const title = T(t(titleKey),
                     39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
                 title.anchor.set(0.5, 0);
@@ -1025,6 +1027,7 @@
                 node.addChild(title);
                 const hint = T(mode === "trade" ? t("trade.discard.hint")
                     : mode === "tome" ? t("tome.discard.hint")
+                    : mode === "ritual" ? t("ritual.discard.hint")
                     : t("discard.hint", { n: B.hand.length - HAND_MAX }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 339);
@@ -1072,6 +1075,17 @@
                     if (pn) flyToDiscard(cardId, { x: pn.x, y: pn.y, r: 0, s: 0.825 });
                 }
                 sfx("chpoc");
+                // «Обряд перемен» (tim307): карта сброшена — теперь выбор
+                // существа из сброса для призыва в освободившуюся клетку
+                if (B.discardMode === "ritual") {
+                    const r = B.ritual;
+                    B.ritual = null;
+                    closeDiscardPanel();
+                    layoutHand();
+                    refreshHud();
+                    if (r) openRitualSummonPanel({ col: r.col, row: r.row });
+                    return;
+                }
                 // «Живой фолиант» (wis305): карта сброшена (noteDiscard выше
                 // уже отработал — «Заряд энергии» wis303 сыграется), теперь
                 // выбор действия существа

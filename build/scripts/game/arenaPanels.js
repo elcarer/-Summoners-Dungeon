@@ -1200,6 +1200,122 @@
                 refreshHud();
             };
 
+            // ── «Обряд перемен» (tim307, просил юзер): после возврата
+            // существа в руку игрок сбрасывает карту (панель сброса режима
+            // "ritual" — arenaHand) и призывает существо из СВОЕГО сброса
+            // в освободившуюся клетку (эта панель). Панель сброса строится
+            // ПОСЛЕ ухода самой карты заклинания в сброс (ritualAfterCast
+            // из castSpell/update) — иначе в руке была бы лишняя карта и
+            // индексы бы «съехали». Клетку запоминает B.ritual.
+            A.ritualPanel = null;
+            A.ritualCell = null;
+            A.ritualChoices = [];
+            A.closeRitualPanel = function closeRitualPanel() {
+                ritualChoices = [];
+                ritualCell = null;
+                if (B) { B.ritual = null; B.picking = false; }
+                if (!ritualPanel) return;
+                ritualPanel.destroy({ children: true });
+                ritualPanel = null;
+            };
+            A.ritualAfterCast = function ritualAfterCast() {
+                if (!B || !B.ritual || B.ritual.opened) return false;
+                if (B.discarding || B.picking || B.stopped
+                    || B.phase !== "player") return false;
+                const r = B.ritual;
+                r.opened = true;
+                // каскады возврата («Река душ») успели занять клетку —
+                // призывать некуда, эффект завершён
+                if (unitAt(r.col, r.row)) {
+                    B.ritual = null;
+                    layoutHand();
+                    refreshHud();
+                    return true;
+                }
+                if (B.hand.length) { // сперва сброс карты с руки
+                    buildDiscardPanel("ritual");
+                    return true;
+                }
+                const cell = { col: r.col, row: r.row };
+                B.ritual = null;
+                openRitualSummonPanel(cell);
+                return true;
+            };
+            A.openRitualSummonPanel = function openRitualSummonPanel(cell) {
+                closeRitualPanel();
+                if (!B || !cell || unitAt(cell.col, cell.row)) return false;
+                const units = unitsInDiscard("p")
+                    .filter((id) => !bubbleBlocked("p", id));
+                if (!units.length) { // призывать некого — эффект завершён
+                    layoutHand();
+                    refreshHud();
+                    return false;
+                }
+                B.picking = true;
+                ritualCell = { col: cell.col, row: cell.row };
+                ritualChoices = units.slice();
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                node.addChild(stumpFrame());
+                const title = T(t("ritual.title"), 39, 0xf0c96a,
+                    { stroke: { color: 0x241505, width: 7.5 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 297);
+                title.eventMode = "none";
+                node.addChild(title);
+                const hint = T(t("ritual.hint"), 25, 0xd8c79d);
+                hint.anchor.set(0.5, 0);
+                hint.position.set(960, 354);
+                hint.eventMode = "none";
+                node.addChild(hint);
+                const m = units.length;
+                const spread = Math.min(210, 1260 / m);
+                units.forEach((cardId, idx) => {
+                    const c = globalThis.GAME_UI.cardFace(ctx, cardId, { scale: 0.66 });
+                    c.position.set(960 + (idx - (m - 1) / 2) * spread, 545);
+                    c.eventMode = "static";
+                    c.on("pointertap", () => pickRitualSummon(idx));
+                    node.addChild(c);
+                });
+                node.addChild(globalThis.GAME_UI.button(ctx, {
+                    tex: "button_menu.png", label: t("ritual.back"), x: 960, y: 762,
+                    scale: 1,
+                    onTap: closeRitualPanel, // без выбора — призыва нет
+                }));
+                root.addChild(node);
+                ritualPanel = node;
+                return true;
+            };
+            A.pickRitualSummon = function pickRitualSummon(idx) {
+                if (!B || !B.picking || !ritualPanel) return false;
+                const cardId = ritualChoices[idx];
+                const cell = ritualCell;
+                if (!cardId || !cell) return false;
+                closeRitualPanel();
+                const di = B.discard.indexOf(cardId);
+                if (di < 0 || unitAt(cell.col, cell.row)) {
+                    layoutHand();
+                    refreshHud();
+                    return true;
+                }
+                B.discard.splice(di, 1);
+                addUnit("p", cardId, cell.col, cell.row);
+                B.discard.push(cardId); // разыгранная карта — обратно в сброс
+                const p = cellXY(cell.col, cell.row);
+                floatText(p.x, p.y - 96,
+                    GAME_LOC.t(`card.${cardId}.name`), 0xb7d0ef);
+                sfx("chpoc");
+                layoutHand();
+                refreshHud();
+                checkEnd();
+                return true;
+            };
+
             // ── Панель «Пытки разума» (dec125): выбрать, КТО сбрасывает
             // 2 случайные карты с руки — вы или противник. Сторона с пустой
             // рукой не выбирается (эффект по ней пуст); у обеих пусто —

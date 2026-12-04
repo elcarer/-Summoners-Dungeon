@@ -964,6 +964,43 @@
                         refreshHud();
                     }
                 }
+                if (s.ritualTrade) { // «Обряд перемен» (tim307, просил юзер):
+                    // вернуть своё существо в руку, сбросить худшую карту
+                    // руки, призвать лучшее существо из сброса в его клетку
+                    // (без выбора панели — у ИИ автоцели, как у прочих
+                    // «панельных» заклинаний). Цель — самое слабое своё
+                    // существо (его карта станет материалом обмена)
+                    const own = spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit"));
+                    if (!own.length) return;
+                    let target = focus && own.includes(focus) ? focus
+                        : own.slice().sort((a, b) =>
+                            (aiOwnValue(a) - aiOwnValue(b))
+                            || (b.row - a.row))[0];
+                    if (!target) return;
+                    const cell = { col: target.col, row: target.row };
+                    aimOff(target);
+                    bounceUnit(target);
+                    aiDropWorst("e", 1, cardIdOf(def));
+                    if (B.stopped || B.phase === "over") return;
+                    const units = B.eDiscard.filter((id) => CARDS[id]
+                        && CARDS[id].type === "unit" && !bubbleBlocked("e", id));
+                    const best = units.length ? units.slice().sort((a, b) =>
+                        aiCardPower(CARDS[b]) - aiCardPower(CARDS[a]))[0] : null;
+                    const bi = best ? B.eDiscard.indexOf(best) : -1;
+                    if (best && bi >= 0 && !unitAt(cell.col, cell.row)) {
+                        B.eDiscard.splice(bi, 1);
+                        addUnit("e", best, cell.col, cell.row);
+                        B.eDiscard.push(best);
+                        const p = cellXY(cell.col, cell.row);
+                        floatText(p.x, p.y - 96,
+                            GAME_LOC.t(`card.${best}.name`), 0xb7d0ef);
+                        sfx("chpoc");
+                    }
+                    refreshHud();
+                    checkEnd();
+                    return;
+                }
                 if (s.resurrect) { // «Воскрешение» (hon200): лучшая карта
                     // призыва сброса разыгрывается БЕСПЛАТНО (правилами
                     // связок призыва); карты «Ловушки-пузыря» не призываются

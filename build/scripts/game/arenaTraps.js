@@ -300,7 +300,9 @@
                             // фаза 2 (спека «любое существо»; до W100 «Решётка»
                             // на чужих не срабатывала вовсе — ИИ ставил её на
                             // пути врага впустую)
-                            || e === "cellDmgAll" || e === "cellDmgSides")
+                            || e === "cellDmgAll" || e === "cellDmgSides"
+                            || e === "baseSelfDmg" // «Возврат опасности» — только существа
+                            )
                             return u.def.type === "unit";
                         return e === "cellDmg" || e === "cellDmgMin"
                             || e === "ambush"
@@ -338,6 +340,8 @@
                             || (t.def.trap.effect === "necroArmor"
                                 && u.def.type === "unit")
                             || (t.def.trap.effect === "cellDmgSides"
+                                && u.def.type === "unit")
+                            || (t.def.trap.effect === "baseSelfDmg"
                                 && u.def.type === "unit")));
                 }
                 if (i < 0) return;
@@ -563,6 +567,29 @@
                     punch(u.node);
                     sfx("crash");
                     damageUnit(u, u.curAtk, null, "sword");
+                    refreshHud();
+                    checkEnd();
+                    return;
+                }
+                if (trap.def.trap.effect === "baseSelfDmg") {
+                    // «Возврат опасности» (tim308, спека юзера): НЕЙТРАЛЬНАЯ
+                    // ловушка — переместившееся/призванное на клетку ЛЮБОЕ
+                    // существо наносит урон СВОЕЙ базе, равный своему
+                    // текущему урону. Это не «атака»: хуки ударов (лёд/яд/
+                    // сокрушение/руна) не срабатывают; урон идёт штатным
+                    // damageBase — «Дома на деревьях» и прочие правила
+                    // урона базе работают как всегда
+                    const dmg = Math.max(0, u.curAtk || 0);
+                    const p2 = cellXY(u.col, u.row);
+                    floatText(p2.x, p2.y - 84, "⚔⌂", 0xff9f6e);
+                    punch(u.node);
+                    sfx("crash");
+                    if (dmg > 0) {
+                        damageBase(u.side, dmg,
+                            u.side === "p"
+                                ? { x: 960, y: 840, fill: 0xff5f4e }
+                                : { x: 960, y: 60, fill: 0xff8f6e });
+                    }
                     refreshHud();
                     checkEnd();
                     return;

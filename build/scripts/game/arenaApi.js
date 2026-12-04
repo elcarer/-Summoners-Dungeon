@@ -154,6 +154,9 @@
                         picking: !!B.picking,
                         lastSpell: B.lastSpell.p,
                         journeySummon: B.journeySummon,
+                        ritual: B.ritual
+                            ? { col: B.ritual.col, row: B.ritual.row,
+                                opened: !!B.ritual.opened } : null,
                         eDeck: B.eDeck.length,
                         units: B.units.map((u) => ({ side: u.side, id: cardIdOf(u.def), col: u.col, row: u.row, hp: u.hp, atk: u.curAtk, type: u.def.type, spr: !!u.node.getChildByName("body"), ench: !!u.enchantFire, berserk: u.berserk || 0, confused: u.confused || 0, venom: u.venom || 0, poison: u.poison || 0, entangle: u.entangle || 0, frozen: u.frozen || 0, frozenMark: !!u.node.getChildByName("frozenMark"), ward: !!u.spellWard, token: !!u.token, exhuming: u.exhuming || 0, exhumingMark: !!u.node.getChildByName("exhumingMark"), ret: u.ret || 0, returnMark: !!u.node.getChildByName("returnMark"), staff: !!u.staffRelic, staffMark: !!u.node.getChildByName("staffMark"), tome: !!u.def.tome })),
                         traps: { p: B.traps.p.length, e: B.traps.e.length },
@@ -453,6 +456,19 @@
                     units: B ? unitsInDiscard("p") : [],
                     summon: B ? B.resurrectSummon : null }),
                 resurrectPick(idx) { pickResurrect(idx); return true; },
+                // «Обряд перемен» (tim307): панели сброса (discardMode
+                // "ritual" — _pickDiscard) и призыва из сброса
+                ritualState: () => ({
+                    open: !!ritualPanel,
+                    picking: !!(B && B.picking),
+                    cell: ritualCell ? { ...ritualCell } : null,
+                    choices: [...ritualChoices],
+                    pending: B && B.ritual
+                        ? { col: B.ritual.col, row: B.ritual.row,
+                            opened: !!B.ritual.opened } : null,
+                    discardMode: B ? B.discardMode || null : null,
+                }),
+                ritualPick(idx) { return pickRitualSummon(idx); },
                 // тест-хук: upkeep стороны (начало её хода: грибницы, костры)
                 _upkeep(side) { upkeep(side); return true; },
                 // тест-хук: честный эффект вражеского заклинания (проба

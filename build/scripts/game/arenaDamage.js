@@ -80,10 +80,32 @@
                 if (!u || !B.units.includes(u)) return;
                 const p = cellXY(u.col, u.row);
                 const id = cardIdOf(u.def);
+                const wasUnit = u.def.type === "unit";
+                const wasToken = !!u.token;
                 removeUnit(u);
                 recalcAuras();
                 soulRiverLeave(u); // «Река душ» (W82): существо покинуло поле
-                if (u.token) return;
+                // «Гном-копейщик» (tim306, спека юзера): когда СВОЁ существо
+                // возвращается с поля боя в руку, он получает +2 к урону
+                // навсегда. Возврат токена (карты в руку нет) не считается;
+                // постройки — не существа. Ушёл он сам — усиливать некого
+                if (wasUnit && !wasToken) {
+                    for (const v of B.units.slice()) {
+                        if (v.side !== u.side || !v.def.bounceGain
+                            || !B.units.includes(v)) continue;
+                        v.bonusAtk = (v.bonusAtk || 0) + v.def.bounceGain;
+                        recalcAuras();
+                        const vp = cellXY(v.col, v.row);
+                        floatText(vp.x, vp.y - 39,
+                            `+${v.def.bounceGain}⚔`, 0x9fd489);
+                        floatText(vp.x, vp.y - 66,
+                            GAME_LOC.t(`card.${cardIdOf(v.def)}.name`), 0xd8b0f0);
+                        fxEvent("buff", { x: vp.x, y: vp.y - 12, scale: 0.8 });
+                        punch(v.node);
+                        sfx("chpoc");
+                    }
+                }
+                if (wasToken) return;
                 if (returnCardToHand(u.side, id))
                     floatText(p.x, p.y - 66, "↩ " + GAME_LOC.t(`card.${id}.name`), 0x8cd0ef);
             };

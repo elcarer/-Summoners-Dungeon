@@ -237,6 +237,10 @@
                     // розыгрыша удаляются из боя, а не в сброс
                     lastSpell: { p: null, e: null }, journeySummon: null,
                     resurrectSummon: null,
+                    // «Обряд перемен» (tim307): клетка возвращённого существа
+                    // и стадия эффекта { col, row, opened } — панели сброса/
+                    // призыва откроются после ухода карты заклинания
+                    ritual: null,
                     scorch: { p: new Set(), e: new Set() },
                     // «Ковка оружия» (tim208): активна до конца текущего хода
                     // стороны — существа, появившиеся ПОСЛЕ розыгрыша, тоже
@@ -313,6 +317,9 @@
                 torturePanel = null;
                 captivatePanel = null;
                 resurrectPanel = null;
+                ritualPanel = null;
+                ritualCell = null;
+                ritualChoices = [];
                 unitCard = null;
                 sfx("rocket"); // начало боя
 
@@ -589,6 +596,12 @@
                     b.alpha = Math.min(1, bannerT / bannerFade);
                     b.scale.set(b.scale.x + (1.0 - b.scale.x) * 0.12);
                 } else root.hud.userData.banner.alpha = 0;
+                // «Обряд перемен» (tim307): панели открываются ПОСЛЕ ухода
+                // карты заклинания в сброс — страховка для бесплатных кастов
+                // (руны/послушник/двойная магия), где castSpell не зовётся
+                if (B.phase === "player" && B.ritual && !B.ritual.opened
+                    && !B.discarding && !B.picking && !overlay && !B.stopped)
+                    ritualAfterCast();
                 // «Конец хода» с клавиши: Пробел (только в свой ход, без панелей)
                 if (B.phase === "player" && !B.discarding && !overlay
                     && ctx.input.wasPressed("Space")) api.endTurn();
@@ -600,6 +613,7 @@
                     else if (torturePanel) closeTorturePanel(); // «Пытка разума» — без выбора
                     else if (captivatePanel) closeCaptivatePanel(); // «Плен» — без удаления
                     else if (resurrectPanel) closeResurrectPanel(); // «Воскрешение» — без выбора
+                    else if (ritualPanel) closeRitualPanel(); // «Обряд перемен» — без выбора
                     else if (seekPanel) finishSeek(); // «Поиск знаний» — взять, что выбрано
                     else if (grimPanel) closeGrimPanel(); // «Гримуар инея» — выбор сделан, просто закрыть
                     else closeRunesPanel(); // «Поиск рун» — отмена выбора

@@ -59,6 +59,8 @@
                 if (torturePanel) closeTorturePanel();
                 if (captivatePanel) closeCaptivatePanel();
                 if (resurrectPanel) closeResurrectPanel();
+                if (ritualPanel) closeRitualPanel();
+                B.ritual = null; // «Обряд перемен»: недоделанный выбор отменён
                 if (seekPanel) finishSeek();
                 if (grimPanel) closeGrimPanel();
                 if (runesPanel) closeRunesPanel();

@@ -862,6 +862,7 @@
                         if (CARDS[id].spell.drainAll || CARDS[id].spell.stormAll)
                             B.energy = 0;
                         refreshHud();
+                        if (B.ritual) ritualAfterCast(); // «Обряд перемен»
                         return true;
                     }
                 }
@@ -901,6 +902,7 @@
                     if (CARDS[id].spell.drainAll || CARDS[id].spell.stormAll)
                         B.energy = 0;
                     refreshHud();
+                    if (B.ritual) ritualAfterCast(); // «Обряд перемен»
                     return true;
                 }
                 return false;
@@ -968,6 +970,7 @@
                     floatText(960, 640, `✦ ${GAME_LOC.t(`card.${id}.name`)}`,
                         0x9ecbe8);
                     sfx("chpoc");
+                    if (B.ritual) ritualAfterCast(); // «Обряд перемен»
                     return true;
                 }
                 return false;
@@ -1099,6 +1102,7 @@
                     sfx("chpoc");
                 }
                 layoutHand();
+                if (B.ritual) ritualAfterCast(); // «Обряд перемен» из двойного каста
                 return played;
             };
             // Клетка для авто-постановки ловушки «Двойной магией»: руна —
@@ -1837,6 +1841,7 @@
                     fxSpellCast(pick.id, rt, "p");
                     if (def.spell.drainAll || def.spell.stormAll) B.energy = 0; // огнешар/гроза и бесплатно сжигают энергию
                     B.lastSpell.p = pick.id;
+                    if (B.ritual) ritualAfterCast(); // «Обряд перемен» из руны
                 } else {
                     enemyCastSpellEffect(def, true, focus);
                     // W194: журнал — цель собрал aimOff (см. aiSpells)

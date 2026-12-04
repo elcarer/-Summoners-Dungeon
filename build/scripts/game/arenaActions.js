@@ -1206,7 +1206,8 @@
                         || tg === "anyObj";
                     // «Ледяной удар»: у цели должен быть хотя бы один сосед-
                     // существо, иначе заклинание не разыгрывается
-                    const effectOk = !sdef.spell.iceStrike || !!iceStrikeVictim(u);
+                    const effectOk = (!sdef.spell.iceStrike || !!iceStrikeVictim(u))
+                        && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"));
                     if (u && typeOk && sideOk && known && effectOk) castSpell(B.selected, { col, row });
                     else deselect(); // мимо цели — снять выбор
                     return;
