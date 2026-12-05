@@ -504,6 +504,8 @@
                 const foeDisc = side === "p" ? B.eDiscard : B.discard;
                 const ownDeck = side === "p" ? B.deck : B.eDeck;
                 const ownDisc = side === "p" ? B.discard : B.eDiscard;
+                if (foeDeck.length || ownDeck.length)
+                    deckLooked(side); // «Ученик эльфов»: пень подсмотрел карты
                 const fp = cellXY(stump.col, stump.row);
                 const fDef = foeDeck.length ? CARDS[foeDeck[foeDeck.length - 1]] : null;
                 // W144: пороги стали ключами panelStumpFoeCost/panelStumpOwnCost

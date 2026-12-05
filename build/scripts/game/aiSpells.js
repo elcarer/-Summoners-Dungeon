@@ -1242,6 +1242,7 @@
                     summonTarget(best, s.summonMark);
                 }
                 if (s.terrainScout) { // «Выбор местности» (dec156): лучшая постройка топ-6 — в руку
+                    if (B.eDeck.length) deckLooked("e"); // «Ученик эльфов»
                     const top = aiTopCards(Math.min(s.terrainScout || 6, B.eDeck.length));
                     const best = top.filter((m) => CARDS[m.id]
                         && CARDS[m.id].type === "building")
@@ -1389,6 +1390,7 @@
                 if (s.seek) { // «Поиск знаний»: лучшие `seekPicks` из верхних N — в руку
                     const k = Math.min(s.seek, B.eDeck.length);
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
+                    if (top.length) deckLooked("e"); // «Ученик эльфов»
                     const want = Math.min(s.seekPicks || 1, top.length);
                     const ranked = top.map((id, i) => ({ id, i, sc: aiCardPower(CARDS[id]) }))
                         .sort((a, b) => (b.sc - a.sc) || (b.i - a.i));
@@ -1402,6 +1404,7 @@
                     // проверил, что такая там есть)
                     const k = Math.min(s.timeSearch, B.eDeck.length);
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
+                    if (top.length) deckLooked("e"); // «Ученик эльфов»
                     const fit = top.map((id, i) => ({ id, i }))
                         .filter((x) => { const d = CARDS[x.id];
                             return d && (d.delay || d.returnN); });
@@ -1417,6 +1420,7 @@
                 if (s.grim) { // «Гримуар инея»: тип с наибольшим числом карт среди верхних 4
                     const k = Math.min(s.grim, B.eDeck.length);
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
+                    if (top.length) deckLooked("e"); // «Ученик эльфов»
                     const by = {};
                     for (let i = 0; i < top.length; i++) {
                         const ty = CARDS[top[i]].type;

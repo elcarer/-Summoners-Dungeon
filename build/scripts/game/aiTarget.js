@@ -329,6 +329,33 @@
                         for (const o of near) score += aiThreat(o) * AI_W.trapAlliesK;
                         if (victim) score += 0.5;
                     } else score = 0; // без соседей ловушка мертва
+                } else if (tr.effect === "fateThorns") {
+                    // W235: эффект лучшей ловушки из верхних 6 колоды ИИ
+                    if (victim) {
+                        const traps = B.eDeck.slice(-6).filter((id) =>
+                            CARDS[id] && CARDS[id].type === "trap");
+                        if (!traps.length) return 0;
+                        let best = 0;
+                        for (const id of traps)
+                            best = Math.max(best, aiCardPower(CARDS[id], "e"));
+                        score += aiThreat(victim) * 0.6 + best * 0.3;
+                    }
+                } else if (tr.effect === "natureSecrets") {
+                    // W235: бесплатный призыв из верхних 6 — ценность
+                    // зависит от лучшего существа и от того, что клетка
+                    // перед жертвой (ближе к базе ИИ) свободна
+                    if (victim) {
+                        const units = B.eDeck.slice(-6).filter((id) => {
+                            const d = CARDS[id];
+                            return d && d.type === "unit" && !bubbleBlocked("e", id);
+                        });
+                        if (!units.length || row - 1 < 0
+                            || unitAt(col, row - 1)) return 0;
+                        let best = 0;
+                        for (const id of units)
+                            best = Math.max(best, aiCardPower(CARDS[id], "e"));
+                        score += aiThreat(victim) * 0.3 + best * 0.5;
+                    }
                 }
                 return score;
             };
@@ -354,6 +381,23 @@
                     if (freeAt(cc, r)) spots.push([cc, r]);
                 }
                 if (!front.length && !spots.length) return null;
+                // W235: «Гадание на колючках» — только на путь игрока и
+                // только если в верхних 6 колоды ИИ есть ловушка; иначе
+                // карту держим (эффект был бы пустым)
+                if (def.trap.effect === "fateThorns") {
+                    if (!front.length) return null;
+                    if (!B.eDeck.slice(-6).some((id) => CARDS[id]
+                        && CARDS[id].type === "trap")) return null;
+                }
+                // W235: «Тайны природы» — только на путь игрока, в верхних 6
+                // нужен призыв, а клетка перед жертвой (row−1, ближе к базе
+                // ИИ) должна быть свободна
+                if (def.trap.effect === "natureSecrets") {
+                    if (!front.length) return null;
+                    if (!B.eDeck.slice(-6).some((id) => CARDS[id]
+                        && CARDS[id].type === "unit"
+                        && !bubbleBlocked("e", id))) return null;
+                }
                 // W133 (юзер, причинный анализ логов): «Гоблинская засада»
                 // без жертвы перед клеткой — ловушка в чистом поле:
                 // постановки vic=0 дают −2.9 остаточной медианы Δadv
@@ -368,6 +412,13 @@
                         v.side === "p" && Math.abs(v.col - c2) + Math.abs(v.row - r2) === 1));
                     pool = near.length ? near : spots;
                 } else pool = spots;
+                // W235: «Тайны природы» — призыв встанет в клетку перед
+                // жертвой (row−1 от клетки ловушки); она должна быть пуста
+                if (def.trap.effect === "natureSecrets") {
+                    pool = pool.filter(([c2, r2]) => r2 - 1 >= 0
+                        && !unitAt(c2, r2 - 1));
+                    if (!pool.length) return null;
+                }
                 // W175: «Переговоры» (hon192) — на СВОЁМ upkeep оба теряют
                 // ВСЮ руку и энергию. Играем только при явно выгодном
                 // размене: у противника больше карт/энергии, чем останется
@@ -960,6 +1011,7 @@
             // «Поиск рун»/«Варка зелий»: из доступных заклинаний — лучшее по
             // силе, с бонусом за играбельность прямо сейчас.
             A.aiSearchSpell = function aiSearchSpell(n) {
+                if (n > 0 && B.eDeck.length) deckLooked("e"); // «Ученик эльфов»
                 let best = null, bestScore = -Infinity;
                 for (const x of aiTopCards(n)) {
                     const d = CARDS[x.id];
@@ -973,6 +1025,7 @@
             // «Рунное гадание»: из верхних призывов — лучший для текущего поля.
             // «Рунное гадание»: из верхних призывов — лучший для текущего поля.
             A.aiSearchUnit = function aiSearchUnit(n) {
+                if (n > 0 && B.eDeck.length) deckLooked("e"); // «Ученик эльфов»
                 let best = null, bestScore = -Infinity;
                 const animals = B.units.filter((v) => v.side === "e"
                     && v.def.type === "unit" && v.def.creature === "animal").length;
@@ -992,6 +1045,7 @@
             // «Глубокое путешествие»: 1 призыв из верхних N — берём лучший,
             // а не случайный. Если места на поле нет, карта хоть в руку.
             A.aiSummonPick = function aiSummonPick(n, allow = null) {
+                if (n > 0 && B.eDeck.length) deckLooked("e"); // «Ученик эльфов»
                 let best = null, bestScore = -Infinity;
                 const animals = B.units.filter((v) => v.side === "e"
                     && v.def.type === "unit" && v.def.creature === "animal").length;

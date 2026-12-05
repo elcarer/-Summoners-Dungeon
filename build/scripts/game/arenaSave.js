@@ -52,6 +52,7 @@
                 // открытые панели выбора — по семантике Escape: выбор
                 // отменяется, карта/эффект возвращаются (то же, что клик
                 // «назад»); снапшот снимается с уже отменённого состояния
+                if (deckPickPanel) closeDeckPickPanel(true); // W235: остаток — в колоду
                 if (journeyPanel) finishJourney(null);
                 if (stumpPanel) closeStumpPanel();
                 if (brewPanel) closeBrewPanel();

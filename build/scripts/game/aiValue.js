@@ -2154,6 +2154,7 @@
                     if (d.thicket) s += 1.2;
                     if (d.leaderAura || d.plantEcho || d.druidEnergy
                         || d.sisterDraw || d.spellBuffAura) s += 0.9;
+                    if (d.deckLookGrow) s += 0.4; // W235: растёт от просмотра колоды
                     if (d.keeperScale) s += 0.6;
                     if (d.energyToStats) s += 0.4;
                     if (d.trapGrow) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15;
@@ -2391,6 +2392,8 @@
                     if (d.trap.effect === "garrisonRise") v += 1.6; // hon194: до 10 Прихожан 2/2 за удар по базе
                     if (d.trap.effect === "ambushRise") v += 1.4; // hon196: Прихожанин + карта в руку за смерть постройки
                     if (d.trap.effect === "timeTrap") v += 1.3; // tim207: существо из игры на 2 хода
+                    if (d.trap.effect === "fateThorns") v += 0.5; // W235: эффект ловушки из топ-6
+                    if (d.trap.effect === "natureSecrets") v += 0.9; // W235: бесплатный призыв из топ-6
                     return v + syn;
                 }
                 return 1 + syn;

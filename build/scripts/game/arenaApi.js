@@ -190,6 +190,18 @@
                     stage: grimStage, type: grimType, top: [...grimTop] }),
                 grimPick(type) { pickGrimType(type); },
                 grimDone() { closeGrimPanel(); },
+                // W235: универсальная панель «верхние N» (ловушки 313/314)
+                deckPickState: () => ({
+                    open: !!deckPickPanel,
+                    picking: !!(B && B.picking),
+                    side: deckPickSide,
+                    top: [...deckPickTop],
+                    title: deckPickTitle,
+                }),
+                deckPickPick(idx) { return pickDeckPick(idx); },
+                deckPickSkip() { closeDeckPickPanel(true); return true; },
+                // «Ученик эльфов» (grw312): прямой вызов «посмотрел карты»
+                _deckLook(side = "p") { return deckLooked(side); },
                 // «Старший ледовик»/«Выросшие духи» (тесты): способности напрямую
                 _frostNeighbors(col, row) {
                     const a = unitAt(col, row);

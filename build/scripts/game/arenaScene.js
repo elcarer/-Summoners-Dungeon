@@ -311,6 +311,10 @@
                 dragFx = null; // прошлого боя Graphics уничтожен вместе с root
                 discardPanel = null;
                 runesPanel = null; runesTop = [];
+                deckPickPanel = null; deckPickTop = [];
+                deckPickSide = "p"; deckPickFilter = null;
+                deckPickTitle = null; deckPickHint = null;
+                deckPickOnPick = null; deckPickOnSkip = null;
                 journeyPanel = null; journeyTop = [];
                 brewPanel = null; brewPile = null;
                 raisePanel = null;
@@ -449,6 +453,12 @@
                 drag = null;
                 closeDiscardPanel();
                 closeRunesPanel();
+                // W235: панель «верхние N» — узел умрёт с root, карты уже
+                // возвращены снапшотом/Escape; ссылки просто снимаем
+                deckPickPanel = null; deckPickTop = [];
+                deckPickSide = "p"; deckPickFilter = null;
+                deckPickTitle = null; deckPickHint = null;
+                deckPickOnPick = null; deckPickOnSkip = null;
                 closeStumpPanel();
                 closeJourneyPanel(); // узел умрёт вместе с root — снимаем ссылки
                 ogrePanel = null; // «Огр-людоед»: узел умер вместе с root
@@ -609,7 +619,8 @@
                 if (B.phase === "player" && !B.discarding && !overlay
                     && ctx.input.wasPressed("Space")) api.endTurn();
                 if (B.picking && ctx.input.wasPressed("Escape")) {
-                    if (journeyPanel) finishJourney(null); // «Глубокое путешествие» — без призыва
+                    if (deckPickPanel) closeDeckPickPanel(true); // W235: остаток — в колоду
+                    else if (journeyPanel) finishJourney(null); // «Глубокое путешествие» — без призыва
                     else if (stumpPanel) closeStumpPanel(); // «Пень обряда» — оставить как было
                     else if (brewPanel) closeBrewPanel(); // «Варка зелий» — без выбора
                     else if (raisePanel) closeRaisePanel(); // «Поднятие мёртвых» — без выбора

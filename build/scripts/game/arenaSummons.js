@@ -271,6 +271,7 @@
                 "crush", "thicket", "sandDecay", "leaderAura", "berserkSummon",
                 "keeperScale", "energyToStats", "animalCost", "targetDiscount",
                 "spellBuffAura", "sisterDraw", "plantEcho", "wolfSummon",
+                "deckLookGrow", // «Ученик эльфов» (grw312, W235)
                 "trapCancel", "sulfurBurst", "slimeGain",
                 "fireSnipe", "growOnAttack", // W54: «Рыжий лес»
                 "rootGrab", // W56: «Эльф корней» — опутывание после призыва
@@ -334,6 +335,38 @@
                 return ok;
             };
 
+            // «Ученик эльфов» (grw312, W235 — спека юзера): когда владелец
+            // смотрит карты в колоде (верхние N эффектов «Поиска знаний»,
+            // «Рунного гадания», «Гримуара инея», «Путешествия», «Пня
+            // обряда», «Мастера порталов», «Трёх монолитов», «Пещерного
+            // дозорного», новых ловушек 313/314 и их ИИ-веток), каждое его
+            // живое существо с deckLookGrow получает +1⚔/+1♥ навсегда.
+            // Просмотр колоды через HUD-оверлей сюда НЕ входит — там карты
+            // смотрят в любой момент, иначе способность была бы бесконечной.
+            A.deckLooked = function deckLooked(side) {
+                if (!B || !B.units) return 0;
+                let n = 0;
+                for (const u of B.units.slice()) {
+                    if (u.side !== side || !u.def || !u.def.deckLookGrow
+                        || !B.units.includes(u)) continue;
+                    u.bonusAtk = (u.bonusAtk || 0) + 1;
+                    u.hp += 1;
+                    recalcAuras();
+                    const an = u.node.getChildByName("atk");
+                    if (an) an.text = String(u.curAtk);
+                    const hn = u.node.getChildByName("hp");
+                    if (hn) hn.text = String(u.hp);
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 60, "+1⚔ +1♥", 0x9fd489);
+                    fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
+                    punch(u.node);
+                    sfx("chpoc");
+                    onBuff(u, 1, 1); // «Корона леса»/«Белый волк»/лечение базы
+                    n += 1;
+                }
+                return n;
+            };
+
             // «Пещерный дозорный» (str309, W234 — спека юзера): когда
             // приходит на поле боя, смотрит верхние 6 карт колоды владельца
             // и берёт одну карту Гоблина в руку. Игрок выбирает сам —
@@ -356,6 +389,7 @@
                 const hand = u.side === "p" ? B.hand : B.eHand;
                 const k = Math.min(n, deck.length);
                 const top = k ? deck.splice(deck.length - k, k) : [];
+                if (top.length) deckLooked(u.side); // «Ученик эльфов»
                 if (!top.length) return false;
                 let bi = -1, bs = -Infinity;
                 for (let i = 0; i < top.length; i++) {

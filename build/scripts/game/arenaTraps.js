@@ -302,6 +302,8 @@
                             // пути врага впустую)
                             || e === "cellDmgAll" || e === "cellDmgSides"
                             || e === "baseSelfDmg" // «Возврат опасности» — только существа
+                            || e === "fateThorns" // «Гадание на колючках» — только существа (W235)
+                            || e === "natureSecrets" // «Тайны природы» — только существа (W235)
                             )
                             return u.def.type === "unit";
                         return e === "cellDmg" || e === "cellDmgMin"
@@ -342,7 +344,11 @@
                             || (t.def.trap.effect === "cellDmgSides"
                                 && u.def.type === "unit")
                             || (t.def.trap.effect === "baseSelfDmg"
-                                && u.def.type === "unit")));
+                                && u.def.type === "unit")
+                            || (t.def.trap.effect === "fateThorns"
+                                && u.def.type === "unit") // W235: нейтральная
+                            || (t.def.trap.effect === "natureSecrets"
+                                && u.def.type === "unit"))); // W235: нейтральная
                 }
                 if (i < 0) return;
                 const trap = B.traps[side].splice(i, 1)[0];
@@ -365,7 +371,14 @@
                     return;
                 }
                 applyCellTrap(trap, side, u);
-                if (echo && B.units.includes(u)) applyCellTrap(trap, side, u);
+                // W235: «Гадание на колючках»/«Тайны природы» открывают
+                // панель выбора; повтор «Рощи лоз» сразу же увидел бы
+                // B.picking и авто-выбрал за игрока — для этих двух ловушек
+                // повтор не применяем (флаг «Рощи» всё равно тратится).
+                if (echo && B.units.includes(u)
+                    && trap.def.trap.effect !== "fateThorns"
+                    && trap.def.trap.effect !== "natureSecrets")
+                    applyCellTrap(trap, side, u);
             };
 
             // «Ледяные кандалы» (wis97): активировавшее существо и все
@@ -529,6 +542,23 @@
                 } finally { A.fxHint = null; }
             };
             A.applyCellTrapRaw = function applyCellTrapRaw(trap, side, u) {
+                if (trap.def.trap.effect === "fateThorns") {
+                    // «Гадание на колючках» (grw313, W235 — спека юзера):
+                    // владелец смотрит верхние 6 карт своей колоды и выбирает
+                    // 1 карту Ловушки; её эффект применяется к вошедшему
+                    // существу (или на поле, если ловушка не про существо)
+                    fateThornsAct(trap, side, u);
+                    return;
+                }
+                if (trap.def.trap.effect === "natureSecrets") {
+                    // «Тайны природы» (grw314, W235 — спека юзера):
+                    // владелец смотрит верхние 6 карт своей колоды и выбирает
+                    // 1 карту Призыва; она бесплатно появляется в пустой
+                    // клетке перед вошедшим существом — ближе к базе
+                    // владельца ловушки
+                    natureSecretsAct(trap, side, u);
+                    return;
+                }
                 if (trap.def.trap.effect === "bldVolley") {
                     // «Засека» (gh260, W73, спека юзера): все ПОСТРОЙКИ
                     // владельца применяют свой «Выстрел», как будто они
@@ -914,7 +944,10 @@
                     // (уже снята из B.traps в triggerCellTraps)
                     damageUnit(u, (trap.def.trap.amount || 1) + altarBonus(side),
                         null, "acid");
-                    if (B.units.includes(u)) relocateMagma(trap, side);
+                    // из «Гадания на колючках» (W235) карта НЕ ставится на
+                    // поле — переезд не нужен, только эффект урона
+                    if (!trap.__fromDeck && B.units.includes(u))
+                        relocateMagma(trap, side);
                     refreshHud();
                     checkEnd();
                     return;
@@ -953,6 +986,217 @@
                 }
                 refreshHud();
                 checkEnd();
+            };
+
+            // ── W235: «Гадание на колючках» (grw313) и «Тайны природы»
+            // (grw314) — НЕЙТРАЛЬНЫЕ клеточные ловушки. Верхние N карт
+            // колоды ВЛАДЕЛЬЦА снимаются для просмотра; выбранная карта
+            // уходит в сброс (313) или сразу играется (314), остаток
+            // возвращается наверх колоды в прежнем порядке. «Ученик эльфов»
+            // (grw312) срабатывает на сам факт просмотра — deckLooked.
+            A.fateThornsAct = function fateThornsAct(trap, side, u) {
+                if (!B || !u || !B.units.includes(u)) return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                if (!deck.length) return false;
+                const n = Math.min(trap.def.trap.seek || 6, deck.length);
+                const top = deck.splice(deck.length - n, n); // верх — конец массива
+                deckLooked(side);
+                const isTrap = (id) => !!CARDS[id] && CARDS[id].type === "trap";
+                if (!top.some(isTrap)) {
+                    deck.push(...top);
+                    return false; // ловушек в верхних картах нет — эффект пуст
+                }
+                if (side === "p" && B.phase === "player"
+                    && !B.picking && !B.stopped) {
+                    const ok = openDeckPickPanel({
+                        side, top, filter: isTrap,
+                        titleKey: "fate.title", hintKey: "fate.hint",
+                        onPick: (id) => fateThornsApply(side, id, u),
+                    });
+                    if (!ok) deck.push(...top);
+                    return ok;
+                }
+                // ИИ или не свой ход — лучшая ловушка по силе/добиванию
+                let best = null, bestScore = -Infinity;
+                for (const id of top) {
+                    if (!isTrap(id)) continue;
+                    const sc = trapCardScore(CARDS[id], u, side);
+                    if (sc > bestScore) { bestScore = sc; best = id; }
+                }
+                if (best && !(u.side === side && bestScore < 0)) {
+                    const bi = top.lastIndexOf(best);
+                    if (bi >= 0) top.splice(bi, 1);
+                    if (top.length) deck.push(...top);
+                    fateThornsApply(side, best, u);
+                    return true;
+                }
+                deck.push(...top);
+                return false; // своему существу — только полезную, иначе пропуск
+            };
+            // Оценка карты-ловушки для «Гадания»: сила карты + добивание
+            // вошедшего существа (ИИ выбирает лучшую из верхних 6).
+            A.trapCardScore = function trapCardScore(def, u, side) {
+                let sc = A.aiCardPower ? A.aiCardPower(def, side) : 1 + (def.cost || 0);
+                const tr = def.trap || {};
+                const dmg = tr.amount || 0;
+                // своё существо на своей ловушке: вредные эффекты не выбираем
+                // (ИИ пропустит эффект, как игрок кнопкой «Пропустить»)
+                const hurts = ["cellDmg", "cellDmgAll", "cellDmgMin",
+                    "cellDmgSides", "selfDmg", "baseSelfDmg", "cellDebuff",
+                    "entangle", "confuse", "freezeSplash", "rowShift",
+                    "tarKettles", "alliesStrike", "realityRift", "ghostGrave",
+                    "timeTrap", "magmaPool", "bldVolley", "sporeCurse"];
+                if (u && u.side === side && hurts.includes(tr.effect)) sc -= 6;
+                if (u && u.def && u.def.type === "unit") {
+                    if (tr.effect === "cellDmg" || tr.effect === "cellDmgAll"
+                        || tr.effect === "cellDmgSides") {
+                        sc += dmg * 0.35;
+                        if (u.hp <= dmg + altarBonus(side)) sc += 4;
+                    } else if (tr.effect === "cellDmgMin") {
+                        const d = Math.min(u.curAtk, u.hp);
+                        sc += d * 0.35;
+                        if (u.hp <= d) sc += 4;
+                    } else if (tr.effect === "selfDmg") {
+                        sc += u.curAtk * 0.25;
+                        if (u.hp <= u.curAtk) sc += 4;
+                    } else if (tr.effect === "baseSelfDmg") {
+                        sc += u.curAtk * 0.2;
+                    } else if (tr.effect === "ghostGrave"
+                        || tr.effect === "realityRift") {
+                        sc += 3;
+                    } else if (tr.effect === "timeTrap") {
+                        sc += 2;
+                    } else if (tr.effect === "confuse" || tr.effect === "entangle"
+                        || tr.effect === "bubble" || tr.effect === "cellDebuff") {
+                        sc += 1;
+                    } else if (tr.effect === "freezeSplash"
+                        || tr.effect === "rowShift" || tr.effect === "tarKettles"
+                        || tr.effect === "alliesStrike") {
+                        sc += 1.2;
+                    } else if (tr.effect === "ambush"
+                        || tr.effect === "ancestor") {
+                        sc += 1.0;
+                    } else if (tr.effect === "castRandom") {
+                        sc += 0.5;
+                    }
+                }
+                return sc;
+            };
+            // Выбранная карта-ловушка — в сброс владельца, её эффект
+            // применяется к вошедшему существу (или на поле, если эффект
+            // не про существо — см. applyTrapCardOnUnit).
+            A.fateThornsApply = function fateThornsApply(side, cardId, u) {
+                const def = CARDS[cardId];
+                if (!B || !def || def.type !== "trap") return false;
+                const disc = side === "p" ? B.discard : B.eDiscard;
+                disc.push(cardId);
+                noteDiscard(1, side, [cardId]);
+                logPlay(side, cardId, u && B.units.includes(u)
+                    ? { u } : { cell: true }, "trap");
+                const p = u && B.units.includes(u)
+                    ? cellXY(u.col, u.row) : { x: 960, y: 520 };
+                floatText(p.x, p.y - 96,
+                    "? " + GAME_LOC.t(`card.${cardId}.name`), 0xe08cd0);
+                sfx("mine");
+                if (u && B.units.includes(u)) applyTrapCardOnUnit(side, def, u);
+                refreshHud();
+                checkEnd();
+                return true;
+            };
+            // Применение эффекта ЛЮБОЙ карты-ловушки к существу. Клеточные
+            // эффекты идут общим applyCellTrapRaw (у него уже есть ветки
+            // урона/статусов/смерти/призывов); руна кастует заклинание;
+            // ловушки-события без текущего триггера (отмены, приманка,
+            // переговоры, засада на постройке, гарнизон, абсолютная защита)
+            // молчат — в спеке эффект применяется, только если ему есть к
+            // чему примениться.
+            A.applyTrapCardOnUnit = function applyTrapCardOnUnit(side, def, u) {
+                if (!B || !def || !u || !B.units.includes(u)) return false;
+                const tr = def.trap || {};
+                const synth = { def, col: u.col, row: u.row, unit: null,
+                    ret: 0, __fromDeck: true };
+                if (tr.effect === "fateThorns")
+                    return fateThornsAct(synth, side, u);
+                if (tr.effect === "natureSecrets")
+                    return natureSecretsAct(synth, side, u);
+                if (tr.effect === "castRandom") {
+                    castRandomSpell(side, u);
+                    return true;
+                }
+                const eventOnly = ["lure", "counterSpell", "counterSummon",
+                    "counterBuilding", "counterTrap", "reflectSpell",
+                    "ambushRise", "grandParley", "garrisonRise", "absGuard",
+                    "rowDmg"];
+                if (eventOnly.includes(tr.effect)) return false;
+                applyCellTrap(synth, side, u);
+                return true;
+            };
+            // «Тайны природы» (grw314): верхние 6 карт колоды владельца —
+            // выбрать 1 Призыв и разыграть его в пустую клетку ПЕРЕД
+            // вошедшим существом, ближе к базе владельца ловушки
+            // (игрок — row+1, враг — row−1; как «Дух предка»).
+            A.natureSecretsAct = function natureSecretsAct(trap, side, u) {
+                if (!B || !u || !B.units.includes(u)) return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                if (!deck.length) return false;
+                const n = Math.min(trap.def.trap.seek || 6, deck.length);
+                const top = deck.splice(deck.length - n, n); // верх — конец массива
+                deckLooked(side);
+                const isUnit = (id) => !!CARDS[id] && CARDS[id].type === "unit";
+                const canPlace = (id) => isUnit(id) && !bubbleBlocked(side, id);
+                const dr = side === "p" ? 1 : -1;
+                const cell = { col: u.col, row: u.row + dr };
+                const cellOk = cell.row >= 0 && cell.row < GRID
+                    && !unitAt(cell.col, cell.row);
+                if (!cellOk || !top.some(canPlace)) {
+                    deck.push(...top);
+                    return false; // некуда ставить / нет призыва — эффект пуст
+                }
+                if (side === "p" && B.phase === "player"
+                    && !B.picking && !B.stopped) {
+                    const ok = openDeckPickPanel({
+                        side, top, filter: canPlace,
+                        titleKey: "secrets.title", hintKey: "secrets.hint",
+                        onPick: (id) => natureSecretsApply(side, id, u, cell),
+                    });
+                    if (!ok) deck.push(...top);
+                    return ok;
+                }
+                // ИИ или не свой ход — лучший призыв из верхних 6
+                let best = null, bestScore = -Infinity;
+                for (const id of top) {
+                    if (!canPlace(id)) continue;
+                    const sc = A.aiCardPower
+                        ? A.aiCardPower(CARDS[id], side) : (CARDS[id].cost || 0);
+                    if (sc > bestScore) { bestScore = sc; best = id; }
+                }
+                if (best) {
+                    const bi = top.lastIndexOf(best);
+                    if (bi >= 0) top.splice(bi, 1);
+                    if (top.length) deck.push(...top);
+                    natureSecretsApply(side, best, u, cell);
+                    return true;
+                }
+                deck.push(...top);
+                return false;
+            };
+            A.natureSecretsApply = function natureSecretsApply(side, cardId, u, cell) {
+                const def = CARDS[cardId];
+                if (!B || !def || def.type !== "unit") return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                if (!cell || cell.row < 0 || cell.row >= GRID
+                    || unitAt(cell.col, cell.row) || bubbleBlocked(side, cardId)) {
+                    deck.push(cardId); // ставить некуда — карта обратно наверх
+                    return false;
+                }
+                addUnit(side, cardId, cell.col, cell.row);
+                const p = cellXY(cell.col, cell.row);
+                floatText(p.x, p.y - 96,
+                    GAME_LOC.t(`card.${cardId}.name`), 0xb7d0ef);
+                sfx("chpoc");
+                refreshHud();
+                checkEnd();
+                return true;
             };
 
             // «Лужи магмы» (sg248): переезд СРАБОТАВШЕЙ ловушки в случайную

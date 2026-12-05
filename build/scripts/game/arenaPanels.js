@@ -25,6 +25,7 @@
                 runesWant = want;
                 const top = B.deck.slice(-Math.min(n, B.deck.length)); // верх колоды — конец массива
                 runesTop = top;
+                if (top.length) deckLooked("p"); // «Ученик эльфов»
                 const L = want === "unit" ? "gadanie" : "runes";
                 const node = new PIXI.Container();
                 node.eventMode = "static";
@@ -124,6 +125,7 @@
                 closeSeekPanel();
                 const k = Math.min(n, B.deck.length);
                 seekTop = k ? B.deck.splice(B.deck.length - k, k) : []; // верх колоды — конец массива
+                if (seekTop.length) deckLooked("p"); // «Ученик эльфов»
                 seekTaken = [];
                 seekFilter = filter || null;
                 seekTitle = titleKey || "seek.title";
@@ -195,6 +197,149 @@
                 drawSeekPanel(); // карт осталось меньше — перерисовать
             };
 
+            // ── Универсальная панель «выберите 1 карту из верхних N» ───────
+            // W235: «Гадание на колючках» (grw313) и «Тайны природы» (grw314)
+            // снимают верхние карты колоды и показывают их; подходящие
+            // (фильтр) кликаются, остальные затемнены. «Пропустить»/Esc
+            // возвращают остаток наверх колоды в прежнем порядке. Выбранную
+            // карту панель отдаёт в onPick (её уже нет в колоде и в остатке);
+            // вызывающий сам решает, в сброс её или сразу разыграть.
+            A.deckPickPanel = null;
+            A.deckPickTop = [];
+            A.deckPickSide = "p";
+            A.deckPickFilter = null;
+            A.deckPickTitle = null;
+            A.deckPickHint = null;
+            A.deckPickOnPick = null;
+            A.deckPickOnSkip = null;
+            A.closeDeckPickPanel = function closeDeckPickPanel(skip = true) {
+                const top = deckPickTop.slice();
+                const side = deckPickSide;
+                const onSkip = deckPickOnSkip;
+                deckPickTop = [];
+                deckPickSide = "p";
+                deckPickFilter = null;
+                deckPickTitle = null;
+                deckPickHint = null;
+                deckPickOnPick = null;
+                deckPickOnSkip = null;
+                if (deckPickPanel) {
+                    deckPickPanel.destroy({ children: true });
+                    deckPickPanel = null;
+                }
+                if (B) {
+                    B.picking = false;
+                    if (top.length) {
+                        const deck = side === "p" ? B.deck : B.eDeck;
+                        deck.push(...top); // остаток — наверх в прежнем порядке
+                    }
+                    refreshHud();
+                }
+                if (skip && onSkip) onSkip();
+            };
+            A.drawDeckPickPanel = function drawDeckPickPanel() {
+                if (deckPickPanel) {
+                    deckPickPanel.destroy({ children: true });
+                    deckPickPanel = null;
+                }
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                node.addChild(stumpFrame());
+                const title = T(t(deckPickTitle || "deckPick.title"), 39, 0xf0c96a,
+                    { stroke: { color: 0x241505, width: 7.5 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 297);
+                title.eventMode = "none";
+                node.addChild(title);
+                const hint = T(t(deckPickHint || "deckPick.hint",
+                    { n: deckPickTop.length }), 25, 0xd8c79d);
+                hint.anchor.set(0.5, 0);
+                hint.position.set(960, 354);
+                hint.eventMode = "none";
+                node.addChild(hint);
+                const m = deckPickTop.length;
+                const spread = Math.min(210, 1260 / Math.max(1, m));
+                let any = false;
+                deckPickTop.forEach((cardId, idx) => {
+                    const c = globalThis.GAME_UI.cardFace(ctx, cardId, { scale: 0.66 });
+                    c.position.set(960 + (idx - (m - 1) / 2) * spread, 545);
+                    if (deckPickFilter && !deckPickFilter(cardId)) {
+                        c.tint = 0x9f9f9f; // не тот тип — взять нельзя
+                        c.eventMode = "none";
+                    } else {
+                        any = true;
+                        c.eventMode = "static";
+                        c.on("pointertap", () => pickDeckPick(idx));
+                    }
+                    node.addChild(c);
+                });
+                if (!any) {
+                    const empty = T(t("deckPick.empty"), 27, 0x8a7c5e);
+                    empty.anchor.set(0.5, 0);
+                    empty.position.set(960, 687);
+                    empty.eventMode = "none";
+                    node.addChild(empty);
+                }
+                node.addChild(globalThis.GAME_UI.button(ctx, {
+                    tex: "button_menu.png", label: t("deckPick.skip"),
+                    x: 960, y: 762, scale: 1,
+                    onTap: () => closeDeckPickPanel(true),
+                }));
+                root.addChild(node);
+                deckPickPanel = node;
+            };
+            A.openDeckPickPanel = function openDeckPickPanel(cfg) {
+                if (!B || !cfg || !cfg.top || !cfg.top.length) return false;
+                if (B.picking && !deckPickPanel) return false; // чужая панель
+                closeDeckPickPanel(false); // прежняя панель — без побочных эффектов
+                deckPickTop = cfg.top.slice();
+                deckPickSide = cfg.side || "p";
+                deckPickFilter = cfg.filter || null;
+                deckPickTitle = cfg.titleKey || null;
+                deckPickHint = cfg.hintKey || null;
+                deckPickOnPick = cfg.onPick || null;
+                deckPickOnSkip = cfg.onSkip || null;
+                B.picking = true;
+                drawDeckPickPanel();
+                return true;
+            };
+            A.pickDeckPick = function pickDeckPick(idx) {
+                if (!B || !B.picking || !deckPickPanel) return false;
+                const cardId = deckPickTop[idx];
+                if (!cardId) return false;
+                if (deckPickFilter && !deckPickFilter(cardId)) return false;
+                const rest = deckPickTop.slice();
+                rest.splice(idx, 1);
+                const side = deckPickSide;
+                const onPick = deckPickOnPick;
+                deckPickTop = [];
+                deckPickSide = "p";
+                deckPickFilter = null;
+                deckPickTitle = null;
+                deckPickHint = null;
+                deckPickOnPick = null;
+                deckPickOnSkip = null;
+                if (deckPickPanel) {
+                    deckPickPanel.destroy({ children: true });
+                    deckPickPanel = null;
+                }
+                B.picking = false;
+                if (rest.length) {
+                    const deck = side === "p" ? B.deck : B.eDeck;
+                    deck.push(...rest); // остаток — наверх в прежнем порядке
+                }
+                sfx("acid");
+                layoutHand();
+                refreshHud();
+                if (onPick) onPick(cardId);
+                return true;
+            };
+
             // ── Панель «Гримуара инея» (wis113): два шага, как у «Пня обряда».
             // Шаг 1 — выбрать тип карты («призыв»/«ловушка»/«заклинание»/
             // «постройка»). Шаг 2 — посмотреть верхние 4 карты колоды: все
@@ -227,6 +372,7 @@
                 grimType = type;
                 const k = Math.min(4, B.deck.length);
                 grimTop = k ? B.deck.splice(B.deck.length - k, k) : []; // верх колоды — конец массива
+                if (grimTop.length) deckLooked("p"); // «Ученик эльфов»
                 const taken = grimTop.filter((id) => CARDS[id].type === type);
                 const rest = grimTop.filter((id) => CARDS[id].type !== type);
                 if (taken.length) B.hand.push(...taken);
@@ -325,6 +471,7 @@
                 const matches = monolithMatches(cost);
                 if (!matches.length) { pumpMonolithQueue(); return; } // нет существа — пропускаем
                 if (matches.length === 1) { monolithTake(matches[0]); pumpMonolithQueue(); return; }
+                deckLooked("p"); // «Ученик эльфов»: игрок смотрит карты колоды
                 B.picking = true;
                 const node = new PIXI.Container();
                 node.eventMode = "static";
@@ -369,6 +516,7 @@
             // W144 (panelMonolithOn): выбор лучшего по aiCardPower среди
             // подходящих по цене (0 = прежнее «первое попавшееся»)
             A.monolithEnemyTake = function monolithEnemyTake(cost) {
+                deckLooked("e"); // «Ученик эльфов»: ИИ смотрит карты колоды
                 const matches = [];
                 B.eDeck.forEach((id, i) => {
                     if (CARDS[id].type === "unit" && CARDS[id].cost === cost)
@@ -404,6 +552,7 @@
                 if (!deck.length) return; // колода пуста — смотреть нечего
                 stumpSide = side;
                 stumpTop = deck[deck.length - 1];
+                deckLooked("p"); // «Ученик эльфов»: игрок смотрит карты колоды
                 const body = stumpPanel.getChildByName("body");
                 body.destroy({ children: true });
                 const fresh = new PIXI.Container();
@@ -511,6 +660,7 @@
                 if (!deck.length) return false;
                 const id = deck[deck.length - 1];
                 const def = CARDS[id];
+                deckLooked(side); // «Ученик эльфов»: владелец смотрит верхнюю карту
                 if (!def || def.type !== "trap") return false; // не ловушка — молча смотрим
                 B.portalSeen[side] = B.turnNo;
                 if (!trapPlayableNow(side, def)) return false; // разыграть не выйдет
@@ -630,6 +780,7 @@
                 closeJourneyPanel();
                 const k = Math.min(n, B.deck.length);
                 journeyTop = k ? B.deck.splice(B.deck.length - k, k) : []; // верх колоды — конец массива
+                if (journeyTop.length) deckLooked("p"); // «Ученик эльфов»
                 if (!journeyTop.some((id) => CARDS[id].type === "unit")) {
                     finishJourney(null); // призыва нет: случайная — в руку, прочие в сброс
                     return;

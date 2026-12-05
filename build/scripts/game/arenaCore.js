@@ -86,7 +86,8 @@
         "riteStump", "sandDecay", "spellBuffAura", "sprout", "sisterDraw",
         "starTower", "stormer", "berserkSummon", "portalLeap", "protect",
         "targetDiscount", "thicket", "trapGrow", "trapOnMove", "undying",
-        "vampHeal", "waterMage", "wolfSummon", "medicHeal", "pillarEnergy"];
+        "vampHeal", "waterMage", "wolfSummon", "medicHeal", "pillarEnergy",
+        "deckLookGrow"];
 
     NS.createContext = function createContext(ctx) {
         const { scenes, G, uiTex, scheduler } = ctx;
