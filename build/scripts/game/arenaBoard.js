@@ -1054,6 +1054,38 @@
                         const p = cellXY(u.col, u.row);
                         floatText(p.x, p.y - 75, `+${grove}♥`, 0x9fd489);
                     }
+                    // «Король-призрак» (dec318): Призрак (подтип ghost) приходит
+                    // на поле боя — каждый ДРУГОЙ живой Король его стороны
+                    // получает +1/0, а сам Призрак приходит с +1/+1 за каждого
+                    // такого Короля. Бонусы перманентные; сам Король на свой
+                    // приход не реагирует (его способность — про других)
+                    if (def.subtype === "ghost") {
+                        let kings = 0;
+                        for (const o of B.units) {
+                            if (o === u || o.side !== side || !o.def.kingGhost
+                                || o.def.type !== "unit" || !B.units.includes(o)) continue;
+                            kings++;
+                            o.bonusAtk += 1;
+                            recalcAuras();
+                            const kn = o.node.getChildByName("atk");
+                            if (kn) kn.text = String(o.curAtk);
+                            const kp = cellXY(o.col, o.row);
+                            floatText(kp.x, kp.y - 60, "+1⚔", 0xb7d0ef);
+                            punch(o.node);
+                        }
+                        if (kings) {
+                            u.bonusAtk += kings;
+                            u.hp += kings;
+                            recalcAuras();
+                            const an = u.node.getChildByName("atk");
+                            if (an) an.text = String(u.curAtk);
+                            const hn = u.node.getChildByName("hp");
+                            if (hn) hn.text = String(u.hp);
+                            const gp = cellXY(u.col, u.row);
+                            floatText(gp.x, gp.y - 78, `+${kings}⚔ +${kings}♥`, 0xb7d0ef);
+                            sfx("chpoc");
+                        }
+                    }
                     // «Разложенные кости» (dec143): существо, призванное рядом
                     // (верт/гориз) с этой постройкой, получает «Выкапливание 1»
                     // за каждую постройку — счётчик общий с меткой/Мортисом.

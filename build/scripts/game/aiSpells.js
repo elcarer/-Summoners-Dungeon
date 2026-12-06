@@ -489,6 +489,37 @@
                         sfx("chpoc");
                         return;
                     }
+                    // «Экипировка духов» (dec320): +N/+N, N = число Призраков
+                    // на поле (обе стороны), — самому сильному своему существу
+                    // (aiThreat); гейт «есть Призрак и своё существо» — в
+                    // aiSpellPlayable
+                    if (s.ghostGear) {
+                        const own = spellTargets(B.units.filter((v) => v.side === "e"
+                            && effCreature(v)));
+                        let best = own.slice()
+                            .sort((a, b) => aiThreat(b) - aiThreat(a)
+                                || a.row - b.row)[0];
+                        if (focus && own.includes(focus)) best = focus;
+                        if (!best) return;
+                        const n = ghostCount();
+                        aimOff(best);
+                        const p = cellXY(best.col, best.row);
+                        if (n > 0) {
+                            best.bonusAtk = (best.bonusAtk || 0) + n;
+                            best.hp += n;
+                            recalcAuras();
+                            const an = best.node.getChildByName("atk");
+                            if (an) an.text = String(best.curAtk);
+                            const hn = best.node.getChildByName("hp");
+                            if (hn) hn.text = String(best.hp);
+                            floatText(p.x, p.y - 39, `+${n}⚔ +${n}♥`, 0xb7d0ef);
+                            fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.9 });
+                            punch(best.node);
+                            onBuff(best, n, n); // «Белая пуща» (W61)
+                        } else floatText(p.x, p.y - 66, "±0", 0xc9b98c);
+                        sfx("chpoc");
+                        return;
+                    }
                     // «Вихри магии» (hw261, W75): своему существу с БОЛЬШИМ
                     // числом своих эффектов (+N/+N за каждый)
                     if (s.vortexBuff) {
@@ -1060,6 +1091,11 @@
                         B.eDiscard.push(best); // разыгранная — обратно в сброс
                         refreshHud();
                     }
+                }
+                if (s.shroudBreak) { // «Пробой савана» (dec319): ИИ заставляет
+                    // ИГРОКА сбросить случайную карту; рука игрока пуста — гейт
+                    // aiSpellPlayable не пускает. Призрак — стороне ИИ
+                    shroudBreakCast("e", "p");
                 }
                 if (s.mindTorture) { // «Пытка разума»: W143 — сброс В СЕБЯ,
                     // если приёмники (гаргул в руке, мини-портал, цербер…)

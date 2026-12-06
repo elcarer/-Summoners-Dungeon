@@ -1790,8 +1790,11 @@
                 const scorch = B.scorch[side];
                 let dropped = 0, burned = 0;
                 const droppedIds = [];
+                const takenIds = []; // все снятые с руки (и сгоревшие) — для «Пробоя савана»
+                A.lastRandomDiscard = takenIds;
                 for (let k = 0; k < n && hand.length; k++) {
                     const id = hand.splice((Math.random() * hand.length) | 0, 1)[0];
+                    takenIds.push(id);
                     if (scorch && scorch.has(id)) { scorch.delete(id); burned++; }
                     else { discard.push(id); dropped++; droppedIds.push(id); }
                 }
@@ -1803,7 +1806,29 @@
                 refreshHud();
                 return dropped + burned;
             };
-            // Существа в сбросе стороны (панель «Поднятие мёртвых» + гейт ИИ)
+            // «Пробой савана» (dec319): игрок whom сбрасывает случайную карту
+            // с руки; была карта существа — сторона caster призывает Призрака
+            // 2/1 (жетон ghost) в случайную пустую клетку (клетка с ловушкой —
+            // штатный triggerCellTraps в addUnit). Сгоревшая под «Сожжением»
+            // карта существа тоже считается сброшенной. Возвращает true, если
+            // Призрак призван
+            A.shroudBreakCast = function shroudBreakCast(caster, whom) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                randomDiscard(whom, 1);
+                const id = A.lastRandomDiscard && A.lastRandomDiscard[0];
+                if (!id || !CARDS[id] || CARDS[id].type !== "unit") return false;
+                const cells = [];
+                for (let c = 0; c < GRID; c++)
+                    for (let r = 0; r < GRID; r++)
+                        if (!unitAt(c, r)) cells.push([c, r]);
+                if (!cells.length) return false;
+                const [gc, gr] = cells[(Math.random() * cells.length) | 0];
+                addUnit(caster, "ghost", gc, gr, { token: true });
+                const gp = cellXY(gc, gr);
+                floatText(gp.x, gp.y - 60, GAME_LOC.t("card.ghost.name"), 0xb7d0ef);
+                sfx("chpoc");
+                return true;
+            };
             // Существа в сбросе стороны (панель «Поднятие мёртвых» + гейт ИИ)
             A.unitsInDiscard = function unitsInDiscard(side) {
                 const disc = side === "p" ? B.discard : B.eDiscard;

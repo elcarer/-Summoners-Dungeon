@@ -1448,11 +1448,12 @@
                         || s.growthHand || s.nova || s.debuffEnemyAtkAll
                         || s.mindTorture || s.iceStrike || s.mindControl
                         || s.lavaTsunami || s.wallVolley
-                        || s.ancestorWrath) return 2;
+                        || s.ancestorWrath || s.shroudBreak) return 2;
                     if (s.buffAtk || s.buffAtkByHp || s.berserk || s.buffAllAtk
                         || s.enchantFire || s.cocoon || s.venom
                         || s.axeAmp || s.rot || s.transformPack
-                        || s.stealEffect || s.necroGrow) return 4; // wt279 «Лабрис», nec286 «Некроз», nec288–290 (W84) — как усиления
+                        || s.stealEffect || s.necroGrow
+                        || s.ghostGear) return 4; // wt279 «Лабрис», nec286 «Некроз», nec288–290 (W84) — как усиления
                     if (s.baseHit || s.wolfVolley) return 4.5; // бьёт СВОИМ существом
                     if (s.iceSwarm || s.skeletonCrowd) return 3; // тела — как обычный призыв
                     if (s.laySummon) return 3; // «Молебен»: тело 2/2 — как призыв
@@ -2191,6 +2192,10 @@
                     if (d.skelKing) s += 1 + 0.5 * B.units.filter((v) =>
                         v.side === "e" && v.def.type === "unit"
                         && v.def.subtype === "skeleton").length;
+                    // dec318: Король растёт и кормит своих Призраков +1/+1
+                    if (d.kingGhost) s += 1 + 0.5 * B.units.filter((v) =>
+                        v.side === "e" && v.def.type === "unit"
+                        && v.def.subtype === "ghost").length;
                     if (d.acolyteCast) s += 0.5; // dec148: бесплатный каст из сброса
                     if (d.fatBelly) s += 0.9; // dec149: растёт от каждой своей смерти
                     if (d.deathKnight) s += 0.7; // dec159: +1⚡ за каждое убийство
@@ -2342,6 +2347,13 @@
                             .map((u) => (u.curAtk || 0) + (u.hp || 0)));
                         v += best >= 4 ? 1.4 : best > 0 ? 0.7 : -1;
                     }
+                    // dec319: сброс карты врага + Призрак 2/1 за карту существа
+                    if (s.shroudBreak) v += 0.8 + 0.8 * Math.min(1,
+                        B.hand.filter((id) => CARDS[id]
+                            && CARDS[id].type === "unit").length
+                        / Math.max(1, B.hand.length));
+                    // dec320: +N/+N, N — число Призраков на поле (обе стороны)
+                    if (s.ghostGear) v += 0.4 + 0.5 * Math.min(5, ghostCount());
                     if (s.captivate) v += 1.6; // hon197: удаление карты призыва из руки
                     if (s.resurrect) v += 1.8; // hon200: бесплатный призыв из сброса
                     if (s.ritualTrade) v += 1.2; // tim307: обмен + сброс карты

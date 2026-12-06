@@ -878,6 +878,13 @@
                 // заклинание, которое стоит тащить (саму Варку ИИ не берёт)
                 if (s.discardPick && !spellsInDiscard("e").concat(spellsInDiscard("p"))
                     .some((id) => id !== "grw23")) return false;
+                // «Пробой савана» (dec319) — ИИ бьёт по руке ИГРОКА: пуста —
+                // карта впустую (свою руку ИИ не режет)
+                if (s.shroudBreak && !B.hand.length) return false;
+                // «Экипировка духов» (dec320) — нужен хотя бы один Призрак
+                // на поле (иначе ±0); своё существо под бафф — общий гейт
+                // anyUnit ниже
+                if (s.ghostGear && !ghostCount()) return false;
                 // «Поднятие мёртвых» — в своём сбросе должно быть существо
                 if (s.raiseDead && !unitsInDiscard("e").length) return false;
                 // «Пытка разума» — сбрасывать нечего, если рука игрока пуста

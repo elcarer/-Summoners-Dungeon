@@ -1597,15 +1597,17 @@
             // заклинание не разыгрывается (гейт в applySpellPInner).
             A.torturePanel = null;
             A.tortureCount = 2;
+            A.tortureShroud = false; // «Пробой савана» (dec319): та же панель, другие тексты и эффект
             A.closeTorturePanel = function closeTorturePanel() {
                 if (!torturePanel) return;
                 torturePanel.destroy({ children: true });
                 torturePanel = null;
                 if (B) B.picking = false;
             };
-            A.openTorturePanel = function openTorturePanel(n) {
+            A.openTorturePanel = function openTorturePanel(n, shroud) {
                 closeTorturePanel();
                 tortureCount = n;
+                tortureShroud = !!shroud;
                 B.picking = true;
                 const node = new PIXI.Container();
                 node.eventMode = "static";
@@ -1615,12 +1617,13 @@
                 dim.eventMode = "static";
                 node.addChild(dim);
                 node.addChild(stumpFrame());
-                const title = T(t("torture.title"), 39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
+                const title = T(t(tortureShroud ? "shroud.title" : "torture.title"), 39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
                 title.anchor.set(0.5, 0);
                 title.position.set(960, 297);
                 title.eventMode = "none";
                 node.addChild(title);
-                const hint = T(t("torture.hint", { n: tortureCount }), 25, 0xd8c79d);
+                const hint = T(tortureShroud ? t("shroud.hint")
+                    : t("torture.hint", { n: tortureCount }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 354);
                 hint.eventMode = "none";
@@ -1641,7 +1644,8 @@
             A.pickTorture = function pickTorture(side) {
                 if (!B || !B.picking || !torturePanel) return;
                 closeTorturePanel();
-                randomDiscard(side, tortureCount);
+                if (tortureShroud) shroudBreakCast("p", side);
+                else randomDiscard(side, tortureCount);
             };
 
             // «Запретные знания» (dec130, просил юзер): панель «кто берёт

@@ -357,6 +357,13 @@
                 checkEnd();
             };
 
+            // Число Призраков (подтип ghost) на поле боя — обе стороны
+            // («Экипировка духов», dec320; ИИ — aiSpells/aiValue)
+            A.ghostCount = function ghostCount() {
+                return B.units.filter((v) => v.def.type === "unit"
+                    && v.def.subtype === "ghost").length;
+            };
+
             // Эффекты заклинаний игрока, валидация цели внутри (false — цель не
             // годится, тогда и оплаты/сброса/панелей не будет). Отделено от
             // оплаты карты, чтобы «Горящие руны» могли повторить эффект
@@ -412,6 +419,7 @@
                 if (def.spell.raiseDead && !unitsInDiscard("p").length) return false;
                 // «Пытка разума» (dec125): обе руки пусты — сбрасывать нечего
                 if (def.spell.mindTorture && !B.hand.length && !B.eHand.length) return false;
+                if (def.spell.shroudBreak && !B.hand.length && !B.eHand.length) return false; // «Пробой савана» (dec319)
                 // «Плен» (hon197): в руке противника нет карты призыва —
                 // выбирать нечего, заклинание не разыгрывается (как выше)
                 if (def.spell.captivate && !B.eHand.some((id) =>
@@ -679,6 +687,26 @@
                             "✦ " + GAME_LOC.t("spell.airShield.name"), 0x9ecbe8);
                         fxEvent("ward", { x: p.x, y: p.y - 14, scale: 0.9 });
                         punch(u.node);
+                        sfx("chpoc");
+                        return true;
+                    }
+                    if (def.spell.ghostGear) { // «Экипировка духов» (dec320):
+                        // +N/+N за каждого Призрака (подтип ghost, обе стороны,
+                        // включая саму цель) на поле боя; призраков нет — ±0
+                        const n = ghostCount();
+                        if (n > 0) {
+                            u.bonusAtk = (u.bonusAtk || 0) + n;
+                            u.hp += n;
+                            recalcAuras();
+                            const an = u.node.getChildByName("atk");
+                            if (an) an.text = String(u.curAtk);
+                            const hn = u.node.getChildByName("hp");
+                            if (hn) hn.text = String(u.hp);
+                            floatText(p.x, p.y - 39, `+${n}⚔ +${n}♥`, 0xb7d0ef);
+                            fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.9 });
+                            punch(u.node);
+                            onBuff(u, n, n); // «Белая пуща» (W61)
+                        } else floatText(p.x, p.y - 66, "±0", 0xc9b98c);
                         sfx("chpoc");
                         return true;
                     }
@@ -1291,6 +1319,9 @@
                 if (def.spell.resurrect) openResurrectPanel();
                 // «Пытка разума»: панель «кто сбрасывает случайные карты»
                 if (def.spell.mindTorture) openTorturePanel(def.spell.mindTorture);
+                // «Пробой савана» (dec319): та же панель, сброс 1 карты +
+                // Призрак 2/1 за карту существа
+                if (def.spell.shroudBreak) openTorturePanel(1, true);
                 // «Запретные знания» (dec130): панель «кто берёт 3 карты
                 // и теряет 2 жизни»
                 if (def.spell.forbidden) openForbiddenPanel(def.spell.forbidden);

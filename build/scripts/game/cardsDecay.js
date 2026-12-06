@@ -313,5 +313,33 @@
                   kind: "resource", // тип эффекта — по спеке юзера («Получение ресурсов»)
                   rarity: "epic", elem: "decay",
                   color: 0x63424e, img: "decay/160" },
+        // ── Тлен, новая партия (спека юзера): 318–320 ─────────────────────
+        // «Король-призрак» (dec318): подтип Призрак. Когда на поле боя
+        // приходит ДРУГОЙ Призрак его стороны — Король получает +1/0;
+        // каждый Призрак стороны приходит с +1/+1 за каждого живого Короля
+        // (kingGhost — хук в addUnit, arenaBoard; бонусы перманентные)
+        dec318: { type: "unit", cost: 5, atk: 2, hp: 7, speed: 1,
+                  creature: "goblin", // плейсхолдер листа поля боя, как у жетона ghost
+                  subtype: "ghost", // подтип — по спеке юзера (cards.txt)
+                  kingGhost: true,
+                  rarity: "epic", elem: "decay",
+                  color: 0x504048, img: "decay/318" },
+        // «Пробой савана» (dec319): выбранный игрок сбрасывает случайную
+        // карту с руки; была карта существа — владелец заклинания призывает
+        // Призрака 2/1 (жетон ghost) в случайную пустую клетку
+        // (shroudBreak — панель Пытки разума, arenaPanels; shroudBreakCast)
+        dec319: { type: "spell", cost: 1,
+                  spell: { target: "none", shroudBreak: true },
+                  kind: ["discard", "summon"], // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "common", elem: "decay",
+                  color: 0x63424e, img: "decay/319" },
+        // «Экипировка духов» (dec320): любое существо получает +N/+N, N —
+        // число Призраков (подтип ghost, ОБЕ стороны, включая цель) на
+        // поле боя в момент розыгрыша (ghostGear — arenaSpells)
+        dec320: { type: "spell", cost: 1,
+                  spell: { target: "anyUnit", ghostGear: true },
+                  kind: "buff", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "decay",
+                  color: 0x63424e, img: "decay/320" },
     };
 })();
