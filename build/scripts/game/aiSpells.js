@@ -914,6 +914,39 @@
                     lavaTsunamiCast("e");
                     return;
                 }
+                if (s.wallVolley) { // «Залпы со стен» (hon315, W236):
+                    // самая крепкая своя постройка — чем больше жизней,
+                    // тем больше залпов; руна-фокус приоритетнее
+                    const own = B.units.filter((v) => v.side === "e"
+                        && v.def.type === "building" && B.units.includes(v));
+                    const best = own.slice().sort((a, b) => (b.hp - a.hp)
+                        || (a.row - b.row))[0];
+                    const t = focus && own.includes(focus) ? focus : best;
+                    if (t) {
+                        aimOff(t);
+                        wallVolleyCast("e", t);
+                    }
+                    return;
+                }
+                if (s.livingWall) { // «Ожившая стена» (hon316, W236):
+                    // самая крепкая своя постройка — Элементаль по её
+                    // жизням; гейт «есть 3+♥» — в aiSpellPlayable
+                    const own = B.units.filter((v) => v.side === "e"
+                        && v.def.type === "building" && B.units.includes(v));
+                    const best = own.slice().sort((a, b) => (b.hp - a.hp)
+                        || (a.row - b.row))[0];
+                    const t = focus && own.includes(focus) ? focus : best;
+                    if (t) {
+                        aimOff(t);
+                        livingWallCast("e", t);
+                    }
+                    return;
+                }
+                if (s.ancestorWrath) { // «Гнев предков» (hon317, W236):
+                    // каждая своя постройка 0/+3 и 3 урона соседнему врагу
+                    ancestorWrathCast("e");
+                    return;
+                }
                 if (s.rootSummon) { // «Эльф корней» (sg247): Эльф 1/1 +
                     // опутывание случайного существа игрока (summonRootElf)
                     rootElfSpawn("e");

@@ -1158,6 +1158,41 @@
                 }
                 sfx("chpoc");
             };
+            // «Залпы со стен» (hon315, спека юзера): выбранная СВОЯ
+            // постройка бьёт 1 уроном столько раз, сколько у неё жизней;
+            // каждый залп — случайному врагу, база в общем пуле с
+            // существами/постройками (как «Взрыв твари»/«Элементаль
+            // молнии»). Постройка не гибнет и не «атакует» — урон идёт
+            // через damageUnit, без хуков атаки; 1 урон точный, без
+            // бонусов алтаря/героя (счётный эффект, как у beastBlast)
+            A.wallVolleyCast = function wallVolleyCast(side, b) {
+                if (!b || !b.def || !B.units.includes(b)) return 0;
+                const n = Math.max(0, b.hp | 0);
+                if (!n) return 0;
+                const p0 = cellXY(b.col, b.row);
+                floatText(p0.x, p0.y - 84, `🏹 ×${n}`, 0xffe08c);
+                const foe = side === "p" ? "e" : "p";
+                let hits = 0;
+                for (let i = 0; i < n; i++) {
+                    if (B.stopped || B.phase === "over") break;
+                    const pool = B.units.filter((v) => v.side === foe
+                        && B.units.includes(v));
+                    if (!pool.length
+                        || Math.random() * (pool.length + 1) >= pool.length) {
+                        damageBase(foe, 1, side === "p"
+                            ? { x: 960, y: 60, fill: 0xff8f6e }
+                            : { x: 960, y: 840, fill: 0xff5f4e });
+                    } else {
+                        const t = pool[(Math.random() * pool.length) | 0];
+                        damageUnit(t, 1, null, "rocket");
+                    }
+                    hits++;
+                }
+                if (hits) sfx("chpoc");
+                refreshHud();
+                checkEnd();
+                return hits;
+            };
             // «Посох-реликвия» (wis304): существо с меткой staffRelic
             // повторяет СРАБОТАВШУЮ способность ещё 1 раз. Обёртка по образцу
             // heroMageDouble: fn возвращает false, если эффект не разрешился

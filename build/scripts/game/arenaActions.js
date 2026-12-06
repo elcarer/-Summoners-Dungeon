@@ -1512,6 +1512,75 @@
                 return false;
             };
 
+            // «Ожившая стена» (hon316, спека юзера): выбранная СВОЯ
+            // постройка погибает (killUnit — каскады смерти штатные:
+            // «Засадный отряд», способности героя и т.п.), в её клетке
+            // появляется Элементаль (жетон honElem) с ⚔/♥, равными
+            // жизням, которые были у постройки. Клетку заняли каскадом
+            // смерти — Элементаль не появляется. «Ремонт» спас постройку
+            // (killUnit вернул false) — эффекта нет. Возвращает ⚔/♥
+            // появившегося Элементаля (0 — не появился)
+            A.livingWallCast = function livingWallCast(side, b) {
+                if (!b || !b.def || !B.units.includes(b)) return 0;
+                const hp = Math.max(1, b.hp | 0);
+                const col = b.col, row = b.row;
+                const p = cellXY(col, row);
+                if (!killUnit(b, null)) return 0; // «Ремонт» не дал умереть
+                floatText(p.x, p.y - 45, "☠", 0xef9f8c);
+                if (unitAt(col, row)) return 0; // каскад смерти занял клетку
+                const u = addUnit(side, "honElem", col, row, { token: true });
+                if (!u) return 0;
+                const dAtk = hp - u.curAtk, dHp = hp - u.hp;
+                if (dAtk) u.bonusAtk += dAtk;
+                if (dHp) u.hp += dHp;
+                recalcAuras();
+                const an = u.node.getChildByName("atk");
+                if (an) an.text = String(u.curAtk);
+                const hn = u.node.getChildByName("hp");
+                if (hn) hn.text = String(u.hp);
+                floatText(p.x, p.y - 78, `${u.curAtk}⚔/${u.hp}♥`, 0xffb26e);
+                sfx("chpoc");
+                refreshHud();
+                return hp;
+            };
+
+            // «Гнев предков» (hon317, спека юзера): каждая СВОЯ постройка
+            // получает 0/+3 (штатное усиление — hp, метка, onBuff), затем
+            // наносит 3 урона случайному врагу в соседней клетке
+            // (верт/гориз; существа и постройки, база не в клетке).
+            // Урон точный, 3 (счётный эффект, как у «Засеки»)
+            A.ancestorWrathCast = function ancestorWrathCast(side) {
+                if (!B || B.stopped || B.phase === "over") return 0;
+                const own = B.units.filter((v) => v.side === side
+                    && v.def.type === "building" && B.units.includes(v));
+                if (!own.length) return 0;
+                let hits = 0;
+                for (const b of own) {
+                    if (!B.units.includes(b)) continue;
+                    b.hp += 3;
+                    const hn = b.node.getChildByName("hp");
+                    if (hn) hn.text = String(b.hp);
+                    const bp = cellXY(b.col, b.row);
+                    floatText(bp.x, bp.y - 75, "+3♥", 0x9fd489);
+                    fxEvent("buff", { x: bp.x, y: bp.y - 12, scale: 0.7 });
+                    punch(b.node);
+                    onBuff(b, 0, 3); // «Белая пуща» (W61)
+                    const foes = B.units.filter((v) => v.side !== side
+                        && B.units.includes(v)
+                        && Math.abs(v.col - b.col)
+                            + Math.abs(v.row - b.row) === 1);
+                    if (!foes.length) continue;
+                    const t = foes[(Math.random() * foes.length) | 0];
+                    damageUnit(t, 3, null, "dam");
+                    hits++;
+                }
+                if (hits || own.length) sfx("chpoc");
+                recalcAuras();
+                refreshHud();
+                checkEnd();
+                return own.length;
+            };
+
             // «Лавовое цунами» (str311, W234 — спека юзера): убивает ВСЕХ
             // своих существ (каскады смерти штатные, killUnit; «Ремонт»
             // спасает — не считается), затем каждое вражеское существо,

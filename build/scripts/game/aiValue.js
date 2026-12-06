@@ -1447,7 +1447,8 @@
                         || s.purge || s.stealEnergy || s.fireflies
                         || s.growthHand || s.nova || s.debuffEnemyAtkAll
                         || s.mindTorture || s.iceStrike || s.mindControl
-                        || s.lavaTsunami) return 2;
+                        || s.lavaTsunami || s.wallVolley
+                        || s.ancestorWrath) return 2;
                     if (s.buffAtk || s.buffAtkByHp || s.berserk || s.buffAllAtk
                         || s.enchantFire || s.cocoon || s.venom
                         || s.axeAmp || s.rot || s.transformPack
@@ -1455,6 +1456,7 @@
                     if (s.baseHit || s.wolfVolley) return 4.5; // бьёт СВОИМ существом
                     if (s.iceSwarm || s.skeletonCrowd) return 3; // тела — как обычный призыв
                     if (s.laySummon) return 3; // «Молебен»: тело 2/2 — как призыв
+                    if (s.livingWall) return 3; // hon316: тело по жизням постройки
                     if (s.summonPoints) return 4; // sg249/250: крупное Животное с распределением
                     if (s.wolfSummon) return 4; // gh252 (W61): Животное 2/3 с аурой усиления
                     if (s.captivate) return 2; // hon197: вынос карты призыва — контроль
@@ -2351,6 +2353,24 @@
                     if (s.beastBlast) v += 1.4 + Math.min(4,
                         B.units.filter((u) => u.side === "e"
                             && u.def.type === "unit").length) * 0.2;
+                    // hon315 (W236): залп = жизням своей постройки — ценнее
+                    // с крепкой постройкой; гейт «2+♥» в aiSpellPlayable
+                    if (s.wallVolley) v += 0.6 + 0.35 * Math.min(6,
+                        Math.max(0, ...B.units.filter((u) => u.side === "e"
+                            && u.def.type === "building").map((u) => u.hp)));
+                    // hon316: Элементаль = жизням постройки — тело за 1⚡
+                    if (s.livingWall) v += 0.8 + 0.3 * Math.min(6,
+                        Math.max(0, ...B.units.filter((u) => u.side === "e"
+                            && u.def.type === "building").map((u) => u.hp)));
+                    // hon317: +3♥ каждой постройке и 3 урона соседям
+                    if (s.ancestorWrath) {
+                        const blds = B.units.filter((u) => u.side === "e"
+                            && u.def.type === "building");
+                        const adj = blds.some((b) => B.units.some((u) =>
+                            u.side === "p" && Math.abs(u.col - b.col)
+                            + Math.abs(u.row - b.row) === 1));
+                        v += 0.6 + blds.length * 0.3 + (adj ? 0.8 : 0);
+                    }
                     if (s.darkExtract) v += 1.5; // dec153: энергия = ⚔+♥ жертвы
                     if (s.mindControl) v += 2.4; // dec134: чужое существо — сильный ход
                     if (s.terrainScout) v += 0.6; // dec156: поиск постройки в топ-6

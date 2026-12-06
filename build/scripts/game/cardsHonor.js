@@ -313,5 +313,40 @@
                   kind: "summon", // тип эффекта — по спеке юзера
                   rarity: "epic", elem: "honor",
                   color: 0xd8d3c8, img: "honor/200" },
+        // ── Честь, новая партия (спека юзера): 315–317 ────────────────────
+        // «Залпы со стен»: заклинание 1⚡ по СВОЕЙ постройке — 1 урон
+        // случайному врагу (существо/постройка/база наравне) столько раз,
+        // сколько жизней у выбранной постройки (wallVolley — arenaCombat)
+        hon315: { type: "spell", cost: 1,
+                  spell: { target: "ownBuilding", wallVolley: true },
+                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "common", elem: "honor",
+                  color: 0xd8d3c8, img: "honor/315" },
+        // «Ожившая стена»: заклинание 1⚡ по СВОЕЙ постройке — постройка
+        // погибает (killUnit, каскады смерти штатные), в её клетке
+        // появляется Элементаль (жетон honElem) с ⚔/♥, равными её жизням
+        // на момент уничтожения (livingWall — arenaActions)
+        hon316: { type: "spell", cost: 1,
+                  spell: { target: "ownBuilding", livingWall: true },
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "honor",
+                  color: 0xd8d3c8, img: "honor/316" },
+        // «Гнев предков»: заклинание 2⚡ без цели — каждая СВОЯ постройка
+        // получает 0/+3 и наносит 3 урона случайному врагу в соседней
+        // клетке (ancestorWrath — arenaActions)
+        hon317: { type: "spell", cost: 2,
+                  spell: { target: "none", ancestorWrath: true },
+                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "epic", elem: "honor",
+                  color: 0xd8d3c8, img: "honor/317" },
+        // Элементаль из «Ожившей стены» (hon316) — служебная карта без
+        // лица, как sgrElem/icePixie: спавнится только заклинанием. Статы
+        // (= жизням погибшей постройки) ставит livingWall поверх базы
+        // 1/1. Без «Полёта»: в спеке способность не указана
+        honElem: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                   creature: "human", sheet: "air_el",
+                   subtype: "elemental", // подтип — по спеке юзера (Элементаль)
+                   rarity: "common", elem: "honor",
+                   color: 0xd8d3c8 },
     };
 })();

@@ -1017,6 +1017,24 @@
                     sfx("chpoc");
                     openExcavatePanel(cell); // выбор постройки сброса в освободившуюся клетку
                 }
+                if (def.spell.target === "ownBuilding" && def.spell.wallVolley) { // «Залпы со стен» (hon315)
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "building") return false;
+                    wallVolleyCast("p", u);
+                    return true;
+                }
+                if (def.spell.target === "ownBuilding" && def.spell.livingWall) { // «Ожившая стена» (hon316)
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "building") return false;
+                    livingWallCast("p", u);
+                    return true;
+                }
+                if (def.spell.ancestorWrath) { // «Гнев предков» (hon317)
+                    ancestorWrathCast("p");
+                    return true;
+                }
                 if (def.spell.phoenix) { // «Рождение феникса» (sg244): все
                     // постройки — в топку, Элементаль = числу жертв
                     phoenixRise("p");
