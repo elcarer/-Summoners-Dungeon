@@ -14,6 +14,7 @@
                 B.islandPick = false; // прицел «Летучего острова» не переживает смену хода
                 B.dmgHalt = { p: false, e: false }; // новый ход — урон снова наносится (hw267)
                 B.turnSummons = { p: 0, e: 0 }; // новый ход — счётчик «шестерён» с нуля (wtGears)
+                B.returnCount = { p: 0, e: 0 }; // новый ход — счётчик возвратов в руку с нуля (W241 «Учитель времени»)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97): счётчик сбросов за ход — с нуля
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
@@ -433,13 +434,12 @@
                 // эффект-отменщик превращает ЛЮБОЙ платный розыгрыш в трату
                 // впустую (карта уходит в сброс без эффекта), зато
                 // chaosFreePlay бесплатно разыгрывает случайную карту руки.
-                // Стратегия: платить энергией только за дешёвые карты
-                // (0–2⚡), дорогие (3+) придерживать в руке — их и вытащит
-                // бесплатный розыгрыш
+                // W241 (баг юзера): стратегия — НЕ придерживать дорогие карты
+                // в ожидании бесплатного розыгрыша (это морозило способность
+                // и весь полуход); платим за самую дешёвую карту, а дорогие
+                // (особенно существа) остаются на руке и выходят бесплатно
+                // случайным розыгрышем
                 const chaosHold = (heroDefOf("e") || {}).ability === "chaosPlay";
-                // W124: порог платного розыгрыха мага — тюнируемый ключ
-                // (был зашит 2; пер-геройский слой может поднять)
-                const CHAOS_MAX_COST = AI_W.chaosMaxCost || 2;
                 // «Бешеные шестерни» (thirdSummonEnergy): W105 (юзер)
                 // сменил стратегию — БОЛЬШЕ НЕ ДЕРЖИМ тройку в руке:
                 // тяжёлые «Сдвиги» (Квадромех и т.п.) выходят сразу,
@@ -579,26 +579,15 @@
                             // нетопырь по альт-стоимости — тоже играбелен
                             || (x.def.flyAltCost && altBat));
                     skipLog.length = 0; // гейты этой итерации — заново
-                    // W176: пока отмена ещё в запасе (первая карта хода) —
-                    // дорогие придерживаем (их вытащит ЕДИНСТВЕННЫЙ за ход
-                    // бесплатный розыгрыш); после срабатывания способности
-                    // играем ВСЁ, что по карману. Проверено A/B: «жертвовать
-                    // самую дешёвую дорогую карту, если дешёвой нет» ХУЖЕ
-                    // (31,3% против 37,3% на сиде 20261117) — оставляем
-                    // придерживание.
-                    let affordable = rawAff.filter((x) => !chaosHold
-                        || B.chaosUsed
-                        || effCost(x.id, "e") <= CHAOS_MAX_COST);
-                    // W221 (баг юзера): придерживание дорогих карт НЕ должно
-                    // замораживать полуход. Если дешёвой карты нет и добора
-                    // в конце этого хода тоже не будет (рука полна — шкала
-                    // возвращает 0), ждать нечего: жертвуем самую дешёвую
-                    // дорогую карту (сортировка ниже ставит дешёвые первыми).
-                    // Прежнее поведение могло простоять весь бой: рука 7
-                    // дорогих карт, добор заблокирован, ни одной игры.
-                    if (chaosHold && !B.chaosUsed && !affordable.length
-                        && rawAff.length && !enemyDrawPlan())
-                        affordable = rawAff;
+                    // W176/W221: пока отмена ещё в запасе — платим по
+                    // минимуму (сортировка ниже ставит дешёвые первыми).
+                    // W241 (баг юзера): НЕ морозим способность, если дешёвых
+                    // нет — жертвуем самую дешёвую из дорогих карт. Эффект
+                    // первой карты всё равно отменяется, поэтому «полезность»
+                    // дорогой карты сейчас не важна: важна активация
+                    // способности раз в ход (особенно когда в руке тяжёлые
+                    // существа, которые иначе копились бы без дела).
+                    let affordable = rawAff;
                     if (plan) {
                         // отыгранные/ушедшие карты сами выпадают из плана
                         // (фильтр по руке); план исчерпан — «хвост» полухода:
@@ -735,6 +724,18 @@
                         }
                     }
                     affordable.sort((a, b) => {
+                        // W241: пока способность мага не активирована —
+                        // жертвой становится САМАЯ ДЕШЁВАЯ карта по карману
+                        // (её эффект всё равно отменяется): так первой может
+                        // лечь и ситуативная карта вроде «Ремонта» 0⚡.
+                        // Летальные карты придерживаем, если есть нелетальная.
+                        if (chaosHold && !B.chaosUsed) {
+                            const la = lethalSet && lethalSet.has(a.id) ? 1 : 0;
+                            const lb = lethalSet && lethalSet.has(b.id) ? 1 : 0;
+                            if (la !== lb) return la - lb;
+                            return effCost(a.id, "e") - effCost(b.id, "e")
+                                || aiGroup(a.id, a.def) - aiGroup(b.id, b.def);
+                        }
                         // W132: эмпирический ПОРЯДОК пар — первое правило
                         // очереди: «Скелет-лучник до Поля костей» и пр.
                         // (положительный вес — a раньше b). Не перебивает
@@ -761,14 +762,10 @@
                         // порядок — по правилам связок (двигатели до урона и
                         // существ, усиления после), внутри группы дороже раньше
                         // (W105: «шестерням» тоже — тяжёлые «Сдвиги» выходят
-                        // первыми, копления тройки больше нет); магу
-                        // chaosPlay — наоборот: платить по минимуму
-                        // W176: «дешёвые первыми» — только пока в запасе
-                        // отмена первой карты; остаток хода — обычный порядок
+                        // первыми, копления тройки больше нет); магу chaosPlay
+                        // дешёвая жертва выбирается отдельной веткой выше (W241)
                         return grp(a) - grp(b)
-                            || (chaosHold && !B.chaosUsed
-                                ? effCost(a.id, "e") - effCost(b.id, "e")
-                                : effCost(b.id, "e") - effCost(a.id, "e"));
+                            || effCost(b.id, "e") - effCost(a.id, "e");
                     });
                     } // else (без плана)
                     if (!affordable.length) {
@@ -786,6 +783,9 @@
                         return;
                     }
                     let played = false;
+                    // W241: если по карману ТОЛЬКО летальный пакет — не
+                    // жертвуем победу ради способности (см. ветку ниже)
+                    let chaosSkip = false;
                     for (const pick of affordable) {
                         // W134 (латентный баг, всплыл лигой тренировки):
                         // план строился по СНАПШОТУ руки, а эффекты этого же
@@ -798,6 +798,74 @@
                         pick.i = B.eHand.indexOf(pick.id);
                         if (pick.i < 0) { gateSkip(pick.id, "handGone"); continue; }
                         const def = pick.def;
+                        // ── «Искусственный маг» (chaosPlay, W241 — баг юзера):
+                        // ПЕРВАЯ карта полухода играется с ОТМЕНЁННЫМ эффектом,
+                        // взамен бесплатно разыгрывается случайная другая карта
+                        // руки. Эффекта у жертвы не будет, поэтому жертвой
+                        // годится ЛЮБАЯ карта по карману — в том числе
+                        // ситуативное заклинание или существо, которому сейчас
+                        // «некуда встать»: гейты применимости к ней не
+                        // относятся. Так способность не пропускается, даже
+                        // если рука состоит из дорогих полезных карт (тяжёлые
+                        // существа дождутся бесплатного розыгрыша или обычной
+                        // игры после активации).
+                        // W241: если по карману ТОЛЬКО летальный пакет — не
+                        // жертвуем победу ради способности: карты играются
+                        // обычным порядком в этом проходе
+                        if (chaosHold && !B.chaosUsed && !chaosSkip
+                            && lethalSet && lethalSet.has(pick.id)
+                            && !affordable.some((x) => !lethalSet.has(x.id))) {
+                            chaosSkip = true;
+                        }
+                        if (chaosHold && !B.chaosUsed && !chaosSkip) {
+                            if (def.type === "trap") showEnemyBack();
+                            else showEnemyCard(pick.id);
+                            await delay(enemyPlayDelay());
+                            await enemyFlyCard({ x: 960, y: 430 },
+                                { s: 0.42, a1: 0 });
+                            const cardId = pick.id;
+                            if (B.eHand.indexOf(cardId) < 0) {
+                                gateSkip(cardId, "handGone");
+                                hideEnemyCard();
+                                continue;
+                            }
+                            const aim = def.type === "spell" ? null : { cell: true };
+                            // «Магопуты»-герой игрока (W77): первая карта врага
+                            // за бой отменяется раньше способности мага —
+                            // chaosUsed не тратится (порядок как до W241)
+                            if (heroVoidFirstCancel("e")) {
+                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
+                                B.eEnergy -= effCost(cardId, "e");
+                                notePlay("e");
+                                logPlay("e", cardId, aim);
+                                consumeEpicDiscount(cardId, "e");
+                                B.eDiscard.push(cardId);
+                                cryptSettle("e", cardId);
+                                noteDiscard(1, "e", [cardId]);
+                                floatText(960, 500,
+                                    "✕ " + GAME_LOC.t(`card.${cardId}.name`),
+                                    0x8cd0ef);
+                                hideEnemyCard();
+                                played = true;
+                                break;
+                            }
+                            B.chaosUsed = true;
+                            B.eHand.splice(B.eHand.indexOf(cardId), 1);
+                            B.eEnergy -= effCost(cardId, "e");
+                            notePlay("e");
+                            logPlay("e", cardId, aim);
+                            consumeEpicDiscount(cardId, "e");
+                            B.eDiscard.push(cardId);
+                            cryptSettle("e", cardId);
+                            noteDiscard(1, "e", [cardId]);
+                            floatText(960, 500,
+                                "✕ " + GAME_LOC.t(`card.${cardId}.name`),
+                                0x9a8ce8);
+                            hideEnemyCard();
+                            await chaosFreePlay("e");
+                            played = true;
+                            break;
+                        }
                         if (def.type === "unit" || def.type === "building") {
                             // «Ловушка-пузырь» (wis119) игрока: существо под
                             // пузырём запрещает ИИ играть карту призыва того
@@ -870,33 +938,6 @@
                                 hideEnemyCard();
                                 played = true;
                                 break;
-                            }
-                            // «Искусственный маг» (wtArtMage, W81): эффект
-                            // карты ОТМЕНЁН (энергия потрачена), взамен
-                            // бесплатно разыгрывается другая случайная
-                            // карта его руки. W176: только ПЕРВАЯ карта
-                            // за ход (остальные играются полноценно)
-                            {
-                                const hdE = heroDefOf("e");
-                                if (hdE && hdE.ability === "chaosPlay"
-                                    && !B.chaosUsed) {
-                                    B.chaosUsed = true;
-                                    B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                    B.eEnergy -= effCost(cardId, "e");
-                                    notePlay("e"); // «Конвейер» (tim225)
-                                    logPlay("e", cardId, { cell: true }); // W194: цель — клетка призыва
-                                    consumeEpicDiscount(cardId, "e");
-                                    B.eDiscard.push(cardId);
-                                    cryptSettle("e", cardId);
-                                    noteDiscard(1, "e", [cardId]);
-                                    floatText(960, 500,
-                                        "✕ " + GAME_LOC.t(`card.${cardId}.name`),
-                                        0x9a8ce8);
-                                    hideEnemyCard();
-                                    await chaosFreePlay("e");
-                                    played = true;
-                                    break;
-                                }
                             }
                             // «Возжённый нетопырь» (dstr299, W100) по
                             // альтернативной стоимости: энергии на обычную
@@ -1050,32 +1091,6 @@
                                 hideEnemyCard();
                                 continue;
                             }
-                            // «Искусственный маг» (wtArtMage, W81): ловушка
-                            // НЕ ставится (энергия потрачена), взамен
-                            // бесплатно разыгрывается другая карта руки.
-                            // W176: только ПЕРВАЯ карта за ход
-                            {
-                                const hdE = heroDefOf("e");
-                                if (hdE && hdE.ability === "chaosPlay"
-                                    && !B.chaosUsed) {
-                                    B.chaosUsed = true;
-                                    B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                    B.eEnergy -= effCost(cardId, "e");
-                                    notePlay("e"); // «Конвейер» (tim225)
-                                    logPlay("e", cardId, { cell: true }); // W194: ловушка — на клетку
-                                    consumeEpicDiscount(cardId, "e");
-                                    B.eDiscard.push(cardId);
-                                    cryptSettle("e", cardId);
-                                    noteDiscard(1, "e", [cardId]);
-                                    floatText(960, 500,
-                                        "✕ " + GAME_LOC.t(`card.${cardId}.name`),
-                                        0x9a8ce8);
-                                    hideEnemyCard();
-                                    await chaosFreePlay("e");
-                                    played = true;
-                                    break;
-                                }
-                            }
                             B.eHand.splice(B.eHand.indexOf(cardId), 1); // W134: по id (рука живая)
                             B.eEnergy -= effCost(cardId, "e");
                             notePlay("e"); // «Конвейер» (tim225)
@@ -1135,33 +1150,6 @@
                                 hideEnemyCard();
                                 played = true;
                                 break;
-                            }
-                            // «Искусственный маг» (wtArtMage, W81):
-                            // заклинание ОТМЕНЕНО (энергия потрачена),
-                            // взамен бесплатно разыгрывается другая
-                            // случайная карта его руки. W176: только
-                            // ПЕРВАЯ карта за ход
-                            {
-                                const hdE = heroDefOf("e");
-                                if (hdE && hdE.ability === "chaosPlay"
-                                    && !B.chaosUsed) {
-                                    B.chaosUsed = true;
-                                    B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                    B.eDiscard.push(cardId);
-                                    noteDiscard(1, "e", [cardId]);
-                                    B.eEnergy -= effCost(cardId, "e");
-                                    notePlay("e"); // «Конвейер» (tim225)
-                                    logPlay("e", cardId, null); // W194: журнал (заклинание отменено)
-                                    consumeEpicDiscount(cardId, "e");
-                                    cryptSettle("e", cardId);
-                                    floatText(960, 500,
-                                        "✕ " + GAME_LOC.t(`card.${cardId}.name`),
-                                        0x9a8ce8);
-                                    hideEnemyCard();
-                                    await chaosFreePlay("e");
-                                    played = true;
-                                    break;
-                                }
                             }
                             // playCtx для «Сброса разума» (decMind): пометка
                             // ставится на эффекты карты; возврат — в noteDiscard

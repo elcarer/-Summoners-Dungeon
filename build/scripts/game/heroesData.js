@@ -671,10 +671,10 @@
         //   energyOnlyBonus      Рост: в конце хода шкала дала только
         //                        энергию, без добора карт, — +1⚡ сверху
         //   handMaxPlus          Мудрость: лимит руки в конце хода +2 (7 → 9)
-        //   returnEnergy         Время: своё существо вернулось с поля в
-        //                        руку — +1⚡
-        //   buildingHurtFortify  Честь: своя постройка получила урон — все
-        //                        свои постройки 0/+1
+        //   returnEnergy         Время: ВТОРОЕ за ход своё существо вернулось
+        //                        с поля в руку — +1⚡
+        //   buildingDeathFortify Честь: своя постройка умерла — все свои
+        //                        постройки 0/+1
         //   deathPing            Тлен: своё существо умерло — 1 урон
         //                        случайному врагу (существо/постройка/база)
         starStr: { id: "starStr", rarity: "epic", baseHp: 18,
@@ -691,7 +691,7 @@
                    img: "95", ability: "returnEnergy", abilityVal: 1 },
         starHon: { id: "starHon", rarity: "epic", baseHp: 18,
                    elems: ["honor"], starter: "honor",
-                   img: "96", ability: "buildingHurtFortify", abilityVal: 1 },
+                   img: "96", ability: "buildingDeathFortify", abilityVal: 1 },
         starDec: { id: "starDec", rarity: "epic", baseHp: 18,
                    elems: ["decay"], starter: "decay",
                    img: "97", ability: "deathPing", abilityVal: 1 },

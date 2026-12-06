@@ -372,6 +372,10 @@
                             : { x: 960, y: 250, fill: 0xff5f4e });
                         sfx("chpoc");
                     }
+                    // W241 (поправка юзера): «Учитель чести» — гибель СВОЕЙ
+                    // постройки (погибшая уже удалена с поля) усиливает все
+                    // оставшиеся свои постройки на 0/+N
+                    heroFortifyBuildings(u.side);
                 }
                 heroDeathReplay(u); // «Гоблин-вождь»: первый погибший гоблин возвращается
                 heroBuildingReplay(u); // «Хранитель рощи»: первая погибшая постройка возвращается
@@ -1119,13 +1123,6 @@
                     && B.units.includes(killer)) {
                     bounceUnit(killer);
                 }
-                // W238 «Учитель чести» (buildingHurtFortify): своя постройка
-                // ФАКТИЧЕСКИ получила урон (съеденный бронёй/куполом — не
-                // урон) — все свои постройки на поле получают 0/+1.
-                // Погибающая от этого урона (жизни ≤ 0) бонус не получает —
-                // урон уже нанесён, гибель ниже штатная
-                if (amt > 0 && target.def.type === "building")
-                    heroFortifyBuildings(target.side);
                 if (target.hp <= 0) { killUnit(target, killer); return; }
                 // «Гоблин-асассин»: существо, оставшееся после его урона
                 // с 1 жизнью, добивается; страж «Снизошедшего» добивания не
@@ -1149,18 +1146,20 @@
                 summonDruidWolf(target, amt);
             };
 
-            // «Учитель чести» (W238, спека юзера): все ЖИВЫЕ постройки
-            // стороны (жизни > 0) получают 0/+N — штатное усиление (hp,
-            // метка на жетоне, onBuff — «Белая пуща»/«Изменённый»)
+            // «Учитель чести» (W238, поправка W241): когда СВОЯ постройка
+            // УМИРАЕТ (вызов из killUnit после удаления погибшей), все
+            // оставшиеся ЖИВЫЕ постройки стороны (жизни > 0) получают 0/+N —
+            // штатное усиление (hp, метка на жетоне, onBuff —
+            // «Белая пуща»/«Изменённый»)
             A.heroFortifyBuildings = function heroFortifyBuildings(side) {
                 if (!B || B.phase === "over") return 0;
                 const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "buildingHurtFortify") return 0;
+                if (!hd || hd.ability !== "buildingDeathFortify") return 0;
                 const n = hd.abilityVal || 1;
                 const own = B.units.filter((v) => v.side === side
                     && v.def.type === "building" && v.hp > 0);
                 if (!own.length) return 0;
-                heroAbilUse(side, "buildingHurtFortify");
+                heroAbilUse(side, "buildingDeathFortify");
                 for (const b of own) {
                     b.hp += n;
                     const hn = b.node.getChildByName("hp");
