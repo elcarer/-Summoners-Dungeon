@@ -823,7 +823,7 @@
                 // игрока карт больше, чем останется у нас после розыгрыша
                 if (s.discardHandDraw && B.hand.length <= B.eHand.length - 1) return false;
                 // добор-заклинание — тоже трата энергии; гасим только при полной руке
-                if (s.draw && B.eHand.length >= HAND_MAX) return false;
+                if (s.draw && B.eHand.length >= handMax("e")) return false;
                 // огнешар при энергии 1..2 почти пуст (урон 0..1) — копим дальше
                 // W144: порог стал ключом holdFireballE
                 if (s.drainAll && B.eEnergy < AI_W.holdFireballE) return false;

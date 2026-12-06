@@ -194,6 +194,10 @@
                             { elem: GAME_LOC.t("elem." + pick) }), 0x9fd489);
                     sfx("chpoc");
                 }
+                // W238 «Учитель силы» (emptyFieldSummon): в начале хода
+                // нет своих существ на поле — случайное существо из колоды
+                // в случайную пустую клетку поля (первым — «начало хода»)
+                heroEmptyFieldSummon(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -661,6 +665,39 @@
                         "↩ " + GAME_LOC.t("status.return.name"), 0xc9a0ef);
                     sfx("chpoc");
                 }
+            };
+
+            // «Учитель силы» (W238, спека юзера): в начале хода владельца,
+            // если у него НЕТ существ на поле (постройки — не существа),
+            // из его КОЛОДЫ призывается случайное СУЩЕСТВО в случайную
+            // пустую клетку поля (весь 5×5, как у «Пробоя савана»).
+            // Штатный addUnit: портал явления, ловушки клетки, «Отмена
+            // призыва»; карта изымается из колоды (не жетон). Существ в
+            // колоде нет или поле занято — ничего
+            A.heroEmptyFieldSummon = function heroEmptyFieldSummon(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "emptyFieldSummon") return false;
+                if (B.units.some((u) => u.side === side && u.def.type === "unit"))
+                    return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const units = deck.filter((id) => CARDS[id] && CARDS[id].type === "unit");
+                if (!units.length) return false;
+                const cells = [];
+                for (let c = 0; c < GRID; c++)
+                    for (let r = 0; r < GRID; r++)
+                        if (!unitAt(c, r)) cells.push([c, r]);
+                if (!cells.length) return false;
+                const id = units[(Math.random() * units.length) | 0];
+                deck.splice(deck.indexOf(id), 1);
+                const [c, r] = cells[(Math.random() * cells.length) | 0];
+                heroAbilUse(side, "emptyFieldSummon");
+                addUnit(side, id, c, r);
+                const p = cellXY(c, r);
+                floatText(p.x, p.y - 66, "⇑ " + GAME_LOC.t(`card.${id}.name`), 0xef9f8c);
+                sfx("chpoc");
+                refreshHud();
+                return true;
             };
 
             // «Призыв N» (W95, спека юзера): в начале хода ВЛАДЕЛЬЦА

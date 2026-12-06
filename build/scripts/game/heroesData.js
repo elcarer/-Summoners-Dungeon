@@ -587,18 +587,20 @@
         // враги точек спавна зон, способности нет. Ядро колоды НЕ
         // фиксировано — 17 случайных Обычных карт стихии при спавне
         // (dataCards.wildDeck); победа над одним усиливает всех
-        // одноимённых: +1 макс. жизнь и +1 Редкая карта в ядро
-        strSimple: { id: "strSimple", rarity: "common", baseHp: 8,
+        // одноимённых: +1 макс. жизнь и +1 Редкая карта в ядро.
+        // W238 (спека юзера): simple — «простой герой без способностей»:
+        // только с ним начинаются испытания 2-го этажа «Пути звезды»
+        strSimple: { id: "strSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["strength"], starter: "strength", img: "54" },
-        grwSimple: { id: "grwSimple", rarity: "common", baseHp: 8,
+        grwSimple: { id: "grwSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["growth"], starter: "growth", img: "55" },
-        wisSimple: { id: "wisSimple", rarity: "common", baseHp: 8,
+        wisSimple: { id: "wisSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["wisdom"], starter: "wisdom", img: "56" },
-        honSimple: { id: "honSimple", rarity: "common", baseHp: 8,
+        honSimple: { id: "honSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["honor"], starter: "honor", img: "57" },
-        decSimple: { id: "decSimple", rarity: "common", baseHp: 8,
+        decSimple: { id: "decSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["decay"], starter: "decay", img: "58" },
-        timSimple: { id: "timSimple", rarity: "common", baseHp: 8,
+        timSimple: { id: "timSimple", rarity: "common", baseHp: 8, simple: true,
                      elems: ["time"], starter: "time", img: "59" },
         // ── «Разбойники» — РЕДКИЕ бродячие враги открытого мира (просил
         // юзер W40, арты heroes/60–65.png): база 12♥, ядро колоды НЕ
@@ -659,6 +661,40 @@
                     elems: ["strength", "time", "honor"], starter: "matuzorg",
                     img: "91", ability: "turnElemDiscount", abilityVal: 1,
                     deckMin: 42 },
+        // ── УЧИТЕЛЯ «Пути звезды» (W238, спека юзера): враги испытаний
+        // 2-го этажа финального подземелья, по одному на стихию (арт
+        // heroes/92–97), 18♥, эпические. Способности работают у обеих
+        // сторон (захваченная карта — у игрока):
+        //   emptyFieldSummon     Сила: в начале своего хода нет своих
+        //                        существ на поле — случайное существо из
+        //                        колоды в случайную пустую клетку поля
+        //   energyOnlyBonus      Рост: в конце хода шкала дала только
+        //                        энергию, без добора карт, — +1⚡ сверху
+        //   handMaxPlus          Мудрость: лимит руки в конце хода +2 (7 → 9)
+        //   returnEnergy         Время: своё существо вернулось с поля в
+        //                        руку — +1⚡
+        //   buildingHurtFortify  Честь: своя постройка получила урон — все
+        //                        свои постройки 0/+1
+        //   deathPing            Тлен: своё существо умерло — 1 урон
+        //                        случайному врагу (существо/постройка/база)
+        starStr: { id: "starStr", rarity: "epic", baseHp: 18,
+                   elems: ["strength"], starter: "strength",
+                   img: "92", ability: "emptyFieldSummon" },
+        starGrw: { id: "starGrw", rarity: "epic", baseHp: 18,
+                   elems: ["growth"], starter: "growth",
+                   img: "93", ability: "energyOnlyBonus", abilityVal: 1 },
+        starWis: { id: "starWis", rarity: "epic", baseHp: 18,
+                   elems: ["wisdom"], starter: "wisdom",
+                   img: "94", ability: "handMaxPlus", abilityVal: 2 },
+        starTim: { id: "starTim", rarity: "epic", baseHp: 18,
+                   elems: ["time"], starter: "time",
+                   img: "95", ability: "returnEnergy", abilityVal: 1 },
+        starHon: { id: "starHon", rarity: "epic", baseHp: 18,
+                   elems: ["honor"], starter: "honor",
+                   img: "96", ability: "buildingHurtFortify", abilityVal: 1 },
+        starDec: { id: "starDec", rarity: "epic", baseHp: 18,
+                   elems: ["decay"], starter: "decay",
+                   img: "97", ability: "deathPing", abilityVal: 1 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -716,7 +752,9 @@
         // «Акралон» — МИРОВОЙ босс открытого мира, трёхцветный
         // Рост+Мудрость+Тлен (W136, спека юзера); «Матузорг» — второй
         // мировой босс, трёхцветный Сила+Время+Честь (W137, спека юзера)
-        "akralon", "matuzorg"];
+        "akralon", "matuzorg",
+        // Учителя испытаний «Пути звезды», 2-й этаж (W238, спека юзера)
+        "starStr", "starGrw", "starWis", "starTim", "starHon", "starDec"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

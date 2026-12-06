@@ -126,7 +126,8 @@
                             "necro_lair", "honor_lair", "time_lair",
                             "str_gro", "gro_hon",
                             "hon_wis", "wis_tim",
-                            "tim_nec", "nec_str"]) { // W54/W61/W75/W79/W82/W95: тайлы юзера
+                            "tim_nec", "nec_str",
+                            "final_lair"]) { // W54/W61/W75/W79/W82/W95/W238: тайлы юзера
             for (const f of TILE_FILES) {
                 uiTextures[`dungeon_tiles/${lair}/${f}.png`] =
                     await assets.loadTexture(`./images/dungeon_tiles/${lair}/${f}.png`);
@@ -192,7 +193,10 @@
         // лору): images/objects/dungeons/<id данжа>.png — ширина ≤192
         // (6 клеток футпринта), проём внизу по центру; ключи — CAVES
         const caveTex = {};
-        await Promise.all(Object.keys(GAME_DATA.CAVES).map(async (id) => {
+        // W238: финальный «Путь звезды» (final) — вход не POI карты, а
+        // Лестница звезды (star_gate.png ниже): своего спрайта входа нет
+        await Promise.all(Object.keys(GAME_DATA.CAVES)
+            .filter((id) => !GAME_DATA.CAVES[id].final).map(async (id) => {
             caveTex[id] = await assets.loadTexture(
                 `./images/objects/dungeons/${id}.png`);
         }));

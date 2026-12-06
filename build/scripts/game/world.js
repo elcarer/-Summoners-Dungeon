@@ -434,6 +434,28 @@
         }
         const cavePoi = (caveId) =>
             G.world.map.pois.find((p) => p.kind === "dungeon" && p.cave === caveId);
+        // W238: выход из «Пути звезды» — к Лестнице звезды: ближайшая к
+        // середине помоста ходибельная клетка ПЕРЕД ним (ниже), не ближе
+        // 1.4 клетки к прямоугольнику помоста — радиус касания входа 0.7,
+        // иначе герой сразу вошёл бы обратно. null — входа нет
+        function starGateOut() {
+            const sg = G.world.starGate;
+            if (!sg) return null;
+            let best = null, bs = Infinity;
+            for (let dy = 0; dy <= 6; dy++) for (let dx = -5; dx <= 5; dx++) {
+                const cx = sg.gx + dx, cy = sg.gy + 1 + dy;
+                if (!walkable(cx, cy)) continue;
+                const x = cx * TS + TS / 2, y = cy * TS + TS / 2;
+                const ex = Math.max((sg.gx - GATE_HALF) * TS - x, 0,
+                    x - (sg.gx + GATE_HALF + 1) * TS);
+                const ey = Math.max((sg.gy - GATE_ROWS + 1) * TS - y, 0,
+                    y - (sg.gy + 1) * TS);
+                if (Math.hypot(ex, ey) < TS * 1.4) continue;
+                const s = Math.abs(dx) * 1.5 + dy;
+                if (s < bs) { bs = s; best = { x, y }; }
+            }
+            return best;
+        }
 
         // ── ЧАНКОВЫЙ CULLING (просил юзер: рендерится только видимый экран
         // плюс запас по краям, остальное достраивается, когда камера до
@@ -2185,8 +2207,15 @@
                         && p.gx === co.gx && p.gy === co.gy);
                     hp = tw ? freeCellNear(px(tw).x, px(tw).y) : spawnOk(spawnPx);
                 } else if (G.world.out) {
+                    // W238: «Путь звезды» — не POI карты, выход к помосту
+                    // Лестницы звезды (вне радиуса касания — starGateOut)
+                    const so = G.world.outCave === "star" ? starGateOut() : null;
                     const at = cavePoi(G.world.outCave) || cavePoi("gob");
-                    hp = freeCellNear(px(at).x, px(at).y);
+                    hp = so || freeCellNear(px(at).x, px(at).y);
+                    // испытания требуют сменить героя (простой — часто
+                    // другой стихии): выход из «Пути звезды» остаётся у
+                    // Лестницы, без переноса к спавну стихии (ниже)
+                    if (so) G.world.startElem = G.elem;
                     G.world.out = false;
                 } else if (!hp) hp = spawnOk(spawnPx);
                 else {
@@ -3250,9 +3279,11 @@
                 // входим в БЛИЖАЙШИЙ (ничья — пещера: её радиус жёстче,
                 // герой целился именно в неё)
                 // W233: помост Лестницы звезды — касание с любой стороны
-                // (расстояние до прямоугольника помоста): подземелья ещё
-                // нет — надпись «Путь звезды пока закрыт…» (кулдаун 2.5 с),
-                // факт находки — в G.world.starGate.found
+                // (расстояние до прямоугольника помоста), факт находки — в
+                // G.world.starGate.found. W238 (спека юзера): касание —
+                // вход в подземелье «Путь звезды» (enterCave("star"),
+                // колода от 42 карт — CAVES.star.deck); мала колода —
+                // надпись с минимумом (кулдаун 2.5 с)
                 const sg = G.world.starGate;
                 if (sg && starGate) {
                     const dx = Math.max((sg.gx - GATE_HALF) * TS - hx, 0,
@@ -3264,11 +3295,14 @@
                             sg.found = true;
                             if (G.saveRun) G.saveRun();
                         }
+                        if (enterCave("star")) return;
                         if (performance.now() - gateDenyAt > 2500) {
                             gateDenyAt = performance.now();
                             gateDenyCount++;
                             if (ctx.sfx) ctx.sfx();
-                            floatText(GAME_LOC.t("world.starGate.closed"),
+                            floatText(GAME_LOC.t("world.starGate.deckLow", {
+                                min: globalThis.GAME_DATA.caveDeckFor("star", 1),
+                                n: G.deck.length }),
                                 (sg.gx + 0.5) * TS, (sg.gy - 0.5) * TS, 0xfff1c0);
                         }
                     }

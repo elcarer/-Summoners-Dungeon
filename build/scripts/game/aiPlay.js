@@ -65,6 +65,7 @@
                 const eCards = enemyDrawPlan();
                 drawEnemy(eCards);
                 B.eEnergy += spheresTotal() - eCards;
+                heroEnergyOnly("e", eCards, spheresTotal() - eCards); // W238: «Учитель роста»
                 refreshHud();
                 await delay(0.25 / animK());
                 if (B.stopped) return;
@@ -350,7 +351,7 @@
                 // в сброс в конце хода.
                 // Гейт: карта вообще играбельна (юнит/постройка — есть клетка,
                 // заклинание — aiSpellPlayable, ловушка — есть) и по карману
-                if (!B.eCryptTaken && B.eDiscard.length && B.eHand.length < HAND_MAX) {
+                if (!B.eCryptTaken && B.eDiscard.length && B.eHand.length < handMax("e")) {
                     const crypt = B.units.find((v) => v.side === "e"
                         && v.def.type === "building" && v.def.cryptPlay);
                     if (crypt) {
@@ -554,7 +555,7 @@
                 let plan = null;
                 B.aiPlan = null; // след для проб: план текущего полухода
                 if (AI_W.treeOn > 0 && !lethalSet && !chaosHold
-                    && B.eHand.length < HAND_MAX) {
+                    && B.eHand.length < handMax("e")) {
                     const preAff0 = B.eHand
                         .map((c) => ({ id: c, def: CARDS[c] }))
                         .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy);
@@ -1202,7 +1203,7 @@
                             // рука ИИ тоже не больше 7 — излишек панельных доборов
                             // сбрасывается случайно (как панель сброса у игрока);
                             // рубашки улетают в его сброс (W32, анимации руки)
-                            while (B.eHand.length > HAND_MAX) {
+                            while (B.eHand.length > handMax("e")) {
                                 // W143: dscPickOn — сбрасываем самую выгодную
                                 // к сбросу карту (приёмники − цена потери),
                                 // а не случайную

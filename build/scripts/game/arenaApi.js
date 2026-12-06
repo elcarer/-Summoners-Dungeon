@@ -18,9 +18,10 @@
                     const energy = total - cards;
                     if (cards > 0) drawCards(cards); // звук взятия — в drawCards (W34)
                     if (energy > 0) { B.energy += energy; sfx("chpoc"); } // на следующий ход
+                    heroEnergyOnly("p", cards, energy); // W238: «Учитель роста»
                     layoutHand();
                     refreshHud();
-                    if (B.hand.length > HAND_MAX) {
+                    if (B.hand.length > handMax("p")) {
                         handFxTick(1e9); handFxTick(1e9); // полёты добора доиграть —
                         buildDiscardPanel(); // лимит — на конце хода
                     } else if (B.extraTurn && B.extraTurn.p) {
@@ -62,7 +63,7 @@
                 },
                 // панель сброса лишних карт (конец хода, рука > 7)
                 discardPick(idx) { pickDiscard(idx); },
-                discardNeeded: () => (B ? Math.max(0, B.hand.length - HAND_MAX) : 0),
+                discardNeeded: () => (B ? Math.max(0, B.hand.length - handMax("p")) : 0),
                 playCardAt(handIdx, col, row) {
                     B.selected = handIdx;
                     B.spellTarget = false;

@@ -1028,7 +1028,7 @@
                 const hint = T(mode === "trade" ? t("trade.discard.hint")
                     : mode === "tome" ? t("tome.discard.hint")
                     : mode === "ritual" ? t("ritual.discard.hint")
-                    : t("discard.hint", { n: B.hand.length - HAND_MAX }), 25, 0xd8c79d);
+                    : t("discard.hint", { n: B.hand.length - handMax("p"), max: handMax("p") }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 339);
                 hint.eventMode = "none";
@@ -1114,7 +1114,7 @@
                     }
                     return;
                 }
-                if (B.hand.length <= HAND_MAX) {
+                if (B.hand.length <= handMax("p")) {
                     closeDiscardPanel();
                     layoutHand();
                     refreshHud();

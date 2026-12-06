@@ -64,11 +64,18 @@
         // ведёт: включается только победой (startFinalQuest).
         { id: "q7", kind: "dragonStar", gold: 0 },
         // W233 (юзер): оба дракона побеждены — найти вход «Путь звезды».
-        // Пока подземелья нет, квест остаётся активным (вход — заглушка)
+        // W238: выполняется входом в подземелье (onCaveEnter "star")
         { id: "q8", kind: "starPath", gold: 0 },
+        // W238 (спека юзера): Глом в «предбаннике» «Пути звезды»
+        // рассказывает о Таннаре и выдаёт шесть испытаний стихий —
+        // победы над Учителями 2-го этажа (бой — только «простым»
+        // героем). Выдан — открыт спуск на 2-й этаж; выполнен — открыт
+        // спуск к Таннару (3-й этаж — со спекой юзера)
+        { id: "q9", kind: "starTrials", gold: 0 },
     ];
     const FINAL = "q7";
     const STAR = "q8";
+    const TRIALS = "q9";
     const nextOf = (id) => {
         const i = QUESTS.findIndex((q) => q.id === id);
         if (i < 0 || i + 1 >= QUESTS.length) return null;
@@ -160,6 +167,19 @@
         return !!(G && G.quests && (G.quests.active === STAR
             || (G.quests.done && G.quests.done[STAR])));
     }
+    // W238: Учителя испытаний «Пути звезды» — энкаунтеры 2-го этажа
+    // (MOB_TABLES.star: таблица для пула лиги, порядок — колесо стихий)
+    function starTeachers() {
+        const T = globalThis.GAME_DATA.MOB_TABLES.star;
+        return (T && T[1]) || [];
+    }
+    // W238: выслушан ли Глом «предбанника» — q9 выдан или выполнен:
+    // открыт спуск с 1-го этажа «Пути звезды» (dungeon.js)
+    function starTrialsOpen(G) {
+        const Q = G && G.quests;
+        return !!(Q && ((Q.active === TRIALS && Q.announced)
+            || (Q.done && Q.done[TRIALS])));
+    }
     // имя дракона для окна диалога (enc.akralon.title / enc.matuzorg.title)
     function dragonTitle(enc) {
         const D = globalThis.GAME_DATA;
@@ -205,6 +225,15 @@
             v.b1 = P.bottom ? "+" : "-";
             v.b2 = P.finalBoss ? "+" : "-";
             v.b3 = P.draft ? "+" : "-";
+        }
+        // W238: испытания «Пути звезды» — счёт и чек-лист по стихиям
+        // (ключ подстановки — id Учителя: {starStr} … {starDec})
+        if (q.id === TRIALS) {
+            const won = P.trials || {};
+            const all = starTeachers();
+            v.n = all.filter((e) => won[e]).length;
+            v.total = all.length;
+            for (const e of all) v[e] = won[e] ? "+" : "-";
         }
         return v;
     }
@@ -303,6 +332,17 @@
                 if (!(info && info.elems && boss)) return null;
                 if (!(G.dungeon
                     && G.dungeon.floor >= (info.maxFloor || 3))) return null;
+            } else if (q.kind === "starTrials") {
+                // W238: победа над Учителем испытания «Пути звезды» —
+                // отметка его энкаунтера (жетон arenaFlow гасит ПОСЛЕ
+                // этого вызова); все шесть — квест выполнен
+                const e = G.activeEnemy;
+                if (!(cave === "star" && e && e.trial)) return null;
+                P.trials = { ...(P.trials || {}), [e.enc]: true };
+                if (!starTeachers().every((id) => P.trials[id])) {
+                    if (G.saveRun) G.saveRun();
+                    return null;
+                }
             } else return null;
         }
         G.quests.pending = q.id;
@@ -320,6 +360,15 @@
     function onCaveEnter(G, caveId) {
         if (!G.quests || G.quests.pending) return null;
         const q = QUESTS.find((x) => x.id === G.quests.active);
+        // W238: вход в «Путь звезды» (Лестница звезды) выполняет q8 —
+        // окно награды откроется на входе в подземелье (onSceneEnter),
+        // следом Глом «предбанника» выдаст испытания (q9)
+        if (q && q.kind === "starPath" && G.quests.announced) {
+            if (caveId !== "star") return null;
+            G.quests.pending = q.id;
+            if (G.saveRun) G.saveRun();
+            return q.id;
+        }
         // (W49, юзер) невзятый квест не выполняется — как у onBattleWin
         if (!q || q.kind !== "multiEnter" || !G.quests.announced) return null;
         const info = globalThis.GAME_DATA.CAVES[caveId];
@@ -433,8 +482,10 @@
         const q = QUESTS.find((x) => x.id === G.quests.active);
         if (!q || !G.quests.announced) return null;
         // W229: у финальной «Звезды» пока нет точки на карте. W233: вход
-        // «Путь звезды» стрелка не выдаёт — его показывает Лучевой компас
-        if (q.kind === "dragonStar" || q.kind === "starPath") return null;
+        // «Путь звезды» стрелка не выдаёт — его показывает Лучевой компас.
+        // W238: испытания — внутри «Пути звезды», стрелки в мире нет
+        if (q.kind === "dragonStar" || q.kind === "starPath"
+            || q.kind === "starTrials") return null;
         if (q.kind === "wild") {
             // (W45, юзер) стрелка — только к КОНКРЕТНОЙ цели квеста, а не
             // «к любому дикому»: q1 не имеет монстра-цели (победи любых 3),
@@ -818,7 +869,8 @@
         }
         // чекбокс стрелки-указателя — в окне ПРОСМОТРА (W31, юзер); у
         // финальной линии стрелки нет (W233) — нет и чекбокса
-        if (cur.kind === "review" && q.kind !== "dragonStar" && q.kind !== "starPath") {
+        if (cur.kind === "review" && q.kind !== "dragonStar" && q.kind !== "starPath"
+            && q.kind !== "starTrials") {
             const on = () => !!(G.settings && G.settings.questArrow !== false);
             const box = new PIXI.Graphics();
             const mark = new PIXI.Graphics();
@@ -1077,6 +1129,8 @@
         startFinalQuest, dragonTalk, dragonFarewell,
         // W233: «Путь звезды» — окно нового задания, открыт ли вход
         showNotice, starPathOpen, dragonsDone,
+        // W238: испытания «Пути звезды» — спуск с 1-го этажа (q9 выдан)
+        starTrialsOpen, starTeachers,
         stateOf: (G) => (G.quests ? {
             active: G.quests.active, done: { ...(G.quests.done || {}) },
             announced: !!G.quests.announced, pending: G.quests.pending || null,

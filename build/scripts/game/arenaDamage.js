@@ -106,8 +106,11 @@
                     }
                 }
                 if (wasToken) return;
-                if (returnCardToHand(u.side, id))
+                if (returnCardToHand(u.side, id)) {
                     floatText(p.x, p.y - 66, "↩ " + GAME_LOC.t(`card.${id}.name`), 0x8cd0ef);
+                    // W238 «Учитель времени»: своё СУЩЕСТВО вернулось в руку
+                    if (wasUnit) heroReturnEnergy(u.side);
+                }
             };
 
 
@@ -298,6 +301,9 @@
                             .includes(hd.ability)) {
                         guardDeathAct(u.side, hd);
                     }
+                    // W238 «Учитель тлена» (deathPing): своё существо (и
+                    // жетон) умерло — 1 урон случайному врагу
+                    heroDeathPing(u);
                 }
                 // «Проклятые артефакты» (dec138): при смерти постройки все
                 // запомненные ею карты возвращаются в руку владельца — по
@@ -514,6 +520,42 @@
                         sfx("chpoc");
                     }
                 }
+            };
+
+            // «Учитель тлена» (W238, спека юзера): когда СВОЁ существо
+            // умирает (killUnit; «Ремонт» смерть отменяет — пинга нет), оно
+            // наносит abilityVal урона случайному врагу: существа и
+            // постройки противника и его база — наравне («последний
+            // билет», как у «Заразы из глубин»). Урон точный (счётный
+            // эффект), цепочка смертей штатная — каждый умерший бьёт сам
+            A.heroDeathPing = function heroDeathPing(u) {
+                if (!B || B.stopped || B.phase === "over" || !u) return false;
+                const hd = heroDefOf(u.side);
+                if (!hd || hd.ability !== "deathPing") return false;
+                // повторный killUnit того же (уже снятого) существа — без
+                // второго пинга: метка на единице поля (новый призыв —
+                // новый объект)
+                if (u.__deathPinged) return false;
+                u.__deathPinged = true;
+                const n = hd.abilityVal || 1;
+                const foe = u.side === "p" ? "e" : "p";
+                const pool = B.units.filter((v) => v.side === foe
+                    && B.units.includes(v));
+                heroAbilUse(u.side, "deathPing");
+                const dp = cellXY(u.col, u.row);
+                floatText(dp.x, dp.y - 96, "☠", 0xc79af0);
+                const pick = (Math.random() * (pool.length + 1)) | 0;
+                if (pick >= pool.length) {
+                    damageBase(foe, n, { x: 960, y: foe === "p" ? 840 : 240,
+                        fill: 0xb07ad5 });
+                } else {
+                    const t = pool[pick];
+                    const tp = cellXY(t.col, t.row);
+                    floatText(tp.x, tp.y - 60, String(n), 0xc79af0);
+                    damageUnit(t, n, null, "dam");
+                }
+                sfx("chpoc");
+                return true;
             };
 
             // «Рыцарь смерти» (dec159, просил юзер): убив СУЩЕСТВО (постройки
@@ -1077,6 +1119,13 @@
                     && B.units.includes(killer)) {
                     bounceUnit(killer);
                 }
+                // W238 «Учитель чести» (buildingHurtFortify): своя постройка
+                // ФАКТИЧЕСКИ получила урон (съеденный бронёй/куполом — не
+                // урон) — все свои постройки на поле получают 0/+1.
+                // Погибающая от этого урона (жизни ≤ 0) бонус не получает —
+                // урон уже нанесён, гибель ниже штатная
+                if (amt > 0 && target.def.type === "building")
+                    heroFortifyBuildings(target.side);
                 if (target.hp <= 0) { killUnit(target, killer); return; }
                 // «Гоблин-асассин»: существо, оставшееся после его урона
                 // с 1 жизнью, добивается; страж «Снизошедшего» добивания не
@@ -1098,6 +1147,29 @@
                 // «Друид глубокой чащи» (grw24): пережив ФАКТИЧЕСКИЙ урон
                 // (защита, съевшая всё, уроном не считается), призывает Волка
                 summonDruidWolf(target, amt);
+            };
+
+            // «Учитель чести» (W238, спека юзера): все ЖИВЫЕ постройки
+            // стороны (жизни > 0) получают 0/+N — штатное усиление (hp,
+            // метка на жетоне, onBuff — «Белая пуща»/«Изменённый»)
+            A.heroFortifyBuildings = function heroFortifyBuildings(side) {
+                if (!B || B.phase === "over") return 0;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "buildingHurtFortify") return 0;
+                const n = hd.abilityVal || 1;
+                const own = B.units.filter((v) => v.side === side
+                    && v.def.type === "building" && v.hp > 0);
+                if (!own.length) return 0;
+                heroAbilUse(side, "buildingHurtFortify");
+                for (const b of own) {
+                    b.hp += n;
+                    const hn = b.node.getChildByName("hp");
+                    if (hn) hn.text = String(b.hp);
+                    const bp = cellXY(b.col, b.row);
+                    floatText(bp.x, bp.y - 57, `+${n}♥`, 0x9fd489);
+                    onBuff(b, 0, n);
+                }
+                return own.length;
             };
 
             // Призыв Волка 2/4 (grw2) на пустую соседнюю клетку друида; нет

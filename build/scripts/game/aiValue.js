@@ -964,7 +964,7 @@
                     && plan.t1 <= plan.budget - AI_W.planFloor) ? plan.t2 : plan.t1);
                 // граница добора: сколько карт можно взять, не срывая цель
                 // (ползунок в энергию), но не ниже planFloor
-                plan.cap = Math.max(Math.min(AI_W.planFloor, HAND_MAX - B.eHand.length),
+                plan.cap = Math.max(Math.min(AI_W.planFloor, handMax("e") - B.eHand.length),
                     plan.budget - t);
                 return plan;
             };
@@ -1009,9 +1009,9 @@
                             eCards = Math.max(eCards, AI_W.drawPlayable - playable);
                     }
                     if (nextMana >= mFull)
-                        eCards = Math.max(eCards, HAND_MAX - B.eHand.length);
+                        eCards = Math.max(eCards, handMax("e") - B.eHand.length);
                     if (B.eEnergy >= mAll)
-                        eCards = HAND_MAX - B.eHand.length; // только карты
+                        eCards = handMax("e") - B.eHand.length; // только карты
                 }
                 // W105 (юзер): спец-добор «шестерён» под тройку УБРАН —
                 // стратегия сменена: тяжёлые «Сдвиги» выходят сразу
@@ -1024,9 +1024,17 @@
                 const plan = aiEnergyPlan();
                 if (plan.cap >= 0)
                     eCards = Math.min(eCards, Math.max(0, plan.cap));
-                return Math.max(0, Math.min(eCards,
-                    HAND_MAX - B.eHand.length,
+                const res = Math.max(0, Math.min(eCards,
+                    handMax("e") - B.eHand.length,
                     B.turnNo >= AI_W.drawRampTurn ? total + B.eEnergy : total));
+                // W238 «Учитель роста» (energyOnlyBonus): шкала целиком в
+                // энергию даёт +1⚡ сверху — при полной «рабочей» руке
+                // (от drawTo) одна добираемая карта меняется на 2 энергии
+                if (res === 1 && B.eHand.length >= AI_W.drawTo) {
+                    const hd = heroDefOf("e");
+                    if (hd && hd.ability === "energyOnlyBonus") return 0;
+                }
+                return res;
             };
 
 

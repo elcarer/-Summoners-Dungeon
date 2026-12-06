@@ -94,6 +94,13 @@
         // начинает разговор. Сущность characters — как у отрядов мира
         let glomId = null, glomNode = null, glomShadow = null,
             glomPath = null, glomPathT = 0;
+        // W238 «Путь звезды»: Глом «предбанника» стоит на виду и сам идёт
+        // к герою ОДИН раз за вход в сцену, когда ему есть что сказать
+        // (glomCalled); жетоны Учителей, отказавших герою-«не простому»,
+        // молчат до отхода (trialDeny — не в сейве); узел спуска — для
+        // печати (полупрозрачный, пока спуск закрыт)
+        let glomCalled = false, exitNode = null;
+        const trialDeny = new Set();
         let winNode = null, winRefs = null, winObj = null; // открытое окно объекта
         let sellRows = []; // строки продажи магазина (для тестов)
         let refreshShop = null; // живое обновление окна магазина (пишет buildShopWin)
@@ -331,7 +338,40 @@
             }
         }
 
+        // W238: Учитель испытания «Пути звезды» — логотип стихии зала в
+        // золотом кольце и имя над ним (вместо иконки обычного врага)
+        function makeTrialToken(enemy) {
+            const c = new PIXI.Container();
+            const shadow = new PIXI.Graphics();
+            shadow.circle(0, 0, 24);
+            shadow.fill({ color: 0x120d09, alpha: 0.6 });
+            c.addChild(shadow);
+            const ring = new PIXI.Graphics();
+            ring.circle(0, 0, 26);
+            ring.stroke({ width: 3, color: 0xf0d27a });
+            c.addChild(ring);
+            const logo = globalThis.GAME_DATA.ELEM_LOGO[enemy.elem];
+            if (logo) {
+                const sp = new PIXI.Sprite(uiTex(logo));
+                sp.anchor.set(0.5);
+                sp.scale.set(44 / Math.max(1, sp.texture.width));
+                c.addChild(sp);
+            }
+            const t = new PIXI.Text({ text: GAME_LOC.t("enc." + enemy.enc + ".title"),
+                style: { fontFamily: "Kereru", fontSize: 13, fill: 0xffe9b0,
+                    stroke: { color: 0x1c1207, width: 3 } } });
+            t.anchor.set(0.5, 1);
+            t.position.set(0, -30);
+            t.eventMode = "none";
+            c.addChild(t);
+            c.pivot.set(0, 12);
+            c.position.set(enemy.x, enemy.y + 6);
+            c.zIndex = enemy.y + 1;
+            return c;
+        }
+
         function makeToken(enemy) {
+            if (enemy.trial) return makeTrialToken(enemy); // W238
             // иконки юзера (просил юзер): обычные — глаза с кинжалами,
             // босс — огненный череп с золотым ободком (как «здание» магазина)
             const c = new PIXI.Container();
@@ -750,6 +790,10 @@
                 text: "", style: { fontFamily: "Kereru", fontSize: 39, fill: 0xffe2a8,
                 stroke: { color: 0x1c1207, width: 7.5 } },
             });
+            // W238: длинные отказы «Пути звезды» — переносом, не за экран
+            toast.style.wordWrap = true;
+            toast.style.wordWrapWidth = 1500;
+            toast.style.align = "center";
             toast.anchor.set(0.5, 0.5);
             toast.position.set(960, 495);
             toast.alpha = 0;
@@ -770,6 +814,34 @@
         function showToast(text) {
             G.dungeon.toast = text;
             G.dungeon.toastT = 2.2;
+        }
+
+        // ── «Путь звезды» (W238, спека юзера): испытания и печати спусков.
+        // Пройдено испытание — Учитель побеждён (жетон мёртв). Спуск 1-го
+        // этажа открывает квест Глома (q9 выдан), спуск 2-го — победы над
+        // всеми Учителями; 3-го этажа (Таннар) пока нет — открытый спуск
+        // 2-го отвечает заглушкой
+        function starTrialsWon(st) {
+            return st.enemies.filter((e) => e.trial && !e.alive).length;
+        }
+        function starTrialsTotal(st) {
+            return st.enemies.filter((e) => e.trial).length;
+        }
+        function starExitSealed(st) {
+            if (st.floor <= 1) {
+                const Q = globalThis.GAME_QUESTS;
+                return !(Q && Q.starTrialsOpen(G));
+            }
+            return starTrialsWon(st) < starTrialsTotal(st);
+        }
+        // текст отказа спуска или null (спуск пускает дальше)
+        function starExitDeny(st) {
+            if (st.floor <= 1)
+                return starExitSealed(st) ? GAME_LOC.t("dungeon.starListen") : null;
+            if (starExitSealed(st))
+                return GAME_LOC.t("dungeon.starSealed",
+                    { n: starTrialsWon(st), total: starTrialsTotal(st) });
+            return GAME_LOC.t("dungeon.starHall"); // 3-й этаж — со спекой юзера
         }
 
         // ── Подсказка на врага (наведение курсором): W141 (юзер) — окно с
@@ -806,7 +878,7 @@
             for (const e of G.dungeon.enemies) {
                 if (!e.alive) continue;
                 const d = Math.hypot(e.x - p.x, e.y - p.y);
-                if (d < (e.boss ? 34 : 26) && d < bd) { best = e; bd = d; }
+                if (d < (e.boss || e.trial ? 34 : 26) && d < bd) { best = e; bd = d; }
             }
             if (best) showTip(best); else hideTip();
         }
@@ -1369,14 +1441,19 @@
                     globalThis.GAME_QUESTS.noteFloor(G, st.floor); // «Дно»: галочка дна
                 }
                 closeModal(); // окно объекта не переживает уход из сцены
-                // Глом (W34): сцена переехала — он снова за домом
-                if (st.city && st.glom && st.glomHome) {
-                    st.glom.state = "hidden";
+                // Глом (W34): сцена переехала — он снова за домом.
+                // W238: Глом «Пути звезды» — снова на своём месте у спуска,
+                // на виду (спавн ниже, когда слой готов)
+                if (st.glom && st.glomHome) {
+                    st.glom.state = st.city ? "hidden" : "idle";
+                    st.glom.cool = false;
                     st.glom.x = st.glomHome.x;
                     st.glom.y = st.glomHome.y;
                     glomId = null; glomNode = null; glomShadow = null;
                     glomPath = null;
                 }
+                glomCalled = false;
+                trialDeny.clear();
                 layer = new PIXI.Container();
                 layer.sortableChildren = true;
                 // клик-зона на всю карту (ниже всех — рисуется прозрачной):
@@ -1410,8 +1487,11 @@
                 layer.addChild(buildMapGfx()); // подложка + пол (zIndex 0)
                 addWalls(layer); // стены поверх пола, zIndex по нижней кромке
                 CITY.addCityDeco({ ctx, st, MAPROWS, W, H, hsh }, layer); // деревья/горы фич города (W38)
-                if (st.exit) layer.addChild(makeExit()); // на дне данжа спуска нет
+                exitNode = st.exit ? makeExit() : null; // на дне данжа спуска нет
+                if (exitNode) layer.addChild(exitNode);
                 if (st.ladder && !st.city) layer.addChild(makeLadder(st));
+                // W238: Глом «предбанника» «Пути звезды» стоит на виду
+                if (!st.city && st.glom) spawnGlom(st.glom);
                 tokens = [];
                 for (const e of st.enemies) if (e.alive) {
                     const tok = makeToken(e);
@@ -1524,6 +1604,7 @@
                 if (glomId !== null) { characters.remove(glomId); glomId = null; } // Глом (W34)
                 glomNode = null;
                 glomShadow = null;
+                exitNode = null; // W238: узел уходит со слоем сцены
                 heroSprite = null;
                 heroShadow = null;
                 path = null;
@@ -1654,9 +1735,16 @@
                             : cd.weave ? GAME_LOC.t("dungeon.weave")
                             : cd.study ? GAME_LOC.t("dungeon.study")
                             : cd.plague ? GAME_LOC.t("dungeon.plague")
-                            : cd.portal ? GAME_LOC.t("dungeon.portal") : "")
+                            : cd.portal ? GAME_LOC.t("dungeon.portal")
+                            // W238: «Путь звезды», 2-й этаж — счёт испытаний
+                            : cd.final && st.floor >= 2 ? GAME_LOC.t("dungeon.starTrials",
+                                { n: starTrialsWon(st), total: starTrialsTotal(st) })
+                            : "")
                         : "";
                 }
+                // W238: спуск «Пути звезды» запечатан — полупрозрачный
+                if (exitNode && st.cave === "star")
+                    exitNode.alpha = starExitSealed(st) ? 0.45 : 1;
                 uiHud.userData.goldT.text = String(G.gold);
                 // ресурсы стихий в HUD (W40) — числа каждый кадр
                 for (const e of globalThis.GAME_SIDEQ.RES_ELEMS)
@@ -1733,11 +1821,14 @@
                 // кузница/ратуша — st.win) Глом должен стоять. Раньше весь
                 // блок Глома выпадал по гейту !st.win и он продолжал идти
                 // с осями прошлого кадра — окно модально, а спрайт ходит
-                if (st.city && st.glom && glomId !== null && st.win) {
+                // W238: тот же движок — у Глома «предбанника» «Пути звезды»
+                // (st.glom без st.city): он не прячется за домом, а стоит
+                // у спуска (state "idle" с входа) и сам идёт к герою
+                if (st.glom && glomId !== null && st.win) {
                     COMPONENTS.ctrlVI[glomId] = 0;
                     COMPONENTS.ctrlVJ[glomId] = 0;
                 }
-                if (st.city && st.glom && !st.win
+                if (st.glom && !st.win
                     && globalThis.GAME_QUESTS) {
                     const gl = st.glom;
                     if (gl.state === "hidden") {
@@ -1765,6 +1856,20 @@
                         gl.x = gx2; gl.y = gy2;
                         glomNode.zIndex = gy2;
                         placeShadow(glomShadow, glomNode, gx2, gy2);
+                        // W238: Глом «Пути звезды» сам идёт к герою ОДИН раз
+                        // за вход, когда есть что сказать (награда или
+                        // невыданное задание); иначе — разговор касанием
+                        if (!st.city && gl.state === "idle" && !glomCalled
+                            && !ctx.questModal) {
+                            const q = G.quests;
+                            const busy = !!(q && (q.pending
+                                || (q.active && !q.announced)));
+                            if (busy && Math.hypot(hx - gx2, hy - gy2) < TS * 8) {
+                                glomCalled = true;
+                                gl.cool = false;
+                                gl.state = "walking";
+                            }
+                        }
                         if (gl.state === "walking") {
                             if (ctx.questModal) { // окно открыто — стоит
                                 COMPONENTS.ctrlVI[glomId] = 0;
@@ -1835,12 +1940,33 @@
                 if (!st.win && !ctx.questModal && !st.city
                     && !(st.peaceMs > 0)) for (const t of tokens) {
                     if (!t.enemy.alive) continue;
-                    if (Math.hypot(t.enemy.x - hx, t.enemy.y - hy) < TS * 0.85) {
+                    const dEn = Math.hypot(t.enemy.x - hx, t.enemy.y - hy);
+                    // W238: Учитель уже отказал «не простому» герою — молчит,
+                    // пока герой не отойдёт (как остывание объектов)
+                    if (trialDeny.has(t.enemy)) {
+                        if (dEn > TS * 1.25) trialDeny.delete(t.enemy);
+                        continue;
+                    }
+                    if (dEn < TS * 0.85) {
                         // мгновенный стоп у энкаунтера (просил юзер): гасим
                         // оси и путь, точка касания — позиция возврата из боя
                         setHeroAxes(0, 0);
                         path = null;
                         st.heroPos = { x: hx, y: hy };
+                        // W238 (спека юзера): испытание «Пути звезды»
+                        // начинается ТОЛЬКО с «простым» героем без
+                        // способностей (heroesData simple: Простые гоблин,
+                        // эльф, маг, скелет, рыцарь, гном) — иначе отказ
+                        if (t.enemy.trial) {
+                            const hd = globalThis.GAME_DATA.HEROES[G.heroId];
+                            if (!(hd && hd.simple)) {
+                                trialDeny.add(t.enemy);
+                                showToast(GAME_LOC.t("dungeon.trialSimple"));
+                                st.toastT = 3.5; // длинный текст — дольше
+                                if (ctx.sfx) ctx.sfx();
+                                continue;
+                            }
+                        }
                         // бой с колодой меньше минимума ДАНЖА запрещён
                         // (просил юзер; W86: с cave — у мультицветных
                         // своя лестница 24/+2): запираем в редакторе
@@ -1957,7 +2083,13 @@
                     if (st.exitCool) {
                         // поднялись и стоим на спуске: уйдём на клетку-другую —
                         // выход «остынет» и снова заработает
-                    } else if (!st.bossDead && caveOf(st.cave).boss) showToast(GAME_LOC.t("dungeon.exitSealed"));
+                    }
+                    // W238: «Путь звезды» — спуск 1-го открывает квест Глома,
+                    // 2-го — шесть побед в испытаниях (3-й этаж — заглушка)
+                    else if (st.cave === "star" && starExitDeny(st)) {
+                        showToast(starExitDeny(st));
+                    }
+                    else if (!st.bossDead && caveOf(st.cave).boss) showToast(GAME_LOC.t("dungeon.exitSealed"));
                     // дно подземелья: глубже его капа спуска нет (просил юзер)
                     else if (st.floor >= caveOf(st.cave).maxFloor) {
                         showToast(GAME_LOC.t("dungeon.exitBottom"));
@@ -2094,6 +2226,30 @@
             },
             // W231 (пробы): записи живых зданий города (GAME_CITYFX.decorate)
             bldFx: () => bldFx,
+            // W238 (пробы): «Путь звезды» — этаж, испытания, печать спуска,
+            // Глом «предбанника» и узлы (жетоны/спуск) на сцене
+            starInfo: () => {
+                const st = G.dungeon;
+                if (!st || st.cave !== "star") return null;
+                return {
+                    floor: st.floor,
+                    trials: st.enemies.filter((e) => e.trial).map((e) => ({
+                        enc: e.enc, elem: e.elem, alive: !!e.alive,
+                        col: Math.floor(e.x / TS), row: Math.floor(e.y / TS),
+                        deck: e.deck.length, deny: trialDeny.has(e) })),
+                    won: starTrialsWon(st), total: starTrialsTotal(st),
+                    sealed: starExitSealed(st), deny: starExitDeny(st),
+                    exit: st.exit ? { ...st.exit } : null,
+                    spawn: st.spawn ? { ...st.spawn } : null,
+                    exitAlpha: exitNode ? exitNode.alpha : null,
+                    glom: st.glom ? { x: st.glom.x, y: st.glom.y,
+                        state: st.glom.state, spawned: glomId !== null } : null,
+                    glomCalled,
+                    tokens: tokens.length, objects: st.objects.length,
+                    feat: uiHud ? uiHud.userData.featT.text : null,
+                    toast: st.toastT > 0 ? st.toast : null,
+                };
+            },
             // кузница/ратуша (тесты W40): окно открыто?, тапы кнопок
             cityObjWin: () => ({ open: !!winNode, type: winObj && winObj.type }),
             forgeTap: (w) => { if (winRefs && winRefs.forge) winRefs.forge.tap(w); },

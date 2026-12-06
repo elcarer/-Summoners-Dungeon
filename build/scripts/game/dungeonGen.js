@@ -25,7 +25,8 @@
                         hw: "hon_wis", // W75: «Небесный дворец» (тайлы юзера)
                         wt: "wis_tim", // W79: «Магодром» (тайлы юзера)
                         nec: "tim_nec", // W82: «Некро-раскопки» (тайлы юзера)
-                        dstr: "nec_str" }; // W95: «Портал в бездну» (тайлы юзера)
+                        dstr: "nec_str", // W95: «Портал в бездну» (тайлы юзера)
+                        star: "final_lair" }; // W238: «Путь звезды» (тайлы юзера)
     const tileSetOf = (cave) => TILE_SETS[cave] || TILE_SETS.gob;
     // Ключ архива этажей — «данж:этаж» (gob:1, grw:2…): у каждого
     // подземелья своя история подъёмов/спусков
@@ -253,7 +254,97 @@
         return { rows: g.map((r) => r.join("")), roomCenters, lootCenters };
     }
 
+    // ── «ПУТЬ ЗВЕЗДЫ» (W238, спека юзера): фиксированная раскладка этажей
+    // финального подземелья вместо genMap. 1-й — «предбанник», один зал:
+    // герой у лестницы наверх (выход в мир), Глом у спуска на 2-й. 2-й —
+    // семь залов «звездой»: центр (появление, лестница наверх и спуск к
+    // Таннару) и шесть залов испытаний по колесу стихий (Сила сверху, по
+    // часовой — Рост, Честь, Мудрость, Время, Тлен), в центре каждого —
+    // свой Учитель. Маркеры строк прежние (H/X); Учителя и Глом — в
+    // состоянии этажа (st.enemies / st.glom). Залы — [x, y, w, h] клеток
+    const STAR_TRIALS = [
+        { enc: "starStr", elem: "strength", room: [11, 1, 7, 3] },
+        { enc: "starGrw", elem: "growth", room: [21, 2, 7, 3] },
+        { enc: "starHon", elem: "honor", room: [21, 12, 7, 3] },
+        { enc: "starWis", elem: "wisdom", room: [11, 13, 7, 3] },
+        { enc: "starTim", elem: "time", room: [1, 12, 7, 3] },
+        { enc: "starDec", elem: "decay", room: [1, 2, 7, 3] },
+    ];
+    function genStarMap(floor) {
+        const g = Array.from({ length: DH }, () => Array(DW).fill("#"));
+        const room = (x, y, w, h) => {
+            for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) g[j][i] = ".";
+        };
+        const roomCenters = [], trials = [];
+        let glom = null;
+        if (floor <= 1) {
+            // зал 12×6; лестница наверх — клеткой выше героя, Глом —
+            // рядом со спуском (подходит к герою сам, dungeon.js)
+            room(9, 5, 12, 6);
+            g[9][11] = "H";
+            g[8][18] = "X";
+            glom = [17, 7];
+            roomCenters.push([14, 7]);
+        } else {
+            room(11, 6, 7, 5); // центральный зал
+            roomCenters.push([14, 8]);
+            for (const t of STAR_TRIALS) {
+                const [x, y, w, h] = t.room;
+                room(x, y, w, h);
+                const c = [x + (w >> 1), y + (h >> 1)];
+                roomCenters.push(c);
+                trials.push({ enc: t.enc, elem: t.elem, col: c[0], row: c[1] });
+            }
+            // коридоры шириной в клетку: Сила/Мудрость — прямо вверх/вниз;
+            // боковые залы — по рядам 7 и 9 к колонкам 4/24, оттуда к залу
+            const cells = [];
+            for (let y = 4; y <= 5; y++) cells.push([14, y]);
+            for (let y = 11; y <= 12; y++) cells.push([14, y]);
+            for (let x = 18; x <= 24; x++) cells.push([x, 7], [x, 9]);
+            for (let x = 4; x <= 10; x++) cells.push([x, 7], [x, 9]);
+            for (const y of [5, 6, 10, 11]) cells.push([4, y], [24, y]);
+            for (const [x, y] of cells) g[y][x] = ".";
+            g[9][12] = "H"; // лестница наверх — клеткой выше
+            g[8][16] = "X"; // спуск к Таннару (3-й этаж — со спекой юзера)
+        }
+        return { rows: g.map((r) => r.join("")), roomCenters, trials, glom };
+    }
+    function newStarState(floor) {
+        const { enemyDeck } = globalThis.GAME_DATA;
+        const map = genStarMap(floor);
+        const st = {
+            cave: "star", floor, heroPos: null, spawn: null, ladder: null,
+            enemies: [], exit: null, exitCool: false,
+            bossDead: true, // боссов нет — спуск не запечатан боссом
+            toast: null, toastT: 0, win: null,
+            rows: map.rows, roomCenters: map.roomCenters, lootCenters: [],
+            objects: [], // без сундуков/куч/магазинов (спека: только Глом/испытания)
+        };
+        const at = (c, r) => ({ x: c * TS + TS / 2, y: r * TS + TS / 2 });
+        for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) {
+            const ch = st.rows[j][i];
+            if (ch === "H") { st.heroPos = at(i, j); st.spawn = at(i, j); }
+            else if (ch === "X") st.exit = at(i, j);
+        }
+        // Учителя испытаний: колода — ядро (enemyDeck без добора — не
+        // боссы), trial/elem — метки зала (гейт «простого героя», HUD)
+        for (const t of map.trials) {
+            st.enemies.push({ ...at(t.col, t.row), enc: t.enc, elem: t.elem,
+                deck: enemyDeck(t.enc, floor), alive: true, boss: false,
+                trial: true });
+        }
+        // Глом «предбанника»: стоит у спуска, сам подходит к герою, когда
+        // ему есть что сказать (общий движок Глома города, dungeon.js)
+        if (map.glom) {
+            st.glomHome = at(map.glom[0], map.glom[1]);
+            st.glom = { ...st.glomHome, state: "idle" };
+        }
+        if (st.spawn) st.ladder = { x: st.spawn.x, y: st.spawn.y - TS };
+        return st;
+    }
+
     function newDungeonState(cave, floor) {
+        if (cave === "star") return newStarState(floor); // W238: «Путь звезды»
         const caveId = globalThis.GAME_DATA.CAVES[cave] ? cave : "gob";
         const { mobForFloor, enemyDeck } = globalThis.GAME_DATA;
         const map = genMap(caveId, floor); // раскладка этажа (просил юзер)
@@ -299,5 +390,6 @@
         TS, ROWS, DW, DH, CAVES, caveOf, TILE_SETS, tileSetOf,
         stKey, stateFor, ROOM_CENTERS, genObjects, deckNeed,
         mulberry32, genMap, newDungeonState,
+        STAR_TRIALS, genStarMap, // W238: «Путь звезды»
     };
 })();

@@ -158,6 +158,43 @@
                 const ab = (hd && hd.ability) || key;
                 rec[ab] = (rec[ab] || 0) + 1;
             };
+            // ── Учителя «Пути звезды» (W238, спека юзера) ─────────────────
+            // «Учитель мудрости» (handMaxPlus): лимит руки стороны в конце
+            // хода +abilityVal (7 → 9). ВСЕ проверки лимита руки (панель
+            // сброса игрока, рука ИИ, план добора) идут через этот хелпер
+            A.handMax = function handMax(side) {
+                const hd = B ? heroDefOf(side) : null;
+                return HAND_MAX + (hd && hd.ability === "handMaxPlus"
+                    ? (hd.abilityVal || 2) : 0);
+            };
+            // «Учитель роста» (energyOnlyBonus): в конце хода шкала дала
+            // ТОЛЬКО энергию (0 карт) — сверху ещё +abilityVal⚡. Зовут
+            // точки применения шкалы: endTurn игрока и хвост хода ИИ
+            // (enemyTurnTail; копия хода в симе лиги). Возвращает бонус
+            A.heroEnergyOnly = function heroEnergyOnly(side, cards, energy) {
+                if (!B || cards > 0 || !(energy > 0)) return 0;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "energyOnlyBonus") return 0;
+                const n = hd.abilityVal || 1;
+                if (side === "p") B.energy += n; else B.eEnergy += n;
+                heroAbilUse(side, "energyOnlyBonus");
+                floatText(960, side === "p" ? 700 : 380, `+${n}⚡`, 0x9fd489);
+                return n;
+            };
+            // «Учитель времени» (returnEnergy): СВОЁ существо вернулось с
+            // поля боя в руку (bounceUnit — карта реально в руке; побег
+            // «Трусливого гоблина») — +abilityVal⚡ владельцу
+            A.heroReturnEnergy = function heroReturnEnergy(side) {
+                if (!B) return 0;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "returnEnergy") return 0;
+                const n = hd.abilityVal || 1;
+                if (side === "p") B.energy += n; else B.eEnergy += n;
+                heroAbilUse(side, "returnEnergy");
+                floatText(960, side === "p" ? 640 : 300, `+${n}⚡`, 0xc9a0ef);
+                if (root && root.hud) punch(root.hud);
+                return n;
+            };
             // «Скорость N» существа — РАВНОПРАВНАЯ способность (просил юзер:
             // у существ нет «ключевых» способностей, все одинаковы). У
             // большинства карт это ключевое слово ability — "dash1"
