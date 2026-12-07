@@ -1030,10 +1030,13 @@
                 const res = Math.max(0, Math.min(eCards,
                     handMax("e") - B.eHand.length,
                     B.turnNo >= AI_W.drawRampTurn ? total + B.eEnergy : total));
-                // W238 «Учитель роста» (energyOnlyBonus): шкала целиком в
-                // энергию даёт +1⚡ сверху — при полной «рабочей» руке
+                // W238 «Учитель роста» (energyOnlyBonus, W243): шкала
+                // целиком в энергию даёт +1⚡ сверху, но ТОЛЬКО если в конце
+                // хода энергии не оставалось (B.eEnergy === 0 — до шкалы,
+                // вызов идёт из enemyDrawPlan) — при полной «рабочей» руке
                 // (от drawTo) одна добираемая карта меняется на 2 энергии
-                if (res === 1 && B.eHand.length >= AI_W.drawTo) {
+                if (res === 1 && B.eHand.length >= AI_W.drawTo
+                    && B.eEnergy === 0) {
                     const hd = heroDefOf("e");
                     if (hd && hd.ability === "energyOnlyBonus") return 0;
                 }

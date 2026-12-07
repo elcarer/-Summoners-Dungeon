@@ -64,9 +64,11 @@
                 portalRefund("e"); // «Мастер порталов»: не разыгранная — на верх колоды
                 // шкала врага — мягкое правило добора (просил юзер), см. enemyDrawPlan
                 const eCards = enemyDrawPlan();
+                const eGain = spheresTotal() - eCards;
+                const eBefore = B.eEnergy; // W243: энергия до прихода шкалы
                 drawEnemy(eCards);
-                B.eEnergy += spheresTotal() - eCards;
-                heroEnergyOnly("e", eCards, spheresTotal() - eCards); // W238: «Учитель роста»
+                B.eEnergy += eGain;
+                heroEnergyOnly("e", eCards, eGain, eBefore); // W238/W243: «Учитель роста»
                 refreshHud();
                 await delay(0.25 / animK());
                 if (B.stopped) return;

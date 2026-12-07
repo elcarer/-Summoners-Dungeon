@@ -167,14 +167,20 @@
                 return HAND_MAX + (hd && hd.ability === "handMaxPlus"
                     ? (hd.abilityVal || 2) : 0);
             };
-            // «Учитель роста» (energyOnlyBonus): в конце хода шкала дала
-            // ТОЛЬКО энергию (0 карт) — сверху ещё +abilityVal⚡. Зовут
-            // точки применения шкалы: endTurn игрока и хвост хода ИИ
-            // (enemyTurnTail; копия хода в симе лиги). Возвращает бонус
-            A.heroEnergyOnly = function heroEnergyOnly(side, cards, energy) {
+            // «Учитель роста» (energyOnlyBonus, поправка W243): в конце хода
+            // у стороны НЕ БЫЛО энергии (balance до прихода шкалы — 0) и
+            // шкала дала ТОЛЬКО энергию (0 карт) — сверху ещё +abilityVal⚡.
+            // Зовут точки применения шкалы: endTurn игрока и хвост хода ИИ
+            // (enemyTurnTail; копия хода в симе лиги). before — энергия ДО
+            // прихода шкалы; без него вычисляется обратным вычетом (старые
+            // вызовы сима). Возвращает бонус
+            A.heroEnergyOnly = function heroEnergyOnly(side, cards, energy, before) {
                 if (!B || cards > 0 || !(energy > 0)) return 0;
                 const hd = heroDefOf(side);
                 if (!hd || hd.ability !== "energyOnlyBonus") return 0;
+                if (before === undefined)
+                    before = (side === "p" ? B.energy : B.eEnergy) - energy;
+                if (before !== 0) return 0;
                 const n = hd.abilityVal || 1;
                 if (side === "p") B.energy += n; else B.eEnergy += n;
                 heroAbilUse(side, "energyOnlyBonus");

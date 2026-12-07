@@ -16,9 +16,10 @@
                     const total = spheresTotal();
                     const cards = Math.max(0, Math.min(B.split, total));
                     const energy = total - cards;
+                    const eBefore = B.energy; // W243: энергия до прихода шкалы
                     if (cards > 0) drawCards(cards); // звук взятия — в drawCards (W34)
                     if (energy > 0) { B.energy += energy; sfx("chpoc"); } // на следующий ход
-                    heroEnergyOnly("p", cards, energy); // W238: «Учитель роста»
+                    heroEnergyOnly("p", cards, energy, eBefore); // W238/W243: «Учитель роста»
                     layoutHand();
                     refreshHud();
                     if (B.hand.length > handMax("p")) {

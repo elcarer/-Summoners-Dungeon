@@ -1146,10 +1146,10 @@
                 summonDruidWolf(target, amt);
             };
 
-            // «Учитель чести» (W238, поправка W241): когда СВОЯ постройка
-            // УМИРАЕТ (вызов из killUnit после удаления погибшей), все
-            // оставшиеся ЖИВЫЕ постройки стороны (жизни > 0) получают 0/+N —
-            // штатное усиление (hp, метка на жетоне, onBuff —
+            // «Учитель чести» (W238, поправки W241/W243): когда СВОЯ
+            // постройка УМИРАЕТ (вызов из killUnit после удаления погибшей),
+            // ОДНА СЛУЧАЙНАЯ оставшаяся ЖИВАЯ постройка стороны (жизни > 0)
+            // получает 0/+N — штатное усиление (hp, метка на жетоне, onBuff —
             // «Белая пуща»/«Изменённый»)
             A.heroFortifyBuildings = function heroFortifyBuildings(side) {
                 if (!B || B.phase === "over") return 0;
@@ -1160,15 +1160,14 @@
                     && v.def.type === "building" && v.hp > 0);
                 if (!own.length) return 0;
                 heroAbilUse(side, "buildingDeathFortify");
-                for (const b of own) {
-                    b.hp += n;
-                    const hn = b.node.getChildByName("hp");
-                    if (hn) hn.text = String(b.hp);
-                    const bp = cellXY(b.col, b.row);
-                    floatText(bp.x, bp.y - 57, `+${n}♥`, 0x9fd489);
-                    onBuff(b, 0, n);
-                }
-                return own.length;
+                const b = own[(Math.random() * own.length) | 0];
+                b.hp += n;
+                const hn = b.node.getChildByName("hp");
+                if (hn) hn.text = String(b.hp);
+                const bp = cellXY(b.col, b.row);
+                floatText(bp.x, bp.y - 57, `+${n}♥`, 0x9fd489);
+                onBuff(b, 0, n);
+                return 1;
             };
 
             // Призыв Волка 2/4 (grw2) на пустую соседнюю клетку друида; нет
