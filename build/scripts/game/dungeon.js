@@ -340,6 +340,19 @@
 
         // W238: Учитель испытания «Пути звезды» — логотип стихии зала в
         // золотом кольце и имя над ним (вместо иконки обычного врага)
+        // W249: окно «Поручение выполнено» в ГОРОДЕ — когда нет других
+        // модальных окон (диалог Глома, награда задания, окно здания):
+        // иначе заметка ждёт в G.world.sideNote и откроется кадром позже
+        // их закрытия (update), а не поверх. Не открылось — ждёт дальше
+        function trySideNote() {
+            const st = G.dungeon;
+            if (!st || !st.city || !G.world || !G.world.sideNote
+                || !globalThis.GAME_SIDEQ || (ctx.questModal || 0) > 0 || st.win) return;
+            const n = G.world.sideNote;
+            G.world.sideNote = null;
+            if (!globalThis.GAME_SIDEQ.showComplete(ctx, n)) G.world.sideNote = n;
+        }
+
         // W248: золотое кольцо-медальон жетона (испытание, босс, магазин,
         // NPC) — спрайт вместо окружности Graphics; r — радиус прежнего кольца
         function tokenRing(r) {
@@ -617,10 +630,13 @@
             c.addChild(floorT);
             // особенность подземелья (W54, юзер): текст «Ярости природы»
             // виден, пока герой внутри «Рыжего леса» (обновление ниже)
+            // W249: ширина строки 520 (было 860) — длинное правило
+            // («Растущая доблесть…») заезжало на 7-й слот ресурсов панели
+            // героя (до x≈700); теперь переносится в 2 строки по центру
             const featT = new PIXI.Text({ text: "",
                 style: { fontFamily: "Kereru", fontSize: 17,
                     fill: 0xd8a468, stroke: { color: 0x1c1207, width: 3 },
-                    wordWrap: true, wordWrapWidth: 860, align: "center" } });
+                    wordWrap: true, wordWrapWidth: 520, align: "center" } });
             featT.anchor.set(0.5, 0);
             featT.position.set(960, 44);
             featT.eventMode = "none";
@@ -742,7 +758,9 @@
             panel.addChild(heroHolder);
             const art = new PIXI.Sprite(uiTex(`heroes/${dHero.img}.png`));
             art.anchor.set(0.5, 0.42); // персонаж — чуть выше середины арта
-            art.scale.set(184 / 230);  // диаметр дырки кольца / ширина арта
+            // W249: кружок чуть крупнее (×1.2) — напечатанное название карты
+            // уходит за кромку кольца и не дублирует подпись на ободе
+            art.scale.set(184 / 230 * 1.2);
             heroHolder.addChild(art);
             const artMask = new PIXI.Graphics();
             artMask.circle(0, 0, 92).fill(0xffffff);
@@ -759,7 +777,9 @@
             panel.addChild(heroName);
             const heroFull = new PIXI.Sprite(uiTex(`heroes/${dHero.img}.png`));
             heroFull.anchor.set(0.5, 0);
-            heroFull.position.set(0, -119); // верх карты — верхняя кромка экрана
+            // W249 (юзер: аккуратно): поля 12 px от верха и левого края
+            // экрана (было вплотную: 0 и 4 px)
+            heroFull.position.set(8, -107);
             heroFull.scale.set(0.45);
             heroFull.alpha = 0;
             heroFull.eventMode = "none";
@@ -784,7 +804,7 @@
             toast.alpha = 0;
             c.addChild(toast);
             c.userData = { floorT, featT, goldT, resT, toast, qRune, qSide,
-                qComp, compN, panel, heroFull, heroT: 0, heroA: 0 };
+                qComp, compN, panel, heroFull, heroName, heroT: 0, heroA: 0 };
             heroHolder.on("pointerover", () => { c.userData.heroT = 1; });
             heroHolder.on("pointerout", () => { c.userData.heroT = 0; });
             heroHolder.on("pointertap", () => {
@@ -1032,7 +1052,9 @@
             dim.rect(-3000, -2000, 7920, 5080);
             dim.fill({ color: 0x000000, alpha: 0.55 });
             c.addChild(dim);
-            const w = 640, h = chest ? 720 : 400, top = 540 - h / 2;
+            // W249: окно золота выше (400 → 440) — строка «+N золота!» почти
+            // касалась кнопки «Забрать» (зазор 8 px при просторных краях)
+            const w = 640, h = chest ? 720 : 440, top = 540 - h / 2;
             const panel = new PIXI.Graphics();
             panel.roundRect(960 - w / 2, top, w, h, 18);
             panel.fill({ color: 0x171310, alpha: 0.96 });
@@ -1057,12 +1079,12 @@
                 const icon = new PIXI.Sprite(uiTex("icon_gold.png"));
                 icon.anchor.set(0.5);
                 icon.scale.set(1.1);
-                icon.position.set(960, top + 170);
+                icon.position.set(960, top + 162);
                 c.addChild(icon);
                 const sub = T(t("obj.goldFound", { n: o.amount }), 40, 0xffe2a8,
                     { stroke: { color: 0x1c1207, width: 7 } });
                 sub.anchor.set(0.5, 0);
-                sub.position.set(960, top + 250);
+                sub.position.set(960, top + 236);
                 sub.eventMode = "none";
                 c.addChild(sub);
             }
@@ -1196,20 +1218,28 @@
 
             // левое окно (panel6): ПРОДАЖА карт из коллекции (клик по карте)
             // — юзер W115: «карты колоды в магазине меняются на продаваемые»
+            // W249: заголовки окон — правее металлических уголков рамок
+            // (уголок panel6 — до x≈135, panel7 — до x≈785; раньше текст
+            // лежал прямо на них)
             const sellH = T(t("shop.sellTitle"), 26, 0xf3e6c2);
-            sellH.position.set(60, 112);
+            sellH.position.set(150, 112);
             sellH.eventMode = "none";
             c.addChild(sellH);
-            const sellPane = scrollPane(ctx, { x: 35, y: 150, w: 575, h: 740, onScroll: () => zoomer.hide(false) });
+            const sellPane = scrollPane(ctx, { x: 35, y: 150, w: 575, h: 700, onScroll: () => zoomer.hide(false) });
             c.addChild(sellPane.node);
-            const sellHint = T(t("shop.sellHint"), 19, 0x8a7c5e, { wordWrap: true, wordWrapWidth: 540 });
-            sellHint.position.set(40, 905);
+            // подсказка — по центру окна между нижними уголками (раньше —
+            // на левом нижнем уголке, в 5 px от кромки); список продажи
+            // ради неё на 40 px ниже не тянется (740 → 700)
+            const sellHint = T(t("shop.sellHint"), 19, 0x8a7c5e,
+                { wordWrap: true, wordWrapWidth: 390, align: "center" });
+            sellHint.anchor.set(0.5, 0);
+            sellHint.position.set(335, 862);
             sellHint.eventMode = "none";
             c.addChild(sellHint);
 
             // правое окно (panel7): товары (6 карт 3×2), клик — купить
             const goodsH = T(t("shop.goods"), 26, 0xf3e6c2);
-            goodsH.position.set(710, 112);
+            goodsH.position.set(800, 112);
             goodsH.eventMode = "none";
             c.addChild(goodsH);
             const goodsBox = new PIXI.Container();
@@ -1271,7 +1301,9 @@
                     const canSell = !sellLocked();
                     // центр средней карты на центре panel6 (335), как в
                     // колоде deckScene (W116): 35 + 102 + 198 = 335
-                    const cx = 102 + col * 198, cy = 138 + rowI * 307.5;
+                    // W249: шаг 190 (было 198) — третья колонка уходила на
+                    // 7 px под маску панели; центр средней — прежний (335)
+                    const cx = 110 + col * 190, cy = 138 + rowI * 307.5;
                     const card = cardFace(ctx, id, { scale: 0.5, dim: !canSell });
                     card.position.set(cx, cy);
                     card.eventMode = "static";
@@ -1564,14 +1596,7 @@
                 // W60 (юзер): окно «поручение выполнено» и награда письма —
                 // СРАЗУ при входе в город-адресат, а не при выходе из него
                 // (прежде окно ждало возврата в открытый мир)
-                if (st.city && G.world.sideNote && globalThis.GAME_SIDEQ) {
-                    const n = G.world.sideNote;
-                    G.world.sideNote = null;
-                    if (!globalThis.GAME_SIDEQ.showComplete(ctx, n)) {
-                        // окно не открылось — заметка возвращается (мир покажет)
-                        G.world.sideNote = n;
-                    }
-                }
+                trySideNote();
             },
             exit() {
                 const st = myState;
@@ -1615,9 +1640,14 @@
                 // золото — оно там единственное)
                 if (ctx.input.wasPressed("Escape")) {
                     if ((ctx.questModal || 0) > 0) {
-                        // квест-диалог — своей кнопкой; окно поручения
-                        // (W45) — тоже своей («Уйти»)
-                        if (!globalThis.GAME_QUESTS.tap()
+                        // окно «поручение выполнено» (W54) — своей кнопкой
+                        // (W249: в городе Escape его не закрывал, в мире —
+                        // да); квест-диалог — своей; окно поручения (W45) —
+                        // тоже своей («Уйти»)
+                        if (globalThis.GAME_SIDEQ
+                            && globalThis.GAME_SIDEQ.closeComplete()) {
+                            // окно завершения закрыто — остальное не трогаем
+                        } else if (!globalThis.GAME_QUESTS.tap()
                             && globalThis.GAME_SIDEQ)
                             globalThis.GAME_SIDEQ.closeReview();
                     }
@@ -1744,6 +1774,7 @@
                     const he = hud.heroA * hud.heroA * (3 - 2 * hud.heroA);
                     hud.heroFull.alpha = he;
                     hud.heroFull.scale.set(0.45 + 0.55 * he);
+                    hud.heroName.alpha = 1 - he; // подпись не ложится на карту
                 }
 
                 // (W46, юзер) иконки квестов в HUD — синхронизация по кадрам:
@@ -1999,6 +2030,7 @@
                 // в редакторе колоды он заморожен, 2с начинаются при
                 // возврате в подземелье
                 if (st.peaceMs > 0) st.peaceMs -= dt * 1000;
+                trySideNote(); // W249: отложенное окно поручения (город)
                 const psg = st.city ? st.exitPassage : null;
                 const ladD = !psg && st.ladder
                     ? Math.hypot(st.ladder.x - hx, st.ladder.y - hy) : Infinity;

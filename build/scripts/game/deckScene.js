@@ -95,8 +95,11 @@
             const st = (side === "left" ? leftPane : rightPane).state;
             const iy = -st.t * Math.max(0, st.contentH - st.viewH);
             // центр полной копии клампится внутрь окон (panel6/panel7):
-            // полная карта 495px — от 320 до 733 по вертикали
-            node.position.set(pp.x + cx, Math.max(320, Math.min(733, pp.y + cy + iy)));
+            // полная карта 495px — от 320 до 733 по вертикали; W249 (юзер:
+            // «ничего не должно отрезаться») — и по горизонтали: у пятой
+            // колонки коллекции (центр 1765) правые 13 px уходили за экран
+            node.position.set(Math.max(180, Math.min(1740, pp.x + cx)),
+                Math.max(320, Math.min(733, pp.y + cy + iy)));
             root.addChild(node);
             zoom = { id, node, cur: 0.5, tgt: 1, base, baseAlpha };
             // W150 (юзер): рядом с увеличенной картой — окошко описаний
@@ -205,7 +208,11 @@
                 const col = i % 3, rowI = (i / 3) | 0;
                 // W116 (юзер): сетка была прижата влево — центр средней карты
                 // на центре окна panel6 (335): 35 + 102 + 198 = 335
-                const cx = 102 + col * 198, cy = 138 + rowI * 307.5;
+                // W249 (юзер: полоса прокрутки «отрезала» карты): шаг 190
+                // вместо 198 — третья колонка уходила на 7 px под маску
+                // панели (ширина 575), средняя — по-прежнему на центре окна:
+                // 35 + 110 + 190 = 335
+                const cx = 110 + col * 190, cy = 138 + rowI * 307.5;
                 const card = cardFace(ctx, id, { scale: 0.5, dim: locked });
                 card.position.set(cx, cy);
                 card.eventMode = "static";
@@ -421,7 +428,10 @@
                 const col = i % 4, rowI = (i / 4) | 0;
                 // шаг — как в сетках колоды (307.5 там): карта 276 + имя
                 // ниже, следующий ряд не наезжает
-                const cx = 140 + col * 250, cy = 150 + rowI * 314;
+                // W249: сетка героев — по центру окна panel7, как карты
+                // (W116): середина между 2-й и 3-й колонкой на 1285
+                // (695 + 215 + 375); была прижата влево (поля 46/175)
+                const cx = 215 + col * 250, cy = 150 + rowI * 314;
                 const c = new PIXI.Container();
                 c.position.set(cx, cy);
                 if (G.heroId === id) { // активный — золотая рамка
@@ -620,13 +630,21 @@
                 { y: 208, label: t("filter.rarity"), key: "rarity",
                     opts: [["common", "rare", "epic", "legendary"].map((v) => ({ value: v, label: t(`rarity.${v}.short`) }))] },
             ];
-            for (const r of rows) {
-                let cx = 700;
+            // W249 (юзер: «аккуратно и симметрично»): подписи правее
+            // металлического уголка рамки (его ножка — до x≈707; «Тип» на
+            // x 700 лежал на ней), чипы «Все» всех рядов — одним столбцом
+            // за самой длинной подписью (были вразнобой: ширина подписи)
+            const LABEL_X = 716;
+            const labels = rows.map((r) => {
                 const label = T(r.label, 19, 0xcfc4a6);
-                label.position.set(cx, r.y + 9);
+                label.position.set(LABEL_X, r.y + 9);
                 label.eventMode = "none";
-                root.addChild(label);
-                cx += label.width + 15;
+                return label;
+            });
+            const CHIP_X = LABEL_X + Math.ceil(Math.max(...labels.map((l) => l.width))) + 12;
+            for (const [ri, r] of rows.entries()) {
+                root.addChild(labels[ri]);
+                let cx = CHIP_X;
                 // «Все» — сброс оси; опции — независимые переключатели
                 const allCh = chip(ctx, {
                     label: t("filter.all"), x: cx, y: r.y, active: filters[r.key].size === 0,

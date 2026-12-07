@@ -1819,7 +1819,9 @@
             panel.addChild(heroHolder);
             const art = new PIXI.Sprite(uiTex(`heroes/${wHero.img}.png`));
             art.anchor.set(0.5, 0.42); // персонаж — чуть выше середины арта
-            art.scale.set(184 / 230);  // диаметр дырки кольца / ширина арта
+            // W249: кружок чуть крупнее (×1.2) — напечатанное название карты
+            // уходит за кромку кольца и не дублирует подпись на ободе
+            art.scale.set(184 / 230 * 1.2);
             heroHolder.addChild(art);
             const artMask = new PIXI.Graphics();
             artMask.circle(0, 0, 92).fill(0xffffff);
@@ -1836,7 +1838,9 @@
             panel.addChild(heroName);
             const heroFull = new PIXI.Sprite(uiTex(`heroes/${wHero.img}.png`));
             heroFull.anchor.set(0.5, 0);
-            heroFull.position.set(0, -119); // верх карты — верхняя кромка экрана
+            // W249 (юзер: аккуратно): поля 12 px от верха и левого края
+            // экрана (было вплотную: 0 и 4 px)
+            heroFull.position.set(8, -107);
             heroFull.scale.set(0.45);
             heroFull.alpha = 0;
             heroFull.eventMode = "none";
@@ -1855,7 +1859,7 @@
             // из полноэкранного в оконный letterbox-полосы канваса
             // отодвигали панель и настройки от краёв)
             c.userData = { goldT, resT, mini, panel, settingsBtn, qRune, qSide,
-                qComp, compN, dayT, heroFull, heroT: 0, heroA: 0 };
+                qComp, compN, dayT, heroFull, heroName, heroT: 0, heroA: 0, hint };
             heroHolder.on("pointerover", () => { c.userData.heroT = 1; });
             heroHolder.on("pointerout", () => { c.userData.heroT = 0; });
             heroHolder.on("pointertap", () => {
@@ -2117,6 +2121,23 @@
             }
             return best;
         }
+        // W249: окно «Поручение выполнено» — когда нет других модальных
+        // окон (награда сюжетного задания, диалог Глома/дракона, просмотр
+        // поручения): иначе заметка ждёт в G.world.sideNote и откроется
+        // кадром позже их закрытия (update), а не поверх них
+        function trySideNote() {
+            if (!G.world || !G.world.sideNote || (ctx.questModal || 0) > 0) return;
+            const n = G.world.sideNote;
+            G.world.sideNote = null;
+            if (!globalThis.GAME_SIDEQ.showComplete(ctx, n) && heroId !== null) {
+                // окно не открылось (нет ctx и т.п.) — прежний тост
+                floatText(GAME_LOC.t(n.key,
+                    { res: GAME_LOC.t("res." + n.elem) }),
+                    COMPONENTS.positionX[heroId],
+                    COMPONENTS.positionY[heroId], 0xf3d34a);
+            }
+        }
+
         function enterCity(tw) {
             const m = G.world.map;
             if (!m || !m.pois) return false;
@@ -2590,7 +2611,7 @@
                 // вправо, поворот — rotation, как раньше
                 questArrow = makeArrow("arrow_quest.png");
                 questArrow.visible = false;
-                questArrow.zIndex = hp.y + 2;
+                questArrow.zIndex = hp.y - 0.25; // W249: за героем (над его тенью)
                 objLayer.addChild(questArrow);
                 // стрелки побочных квестов ратуши (W40): красная — к
                 // охотничьему монстру, жёлтая — к городу-адресату письма.
@@ -2600,7 +2621,7 @@
                     ["red", "arrow_hunt.png"], ["yellow", "arrow_letter.png"]]) {
                     const a = makeArrow(tex);
                     a.visible = false;
-                    a.zIndex = hp.y + 2;
+                    a.zIndex = hp.y - 0.25;
                     objLayer.addChild(a);
                     sideArrows[name] = a;
                 }
@@ -2645,17 +2666,7 @@
                 // награда побочного квеста ратуши (W40 → W54, юзер):
                 // инфоокно «поручение выполнено» — что сделал герой
                 // (победил разбойника / доставил письмо) + строка награды
-                if (G.world.sideNote) {
-                    const n = G.world.sideNote;
-                    G.world.sideNote = null;
-                    if (!globalThis.GAME_SIDEQ.showComplete(ctx, n)) {
-                        // окно не открылось (нет ctx и т.п.) — прежний тост
-                        floatText(GAME_LOC.t(n.key,
-                            { res: GAME_LOC.t("res." + n.elem) }),
-                            COMPONENTS.positionX[heroId],
-                            COMPONENTS.positionY[heroId], 0xf3d34a);
-                    }
-                }
+                trySideNote();
             },
             exit() {
                 worldLock = false;
@@ -2836,6 +2847,7 @@
                 updatePoiVisibility();
                 placeShadow(heroShadow, heroSprite, hx, hy); // разворот — свой ряд листа
                 if (heroSprite) heroSprite.zIndex = hy;
+                trySideNote(); // W249: отложенное окно поручения
                 // стрелка задания (W31): у героя, в сторону цели; у самой
                 // цели и при открытом диалоге приглушена/скрыта
                 if (questArrow) {
@@ -2851,7 +2863,7 @@
                         questArrow.position.set(hx + dx / d * r, hy + dy / d * r - 30);
                         questArrow.rotation = Math.atan2(dy, dx);
                         questArrow.alpha = d > TS * 2.5 ? 0.95 : 0.45;
-                        questArrow.zIndex = hy + 2;
+                        questArrow.zIndex = hy - 0.25; // W249 (юзер): за спрайтом героя
                     } else questArrow.visible = false;
                 }
                 // W233: луч Лучевого компаса (5 с) и вход «Путь звезды»,
@@ -2881,7 +2893,7 @@
                             a.position.set(hx + dx / d * r, hy + dy / d * r - 30);
                             a.rotation = Math.atan2(dy, dx);
                             a.alpha = d > TS * 2.5 ? 0.95 : 0.45;
-                            a.zIndex = hy + 2;
+                            a.zIndex = hy - 0.25;
                         } else a.visible = false;
                     }
                 }
@@ -2918,6 +2930,11 @@
                     const mini = uiHud.userData.mini;
                     if (mini && G.world.map) {
                         mini.fit();
+                        // W249: подсказка управления внизу не уходит под
+                        // крупную мини-карту (M): центр — левее её края
+                        const hint = uiHud.userData.hint;
+                        if (hint) hint.x = Math.min(960,
+                            mini.box.x - 20 - hint.width / 2);
                         mini.dot.position.set(
                             hx / (G.world.map.w * TS) * mini.MW,
                             hy / (G.world.map.h * TS) * mini.MH);
@@ -2948,6 +2965,7 @@
                     const he = ud.heroA * ud.heroA * (3 - 2 * ud.heroA);
                     ud.heroFull.alpha = he;
                     ud.heroFull.scale.set(0.45 + 0.55 * he);
+                    ud.heroName.alpha = 1 - he; // подпись не ложится на карту
                 }
                 // дни открытого мира (W60, юзер): тикают ТОЛЬКО здесь —
                 // 20 секунд реального времени = 1 день; бой/город/подземелье/

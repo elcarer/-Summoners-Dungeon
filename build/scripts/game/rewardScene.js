@@ -83,7 +83,9 @@
             title.position.set(960, 66);
             title.eventMode = "none";
             root.addChild(title);
-            const sub = T(t(draftMode ? "reward.pickDraft" : "reward.pick"), 30, 0xd8c79d);
+            // W249: обводка — подзаголовок читается и на светлом фоне
+            const sub = T(t(draftMode ? "reward.pickDraft" : "reward.pick"), 30, 0xd8c79d,
+                { stroke: { color: 0x1c1207, width: 6 } });
             sub.anchor.set(0.5, 0);
             sub.position.set(960, 159);
             sub.eventMode = "none";

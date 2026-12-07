@@ -429,7 +429,8 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     // скролл-панели вызывающая сторона передаёт позицию с поправкой на
     // скролл (как showZoom в колоде). Обязателен для новых меню с картами.
     // host — узел или функция (сцены пересоздают root в rebuild).
-    function cardZoomer(ctx, { host, from = 0.5, to = 1, yMin = 270, yMax = 810 } = {}) {
+    function cardZoomer(ctx, { host, from = 0.5, to = 1, yMin = 270, yMax = 810,
+        clampX = true } = {}) {
         // один тикер на игру: зумеры живут в Set на контексте и убираются,
         // как только копия удалена (узел уничтожен при закрытии окна — тоже)
         const zooms = ctx.__cardZooms || (ctx.__cardZooms = new Set());
@@ -478,6 +479,13 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             if (base && !base.destroyed) { baseAlpha = base.alpha; base.alpha = 0; }
             const node = cardFace(ctx, id, { scale: fromScale || from });
             node.eventMode = "none"; // клики проходят к карте под копией
+            // W249 (юзер: «ничего не должно отрезаться»): копия целиком в
+            // экране и по ширине — у карт крайней правой колонки коллекции
+            // стоимость упиралась в край (полкарты на полном масштабе — 168)
+            if (clampX) { // хозяин — в дизайн-координатах экрана
+                const hwz = 168 * to + 12;
+                x = Math.max(hwz, Math.min(1920 - hwz, x));
+            }
             node.position.set(x, Math.max(yMin, Math.min(yMax, y)));
             h.addChild(node); // поверх всех карт host-слоя
             zoom = { id, node, cur: fromScale || from, tgt: to, base, baseAlpha };
@@ -546,14 +554,18 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         inner.mask = maskG;
 
         // W248: канавка (тёмное дерево в бронзовых рельсах) и ползунок
-        // (бронзово-золотая ручка) — спрайты 9-slice вместо Graphics
+        // (бронзово-золотая ручка) — спрайты 9-slice вместо Graphics.
+        // W249 (юзер: «полоски прокрутки отрезают части карт»): полоса —
+        // СПРАВА ОТ контента (x > w), а не поверх его правого края; у всех
+        // окон с прокруткой (колода/коллекция/герои, продажа в магазине,
+        // просмотр колод и журнал боя) справа есть ≥ 20 px до рамки
         const track = slice9(ctx, "scroll_track.png", 10, h, 10, 12);
-        track.position.set(w - 12, 0);
+        track.position.set(w + 5, 0);
         track.eventMode = "none";
         root.addChild(track);
 
         const handle = slice9(ctx, "scroll_thumb.png", 14, 30, 14, 36); // края — колпачок+перетяжка
-        handle.position.set(w - 14, 0);
+        handle.position.set(w + 3, 0);
         handle.eventMode = "static";
         root.addChild(handle);
         let handleH = 30; // высота ползунка в дизайн-px (у 9-slice .height — px текстуры)
@@ -726,7 +738,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 
         // табличка колоды + ховер-зум полной карты (растёт, как всюду)
         const zoomer = cardZoomer(ctx, { host: node, from: 0.35, to: 0.92,
-            yMin: -4000, yMax: 4000 }); // координаты локальные — без клампа
+            yMin: -4000, yMax: 4000, clampX: false }); // координаты локальные — без клампа
         const rows = [];
         entries.forEach(([id, n], i) => {
             const col = i % COLS, rowI = (i / COLS) | 0;
@@ -841,7 +853,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             : def.ability === "dashN" ? (def.abilityVal || 2)
             : (def.dashN || 0);
         if (dash) rows.push([GAME_LOC.t("abil.dash.name", { n: dash }),
-            GAME_LOC.t(dash === 1 ? "abil.dash.desc1" : "abil.dash.descN")]);
+            GAME_LOC.t(dash === 1 ? "abil.dash.desc1" : "abil.dash.descN", { n: dash })]);
         if (def.ability === "archer")
             rows.push([GAME_LOC.t("abil.shot.name", { n: def.shotDmg || 1 }),
                 GAME_LOC.t("abil.shot.desc", { n: def.shotDmg || 1 })]);
@@ -858,7 +870,8 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
                 GAME_LOC.t("abil.prot.desc")]);
         if (def.counterSpike)
             rows.push([GAME_LOC.t("abil.counter.name", { n: def.counterSpike }),
-                GAME_LOC.t("abil.counter.desc")]);
+                // W249: в описании тоже {n} — без переменной висел шаблон
+                GAME_LOC.t("abil.counter.desc", { n: def.counterSpike })]);
         if (def.crush)
             rows.push([GAME_LOC.t("abil.crush.name"), GAME_LOC.t("abil.crush.desc")]);
         if (def.exhuming)

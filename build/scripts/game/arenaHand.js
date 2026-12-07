@@ -81,9 +81,12 @@
                 const nt = T(name, 24, 0xf0c96a, { stroke: { color: 0x1c1207, width: 4 } });
                 const dt = T(desc, 19, 0xf3e6c2,
                     { wordWrap: true, wordWrapWidth: 372, breakWords: true, lineHeight: 24 });
-                dt.y = 36;
+                // W249 (юзер: заголовок прилипал к верхней кромке — был y 0,
+                // снизу 22 px): поля сверху и снизу равные
+                nt.y = 14;
+                dt.y = 50;
                 const w = Math.max(nt.width, Math.min(382, dt.width)) + 30;
-                const h = dt.height + 58;
+                const h = dt.y + dt.height + 12;
                 const node = new PIXI.Container();
                 const bg = new PIXI.Graphics();
                 bg.roundRect(0, 0, w, h, 12);

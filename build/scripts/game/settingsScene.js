@@ -198,8 +198,9 @@
         function noteLine(y, fallback, fallbackColor) {
             const txt = note ? note.text : fallback;
             if (!txt) return;
+            // W249: обводка толще — строка над окном лежит на арте меню
             const el = T(txt, note ? 22 : 19, note ? note.color : fallbackColor,
-                { stroke: { color: 0x1c1207, width: 4 } });
+                { stroke: { color: 0x1c1207, width: 6 } });
             el.anchor.set(0.5, 0.5);
             el.position.set(960, y);
             el.eventMode = "none";

@@ -1243,7 +1243,13 @@
                 if (!SQ.giveRareCard(G, poi)) return;
                 if (ctx.sfx) ctx.sfx("up");
                 env.closeModal();
-                env.showToast(t("sideq.rareDone",
+                // W249 (баг юзера): окно «Поручение выполнено» — СРАЗУ, здесь
+                // же в городе. Раньше был только тост, а окно ждало выхода
+                // в мир (заметку sideNote показывает вход в сцену) — юзер
+                // видел его «через 10 секунд», уже за воротами города
+                const n = G.world.sideNote;
+                if (n && SQ.showComplete(ctx, n)) G.world.sideNote = null;
+                else env.showToast(t("sideq.rareDone",
                     { res: t("res." + poi.elem) }));
             };
             c.addChild(button(ctx, {

@@ -54,9 +54,21 @@
                 eDeckPile.eventMode = "static";
                 eDeckPile.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("edeck"); });
                 c.addChild(eDeckPile);
-                const eDeckCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
-                eDeckCnt.anchor.set(0.5, 1);
-                eDeckCnt.position.set(1630, 274);
+                // W249 (юзер: «аккуратно»): счётчики стопок колоды/сброса —
+                // на тёмном круглом бейдже (ui/badge_count): голая цифра у
+                // низа карты сброса лежала прямо на её тексте
+                const pileBadge = (x, y) => {
+                    const b = new PIXI.Sprite(uiTex("badge_count.png"));
+                    b.anchor.set(0.5);
+                    b.width = b.height = 62;
+                    b.position.set(x, y);
+                    b.eventMode = "none";
+                    c.addChild(b);
+                };
+                pileBadge(1630, 242); // W249: число стопки — на круглом бейдже
+                const eDeckCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
+                eDeckCnt.anchor.set(0.5);
+                eDeckCnt.position.set(1630, 242);
                 eDeckCnt.eventMode = "none";
                 c.addChild(eDeckCnt);
 
@@ -72,9 +84,10 @@
                 eDiscardFace.eventMode = "static";
                 eDiscardFace.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("ediscard"); });
                 c.addChild(eDiscardFace);
-                const eDiscardCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
-                eDiscardCnt.anchor.set(0.5, 1);
-                eDiscardCnt.position.set(1810, 274);
+                pileBadge(1810, 242); // W249: число стопки — на круглом бейдже
+                const eDiscardCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
+                eDiscardCnt.anchor.set(0.5);
+                eDiscardCnt.position.set(1810, 242);
                 eDiscardCnt.eventMode = "none";
                 c.addChild(eDiscardCnt);
 
@@ -149,9 +162,10 @@
                 pDeckPile.eventMode = "static";
                 pDeckPile.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("deck"); });
                 c.addChild(pDeckPile);
-                const pDeckCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
-                pDeckCnt.anchor.set(0.5, 1);
-                pDeckCnt.position.set(114, 1062);
+                pileBadge(114, 1030); // W249: число стопки — на круглом бейдже
+                const pDeckCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
+                pDeckCnt.anchor.set(0.5);
+                pDeckCnt.position.set(114, 1030);
                 pDeckCnt.eventMode = "none";
                 c.addChild(pDeckCnt);
 
@@ -167,9 +181,10 @@
                 discardFace.eventMode = "static";
                 discardFace.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("discard"); });
                 c.addChild(discardFace);
-                const discardCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
-                discardCnt.anchor.set(0.5, 1);
-                discardCnt.position.set(302, 1062);
+                pileBadge(302, 1030); // W249: число стопки — на круглом бейдже
+                const discardCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
+                discardCnt.anchor.set(0.5);
+                discardCnt.position.set(302, 1030);
                 discardCnt.eventMode = "none";
                 c.addChild(discardCnt);
 
@@ -289,7 +304,9 @@
             A.overlay = null; // { name, node, grid, pane }
             A.ovZoom = null; // ховер-зум карты {id, node, cur, tgt}
             A.ovCards = []; // узлы карточек сетки (тесты: pointerover/out)
-            A.OV_PANE = { x: 315, y: 198, w: 1290, h: 660 }; // окно просмотра
+            // окно просмотра; W249: высота до рамки (низ 938 при низе рамки
+            // 966) — раньше 660 оставляли под картами пустые 108 px
+            A.OV_PANE = { x: 315, y: 198, w: 1290, h: 740 };
             A.closeOverlay = function closeOverlay() {
                 if (!overlay) return;
                 hideOvZoom(true); // зум-копия — ребёнок overlay.node, гасим первой
@@ -355,7 +372,9 @@
                 let panel = null; // панель настроек (Escape шагает по её экранам)
                 node.eventMode = "static"; // глотает клики — поле под ним молчит
                 const dim = new PIXI.Graphics();
-                dim.rect(0, 0, 1280, 720);
+                // W249: на весь экран, как у прочих окон боя (было 1280×720 —
+                // старый размер дизайна: справа и снизу сцена не гасла)
+                dim.rect(-3000, -2000, 7920, 5080);
                 dim.fill({ color: 0x000000, alpha: 0.72 });
                 dim.eventMode = "static";
                 node.addChild(dim);
