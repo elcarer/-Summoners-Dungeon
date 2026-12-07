@@ -228,13 +228,7 @@
                         aimOff(t);
                         t.rot = true;
                         if (!t.node.getChildByName("rotMark")) {
-                            const mark = new PIXI.Graphics();
-                            mark.circle(0, 0, 10.5);
-                            mark.fill({ color: 0x3a2a5c });
-                            mark.stroke({ width: 3, color: 0xc79af0 });
-                            mark.position.set(-36, -54);
-                            mark.name = "rotMark";
-                            mark.eventMode = "none";
+                            const mark = markNode("rotMark", "rot", -36, -54);
                             t.node.addChild(mark);
                         }
                         floatText(cellXY(t.col, t.row).x,
@@ -704,13 +698,7 @@
                         if (!best) return;
                         aimOff(best);
                         best.lightAura = true;
-                        const mark = new PIXI.Graphics();
-                        mark.circle(0, 0, 9);
-                        mark.fill({ color: 0xffe9b0 });
-                        mark.stroke({ width: 3, color: 0xf0c96a });
-                        mark.position.set(-36, -54);
-                        mark.name = "auraMark";
-                        mark.eventMode = "none";
+                        const mark = markNode("auraMark", "aura", -36, -54);
                         best.node.addChild(mark);
                         const ap = cellXY(best.col, best.row);
                         floatText(ap.x, ap.y - 60, "☀", 0xffe9b0);
@@ -754,13 +742,7 @@
                     aimOff(best); // скидка «Заклятого древоброда» — оплатит aiPlay
                     if (s.enchantFire) { // «Огненное дыхание»
                         best.enchantFire = true;
-                        const mark = new PIXI.Graphics();
-                        mark.circle(0, 0, 10.5);
-                        mark.fill({ color: 0xff7a2e });
-                        mark.stroke({ width: 3, color: 0xffd98c });
-                        mark.position.set(36, -54);
-                        mark.name = "enchMark";
-                        mark.eventMode = "none";
+                        const mark = markNode("enchMark", "ench", 36, -54);
                         best.node.addChild(mark);
                         floatText(cellXY(best.col, best.row).x, cellXY(best.col, best.row).y - 60, "✦", 0xffb26e);
                     } else {
@@ -1369,13 +1351,7 @@
                     if (best) {
                         aimOff(best);
                         best.lightAura = true;
-                        const mark = new PIXI.Graphics();
-                        mark.circle(0, 0, 9);
-                        mark.fill({ color: 0xffe9b0 });
-                        mark.stroke({ width: 3, color: 0xf0c96a });
-                        mark.position.set(-36, -54);
-                        mark.name = "auraMark";
-                        mark.eventMode = "none";
+                        const mark = markNode("auraMark", "aura", -36, -54);
                         best.node.addChild(mark);
                         const ap = cellXY(best.col, best.row);
                         floatText(ap.x, ap.y - 60, "☀", 0xffe9b0);

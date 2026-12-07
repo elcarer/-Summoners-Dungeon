@@ -267,10 +267,9 @@
                 // копий — урон карты растёт с каждым кастом (просил юзер)
                 if (def.spell && def.spell.brew) {
                     const badge = new PIXI.Container();
-                    const disc = new PIXI.Graphics();
-                    disc.circle(0, 0, 17);
-                    disc.fill({ color: 0x1c1207, alpha: 0.88 });
-                    disc.stroke({ width: 2.5, color: 0xf0c96a });
+                    const disc = new PIXI.Sprite(uiTex("badge_count.png")); // W248
+                    disc.anchor.set(0.5);
+                    disc.scale.set(36 / disc.texture.width);
                     badge.addChild(disc);
                     const bt = T(`×${B.brewCasts || 0}`, 19, 0xffe9b0, { stroke: { color: 0x1c1207, width: 3 } });
                     bt.anchor.set(0.5);
@@ -285,8 +284,10 @@
                 // «Сожжение» (Варка зелий): карта после розыгрыша удалится из
                 // боя — пламя-метка в левом верхнем углу лица
                 if (B.scorch.p.has(card)) {
-                    const fl = T("🔥", 26, 0xffffff, { stroke: { color: 0x1c1207, width: 4 } });
+                    // W248: спрайт пламени вместо эмодзи 🔥 (у систем разный)
+                    const fl = new PIXI.Sprite(uiTex("status/scorch.png"));
                     fl.anchor.set(0.5);
+                    fl.scale.set(32 / fl.texture.height);
                     fl.position.set(-84, -316);
                     fl.eventMode = "none";
                     fl.name = "scorchMark";
@@ -933,21 +934,21 @@
                     const k = Math.min(1, (performance.now() - sliderGlide.t0) / SLIDER_GLIDE_MS);
                     frac = sliderGlide.from + (sliderGlide.to - sliderGlide.from) * (1 - Math.pow(1 - k, 3));
                 } else frac = B.split / total;
-                const g = sl.track;
-                g.clear();
-                const w = SLIDER_W, h = 21, x0 = -w / 2;
-                g.roundRect(x0, -h / 2, w, h, 10.5);
-                g.fill(0x1c1712);
-                g.roundRect(x0 + 4.5, -h / 2 + 4.5, Math.max(0, frac * (w - 9)), h - 9, 6);
-                g.fill(0x3a5f8a); // доля «в карты»
+                // W248: канавка — спрайт (создан в buildHud), доля «в карты» —
+                // синяя мана-заливка 9-slice нужной длины
+                const { fill, ticks } = sl.track.userData;
+                const w = SLIDER_W, h = 24, x0 = -w / 2;
+                const fw = frac * (w - 12);
+                fill.visible = fw >= 2;
+                globalThis.GAME_UI.size9(fill, Math.max(2, fw), 13);
+                fill.position.set(x0 + 6, -6.5);
                 // засечки — шаги шкалы: каждая меняет делёж «энергия ↔ карты»
-                // (просил юзер); поверх заливок, внутри трека
+                // (просил юзер); поверх заливки, внутри канавки
+                ticks.clear();
                 for (let k = 1; k < total; k++) {
-                    g.rect(x0 + (k / total) * w - 1.5, -h / 2 + 6, 3, h - 12);
+                    ticks.rect(x0 + (k / total) * w - 1.5, -h / 2 + 7, 3, h - 14);
                 }
-                g.fill(0x8a7c5e);
-                g.roundRect(x0, -h / 2, w, h, 10.5);
-                g.stroke({ width: 3, color: 0x6b5c40 });
+                ticks.fill({ color: 0xd9b45c, alpha: 0.8 });
                 sl.thumb.position.set(x0 + frac * w, 0); // сфера button_1
             };
             A.sliderApply = function sliderApply(e) {

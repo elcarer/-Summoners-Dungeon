@@ -32,18 +32,7 @@
                 u.frozen = (u.frozen || 0) + stacks;
                 let mark = u.node.getChildByName("frozenMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "frozenMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x1e4a6f });
-                    g.stroke({ width: 3, color: 0x8cd0ef });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xe6f7ff);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(0, -88); // над остальными метками
+                    mark = markNode("frozenMark", "frozen", 0, -88); // над остальными метками
                     u.node.addChild(mark);
                 }
                 updateFrozenMark(u);
@@ -57,7 +46,7 @@
                 const mark = u.node && u.node.getChildByName("frozenMark");
                 if (!mark) return;
                 const tx = mark.getChildAt(1);
-                if (tx) tx.text = u.frozen > 1 ? String(u.frozen) : "❄";
+                if (tx) tx.text = u.frozen > 1 ? String(u.frozen) : ""; // 1 — сам значок
             };
             A.removeFrozenMark = function removeFrozenMark(u) {
                 const mark = u.node && u.node.getChildByName("frozenMark");
@@ -153,13 +142,7 @@
             // снимают проклятие вместе с ним (в слоты ловушек не попадает).
             A.addSpores = function addSpores(u) {
                 u.spores = true;
-                const mark = new PIXI.Graphics();
-                mark.circle(0, 0, 10.5);
-                mark.fill({ color: 0x7a9a4e });
-                mark.stroke({ width: 3, color: 0xd8e8a0 });
-                mark.position.set(-36, -54); // очарование — справа, споры — слева
-                mark.name = "sporeMark";
-                mark.eventMode = "none";
+                const mark = markNode("sporeMark", "spores", -36, -54); // очарование — справа, споры — слева
                 u.node.addChild(mark);
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 60, "☣", 0xb7d178);
@@ -357,18 +340,7 @@
                     return;
                 }
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "protectMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x2e5f8a });
-                    g.stroke({ width: 3, color: 0xa0d8ef });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xd0effa);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(36, -54); // зеркально меткам берсерка/спор
+                    mark = markNode("protectMark", "protect", 36, -54); // зеркально меткам берсерка/спор
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(total);
@@ -395,18 +367,7 @@
                 u.venom = (u.venom || 0) + n;
                 let mark = u.node.getChildByName("venomMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "venomMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x2a5a2e });
-                    g.stroke({ width: 3, color: 0x9fd489 });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xd8f0c0);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(18, -66); // запутанность по центру, яд слева
+                    mark = markNode("venomMark", "venom", 18, -66); // запутанность по центру, яд слева
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(u.venom);
@@ -422,18 +383,7 @@
                 u.poison = (u.poison || 0) + m;
                 let mark = u.node.getChildByName("poisonMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "poisonMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x5a7a2e });
-                    g.stroke({ width: 3, color: 0xd8f0a0 });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf0fad0);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(-18, -66);
+                    mark = markNode("poisonMark", "poison", -18, -66);
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(u.poison);
@@ -473,18 +423,7 @@
                 u.entangle = (u.entangle || 0) + n;
                 let mark = u.node.getChildByName("entangleMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "entangleMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x6b4a2e });
-                    g.stroke({ width: 3, color: 0xc9a06a });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf0dcb0);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(-36, -66); // опутывание — левее яда
+                    mark = markNode("entangleMark", "entangle", -36, -66); // опутывание — левее яда
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(u.entangle);
@@ -503,18 +442,7 @@
             // синим знаком на жетоне — зеркально меткам очарования/берсерка
             A.addWardMark = function addWardMark(u) {
                 if (u.node.getChildByName("wardMark")) return;
-                const mark = new PIXI.Container();
-                mark.name = "wardMark";
-                mark.eventMode = "none";
-                const g = new PIXI.Graphics();
-                g.circle(0, 0, 13.5);
-                g.fill({ color: 0x1e3a5f });
-                g.stroke({ width: 3, color: 0x8cd0ef });
-                mark.addChild(g);
-                const tx = T("✦", 18, 0x8cd0ef);
-                tx.anchor.set(0.5);
-                mark.addChild(tx);
-                mark.position.set(36, -54);
+                const mark = markNode("wardMark", "ward", 36, -54);
                 u.node.addChild(mark);
                 const p = cellXY(u.col, u.row);
                 fxEvent("ward", { x: p.x, y: p.y - 14, scale: 0.72 });
@@ -528,18 +456,7 @@
             // см. staffRelicAct/staffAttackEcho в arenaCombat/arenaFlow)
             A.addStaffMark = function addStaffMark(u) {
                 if (!u || !u.node || u.node.getChildByName("staffMark")) return;
-                const mark = new PIXI.Container();
-                mark.name = "staffMark";
-                mark.eventMode = "none";
-                const g = new PIXI.Graphics();
-                g.circle(0, 0, 13.5);
-                g.fill({ color: 0x3a2f6f });
-                g.stroke({ width: 3, color: 0xd9b45c });
-                mark.addChild(g);
-                const tx = T("↻", 18, 0xffe9b0);
-                tx.anchor.set(0.5);
-                mark.addChild(tx);
-                mark.position.set(0, -54);
+                const mark = markNode("staffMark", "staff", 0, -54);
                 u.node.addChild(mark);
                 const p = cellXY(u.col, u.row);
                 fxEvent("buff", { x: p.x, y: p.y - 12, color: 0xd9b45c, scale: 0.72 });
@@ -556,18 +473,7 @@
                 u.berserk = (u.berserk || 0) + n;
                 let mark = u.node.getChildByName("berserkMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "berserkMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x8a2f1e });
-                    g.stroke({ width: 3, color: 0xffd98c });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xffe9b0);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(-36, -54);
+                    mark = markNode("berserkMark", "berserk", -36, -54);
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = `×${u.berserk + 1}`;

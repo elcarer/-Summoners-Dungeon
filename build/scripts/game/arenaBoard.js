@@ -62,23 +62,33 @@
             // Значок-счётчик на клетке (создать/обновить цифру). Несколько
             // значков на одной клетке (клетка со значком принимает призыв —
             // просил юзер) расходятся в ряд, чтобы цифры не слипались
+            // W248: значки-метки на жетонах и клетках — спрайты
+            // ui/status/<key>.png (Flow, в стиле UI игры) вместо кружков
+            // Graphics. Узел — Container с именем метки: [0] значок, [1] число
+            // в правом нижнем углу (у меток без числа — пустой текст); код
+            // меток правит число через getChildAt(1), как раньше
+            A.MARK_D = 28;
+            A.markNode = function markNode(name, key, x, y, txt = "", d = A.MARK_D) {
+                const mark = new PIXI.Container();
+                mark.name = name;
+                mark.eventMode = "none";
+                const sp = new PIXI.Sprite(uiTex(`status/${key}.png`));
+                sp.anchor.set(0.5);
+                sp.scale.set(d / Math.max(sp.texture.width, sp.texture.height));
+                mark.addChild(sp);
+                const tx = T(txt, Math.round(d * 0.57), 0xfff4dc,
+                    { stroke: { color: 0x1c1207, width: 4 } });
+                tx.anchor.set(0.5);
+                tx.position.set(d * 0.36, d * 0.3);
+                mark.addChild(tx);
+                mark.position.set(x, y);
+                return mark;
+            };
             A.delayDrawNode = function delayDrawNode(e) {
                 if (!root || !root.delayLayer) return;
                 const p = cellXY(e.col, e.row);
                 if (!e.node || e.node.destroyed) {
-                    const c = new PIXI.Container();
-                    c.eventMode = "none";
-                    c.name = "delayMark";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 17);
-                    g.fill({ color: 0x5a3a7c, alpha: 0.9 });
-                    g.stroke({ width: 3, color: 0xc9a0ef });
-                    c.addChild(g);
-                    const tx = T("", 24, 0xf0e2ff,
-                        { stroke: { color: 0x241505, width: 4 } });
-                    tx.anchor.set(0.5);
-                    c.addChild(tx);
-                    c.position.set(p.x, p.y);
+                    const c = markNode("delayMark", "delay", p.x, p.y, "", 36);
                     root.delayLayer.addChild(c);
                     e.node = c;
                 }
@@ -87,7 +97,7 @@
                     .filter((x) => x.col === e.col && x.row === e.row);
                 const idx = same.indexOf(e);
                 e.node.position.set(
-                    p.x + (idx - (same.length - 1) / 2) * 26, p.y);
+                    p.x + (idx - (same.length - 1) / 2) * 40, p.y);
             };
             // Постановка значка (вместо немедленного призыва). opts.left —
             // явный счётчик (Ловушка времени даёт «Сдвиг 2» ЛЮБОМУ существу,
@@ -533,11 +543,11 @@
                 c.addChild(numBg(atk, uiTex("attack.png")),
                     numBg(hp, uiTex("heals.png"), spr ? -2 : 0), atk, hp);
                 if (u.def.speed > 1) {
+                    // пипсы скорости — золотые треугольники (W248: спрайт)
                     for (let k = 0; k < u.def.speed; k++) {
-                        const pip = new PIXI.Graphics();
-                        pip.poly([0, -6, 6, 4.5, -6, 4.5]);
-                        pip.closePath();
-                        pip.fill(0xffe9b0);
+                        const pip = new PIXI.Sprite(uiTex("pip_speed.png"));
+                        pip.anchor.set(0.5);
+                        pip.scale.set(13 / pip.texture.width);
                         pip.position.set(-6 + k * 13.5, spr ? 45 : 33);
                         pip.eventMode = "none";
                         c.addChild(pip);
@@ -735,19 +745,8 @@
             A.returnMarkDraw = function returnMarkDraw(u) {
                 if (!u.node || u.node.destroyed) return;
                 let mark = u.node.getChildByName("returnMark");
-                if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "returnMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x5a3a7c });
-                    g.stroke({ width: 3, color: 0xc9a0ef });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf0e2ff);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(36, -84); // справа, выше меток статусов
+                if (!mark) { // справа, выше меток статусов
+                    mark = markNode("returnMark", "return", 36, -84);
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(Math.max(0, u.ret));

@@ -198,54 +198,26 @@
             // без игровых побочек add*-функций ────────────────────────────
             A.__drawUnitMarks = function __drawUnitMarks(u) {
                 if (!u.node) return;
-                const badge = (name, fill, stroke, color, x, y, txt) => {
+                const badge = (name, key, x, y, txt = "") => {
                     if (u.node.getChildByName(name)) return;
-                    const mark = new PIXI.Container();
-                    mark.name = name;
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: fill });
-                    g.stroke({ width: 3, color: stroke });
-                    mark.addChild(g);
-                    const tx = T(txt, 17, color);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(x, y);
+                    const mark = markNode(name, key, x, y, txt); // W248: спрайт
                     u.node.addChild(mark);
                     return mark;
                 };
-                if (u.spores) {
-                    const mark = new PIXI.Graphics();
-                    mark.circle(0, 0, 10.5);
-                    mark.fill({ color: 0x7a9a4e });
-                    mark.stroke({ width: 3, color: 0xd8e8a0 });
-                    mark.position.set(-36, -54);
-                    mark.name = "sporeMark";
-                    mark.eventMode = "none";
-                    u.node.addChild(mark);
-                }
-                if (u.frozen > 0) {
-                    const mark = badge("frozenMark", 0x1e4a6f, 0x8cd0ef,
-                        0xd0effa, 0, -88, u.frozen > 1 ? String(u.frozen) : "❄");
-                    if (mark) mark.getChildAt(1).style.fontSize = 17;
-                }
-                if (u.venom > 0) badge("venomMark", 0x2a5a2e, 0x9fd489,
-                    0xd8f0c0, 18, -66, String(u.venom));
-                if (u.poison > 0) badge("poisonMark", 0x5a7a2e, 0xd8f0a0,
-                    0xf0fad0, -18, -66, String(u.poison));
-                if (u.entangle > 0) badge("entangleMark", 0x6b4a2e, 0xc9a06a,
-                    0xf0dcb0, -36, -66, String(u.entangle));
-                if (u.berserk > 0) badge("berserkMark", 0x8a2f1e, 0xffd98c,
-                    0xffe9b0, 36, -66, "×" + (u.berserk + 1));
-                if (u.confused > 0) badge("confuseMark", 0x6f4a9a, 0xd0b0ef,
-                    0xeedcff, -36, -54, String(u.confused));
-                if (u.spellWard) badge("wardMark", 0x1e3a5f, 0x8cd0ef,
-                    0x8cd0ef, 36, -54, "✦");
-                if (u.staffRelic) badge("staffMark", 0x3a2f6f, 0xd9b45c,
-                    0xffe9b0, 0, -54, "↻");
-                if (u.enchantFire) badge("enchMark", 0x8a4a1e, 0xffb06a,
-                    0xffd98c, 18, -54, "🔥");
+                if (u.spores) badge("sporeMark", "spores", -36, -54);
+                if (u.frozen > 0) badge("frozenMark", "frozen", 0, -88,
+                    u.frozen > 1 ? String(u.frozen) : "");
+                if (u.venom > 0) badge("venomMark", "venom", 18, -66, String(u.venom));
+                if (u.poison > 0) badge("poisonMark", "poison", -18, -66, String(u.poison));
+                if (u.entangle > 0) badge("entangleMark", "entangle", -36, -66,
+                    String(u.entangle));
+                if (u.berserk > 0) badge("berserkMark", "berserk", 36, -66,
+                    "×" + (u.berserk + 1));
+                if (u.confused > 0) badge("confuseMark", "confuse", -36, -54,
+                    String(u.confused));
+                if (u.spellWard) badge("wardMark", "ward", 36, -54);
+                if (u.staffRelic) badge("staffMark", "staff", 0, -54);
+                if (u.enchantFire) badge("enchMark", "ench", 18, -54);
                 // значениями из юнита — штатные рисовалки (без побочек)
                 refreshProtectMark(u);
                 updateExhumingMark(u);

@@ -330,18 +330,7 @@
                 u.confused = turns;
                 let mark = u.node.getChildByName("confuseMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "confuseMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x5a3f7a });
-                    g.stroke({ width: 3, color: 0xd0b0ef });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf3e6ff);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(0, -66); // берсерк/очарование — по краям головы
+                    mark = markNode("confuseMark", "confuse", 0, -66); // берсерк/очарование — по краям головы
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(u.confused);

@@ -466,18 +466,7 @@
                     return;
                 }
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "exhumingMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x4a4034 });
-                    g.stroke({ width: 3, color: 0xc9b98c });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf3e6c2);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(34, -66); // правее головы (левее — берсерк)
+                    mark = markNode("exhumingMark", "exhume", 34, -66); // правее головы (левее — берсерк)
                     u.node.addChild(mark);
                 }
                 const label = mark.children[mark.children.length - 1];

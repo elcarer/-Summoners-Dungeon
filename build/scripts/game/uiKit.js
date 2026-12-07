@@ -57,11 +57,12 @@
         const root = new PIXI.Container();
         root.eventMode = "none";
         layer.addChild(root);
-        const ring = new PIXI.Graphics();
-        ring.circle(0, 0, 10).fill({ color: 0xf0c96a, alpha: 0.25 });
-        ring.circle(0, 0, 10).stroke({ width: 2.5, color: 0xf0c96a, alpha: 0.95 });
+        // W248: золотое кольцо рун (спрайт) вместо круга Graphics
+        const ring = new PIXI.Sprite(ctx.uiTex("move_ring.png"));
+        ring.anchor.set(0.5);
+        ring.width = ring.height = 24;
+        const ringK = ring.scale.x; // базовый масштаб: анимация — множитель
         ring.position.set(x, y);
-        ring.blendMode = "add";
         root.addChild(ring);
         const dots = points.map((p, i) => {
             const g = new PIXI.Graphics();
@@ -91,7 +92,7 @@
                 return;
             }
             const k = Math.min(1, t / 0.5); // кольцо: рост и растворение
-            ring.scale.set(0.55 + 1.15 * (1 - Math.pow(1 - k, 3)));
+            ring.scale.set(ringK * (0.55 + 1.15 * (1 - Math.pow(1 - k, 3))));
             ring.alpha = 0.95 * (1 - k);
             const out = Math.min(1, Math.max(0, (t - (LIFE - FADE)) / FADE));
             for (const d of dots) {
@@ -282,16 +283,46 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return filter;
     }
 
+    // W248: растягиваемый спрайт 9-slice (полоса прокрутки, шкала хода, чипы).
+    // Текстура нарисована в ×2 (резкость при апскейле канваса) — спрайт в
+    // масштабе 0.5; edgeX/edgeY — нетянущиеся края в px ТЕКСТУРЫ; w/h и
+    // size9 — в дизайн-px
+    function slice9(ctx, tex, w, h, edgeX, edgeY = edgeX) {
+        const s = new PIXI.NineSliceSprite({ texture: ctx.uiTex(tex),
+            leftWidth: edgeX, rightWidth: edgeX, topHeight: edgeY, bottomHeight: edgeY });
+        s.scale.set(0.5);
+        size9(s, w, h);
+        return s;
+    }
+    function size9(s, w, h) {
+        s.width = w * 2;
+        s.height = h * 2;
+    }
+
+    // W248: чекбокс — бронзовая рамка + зелёная галочка (спрайты вместо
+    // Graphics). box — кликабельная рамка size×size (левый верх в place),
+    // mark — галочка, видимость ставит вызывающий по состоянию
+    function checkBox(ctx, size = 28) {
+        const box = new PIXI.Sprite(ctx.uiTex("check_box.png"));
+        box.width = box.height = size;
+        const mark = new PIXI.Sprite(ctx.uiTex("check_mark.png"));
+        mark.anchor.set(0.5);
+        mark.scale.set(size * 1.05 / Math.max(mark.texture.width, mark.texture.height));
+        const place = (x, y) => {
+            box.position.set(x, y);
+            mark.position.set(x + size / 2 + 1, y + size / 2 - 2);
+        };
+        return { box, mark, place };
+    }
+
     // Чип-кнопка (фильтры): маленькая прямоугольная кнопка с текстом
+    // (W248: плашка — спрайт 9-slice: тёмное дерево / зелёная эмаль в бронзе)
     function chip(ctx, { label, x, y, active = false, onTap, w = 0, h = 39 }) {
         const c = new PIXI.Container();
         const t = T(label, 19, active ? 0x14200e : 0xd8c79d);
         t.eventMode = "none";
         const tw = w || Math.max(45, Math.ceil(t.width) + 27);
-        const g = new PIXI.Graphics();
-        g.roundRect(0, 0, tw, h, 9);
-        g.fill(active ? 0x7dc95e : 0x2e2822);
-        g.stroke({ width: 2.25, color: active ? 0xa8e890 : 0x6b5c40 });
+        const g = slice9(ctx, active ? "chip_on.png" : "chip.png", tw, h, 22);
         g.eventMode = "static";
         g.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); onTap && onTap(); });
         c.addChild(g, t);
@@ -514,21 +545,18 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         root.addChild(maskG);
         inner.mask = maskG;
 
-        const track = new PIXI.Graphics();
-        // канавка приглушённая (W195, юзер): яркая 1px-обводка на тёмном
-        // фоне читалась как «кривая волосная линия» скролла журнала боя
-        track.rect(w - 11, 0, 8, h);
-        track.fill({ color: 0x241c12, alpha: 0.9 });
-        track.stroke({ width: 1, color: 0x6b5c40, alpha: 0.5 });
+        // W248: канавка (тёмное дерево в бронзовых рельсах) и ползунок
+        // (бронзово-золотая ручка) — спрайты 9-slice вместо Graphics
+        const track = slice9(ctx, "scroll_track.png", 10, h, 10, 12);
+        track.position.set(w - 12, 0);
         track.eventMode = "none";
         root.addChild(track);
 
-        const handle = new PIXI.Graphics();
-        handle.roundRect(w - 14, 0, 12, 30, 4);
-        handle.fill(0x9a8a68);
-        handle.stroke({ width: 1, color: 0x1c1207 });
+        const handle = slice9(ctx, "scroll_thumb.png", 14, 30, 14, 36); // края — колпачок+перетяжка
+        handle.position.set(w - 14, 0);
         handle.eventMode = "static";
         root.addChild(handle);
+        let handleH = 30; // высота ползунка в дизайн-px (у 9-slice .height — px текстуры)
 
         // зона скролла: клики сквозь неё НЕ проходят — контент интерактивен
         const zone = new PIXI.Graphics();
@@ -570,14 +598,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             handle.visible = track.visible = true;
             // минимум 90 (W195, юзер): на длинном журнале боя ползунок
             // сжимался до 28px и выглядел «сломанным» рядом с другими
-            const hh = Math.max(90, (h / contentH) * h);
-            handle.scale.y = hh / 30;
+            handleH = Math.max(90, (h / contentH) * h);
+            size9(handle, 14, handleH);
             apply();
         }
         function apply() {
             const max = Math.max(0, contentH - h);
             inner.y = -t * max;
-            handle.y = t * (h - handle.height);
+            handle.y = t * (h - handleH);
             if (onScroll) onScroll();
         }
         function scrollBy(dy) {
@@ -591,14 +619,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         handle.on("globalpointermove", (e) => {
             if (!dragging) return;
             const local = root.toLocal(e.global);
-            t = Math.max(0, Math.min(1, (local.y - handle.height / 2) / (h - handle.height)));
+            t = Math.max(0, Math.min(1, (local.y - handleH / 2) / (h - handleH)));
             apply();
         });
         window.addEventListener("pointerup", () => { dragging = false; });
         track.eventMode = "static";
         track.on("pointertap", (e) => {
             const local = root.toLocal(e.global);
-            t = Math.max(0, Math.min(1, (local.y - handle.height / 2) / Math.max(1, h - handle.height)));
+            t = Math.max(0, Math.min(1, (local.y - handleH / 2) / Math.max(1, h - handleH)));
             apply();
         });
 
@@ -882,5 +910,5 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return rt;
     }
 
-    globalThis.GAME_UI = { T, fit, button, chip, cardFace, cardZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
+    globalThis.GAME_UI = { T, fit, button, chip, slice9, size9, checkBox, cardFace, cardZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
 })();

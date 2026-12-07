@@ -50,13 +50,7 @@
             A.domeTarget = function domeTarget(u) {
                 u.dome = true;
                 const p = cellXY(u.col, u.row);
-                const mark = new PIXI.Graphics();
-                mark.circle(0, 0, 10.5);
-                mark.fill({ color: 0x2a4a6c });
-                mark.stroke({ width: 3, color: 0x8cd0ef });
-                mark.position.set(-36, -54);
-                mark.name = "domeMark";
-                mark.eventMode = "none";
+                const mark = markNode("domeMark", "dome", -36, -54);
                 u.node.addChild(mark);
                 floatText(p.x, p.y - 60,
                     "◈ " + GAME_LOC.t("spell.dome.name"), 0x8cd0ef);
@@ -82,18 +76,7 @@
                 u.necroGrowSide = side; // владелец эффекта (вешавший)
                 let mark = u.node.getChildByName("necroGrowMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "necroGrowMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x3a2a5c });
-                    g.stroke({ width: 3, color: 0xc79af0 });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xe0c8f8);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(-54, -54);
+                    mark = markNode("necroGrowMark", "necro", -54, -54);
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(u.necroGrow);
@@ -118,18 +101,7 @@
                 if (!u.node || u.node.destroyed) return;
                 let mark = u.node.getChildByName("summonMark");
                 if (!mark) {
-                    mark = new PIXI.Container();
-                    mark.name = "summonMark";
-                    mark.eventMode = "none";
-                    const g = new PIXI.Graphics();
-                    g.circle(0, 0, 13.5);
-                    g.fill({ color: 0x6e2418 });
-                    g.stroke({ width: 3, color: 0xf0906a });
-                    mark.addChild(g);
-                    const tx = T("", 17, 0xf8d8c0);
-                    tx.anchor.set(0.5);
-                    mark.addChild(tx);
-                    mark.position.set(36, -54); // под «Возвратом» (справа)
+                    mark = markNode("summonMark", "summon", 36, -54); // под «Возвратом» (справа)
                     u.node.addChild(mark);
                 }
                 mark.getChildAt(1).text = String(Math.max(0, u.summonN || 0));
@@ -162,13 +134,7 @@
             A.repairTarget = function repairTarget(u) {
                 u.repair = true;
                 const p = cellXY(u.col, u.row);
-                const mark = new PIXI.Graphics();
-                mark.circle(0, 0, 10.5);
-                mark.fill({ color: 0x2a5a34 });
-                mark.stroke({ width: 3, color: 0x9fd489 });
-                mark.position.set(-36, -54);
-                mark.name = "repairMark";
-                mark.eventMode = "none";
+                const mark = markNode("repairMark", "repair", -36, -54);
                 u.node.addChild(mark);
                 floatText(p.x, p.y - 60,
                     "🔧 " + GAME_LOC.t("spell.repair.name"), 0x9fd489);
@@ -182,13 +148,7 @@
             // вторая цель передаётся в эффект через target.first. Снимается
             // deselect'ом, сменой карты в руке и после каста
             A.swapMarkDraw = function swapMarkDraw(u) {
-                const mark = new PIXI.Graphics();
-                mark.circle(0, 0, 10.5);
-                mark.fill({ color: 0x5a4a20 });
-                mark.stroke({ width: 3, color: 0xffd98c });
-                mark.position.set(-36, -54);
-                mark.name = "swapMark";
-                mark.eventMode = "none";
+                const mark = markNode("swapMark", "swap", -36, -54);
                 u.node.addChild(mark);
             };
             A.swapPickClear = function swapPickClear() {
@@ -609,13 +569,7 @@
                         // повторное заклинание ничего не меняет
                         u.rot = true;
                         if (!u.node.getChildByName("rotMark")) {
-                            const mark = new PIXI.Graphics();
-                            mark.circle(0, 0, 10.5);
-                            mark.fill({ color: 0x3a2a5c });
-                            mark.stroke({ width: 3, color: 0xc79af0 });
-                            mark.position.set(-36, -54);
-                            mark.name = "rotMark";
-                            mark.eventMode = "none";
+                            const mark = markNode("rotMark", "rot", -36, -54);
                             u.node.addChild(mark);
                         }
                         floatText(p.x, p.y - 66,
@@ -797,13 +751,7 @@
                     }
                     if (def.spell.enchantFire) { // «Огненное дыхание» — метка-очарование
                         u.enchantFire = true;
-                        const mark = new PIXI.Graphics();
-                        mark.circle(0, 0, 10.5);
-                        mark.fill({ color: 0xff7a2e });
-                        mark.stroke({ width: 3, color: 0xffd98c });
-                        mark.position.set(36, -54);
-                        mark.name = "enchMark";
-                        mark.eventMode = "none";
+                        const mark = markNode("enchMark", "ench", 36, -54);
                         u.node.addChild(mark);
                         floatText(p.x, p.y - 60, "✦", 0xffb26e);
                     } else {
@@ -994,13 +942,7 @@
                     // теряют 1 жизнь (auraLightTick); метка умирает вместе
                     // с носителем
                     u.lightAura = true;
-                    const mark = new PIXI.Graphics();
-                    mark.circle(0, 0, 9);
-                    mark.fill({ color: 0xffe9b0 });
-                    mark.stroke({ width: 3, color: 0xf0c96a });
-                    mark.position.set(-36, -54);
-                    mark.name = "auraMark";
-                    mark.eventMode = "none";
+                    const mark = markNode("auraMark", "aura", -36, -54);
                     u.node.addChild(mark);
                     const p = cellXY(u.col, u.row);
                     floatText(p.x, p.y - 60, "☀", 0xffe9b0);

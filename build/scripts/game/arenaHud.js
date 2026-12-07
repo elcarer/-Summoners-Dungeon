@@ -192,7 +192,17 @@
                 // добавки теперь видны на иконках энергии и карт по краям
                 const slWrap = new PIXI.Container();
                 slWrap.position.set(1663, 626);
-                const slTrack = new PIXI.Graphics();
+                // W248: трек — спрайты: канавка в бронзе + синяя «мана»-доля
+                // (9-slice по длине), засечки — Graphics; долю и засечки
+                // выставляет refreshSlider
+                const slTrack = new PIXI.Container();
+                const slBg = globalThis.GAME_UI.slice9(ctx, "slider_track.png", SLIDER_W, 24, 26, 0);
+                slBg.position.set(-SLIDER_W / 2, -12);
+                const slFill = globalThis.GAME_UI.slice9(ctx, "slider_fill.png", 40, 13, 12, 0);
+                const slTicks = new PIXI.Graphics();
+                slTrack.addChild(slBg, slFill, slTicks);
+                slTrack.userData = { fill: slFill, ticks: slTicks };
+                slTrack.hitArea = new PIXI.Rectangle(-SLIDER_W / 2, -18, SLIDER_W, 36);
                 slWrap.addChild(slTrack);
                 const slThumb = new PIXI.Sprite(uiTex("button_1.png"));
                 slThumb.anchor.set(0.5);

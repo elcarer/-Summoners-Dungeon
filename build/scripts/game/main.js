@@ -72,6 +72,22 @@
         for (const name of UI_FILES) {
             uiTextures[`${name}.png`] = await assets.loadTexture(`./images/ui/${name}.png`);
         }
+        // W248: UI-спрайты вместо программной графики (Flow, for_work/uisp):
+        // стрелки заданий и луча компаса, кольцо клика, лестница и кольцо-
+        // медальон жетонов подземелья, пипс скорости, чекбокс, кнопка ✕,
+        // бейдж числа, чипы фильтров, полоса прокрутки, шкала хода (9-slice
+        // в ×2); значки статусов поля боя — ui/status/<ключ>
+        const UI_W248 = ["arrow_quest", "arrow_hunt", "arrow_letter", "arrow_star",
+            "move_ring", "ladder", "token_ring", "pip_speed", "check_box", "check_mark",
+            "btn_close", "badge_count", "chip", "chip_on", "scroll_track", "scroll_thumb",
+            "slider_track", "slider_fill",
+            ...["frozen", "spores", "protect", "venom", "poison", "entangle", "ward",
+                "staff", "berserk", "confuse", "summon", "necro", "exhume", "return",
+                "delay", "dome", "repair", "swap", "ench", "rot", "aura", "trap_p",
+                "trap_e", "scorch"].map((k) => `status/${k}`)];
+        await Promise.all(UI_W248.map(async (name) => {
+            uiTextures[`${name}.png`] = await assets.loadTexture(`./images/ui/${name}.png`);
+        }));
         // фоны арен с нарисованной сеткой поля
         uiTextures["scenes/1.png"] = await assets.loadTexture("./images/scenes/1.png");
         uiTextures["scenes/2.png"] = await assets.loadTexture("./images/scenes/2.png");

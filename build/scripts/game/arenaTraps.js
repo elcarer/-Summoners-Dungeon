@@ -1371,17 +1371,11 @@
                             const n = list.length;
                             list.forEach(({ tr, p }, i) => {
                                 const dx = (i - (n - 1) / 2) * 40; // веер влево/вправо
-                                const c = new PIXI.Container();
-                                c.eventMode = "none"; // маркер не ест клики клетки
-                                const g = new PIXI.Graphics();
-                                g.circle(0, 0, 21);
-                                g.fill({ color: side === "p" ? 0x3f5f8a : 0x7a3f3f, alpha: 0.62 });
-                                g.stroke({ width: 3, color: 0xd8c79d });
-                                c.addChild(g);
-                                const q = T("?", 27, 0xffe9b0);
-                                q.anchor.set(0.5);
-                                c.addChild(q);
-                                c.position.set(p.x + dx, p.y);
+                                // W248: значок «?» — спрайт (синий свой, красный
+                                // чужой); маркер не ест клики клетки
+                                const c = markNode("trapMark",
+                                    side === "p" ? "trap_p" : "trap_e", p.x + dx, p.y, "", 40);
+                                c.alpha = 0.92;
                                 tr.__mx = p.x + dx; // для наведения на значок
                                 tr.__my = p.y;
                                 layer.addChild(c);

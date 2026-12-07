@@ -340,16 +340,22 @@
 
         // W238: Учитель испытания «Пути звезды» — логотип стихии зала в
         // золотом кольце и имя над ним (вместо иконки обычного врага)
+        // W248: золотое кольцо-медальон жетона (испытание, босс, магазин,
+        // NPC) — спрайт вместо окружности Graphics; r — радиус прежнего кольца
+        function tokenRing(r) {
+            const ring = new PIXI.Sprite(uiTex("token_ring.png"));
+            ring.anchor.set(0.5);
+            ring.width = ring.height = r * 2 + 8;
+            return ring;
+        }
+
         function makeTrialToken(enemy) {
             const c = new PIXI.Container();
             const shadow = new PIXI.Graphics();
             shadow.circle(0, 0, 24);
             shadow.fill({ color: 0x120d09, alpha: 0.6 });
             c.addChild(shadow);
-            const ring = new PIXI.Graphics();
-            ring.circle(0, 0, 26);
-            ring.stroke({ width: 3, color: 0xf0d27a });
-            c.addChild(ring);
+            c.addChild(tokenRing(26));
             const logo = globalThis.GAME_DATA.ELEM_LOGO[enemy.elem];
             if (logo) {
                 const sp = new PIXI.Sprite(uiTex(logo));
@@ -380,12 +386,7 @@
             shadow.circle(0, 0, boss ? 21 : 17);
             shadow.fill({ color: 0x120d09, alpha: 0.55 });
             c.addChild(shadow);
-            if (boss) {
-                const ring = new PIXI.Graphics();
-                ring.circle(0, 0, 25);
-                ring.stroke({ width: 2.5, color: 0xcfa94e });
-                c.addChild(ring);
-            }
+            if (boss) c.addChild(tokenRing(25));
             const sp = new PIXI.Sprite(uiTex(boss ? "icon_boss.png" : "icon_enemy.png"));
             sp.anchor.set(0.5);
             sp.scale.set(boss ? 0.62 : 0.5);
@@ -421,26 +422,18 @@
         // Триггер — касание героем (как у спуска).
         function makeLadder(st) {
             const c = new PIXI.Container();
-            const pad = new PIXI.Graphics();
-            pad.roundRect(-17, -17, 34, 34, 6);
-            pad.fill(0x4a4136);
-            pad.stroke({ width: 2, color: 0x2b2620 });
-            c.addChild(pad);
-            const g = new PIXI.Graphics(); // тетивы + перекладины
-            g.rect(-12, -13, 4, 26);
-            g.rect(8, -13, 4, 26);
-            g.fill(0x8a6a3f);
-            g.rect(-10, -9, 20, 3.5);
-            g.rect(-10, -1, 20, 3.5);
-            g.rect(-10, 7, 20, 3.5);
-            g.fill(0xa07c4c);
-            c.addChild(g);
+            // W248: значок — спрайт (лестница из каменного люка) вместо
+            // плашки и перекладин Graphics
+            const sp = new PIXI.Sprite(uiTex("ladder.png"));
+            sp.anchor.set(0.5);
+            sp.scale.set(40 / Math.max(sp.texture.width, sp.texture.height));
+            c.addChild(sp);
             const t = new PIXI.Text({
                 text: GAME_LOC.t(st.floor <= 1 ? "dungeon.ladderExit" : "dungeon.ladder"),
                 style: { fontFamily: "Kereru", fontSize: 12, fill: 0xffe9b0 },
             });
             t.anchor.set(0.5, 1);
-            t.position.set(0, -20);
+            t.position.set(0, -22);
             c.addChild(t);
             c.position.set(st.ladder.x, st.ladder.y);
             c.zIndex = st.ladder.y + 1;
@@ -476,22 +469,14 @@
             }
             const shadow = new PIXI.Graphics();
             c.addChild(shadow);
-            if (obj.type === "shop") {
-                const ring = new PIXI.Graphics();
-                ring.circle(0, 0, 24);
-                ring.stroke({ width: 2.5, color: 0xcfa94e });
-                c.addChild(ring);
-            }
+            if (obj.type === "shop") c.addChild(tokenRing(24));
             if (obj.type === "npc") {
                 // Старина Глом (W30): Graphics-силуэт (портрет юзера —
                 // в окне диалога) на тёмной подложке, золотое кольцо как у
                 // магазина
                 shadow.circle(0, 0, 19);
                 shadow.fill({ color: 0x120d09, alpha: 0.55 });
-                const ring = new PIXI.Graphics();
-                ring.circle(0, 0, 24);
-                ring.stroke({ width: 2.5, color: 0xcfa94e });
-                c.addChild(ring);
+                c.addChild(tokenRing(24));
                 const hood = new PIXI.Graphics();
                 hood.circle(0, -8, 10); // капюшон
                 hood.fill(0x5a4632);

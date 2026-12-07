@@ -1508,6 +1508,15 @@
             if (ctx.sfx) ctx.sfx("chpoc");
             return true;
         }
+        // W248: стрелка-указатель — спрайт ui/<tex> (остриё вправо), длина
+        // len мировых px (прежний треугольник 32×26 в масштабе 1.3 ≈ 42);
+        // точка поворота — чуть позади середины, как у треугольника
+        function makeArrow(tex, len = 42) {
+            const a = new PIXI.Sprite(uiTex(tex));
+            a.anchor.set(0.42, 0.5);
+            a.scale.set(len / a.texture.width);
+            return a;
+        }
         // луч: мягкий широкий шлейф + яркая сердцевина (add), искры бегут
         // по лучу от героя, золотой наконечник — в стиле стрелок заданий
         function makeCompassRay() {
@@ -1530,12 +1539,8 @@
                 c.addChild(s);
                 sparks.push(s);
             }
-            const head = new PIXI.Graphics();
-            head.moveTo(20, 0); head.lineTo(-12, -13);
-            head.lineTo(-6, 0); head.lineTo(-12, 13);
-            head.lineTo(20, 0);
-            head.fill({ color: 0xfff0a8 });
-            head.stroke({ width: 2, color: 0x5a3a08 });
+            const head = makeArrow("arrow_star.png", 32); // W248: спрайт
+            head.userData = { k: head.scale.x }; // база: пульс — множитель
             head.position.set(84, 0);
             c.addChild(head);
             c.userData = { beam, sparks, head };
@@ -1561,7 +1566,7 @@
             n.rotation = Math.atan2(ty - (hy - 30), tx - hx);
             n.alpha = Math.max(0, Math.min(1, t / 0.3, (COMPASS_SEC - t) / 0.5));
             u.beam.alpha = 0.78 + 0.22 * Math.sin(t * 6.5);
-            u.head.scale.set(1.45 + 0.12 * Math.sin(t * 9));
+            u.head.scale.set(u.head.userData.k * (1.45 + 0.12 * Math.sin(t * 9)));
             u.sparks.forEach((s, i) => {
                 const k = ((t * 0.9 + i / u.sparks.length) % 1);
                 s.position.set(30 + k * 215, 0);
@@ -2580,13 +2585,10 @@
                 // (G.settings.questArrow, по умолчанию включена).
                 // (W45, юзер) зелёная — раньше была жёлтой и сливалась со
                 // стрелкой письма побочного квеста
-                questArrow = new PIXI.Graphics();
-                questArrow.moveTo(20, 0); questArrow.lineTo(-12, -13);
-                questArrow.lineTo(-6, 0); questArrow.lineTo(-12, 13);
-                questArrow.lineTo(20, 0);
-                questArrow.fill({ color: 0x76c93e });
-                questArrow.stroke({ width: 2, color: 0x1c3207 });
-                questArrow.scale.set(1.3); // заметнее у тайлов 32px
+                // W248: стрелки — спрайты (эмаль в золотой/железной оправе,
+                // Flow) вместо треугольников Graphics; нарисованы остриём
+                // вправо, поворот — rotation, как раньше
+                questArrow = makeArrow("arrow_quest.png");
                 questArrow.visible = false;
                 questArrow.zIndex = hp.y + 2;
                 objLayer.addChild(questArrow);
@@ -2594,15 +2596,9 @@
                 // охотничьему монстру, жёлтая — к городу-адресату письма.
                 // Позиции/направления — в update (по GAME_SIDEQ.arrowTargets)
                 sideArrows = {};
-                for (const [name, fill, line] of [
-                    ["red", 0xd03028, 0x3a0c08], ["yellow", 0xf3d34a, 0x3a2c05]]) {
-                    const a = new PIXI.Graphics();
-                    a.moveTo(20, 0); a.lineTo(-12, -13);
-                    a.lineTo(-6, 0); a.lineTo(-12, 13);
-                    a.lineTo(20, 0);
-                    a.fill({ color: fill });
-                    a.stroke({ width: 2, color: line });
-                    a.scale.set(1.3);
+                for (const [name, tex] of [
+                    ["red", "arrow_hunt.png"], ["yellow", "arrow_letter.png"]]) {
+                    const a = makeArrow(tex);
                     a.visible = false;
                     a.zIndex = hp.y + 2;
                     objLayer.addChild(a);

@@ -872,26 +872,15 @@
         if (cur.kind === "review" && q.kind !== "dragonStar" && q.kind !== "starPath"
             && q.kind !== "starTrials") {
             const on = () => !!(G.settings && G.settings.questArrow !== false);
-            const box = new PIXI.Graphics();
-            const mark = new PIXI.Graphics();
-            const drawBox = () => {
-                box.clear();
-                box.roundRect(0, 0, 28, 28, 6);
-                box.fill({ color: 0x241505 });
-                box.stroke({ width: 2, color: 0x6b5c40 });
-                mark.clear();
-                if (on()) {
-                    mark.moveTo(6, 15); mark.lineTo(12, 21); mark.lineTo(22, 7);
-                    mark.stroke({ width: 4, color: 0xbfd489 });
-                }
-            };
+            // W248: рамка и галочка — спрайты (GAME_UI.checkBox)
+            const { box, mark, place } = globalThis.GAME_UI.checkBox(ctx);
+            const drawBox = () => { mark.visible = on(); };
             drawBox();
             const lab = T(t("quest.arrow"), 22, 0xd8c79d);
             lab.anchor.set(0, 0.5);
             const rowW = 28 + 14 + lab.width;
             const rx = 960 - rowW / 2;
-            box.position.set(rx, y + 2);
-            mark.position.set(rx, y + 2);
+            place(rx, y + 2);
             lab.position.set(rx + 42, y + 16);
             box.eventMode = "static";
             mark.eventMode = "none";

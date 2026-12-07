@@ -365,16 +365,14 @@
                 // ✕ — удалить слот (с подтверждением)
                 del = new PIXI.Container();
                 del.position.set(CARD_W - 20, 19);
-                const dg = new PIXI.Graphics().circle(0, 0, 13)
-                    .fill({ color: 0x3a1f18 }).stroke({ width: 2, color: 0x9a5a3a });
+                // W248: круглая кнопка с крестом — спрайт вместо круга и «✕»
+                const dg = new PIXI.Sprite(ctx.uiTex("btn_close.png"));
+                dg.anchor.set(0.5);
+                dg.width = dg.height = 28;
                 del.addChild(dg);
-                const dx = T("✕", 15, 0xf0d0b0);
-                dx.anchor.set(0.5);
-                dx.eventMode = "none";
-                del.addChild(dx);
                 del.eventMode = "static";
                 del.cursor = "pointer";
-                del.on("pointerover", () => { dg.tint = 0xffd27a; });
+                del.on("pointerover", () => { dg.tint = 0xffe2a8; });
                 del.on("pointerout", () => { dg.tint = 0xffffff; });
                 del.on("pointertap", (e) => {
                     e.stopPropagation();
