@@ -2385,7 +2385,7 @@
                         B.units.filter((u) => u.side === "e"
                             && u.def.type === "unit").length) * 0.2;
                     // hon315 (W236): залп = жизням своей постройки — ценнее
-                    // с крепкой постройкой; гейт «2+♥» в aiSpellPlayable
+                    // с крепкой постройкой; гейт «3+♥» в aiSpellPlayable
                     if (s.wallVolley) v += 0.6 + 0.35 * Math.min(6,
                         Math.max(0, ...B.units.filter((u) => u.side === "e"
                             && u.def.type === "building").map((u) => u.hp)));

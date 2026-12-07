@@ -1009,11 +1009,12 @@
                 // метку «Призыва» вешать не на кого
                 if (s.summonMark && !B.units.some((v) => v.side === "e"
                     && v.def.type === "unit" && effCreature(v))) return false;
-                // «Залпы со стен» (hon315, W236): 1 залп с 1-жизненной
-                // постройки — слабее карты; ждём постройку с 2+♥
+                // «Залпы со стен» (hon315, W236): залпов не больше цены
+                // (1 урон за ⚡) — слабее карты; W247: цена 2⚡ — ждём
+                // постройку с 3+♥ (было 2+♥ при 1⚡)
                 if (s.wallVolley && !B.units.some((v) => v.side === "e"
                     && v.def.type === "building" && spellAimable(v)
-                    && v.hp >= 2)) return false;
+                    && v.hp >= 3)) return false;
                 // «Ожившая стена» (hon316, W236): Элементаль 1/1–2/2 за
                 // постройку — не окупается; ждём 3+♥ (и цель без вара)
                 if (s.livingWall && !B.units.some((v) => v.side === "e"
