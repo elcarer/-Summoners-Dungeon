@@ -475,8 +475,8 @@
                     if (!B.deck.length && !B.discard.length) return false;
                     drawCards(1);
                 } else {
-                    if (!B.eDeck.length && !B.eDiscard.length
-                        && (!B.eDeckBase || !B.eDeckBase.length)) return false;
+                    // W245: подкрепления больше нет — как у игрока
+                    if (!B.eDeck.length && !B.eDiscard.length) return false;
                     drawEnemy(1);
                 }
                 const p = cellXY(u.col, u.row);
