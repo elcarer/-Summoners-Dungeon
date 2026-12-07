@@ -565,7 +565,8 @@
   не по боевой колоде.
 - **`objWin()` для новых окон** (кузница/ратуша/просмотр вскрытия)
   отдаёт fallback `{kind:"chest"}` — по kind окно не опознать.
-  Тест-хуки: `dungeon.forgeState()`, `dungeon.questWinState()`,
+  Тест-хуки: `dungeon.forgeState()`, `dungeon.forgeLoot()` (окно добычи
+  бустера, W250), `dungeon.questWinState()`,
   `dungeon.cityObjWin()`, `dungeon.winDismiss()`.
 - **Стрелки/свечения побочных квестов живут в сцене мира** — из пробы
   их видно только после перезахода в мир (accept происходит в городе);

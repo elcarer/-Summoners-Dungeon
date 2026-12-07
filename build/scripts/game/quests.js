@@ -784,7 +784,11 @@
         const q = QUESTS.find((x) => x.id === cur.questId);
         const t = (k, v) => GAME_LOC.t(k, v);
         const { button, cardFace } = globalThis.GAME_UI;
-        const w = 900, h = 640, top = 540 - h / 2, x0 = 960 - w / 2;
+        // W250 (юзер: «карты мелкие и нечитаемые»): наградные карты q1 — в
+        // размер коллекции (0.5 эталона cardFace, ≈168×248); окно с рядом
+        // карт выше обычного — ряд целиком между строкой награды и кнопкой
+        const withCards = cur.kind === "reward" && !!q.cards;
+        const w = 900, h = withCards ? 664 : 640, top = 540 - h / 2, x0 = 960 - w / 2;
         const panel = new PIXI.Graphics();
         panel.roundRect(x0, top, w, h, 18);
         panel.fill({ color: 0x171310, alpha: 0.96 });
@@ -843,13 +847,17 @@
         y = Math.min(y + 44 + reward.height + 16, CAP - 34);
         // ряд обычных карт награды q1 (W32, юзер): лица с ховер-зумом
         // «как и везде» (cardZoomer, W20); в коллекцию — кнопкой «Забрать»
-        if (cur.kind === "reward" && q.cards) {
+        if (withCards) {
             cur.rewardCards = rollCommonCards(G, q.cards);
             cur.cardUi = [];
-            const sc = 0.28, hh = 495 * sc / 2; // полувысота лица cardFace
+            const sc = 0.5, hh = 495 * sc / 2; // полувысота лица cardFace
+            const cw = 495 * 230 / 338 * sc; // ширина лица
             const n = cur.rewardCards.length;
-            const spread = Math.min(150, 760 / Math.max(1, n));
-            const cy = Math.min(y + 80, CAP - hh - 6);
+            // шаг 200 (зазор ≈32); не влезает в окно с полями 50 — плотнее
+            const spread = Math.min(200, (w - 100 - cw) / Math.max(1, n - 1));
+            // низ ряда — не ближе 32 px к кнопке (полувысота кнопки 0.95 —
+            // 37); CAP рассчитан на текст и для ряда карт слишком строг
+            const cy = Math.min(y + hh + 12, BTN_Y - 37 - 32 - hh);
             cur.rewardCards.forEach((id, i) => {
                 const card = cardFace(ctx, id, { scale: sc });
                 const cx = 960 + (i - (n - 1) / 2) * spread;

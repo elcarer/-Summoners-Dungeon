@@ -920,10 +920,28 @@
                     cards: [...cards], need: false, needText: "" }),
             } });
         }
-        // анимация вскрытия: панель как у forgeReward (800×460), в
-        // центре — арт бустера; геометрия ряда карт ТА ЖЕ, что в
-        // forgeReward (spread/cy) — вылетевшие карты «приземляются»
-        // точно в слоты статичного окна добычи
+        // W250 (юзер: «карты мелкие и нечитаемые»): карты добычи — в
+        // размер коллекции (0.5 эталона cardFace, ≈168×248), окно шире —
+        // ряд целиком внутри с полями. Геометрию делят анимация вскрытия
+        // и окно добычи: вылетевшие карты «приземляются» точно в слоты.
+        // Верх окна — тот же top, что у кузницы: арт бустера при смене
+        // окна остаётся на месте
+        function lootGeom(n) {
+            const sc = 0.5, cw = 495 * 230 / 338 * sc, spread = 200;
+            const pw = Math.max(800,
+                Math.round((Math.max(1, n) - 1) * spread + cw + 2 * 56));
+            return { sc, spread, pw, ph: 490, cy: top + 224, btnY: top + 422,
+                x: (i) => 960 + (i - (n - 1) / 2) * spread };
+        }
+        function lootPanel(g) {
+            const pn = new PIXI.Graphics();
+            pn.roundRect(960 - g.pw / 2, top, g.pw, g.ph, 18);
+            pn.fill({ color: 0x171310, alpha: 0.96 });
+            pn.stroke({ width: 4, color: 0x6b5c40 });
+            return pn;
+        }
+        // анимация вскрытия: панель как у forgeReward (lootGeom), в
+        // центре — арт бустера на месте арта кузницы
         function buildOpenAnim(cards) {
             const rc = new PIXI.Container();
             rc.eventMode = "static";
@@ -931,11 +949,8 @@
             dm.rect(-3000, -2000, 7920, 5080);
             dm.fill({ color: 0x000000, alpha: 0.55 });
             rc.addChild(dm);
-            const pn = new PIXI.Graphics();
-            pn.roundRect(960 - 400, top, 800, 460, 18);
-            pn.fill({ color: 0x171310, alpha: 0.96 });
-            pn.stroke({ width: 4, color: 0x6b5c40 });
-            rc.addChild(pn);
+            const g = lootGeom(cards.length);
+            rc.addChild(lootPanel(g));
             const head = T(t("forge.opened"), 34, 0xf0c96a);
             head.anchor.set(0.5, 0);
             head.position.set(960, top + 30);
@@ -975,17 +990,14 @@
                 return s;
             };
             const hl = mkHalf(txL, xL0), hr = mkHalf(txR, xR0);
-            const sc = 0.28;
-            const spread = Math.min(150, 760 / Math.max(1, cards.length));
-            const cy = top + 250, sy = top + 230;
+            const sc = g.sc, cy = g.cy, sy = cy - 20;
             const cardsSp = cards.map((id, i) => {
                 const card = cardFace(ctx, id, { scale: 0.02 });
                 card.position.set(CX, sy);
                 card.alpha = 0;
                 card.eventMode = "none";
                 rc.addChild(card);
-                return { sp: card,
-                    ex: 960 + (i - (cards.length - 1) / 2) * spread, ey: cy };
+                return { sp: card, ex: g.x(i), ey: cy };
             });
             const t0 = performance.now();
             const SHAKE = 420, TEAR = 560, STAG = 90, FLY = 460;
@@ -1045,10 +1057,8 @@
             dm.rect(-3000, -2000, 7920, 5080);
             dm.fill({ color: 0x000000, alpha: 0.55 });
             rc.addChild(dm);
-            const pn = new PIXI.Graphics();
-            pn.roundRect(960 - 400, top, 800, 460, 18);
-            pn.fill({ color: 0x171310, alpha: 0.96 });
-            pn.stroke({ width: 4, color: 0x6b5c40 });
+            const g = lootGeom(cards.length);
+            const pn = lootPanel(g);
             rc.addChild(pn);
             const head = T(t("forge.opened"), 34, 0xf0c96a);
             head.anchor.set(0.5, 0);
@@ -1056,25 +1066,29 @@
             head.eventMode = "none";
             rc.addChild(head);
             // ряд лиц (как награда W32): ховер — зум до полного размера
-            const sc = 0.28, hh = 495 * sc / 2;
-            const spread = Math.min(150, 760 / Math.max(1, cards.length));
-            const cy = top + 250;
-            cards.forEach((id, i) => {
+            const sc = g.sc, cy = g.cy;
+            const nodes = cards.map((id, i) => {
                 const card = cardFace(ctx, id, { scale: sc });
-                const cx = 960 + (i - (cards.length - 1) / 2) * spread;
+                const cx = g.x(i);
                 card.position.set(cx, cy);
                 card.eventMode = "static";
                 card.on("pointerover", () => zr.show(id, cx, cy, card, sc));
                 card.on("pointerout", () => zr.hide(false));
                 rc.addChild(card);
+                return card;
             });
             const lv = button(ctx, {
                 tex: "button_menu.png", label: t("shop.leave"),
-                x: 960, y: top + 400, scale: 1,
+                x: 960, y: g.btnY, scale: 1,
                 onTap: () => { o.cool = true; env.closeModal(); },
             });
             rc.addChild(lv);
-            return { node: rc, refs: { leaveBtn: lv, forge: null } }; // окно сменилось
+            // forge: null — окно сменилось (кузницы больше нет); loot —
+            // узлы окна добычи для проб (W250: геометрия ряда и панели)
+            return { node: rc, refs: { leaveBtn: lv, forge: null, loot: {
+                panel: pn, head, cards: nodes, ids: [...cards],
+                zoom: () => zr.state(),
+            } } };
         }
         refresh();
         return { node: c, refs: { leaveBtn, forge: {

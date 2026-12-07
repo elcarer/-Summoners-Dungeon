@@ -2272,6 +2272,8 @@
             forgeTap: (w) => { if (winRefs && winRefs.forge) winRefs.forge.tap(w); },
             forgeState: () => (winRefs && winRefs.forge
                 ? winRefs.forge.state() : null),
+            // W250: окно добычи бустера — узлы панели/шапки/карт и зум (пробы)
+            forgeLoot: () => (winRefs && winRefs.loot) || null,
             questWinState: () => (winRefs && winRefs.quest
                 ? winRefs.quest.state() : null),
             questAccept: () => { if (winRefs && winRefs.quest) winRefs.quest.accept(); },
