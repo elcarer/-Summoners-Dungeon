@@ -54,21 +54,12 @@
                 eDeckPile.eventMode = "static";
                 eDeckPile.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("edeck"); });
                 c.addChild(eDeckPile);
-                // W249 (юзер: «аккуратно»): счётчики стопок колоды/сброса —
-                // на тёмном круглом бейдже (ui/badge_count): голая цифра у
-                // низа карты сброса лежала прямо на её тексте
-                const pileBadge = (x, y) => {
-                    const b = new PIXI.Sprite(uiTex("badge_count.png"));
-                    b.anchor.set(0.5);
-                    b.width = b.height = 62;
-                    b.position.set(x, y);
-                    b.eventMode = "none";
-                    c.addChild(b);
-                };
-                pileBadge(1630, 242); // W249: число стопки — на круглом бейдже
-                const eDeckCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
-                eDeckCnt.anchor.set(0.5);
-                eDeckCnt.position.set(1630, 242);
+                // счётчики стопок колоды/сброса — «голые» числа у низа карты,
+                // без подложки (W252, юзер: так смотрится лучше; круглые
+                // бейджи W249 убраны)
+                const eDeckCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
+                eDeckCnt.anchor.set(0.5, 1);
+                eDeckCnt.position.set(1630, 274);
                 eDeckCnt.eventMode = "none";
                 c.addChild(eDeckCnt);
 
@@ -84,10 +75,9 @@
                 eDiscardFace.eventMode = "static";
                 eDiscardFace.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("ediscard"); });
                 c.addChild(eDiscardFace);
-                pileBadge(1810, 242); // W249: число стопки — на круглом бейдже
-                const eDiscardCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
-                eDiscardCnt.anchor.set(0.5);
-                eDiscardCnt.position.set(1810, 242);
+                const eDiscardCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
+                eDiscardCnt.anchor.set(0.5, 1);
+                eDiscardCnt.position.set(1810, 274);
                 eDiscardCnt.eventMode = "none";
                 c.addChild(eDiscardCnt);
 
@@ -162,10 +152,9 @@
                 pDeckPile.eventMode = "static";
                 pDeckPile.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("deck"); });
                 c.addChild(pDeckPile);
-                pileBadge(114, 1030); // W249: число стопки — на круглом бейдже
-                const pDeckCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
-                pDeckCnt.anchor.set(0.5);
-                pDeckCnt.position.set(114, 1030);
+                const pDeckCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
+                pDeckCnt.anchor.set(0.5, 1);
+                pDeckCnt.position.set(114, 1062);
                 pDeckCnt.eventMode = "none";
                 c.addChild(pDeckCnt);
 
@@ -181,10 +170,9 @@
                 discardFace.eventMode = "static";
                 discardFace.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); openOverlay("discard"); });
                 c.addChild(discardFace);
-                pileBadge(302, 1030); // W249: число стопки — на круглом бейдже
-                const discardCnt = T("", 38, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 7 } });
-                discardCnt.anchor.set(0.5);
-                discardCnt.position.set(302, 1030);
+                const discardCnt = T("", 44, 0xf3e6c2, { stroke: { color: 0x1c1207, width: 9 } });
+                discardCnt.anchor.set(0.5, 1);
+                discardCnt.position.set(302, 1062);
                 discardCnt.eventMode = "none";
                 c.addChild(discardCnt);
 
