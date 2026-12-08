@@ -250,8 +250,8 @@
         await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
             alchTex[e] = await assets.loadTexture(`./images/objects/alchemy/${e}.png`);
         }));
-        // кучки золота открытого мира (W199; арт W255 — Flow, монеты из
-        // мешка с тенью): 64×48, ширина = 2 клетки
+        // кучки золота открытого мира (W199; арт W255 — Flow, кучка монет
+        // с тенью по силуэту): 64×39, ширина = 2 клетки
         const goldPileTex = await assets.loadTexture(
             "./images/resources/gold_pile.png");
         // вход в финальное подземелье «Путь звезды» (W233): Лестница звезды

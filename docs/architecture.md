@@ -282,8 +282,8 @@ elemInfo/elemTap — ряд стихий), `rewardApi`, `settingsApi`,
   (дистанция ≤ 1 клетки): `G.gold += amount` / `G.resources[elem] += 1`,
   факт — `G.world.goldTaken` / `G.world.resTaken` (ключ `"gx:gy"`, сейв
   `worldGoldTaken` / `worldResTaken`). Текстуры — `images/resources/
-  gold_pile.png` (W255: Flow, 64×48 — монеты из мешка с тенью, без подложки
-  земли; сборка — `for_work/gold/build.py`), `res_<elem>.png` (через
+  gold_pile.png` (W255: Flow, 64×39 — кучка монет, тень по силуэту, без
+  подложки земли; сборка — `for_work/gold/build.py`), `res_<elem>.png` (через
   `uiTex`). Тест-хук —
   `worldApi.map().goldPiles` / `.resNodes` с флагом `taken`.
 - **Наблюдательные башни** (W182/W185/W225): 3×3 (`KIND_SIZE.tower`), по
