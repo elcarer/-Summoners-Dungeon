@@ -274,13 +274,17 @@ elemInfo/elemTap — ряд стихий), `rewardApi`, `settingsApi`,
 ## Объекты открытого мира
 
 - **Кучки золота и ресурсы стихий** (W199/W200): `worldGen.js` секции 8f
-  (`goldPiles: [{gx, gy, elem, amount}]`, 7 на зону, gx — левая клетка 2×1,
-  сумма 1–3 кидается при генерации) и 8g (`resNodes: [{gx, gy, elem}]`, 3 на
+  (`goldPiles: [{gx, gy, elem, amount}]`, `GOLD_PER_ZONE` = 14 на зону (W255;
+  было 7), gx — левая клетка 2×1, сумма 1–3 кидается при генерации; между
+  кучками зазор в клетку — занятых кандидатов раскладка пропускает) и 8g
+  (`resNodes: [{gx, gy, elem}]`, 3 на
   зону, +1 ресурс). Проход не блокируют. Подбор — тик `update` в world.js
   (дистанция ≤ 1 клетки): `G.gold += amount` / `G.resources[elem] += 1`,
   факт — `G.world.goldTaken` / `G.world.resTaken` (ключ `"gx:gy"`, сейв
   `worldGoldTaken` / `worldResTaken`). Текстуры — `images/resources/
-  gold_pile.png`, `res_<elem>.png` (через `uiTex`). Тест-хук —
+  gold_pile.png` (W255: Flow, 64×48 — монеты из мешка с тенью, без подложки
+  земли; сборка — `for_work/gold/build.py`), `res_<elem>.png` (через
+  `uiTex`). Тест-хук —
   `worldApi.map().goldPiles` / `.resNodes` с флагом `taken`.
 - **Наблюдательные башни** (W182/W185/W225): 3×3 (`KIND_SIZE.tower`), по
   одной на стихию у столицы; футпринт непроходим целиком, вне дорожного

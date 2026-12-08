@@ -75,6 +75,8 @@
     // минимальная дистанция между якорями POI зоны (просил юзер ×2 к
     // редкости на карте вдвое больше: было 15 на карте 192×128)
     const MIN_POI_DIST = 30;
+    // кучек золота на зону стихии (секция 8f); W255 юзер: вдвое больше — 7 → 14
+    const GOLD_PER_ZONE = 14;
 
     // террен-коды клетки: земля/гора/лес/вода/дорога/мост/болото
     const T_GROUND = 0, T_MOUNTAIN = 1, T_FOREST = 2, T_WATER = 3,
@@ -1338,7 +1340,8 @@
                 rng, ter, zone, ELEMS, T_BRIDGE, T_ROAD, T_MOUNTAIN,
                 T_SWAMP, spawn, poiMask });
 
-        // ── 8f. кучки золота открытого мира (W199, юзер): по 7 штук в
+        // ── 8f. кучки золота открытого мира (W199, юзер): по GOLD_PER_ZONE
+        // (14; W255 юзер: вдвое больше прежних 7) штук в
         // случайных пустых доступных клетках зоны КАЖДОЙ стихии; размер
         // 2×1 клетки, спрайт images/resources/gold_pile.png; подход героя
         // собирает 1–3 золота (сумма кинута здесь — переживает сейв).
@@ -1374,10 +1377,15 @@
                 }
             for (let k = 0; k < ELEMS.length; k++) {
                 const list = cands[k];
-                for (let n = 0; n < 7 && list.length; n++) {
+                for (let n = 0; n < GOLD_PER_ZONE && list.length;) {
                     const idx = (rng() * list.length) | 0;
                     const { x, y } = list[idx];
                     list.splice(idx, 1);
+                    // W255: кандидаты собраны ДО раскладки — клетку, которую
+                    // уже заняла соседняя кучка с зазором, пропустить (иначе
+                    // кучки слипались и даже перекрывались)
+                    if (occ.has(y * W + x) || occ.has(y * W + x + 1)) continue;
+                    n++;
                     // зазор вокруг footprint 2×1 (с учётом второй клетки)
                     for (let fy = y - 1; fy <= y + 1; fy++)
                         for (let fx = x - 1; fx <= x + 2; fx++)
@@ -1536,7 +1544,7 @@
             w: W, h: H, seed,
             ter, zone, rows, pois, spawn, wanderers, bridgeGuards, decayGuards,
             wildSpawns, bossStops, // W136: 12 точек остановки мировых боссов
-            goldPiles, // W199: кучки золота — по 7 на зону стихии
+            goldPiles, // W199: кучки золота — по GOLD_PER_ZONE на зону стихии
             resNodes, // W200: ресурсы стихий — по 3 на зону (1×1, res_*.png)
             alchemy, // W254: дома алхимика — по одному на зону ({gx, gy, elem, potion})
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
@@ -1572,7 +1580,7 @@
 
     globalThis.GAME_WORLDGEN = {
         W, H, ELEMS, ELEM_CAVE, KIND_SIZE, namePois, generate, hash2,
-        TREE_SETS,
+        TREE_SETS, GOLD_PER_ZONE,
         ELEM_CAVE_LABEL, // ключи названий данжей — подстановка {cave} в квестах Глома
         T: { GROUND: T_GROUND, MOUNTAIN: T_MOUNTAIN, FOREST: T_FOREST,
             WATER: T_WATER, ROAD: T_ROAD, BRIDGE: T_BRIDGE, SWAMP: T_SWAMP },
