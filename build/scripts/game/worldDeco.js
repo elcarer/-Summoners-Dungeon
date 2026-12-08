@@ -535,6 +535,9 @@
         }
         for (const p of map.goldPiles || []) rect(p.gx - 1, p.gy - 1, p.gx + 2, p.gy + 1);
         for (const p of map.resNodes || []) rect(p.gx - 1, p.gy - 1, p.gx + 1, p.gy + 1);
+        // дома алхимика (W254): футпринт 3×2 + спрайт выше, кольцо и два
+        // ряда перед домом (предметы декора не заслоняют его основание)
+        for (const p of map.alchemy || []) rect(p.gx - 3, p.gy - 4, p.gx + 3, p.gy + 3);
         MASKS.set(map, m);
         return m;
     }

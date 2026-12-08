@@ -100,6 +100,10 @@
             ...Object.values(EQ.ITEMS).map(async (it) => {
                 uiTextures[`items/${it.icon}.png`] = await assets.loadTexture(`./images/items/${it.icon}.png`);
             }),
+            // W254: фон окна «Алхимия» (Дом алхимика, alchemy.js; Flow — for_work/alch)
+            (async () => {
+                uiTextures["alchemy/window.png"] = await assets.loadTexture("./images/ui/alchemy/window.png");
+            })(),
         ]);
         // фоны арен с нарисованной сеткой поля
         uiTextures["scenes/1.png"] = await assets.loadTexture("./images/scenes/1.png");
@@ -239,6 +243,12 @@
                 assets.loadTexture(`./images/objects/towers/${e}.png`),
                 assets.loadTexture(`./images/objects/towers/${e}_flag.png`)]);
             towerTex[e] = { body, flag };
+        }));
+        // дома алхимика мира (W254, юзер: свой у каждой стихии зоны,
+        // живые — alchFx.js): images/objects/alchemy/<стихия>.png
+        const alchTex = {};
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
+            alchTex[e] = await assets.loadTexture(`./images/objects/alchemy/${e}.png`);
         }));
         // кучки золота открытого мира (арт юзера, W199): 64×40 = 2×1 клетки
         const goldPileTex = await assets.loadTexture(
@@ -745,6 +755,9 @@
                     // W200: собранные ресурсы стихий (ключ «gx:gy») —
                     // раскладка сидозависима, подбор переживает сейв
                     resTaken: {},
+                    // W254: дома алхимика, где зелье уже сварено (ключ
+                    // «gx:gy») — один крафт на дом за забег
+                    alch: {},
                     // W220: открытые двухцветные подземелья (ключ — id
                     // данжа): первый вход забирает ресурсы, дальше — нет
                     cavesOpen: {},
@@ -845,6 +858,8 @@
                     // W200: собранные ресурсы стихий (ключ «gx:gy»)
                     worldResTaken: this.world.resTaken
                         ? { ...this.world.resTaken } : null,
+                    // W254: дома алхимика со сваренным зельем (ключ «gx:gy»)
+                    worldAlch: this.world.alch ? { ...this.world.alch } : null,
                     // W220: открытые двухцветные подземелья
                     worldCavesOpen: this.world.cavesOpen
                         ? { ...this.world.cavesOpen } : null,
@@ -1036,6 +1051,7 @@
             mountainTex, // спрайты гор images/tiles/montain (слой объектов)
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
+            alchTex,     // дома алхимика мира images/objects/alchemy/<стихия> (W254)
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
             starGateTex, // вход «Путь звезды» images/objects/star_gate.png (W233)
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
@@ -1145,6 +1161,8 @@
                 // W200: собранные ресурсы стихий (нет в старом сейве —
                 // собранное появится заново, совместимость не ведётся)
                 resTaken: r.worldResTaken || null,
+                // W254: дома алхимика со сваренным зельем
+                alch: r.worldAlch || {},
                 // W220: открытые двухцветные подземелья (плата уже внесена)
                 cavesOpen: r.worldCavesOpen || null,
                 heroPos: r.worldPos || null,

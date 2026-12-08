@@ -70,7 +70,8 @@
     // у столицы — центральная. Данж — 6×4 под спрайт пещеры (просил юзер);
     // наблюдательная башня (W182, юзер) — 3×3 под спрайт 96×103
     const KIND_SIZE = { town: { w: 5, h: 3 }, capital: { w: 5, h: 4 },
-        dungeon: { w: 6, h: 4 }, tower: { w: 3, h: 3 } };
+        dungeon: { w: 6, h: 4 }, tower: { w: 3, h: 3 },
+        alch: { w: 3, h: 2 } }; // W254: дом алхимика (не POI — map.alchemy)
     // минимальная дистанция между якорями POI зоны (просил юзер ×2 к
     // редкости на карте вдвое больше: было 15 на карте 192×128)
     const MIN_POI_DIST = 30;
@@ -1437,12 +1438,107 @@
             }
         }
 
+        // ── 8h. Дома алхимика (W254, юзер): по ОДНОМУ в зоне каждой
+        // стихии, футпринт KIND_SIZE.alch (якорь — нижняя средняя клетка),
+        // непроходим целиком ('#' в rows), вокруг — кольцо свободной суши:
+        // дом не перекрывает проход, подойти можно с любой стороны.
+        // Зелье дома (подход героя открывает окно «Алхимия», alchemy.js) —
+        // случайная перестановка шести зелий алхимика: в мире каждое по
+        // разу. Ставятся ПОСЛЕ ресурсов 8g: rng расходуется в конце, поэтому
+        // раскладка отрядов/POI/кучек/ресурсов по сиду не меняется.
+        // Кандидат: футпринт с кольцом — «.» в rows той же зоны, достижимы
+        // от точек появления героя (карманов нет), вне маски POI; от
+        // маршрутов отрядов/диких/остановок боссов ≥ 3 клеток, не на
+        // кучках золота и ресурсах (с их зазором), от якорей POI ≥ 10,
+        // от точек появления ≥ 8 клеток
+        const alchemy = [];
+        {
+            const AS = KIND_SIZE.alch;
+            const hw = (AS.w - 1) >> 1; // клеток от якоря до края по x
+            const POTS = ["potion_regen", "potion_shot", "potion_draw",
+                "potion_energy", "potion_transmute", "potion_copy"];
+            // достижимая суша — BFS по «.» от точек появления героя
+            const reach = new Uint8Array(N);
+            const q = [];
+            for (const s of Object.values(spawn)) {
+                if (!s || !rows[s.gy] || rows[s.gy][s.gx] !== ".") continue;
+                const i0 = s.gy * W + s.gx;
+                if (!reach[i0]) { reach[i0] = 1; q.push(i0); }
+            }
+            for (let qi = 0; qi < q.length; qi++) {
+                const c = q[qi], cx = c % W, cy = (c / W) | 0;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const ni = ny * W + nx;
+                    if (reach[ni] || rows[ny][nx] !== ".") continue;
+                    reach[ni] = 1;
+                    q.push(ni);
+                }
+            }
+            // запреты: окрестность маршрутов (радиус 3), кучки и ресурсы
+            const ban = new Uint8Array(N);
+            const banR = (x, y, r) => {
+                for (let yy = y - r; yy <= y + r; yy++)
+                    for (let xx = x - r; xx <= x + r; xx++)
+                        if (xx >= 0 && yy >= 0 && xx < W && yy < H) ban[yy * W + xx] = 1;
+            };
+            for (const s of [...wanderers, ...bridgeGuards, ...decayGuards,
+                ...wildSpawns, ...bossStops]) {
+                banR(s.gx, s.gy, 3);
+                for (const [rx, ry] of s.route || []) banR(rx, ry, 3);
+            }
+            for (const p of goldPiles) { banR(p.gx, p.gy, 1); banR(p.gx + 1, p.gy, 1); }
+            for (const p of resNodes) banR(p.gx, p.gy, 1);
+            const okAt = (x, y, k) => {
+                const x0 = x - hw - 1, x1 = x - hw + AS.w, y0 = y - AS.h, y1 = y + 1;
+                if (x0 < 3 || y0 < 2 || x1 > W - 4 || y1 > H - 5) return false;
+                for (let yy = y0; yy <= y1; yy++)
+                    for (let xx = x0; xx <= x1; xx++) {
+                        const i = yy * W + xx;
+                        if (rows[yy][xx] !== "." || !reach[i] || poiMask[i]
+                            || ban[i] || zone[i] !== k) return false;
+                    }
+                // кроны леса и горы не заслоняют дом: по 2 клетки с боков
+                // и 3 ряда перед ним (спрайт шире футпринта, деревья ниже
+                // по y-sort рисуются поверх)
+                for (let yy = y - AS.h + 1; yy <= y + 3; yy++)
+                    for (let xx = x0 - 1; xx <= x1 + 1; xx++) {
+                        const t = ter[yy * W + xx];
+                        if (t === T_FOREST || t === T_MOUNTAIN) return false;
+                    }
+                if (pois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 10)) return false;
+                return !Object.values(spawn).some((s) => s
+                    && Math.hypot(s.gx - x, s.gy - y) < 8);
+            };
+            // зелья — перестановка (Фишер — Йейтс на общем rng)
+            const perm = POTS.slice();
+            for (let i = perm.length - 1; i > 0; i--) {
+                const j = (rng() * (i + 1)) | 0;
+                [perm[i], perm[j]] = [perm[j], perm[i]];
+            }
+            for (let k = 0; k < ELEMS.length; k++) {
+                const cand = [];
+                for (let y = 4; y < H - 4; y++)
+                    for (let x = 4; x < W - 4; x++)
+                        if (zone[y * W + x] === k && okAt(x, y, k)) cand.push({ x, y });
+                if (!cand.length) continue; // тесная зона — дома нет
+                const { x, y } = cand[(rng() * cand.length) | 0];
+                alchemy.push({ gx: x, gy: y, elem: ELEMS[k], potion: perm[k % perm.length] });
+                // футпринт — стена в строках коллизий
+                for (let yy = y - AS.h + 1; yy <= y; yy++)
+                    rows[yy] = rows[yy].slice(0, x - hw) + "#".repeat(AS.w)
+                        + rows[yy].slice(x - hw + AS.w);
+            }
+        }
+
         return {
             w: W, h: H, seed,
             ter, zone, rows, pois, spawn, wanderers, bridgeGuards, decayGuards,
             wildSpawns, bossStops, // W136: 12 точек остановки мировых боссов
             goldPiles, // W199: кучки золота — по 7 на зону стихии
             resNodes, // W200: ресурсы стихий — по 3 на зону (1×1, res_*.png)
+            alchemy, // W254: дома алхимика — по одному на зону ({gx, gy, elem, potion})
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
         };
     }

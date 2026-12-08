@@ -88,6 +88,7 @@
                 fxEvent("turn", { side: "p", color: 0xffd98c });
                 await delay(0.4 / animK());
                 if (B.stopped) return;
+                regenTick("p"); // W254: зелье регенерации — +1 жизнь в начале хода
                 upkeep("p"); // грибницы игрока
                 poisonTick("p"); // яд: до марша (просил юзер)
                 trapReturnTick("p"); // «Возврат» ЛОВУШКИ (tim221): созревшая — в руку

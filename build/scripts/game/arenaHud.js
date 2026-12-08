@@ -289,7 +289,14 @@
                 const beltIcon = new PIXI.Sprite(PIXI.Texture.EMPTY);
                 beltIcon.anchor.set(0.5);
                 beltIcon.eventMode = "none";
-                belt.addChild(beltFrame, beltIcon);
+                // W254: счётчик ходов выпитой регенерации (пояс пуст — в
+                // ячейке бледная иконка зелья и «×N»)
+                const beltCnt = T("", 24, 0xb9f0a0, { stroke: { color: 0x1c1207, width: 5 } });
+                beltCnt.anchor.set(1, 1);
+                beltCnt.position.set(36, 38);
+                beltCnt.eventMode = "none";
+                beltCnt.visible = false;
+                belt.addChild(beltFrame, beltIcon, beltCnt);
                 globalThis.GAME_UI.addGlow(ctx, belt, beltFrame);
                 const beltTip = new PIXI.Container();
                 beltTip.eventMode = "none";
@@ -313,10 +320,19 @@
                     beltTip.visible = true;
                 };
                 belt.on("pointerover", () => {
+                    const EQ = globalThis.GAME_EQUIP;
                     const id = G.equip.slots.belt;
-                    if (!id) return;
-                    const it = globalThis.GAME_EQUIP.ITEMS[id];
-                    showBeltTip(t("equip.beltTip", { name: t(`item.${id}.name`), n: it.heal || 0 }), 0xf3e6c2);
+                    if (!EQ.drinkable(id)) { // пусто — идёт ли регенерация
+                        const r = B && B.regen && B.regen.p;
+                        if (r && r.left > 0)
+                            showBeltTip(t("equip.regenTip", { n: r.left }), 0xb9f0a0);
+                        return;
+                    }
+                    const it = EQ.ITEMS[id];
+                    showBeltTip(it.heal
+                        ? t("equip.beltTip", { name: t(`item.${id}.name`), n: it.heal })
+                        : t("equip.beltTipFx", { name: t(`item.${id}.name`),
+                            tip: t(`item.${id}.tip`, EQ.vars(id)) }), 0xf3e6c2);
                 });
                 belt.on("pointerout", () => { beltTip.visible = false; });
                 belt.on("pointertap", () => {
@@ -346,7 +362,7 @@
                     discardFace, lastDiscard: undefined,
                     eDiscardFace, eLastDiscard: undefined,
                     endBtn, endLabel, banner, targetHint, equipBtn,
-                    belt, beltIcon, beltTip, beltId: undefined,
+                    belt, beltIcon, beltCnt, beltTip, beltId: undefined,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb } };
                 return c;
             };
@@ -712,44 +728,227 @@
 
             // ── W253 (юзер): зелье с пояса ─────────────────────────────────
             // Почему сейчас нельзя выпить (ключ loc) или null: только в свой
-            // ход без открытых выборов; база с полными жизнями — не тратим
+            // ход без открытых выборов; база с полными жизнями — не тратим.
+            // W254: зелья алхимика — свои причины (нечего добрать/превратить,
+            // противник ещё не играл карт)
             A.beltWhy = function beltWhy() {
                 if (!B || B.phase !== "player" || B.discarding || B.picking
                     || B.journeySummon || B.resurrectSummon) return "equip.hint.turn";
-                if (B.playerBase >= B.playerBaseMax) return "equip.hint.hpFull";
+                const EQ = globalThis.GAME_EQUIP;
+                const id = G.equip.slots.belt, it = id && EQ.ITEMS[id];
+                if (!it) return null;
+                if (it.heal && B.playerBase >= B.playerBaseMax) return "equip.hint.hpFull";
+                if (it.fx === "draw" && !B.deck.length && !B.discard.length) return "equip.hint.noDeck";
+                if (it.fx === "transmute") {
+                    if (!B.hand.length) return "equip.hint.noHand";
+                    if (!transmutePlan()) return "equip.hint.noTransmute";
+                }
+                if (it.fx === "copy" && !lastFoeCard()) return "equip.hint.noCopy";
                 return null;
             };
-            // Выпить: +heal жизней базе (не выше максимума — cap healBase),
-            // одноразовое пропадает с пояса. Бесплатно, ход не кончается.
-            // true — выпито, иначе ключ причины отказа (или null — пусто)
+            // Выпить: +heal жизней базе (не выше максимума — cap healBase)
+            // или эффект глотка (W254, potionFx); одноразовое пропадает с
+            // пояса. Бесплатно, ход не кончается. true — выпито, иначе ключ
+            // причины отказа (или null — пусто)
             A.drinkBelt = function drinkBelt() {
                 const EQ = globalThis.GAME_EQUIP;
                 const id = G.equip.slots.belt, it = id && EQ.ITEMS[id];
-                if (!it || !it.heal) return null;
+                if (!EQ.drinkable(id)) return null;
                 const why = beltWhy();
                 if (why) return why;
-                healBase("p", it.heal, B.playerBaseMax);
                 if (it.once) EQ.consume(G.equip, { slot: "belt" });
+                if (it.heal) healBase("p", it.heal, B.playerBaseMax);
+                else potionFx(it);
                 if (ctx.sfx) ctx.sfx("chpoc");
                 refreshHud();
                 return true;
             };
-            // ячейка пояса в HUD: иконка вещи, тусклая — когда выпить нельзя
+            // ячейка пояса в HUD: иконка вещи, тусклая — когда выпить нельзя;
+            // W254: пояс пуст, а регенерация идёт — бледная иконка её зелья
+            // и «×N» оставшихся ходов
             A.refreshBelt = function refreshBelt() {
                 const ud = root && root.hud && root.hud.userData;
                 if (!ud || !ud.belt) return;
+                const EQ = globalThis.GAME_EQUIP;
                 const id = G.equip.slots.belt;
-                const it = id && globalThis.GAME_EQUIP.ITEMS[id];
-                const show = !!(it && it.heal);
+                const r = B && B.regen && B.regen.p;
+                const regen = r && r.left > 0 ? r.left : 0;
+                const drink = EQ.drinkable(id);
+                const show = drink || regen > 0;
                 ud.belt.visible = show;
                 if (!show) { ud.beltTip.visible = false; ud.beltId = null; return; }
-                if (ud.beltId !== id) {
-                    ud.beltId = id;
-                    ud.beltIcon.texture = uiTex(`items/${it.icon}.png`);
+                const iconId = drink ? id : "potion_regen";
+                if (ud.beltId !== iconId) {
+                    ud.beltId = iconId;
+                    ud.beltIcon.texture = uiTex(`items/${EQ.ITEMS[iconId].icon}.png`);
                     ud.beltIcon.scale.set(58 / Math.max(ud.beltIcon.texture.width,
                         ud.beltIcon.texture.height));
                 }
-                ud.beltIcon.alpha = beltWhy() === "equip.hint.turn" ? 0.5 : 1;
+                ud.beltIcon.alpha = drink ? (beltWhy() ? 0.5 : 1) : 0.45;
+                ud.beltCnt.visible = !drink;
+                ud.beltCnt.text = regen > 0 ? "×" + regen : "";
+            };
+
+            // ── W254 (юзер): эффекты зелий Дома алхимика ───────────────────
+            // Глоток с пояса (зелье уже снято с пояса): регенерация, выстрел
+            // по вражеской базе, добор, энергия, трансмутация, копирование
+            A.BELT_XY = { x: 214, y: 712 }; // ячейка пояса в HUD
+            A.potionFx = function potionFx(it) {
+                const t = (k, v) => GAME_LOC.t(k, v);
+                const bx = BELT_XY.x, by = BELT_XY.y;
+                if (it.fx === "regen") {
+                    // в начале n следующих СВОИХ ходов (regenTick из
+                    // playerTurnStart) база +n жизни, не выше максимума
+                    if (!B.regen) B.regen = {};
+                    B.regen.p = { left: it.turns || 2, n: it.n || 1 };
+                    floatText(bx + 60, by - 70, t("arena.potion.regen"), 0x9fd489);
+                    fxEvent("heal", { x: bx, y: by - 6, scale: 0.75 });
+                } else if (it.fx === "shot") {
+                    potionShot(it.n || 1);
+                } else if (it.fx === "draw") {
+                    drawCards(it.n || 1);
+                } else if (it.fx === "energy") {
+                    B.energy += it.n || 1;
+                    floatText(1461, 556, t("arena.potion.energy", { n: it.n || 1 }), 0x8fd3ff);
+                    fxEvent("seal", { x: 1461, y: 624, scale: 0.8 });
+                } else if (it.fx === "transmute") {
+                    transmuteHand();
+                } else if (it.fx === "copy") {
+                    copyFoeCard();
+                }
+            };
+            // регенерация в начале хода стороны (зелье W254): +n жизни базе
+            // (не выше максимума), ходов действия — left
+            A.regenTick = function regenTick(side) {
+                const r = B && B.regen && B.regen[side];
+                if (!r || !(r.left > 0)) return;
+                r.left -= 1;
+                const cur = side === "p" ? B.playerBase : B.enemyBase;
+                const max = side === "p" ? B.playerBaseMax : B.enemyBaseMax;
+                if (cur < max) {
+                    // подпись — у ячейки пояса (как при глотке), «+N» — у базы
+                    if (side === "p") floatText(BELT_XY.x + 60, BELT_XY.y - 70,
+                        GAME_LOC.t("arena.potion.regen"), 0x9fd489);
+                    healBase(side, r.n || 1, max);
+                }
+                if (r.left <= 0) B.regen[side] = null;
+                refreshHud();
+            };
+            // «Магический выстрел»: бутылёк летит от пояса к вражеской базе
+            // (на время полёта — фаза anim: кнопки молчат), удар — damageBase
+            A.potionShot = async function potionShot(n) {
+                const top = cellXY(2, 0);
+                const from = { x: BELT_XY.x, y: BELT_XY.y - 8 };
+                const to = { x: top.x, y: top.y - 15 };
+                const dur = 0.5 / animK();
+                let sp = null;
+                if (root && root.fx) {
+                    sp = new PIXI.Sprite(uiTex("items/potion_shot.png"));
+                    sp.anchor.set(0.5);
+                    sp.scale.set(60 / Math.max(sp.texture.width, sp.texture.height));
+                    sp.eventMode = "none";
+                    sp.position.set(from.x, from.y);
+                    root.fx.addChild(sp);
+                    A.shots.push({ sprite: sp, handle: null, fx: from.x, fy: from.y,
+                        tx: to.x, ty: to.y, life: dur, total: dur });
+                }
+                B.phase = "anim";
+                refreshHud();
+                await delay(dur);
+                if (sp && !sp.destroyed) sp.destroy();
+                if (!B || B.stopped) return;
+                if (B.phase === "anim") B.phase = "player";
+                sfx("crash");
+                damageBase("e", n, { x: to.x, y: to.y, fill: 0xffb26e });
+                refreshHud();
+            };
+            // колода, которую меняют «навсегда» зелья: в драфт-бою —
+            // отобранные карты «Карты сокровищ», иначе колода героя
+            A.potionDeckList = function potionDeckList() {
+                return G.draftBattle && G.draft ? G.draft.picks : G.deck;
+            };
+            // Трансмутация (ответ юзера): карта руки, что есть в колоде,
+            // превращается в ДРУГУЮ карту колоды, которой там меньше трёх
+            // (DECK_COPIES). Варианты: [{ i — индекс в руке, id, opts —
+            // во что можно }] или null (зелье не пьётся). Карты «Склепа»,
+            // бесплатного розыгрыша и «Сожжения» не трогаем
+            A.transmutePlan = function transmutePlan() {
+                const list = potionDeckList();
+                if (!B || !list || !B.hand.length) return null;
+                const cap = globalThis.GAME_DATA.DECK_COPIES || 3;
+                const cnt = {};
+                for (const id of list) cnt[id] = (cnt[id] || 0) + 1;
+                const ys = Object.keys(cnt).filter((id) => CARDS[id] && cnt[id] < cap);
+                const out = [];
+                B.hand.forEach((id, i) => {
+                    if (!cnt[id] || id === B.cryptTaken || id === B.freePlayP
+                        || (B.scorch && B.scorch.p && B.scorch.p.has(id))) return;
+                    const opts = ys.filter((y) => y !== id);
+                    if (opts.length) out.push({ i, id, opts });
+                });
+                return out.length ? out : null;
+            };
+            A.transmuteHand = function transmuteHand() {
+                const plan = transmutePlan();
+                if (!plan) return false;
+                const x = plan[(Math.random() * plan.length) | 0];
+                const y = x.opts[(Math.random() * x.opts.length) | 0];
+                const at = handCardCenter(x.i);
+                B.hand[x.i] = y;
+                // навсегда: в колоде место карты занимает новая; колода
+                // героя — и коллекция (−исходная, +новая)
+                const list = potionDeckList();
+                const k = list.indexOf(x.id);
+                if (k >= 0) list[k] = y;
+                if (list === G.deck) {
+                    G.collection[x.id] = Math.max(0, (G.collection[x.id] || 0) - 1);
+                    G.collection[y] = (G.collection[y] || 0) + 1;
+                    if (G.persistMeta) G.persistMeta();
+                }
+                floatText(960, 610, GAME_LOC.t("arena.potion.transmute", {
+                    a: GAME_LOC.t(`card.${x.id}.name`), b: GAME_LOC.t(`card.${y}.name`) }), 0xb7d0ef);
+                fxEvent("seal", { x: at.x, y: at.y - 120, scale: 1 });
+                layoutHand();
+                A.recalcAuras(); // рука изменилась («Голодный цербер»)
+                return true;
+            };
+            // последняя карта, разыгранная противником в этом бою (журнал
+            // W194: только розыгрыши, не атаки и не сработавшие ловушки)
+            A.lastFoeCard = function lastFoeCard() {
+                const log = (B && B.playLog) || [];
+                for (let i = log.length - 1; i >= 0; i--) {
+                    const e = log[i];
+                    if (e.side !== "e" || (e.kind && e.kind !== "play")) continue;
+                    if (CARDS[e.cardId] && CARDS[e.cardId].img) return e.cardId;
+                }
+                return null;
+            };
+            // Копирование (ответ юзера): копия — в колоду боя (в случайное
+            // место) и навсегда в коллекцию; в колоду героя — только карта
+            // его стихий и в пределах лимитов колоды (как в редакторе
+            // колоды), иначе лишь в коллекцию. Драфт-бой — в отобранные
+            A.copyFoeCard = function copyFoeCard() {
+                const id = lastFoeCard();
+                if (!id) return false;
+                B.deck.splice((Math.random() * (B.deck.length + 1)) | 0, 0, id);
+                let toDeck = true;
+                if (G.draftBattle && G.draft) G.draft.picks.push(id);
+                else {
+                    const D = globalThis.GAME_DATA, c = CARDS[id];
+                    const he = (D.HEROES[G.heroId] || D.HEROES.gorbag).elems || [];
+                    const elemOk = c.multi ? c.multi.some((e) => he.includes(e))
+                        : he.includes(c.elem);
+                    const n = G.deck.filter((x) => x === id).length;
+                    toDeck = elemOk && n < D.DECK_COPIES && G.deck.length < D.DECK_MAX;
+                    G.collection[id] = (G.collection[id] || 0) + 1;
+                    if (toDeck) G.deck.push(id);
+                    if (G.persistMeta) G.persistMeta();
+                }
+                floatText(960, 610, GAME_LOC.t(toDeck ? "arena.potion.copy" : "arena.potion.copyCol",
+                    { name: GAME_LOC.t(`card.${id}.name`) }), 0xb7d0ef);
+                const a = handAnchor("p", "deck");
+                fxEvent("seal", { x: a.x, y: a.y, scale: 0.9 });
+                return true;
             };
 
             A.bannerT = 0;

@@ -1004,14 +1004,15 @@
     // одно и то же; у зданий города k = 0.5).
     // Возвращает запись для tick или null (нет данных — объект статичен)
     function decorate(c, sp, poi, kind) {
-        const cave = kind === "cave", bld = kind === "bld";
+        const cave = kind === "cave", bld = kind === "bld", alch = kind === "alch";
         const items = cave ? CAVE[poi.cave]
             : bld ? API.BLD[poi.elem] && API.BLD[poi.elem][poi.type]
+            : alch ? API.ALCH[poi.elem] // W254: дом алхимика (alchFx.js)
             : ART[poi.elem] && ART[poi.elem][kind];
         if (!items || !items.length || !sp || !sp.texture || !globalThis.PIXI) return null;
         const T = textures();
         const K = kit(cave ? "cave|" + poi.cave : bld ? "bld|" + poi.elem + "|" + poi.type
-            : poi.elem + "|" + kind, items, sp.texture);
+            : alch ? "alch|" + poi.elem : poi.elem + "|" + kind, items, sp.texture);
         sp.texture = K.body;
         const k = sp.scale.x, W = K.body.width, H = K.body.height;
         // пиксель арта → координаты контейнера — от позиции и анкера
@@ -1797,7 +1798,8 @@
         }
     }
 
-    // BLD (W231) — таблица зданий городов, наполняет cityBldFx.js
-    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, PAL, PRED, FLAG, waveFlag,
+    // BLD (W231) — таблица зданий городов, наполняет cityBldFx.js;
+    // ALCH (W254) — дома алхимика мира по стихиям, наполняет alchFx.js
+    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, ALCH: {}, PAL, PRED, FLAG, waveFlag,
         decorate, tick, kit, kits: () => kits };
 })();

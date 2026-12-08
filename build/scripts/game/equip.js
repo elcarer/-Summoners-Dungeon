@@ -19,9 +19,30 @@
     // Каталог вещей: slot — ячейка куклы; icon — images/items/<icon>.png;
     // heal — жизни базе в бою (не выше максимума); once — одноразовая
     // (после применения пропадает). Тексты — item.<id>.name/.desc (loc)
+    // W254 (юзер): зелья Дома алхимика (alchemy.js, крафт за 50 золота) —
+    // тоже пояс и одноразовые; fx — эффект глотка в бою (arenaHud.js
+    // drinkBelt), n — его сила, turns — ходов действия; короткая строка
+    // подсказки пояса в бою — item.<id>.tip
     const ITEMS = {
         potion_heal: { slot: "belt", icon: "potion_heal", heal: 3, once: true },
+        // в начале ваших n следующих ходов база +1 жизнь (не выше максимума)
+        potion_regen: { slot: "belt", icon: "potion_regen", fx: "regen", n: 1, turns: 2, once: true },
+        potion_shot: { slot: "belt", icon: "potion_shot", fx: "shot", n: 1, once: true }, // урон вражеской базе
+        potion_draw: { slot: "belt", icon: "potion_draw", fx: "draw", n: 1, once: true }, // добор карты
+        potion_energy: { slot: "belt", icon: "potion_energy", fx: "energy", n: 1, once: true }, // +энергия
+        // случайная карта руки навсегда превращается в другую карту колоды
+        potion_transmute: { slot: "belt", icon: "potion_transmute", fx: "transmute", once: true },
+        // копия последней карты противника — в колоду навсегда
+        potion_copy: { slot: "belt", icon: "potion_copy", fx: "copy", once: true },
     };
+    // зелья, которые варит алхимик (порядок — как в спеке юзера)
+    const ALCH_POTIONS = ["potion_regen", "potion_shot", "potion_draw",
+        "potion_energy", "potion_transmute", "potion_copy"];
+    // вещь пьётся в бою с пояса (лечение или эффект глотка)
+    const drinkable = (id) => !!(id && ITEMS[id] && (ITEMS[id].heal || ITEMS[id].fx));
+    // подстановки текстов вещи: {n} — сила, {t} — ходов
+    const vars = (id) => ({ n: (ITEMS[id] && (ITEMS[id].heal || ITEMS[id].n)) || 0,
+        t: (ITEMS[id] && ITEMS[id].turns) || 0 });
 
     function fresh() {
         const slots = {};
@@ -260,7 +281,7 @@
         function actionOf(loc) {
             const id = loc && at(eq, loc);
             if (!id) return null;
-            if (locked) return ITEMS[id].heal && loc.slot === "belt" && opts.drink ? "drink" : null;
+            if (locked) return drinkable(id) && loc.slot === "belt" && opts.drink ? "drink" : null;
             return loc.slot ? "take" : "put";
         }
         function renderInfo() {
@@ -275,7 +296,7 @@
                 infoName.text = t(`item.${id}.name`);
                 infoKind.text = t("equip.slot." + it.slot)
                     + (it.once ? " · " + t("equip.once") : "");
-                infoDesc.text = t(`item.${id}.desc`, { n: it.heal || 0 });
+                infoDesc.text = t(`item.${id}.desc`, vars(id));
             } else if (loc && loc.slot) {
                 setIcon(infoIcon, null, 0);
                 infoName.text = t("equip.slot." + loc.slot);
@@ -511,9 +532,16 @@
     const ACT = { x: INFO.x + INFO.w / 2, y: 682 };
 
     globalThis.GAME_EQUIP = {
-        SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN,
+        SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN, ALCH_POTIONS,
         HUD_DX: 84, // медальон в HUD мира/подземелья — левее шестерёнки на столько
-        fresh, at, fits, move, quick, consume, sameLoc,
+        fresh, at, fits, move, quick, consume, sameLoc, drinkable, vars,
+        // W254: положить вещь в первую свободную ячейку сумки (крафт
+        // алхимика) — индекс ячейки или -1 (сумка полна)
+        give(eq, id) {
+            const i = eq.bag.indexOf(null);
+            if (i >= 0) eq.bag[i] = id;
+            return i;
+        },
         build, open, close, toggleKey, hudButton,
         isOpen: () => !!cur,
         current: () => (cur ? cur.win : null),

@@ -69,6 +69,9 @@
     // GAME_CITYFX.PAL, W226). Числа — из нарезки арта
     // (for_work/twr/build.py печатает их таблицей)
     const CFX = globalThis.GAME_CITYFX; // живые города (worldCityFx.js, W226)
+    // W254 (юзер): Дом алхимика — подход ближе ALCH_NEAR клеток к футпринту
+    // открывает окно «Алхимия»; снова — только после отхода дальше ALCH_FAR
+    const ALCH_NEAR = 1.2, ALCH_FAR = 2.2;
     const TOWER_ART = {
         strength: { flag: [3, -165], fires: [[-30, -47, 9, 1]], pal: null }, // факел на столбе
         growth: { flag: [3, -133], fires: [[-24, -102, 8.5, 1]], pal: null }, // факел в лозе
@@ -164,6 +167,9 @@
         let towerFlags = []; // флаги башен (W225): { node, buf, base, w, vx, ph }
         let cityFx = []; // живые города (W226): записи GAME_CITYFX.decorate
         let caveFx = []; // живые входы подземелий (W227): записи того же decorate
+        let alchFx = []; // живые дома алхимика (W254): записи того же decorate
+        let alchNodes = null; // [{node, h}] — дома алхимика (W254)
+        let alchNear = null; // ключ дома, у которого герой стоит (окно уже было)
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -942,6 +948,68 @@
             c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
+        }
+        // Дом алхимика (W254, юзер): свой спрайт у каждой стихии зоны
+        // (images/objects/alchemy/<стихия>.png, Flow), футпринт
+        // KIND_SIZE.alch, анкер — низ футпринта; живой — пламя под котлом,
+        // пар, дым из трубы, свет окон, магическая пыль (таблица
+        // GAME_CITYFX.ALCH, alchFx.js; очередь alchFx). Подписи нет;
+        // подход героя открывает окно «Алхимия» (alchTick → alchemy.js)
+        function makeAlch(h) {
+            const c = new PIXI.Container();
+            const s = GEN.KIND_SIZE.alch;
+            const x0 = h.gx - ((s.w - 1) >> 1), y0 = h.gy - (s.h - 1);
+            const sp = new PIXI.Sprite(ctx.alchTex[h.elem]);
+            sp.anchor.set(0.5, 1);
+            c.addChild(sp);
+            const r = CFX.decorate(c, sp, h, "alch");
+            if (r) alchFx.push(r);
+            c.label = "alch:" + h.elem;
+            c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
+            c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
+            return c;
+        }
+        // расстояние героя (px мира) до футпринта дома алхимика, в клетках
+        function alchDist(h, hx, hy) {
+            const s = GEN.KIND_SIZE.alch;
+            const x0 = (h.gx - ((s.w - 1) >> 1)) * TS, y0 = (h.gy - s.h + 1) * TS;
+            const dx = Math.max(x0 - hx, 0, hx - (x0 + s.w * TS));
+            const dy = Math.max(y0 - hy, 0, hy - (y0 + s.h * TS));
+            return Math.hypot(dx, dy) / TS;
+        }
+        // W254 (юзер): подход к дому алхимика (ближе ALCH_NEAR клетки к
+        // футпринту) открывает окно «Алхимия» с зельем этого дома — один
+        // раз на подход: «Уйти» — окно снова откроется, когда герой отойдёт
+        // (дальше ALCH_FAR) и вернётся; сварено — дом только напоминает,
+        // что зелье уже сварено. Модальное окно — герой стоит (questModal)
+        function alchTick(hx, hy) {
+            if (!alchNodes || !alchNodes.length) return;
+            if (alchNear) {
+                const an = alchNodes.find((a) => a.h.gx + ":" + a.h.gy === alchNear);
+                if (!an || alchDist(an.h, hx, hy) > ALCH_FAR) alchNear = null;
+                return;
+            }
+            if (ctx.questModal || worldLock) return;
+            const an = alchNodes.find((a) => alchDist(a.h, hx, hy) <= ALCH_NEAR);
+            if (!an) return;
+            alchNear = an.h.gx + ":" + an.h.gy;
+            openAlch(an.h);
+        }
+        function openAlch(h) {
+            const AL = globalThis.GAME_ALCHEMY;
+            const s = GEN.KIND_SIZE.alch;
+            const cx = (h.gx + 0.5) * TS, cy = (h.gy - s.h - 1.5) * TS; // над домом
+            path = null;
+            setHeroAxes(0, 0);
+            if (AL.crafted(G, h)) {
+                floatText(GAME_LOC.t("world.alch.used"), cx, cy, 0xd8c79d);
+                return false;
+            }
+            if (ctx.sfx) ctx.sfx("aqua");
+            return AL.open(ctx, h, {
+                onCraft: () => floatText(GAME_LOC.t("world.alch.crafted",
+                    { name: GAME_LOC.t(`item.${h.potion}.name`) }), cx, cy, 0xb9f0a0),
+            });
         }
         // волна флагов башен (W225): бегущая от древка к краю волна —
         // общая с флагами городов (GAME_CITYFX.waveFlag, W226). Только
@@ -1933,6 +2001,12 @@
                     : poi.kind === "capital" ? 0xffd76a
                     : poi.kind === "tower" ? 0xa8c4d8 : ROOF[poi.elem]);
             }
+            // дома алхимика (W254) — фиолетовые точки
+            for (const h of map.alchemy || []) {
+                const s = 4 * MS;
+                p.rect(h.gx * MS - s / 2 + MS / 2, (h.gy - 0.5) * MS - s / 2 + MS / 2, s, s);
+                p.fill(0xb98cff);
+            }
             box.addChild(p);
             // W176: туман войны на мини-карте — чёрный холст поверх
             // рельефа/POI, открытые клетки прозрачны (чистятся по мере
@@ -2402,6 +2476,23 @@
                     poiNodes.push({ node, poi, x: node.x, y: node.y });
                     objLayer.addChild(node);
                 }
+                // W254: дома алхимика — в общем y-sort слое, видимость вне
+                // экрана — как у POI (updatePoiVisibility)
+                alchFx = [];
+                alchNodes = [];
+                alchNear = null;
+                for (const h of map.alchemy || []) {
+                    const node = makeAlch(h);
+                    alchNodes.push({ node, h });
+                    poiNodes.push({ node, poi: h, x: node.x, y: node.y });
+                    objLayer.addChild(node);
+                }
+                // герой появился у дома (вернулся из боя, загрузка) — окно
+                // не выскакивает само: сперва отойти и подойти снова
+                {
+                    const an = alchNodes.find((a) => alchDist(a.h, hp.x, hp.y) <= ALCH_FAR);
+                    alchNear = an ? an.h.gx + ":" + an.h.gy : null;
+                }
                 // W233: вход «Путь звезды» — при открытом квесте q8 (место
                 // выбирается один раз за забег и живёт в сейве)
                 starGate = null;
@@ -2715,6 +2806,10 @@
                 towerFlags = []; // W225: меши флагов ушли со слоем сцены
                 cityFx = []; // W226: украшения городов ушли со слоем сцены
                 caveFx = []; // W227: украшения входов ушли со слоем сцены
+                alchFx = []; // W254: украшения домов алхимика — туда же
+                alchNodes = null;
+                alchNear = null;
+                if (globalThis.GAME_ALCHEMY) globalThis.GAME_ALCHEMY.close(); // окно не переживает выход
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -2789,6 +2884,7 @@
                         break;
                     }
                 }
+                alchTick(hx, hy); // W254: Дом алхимика — подход открывает «Алхимию»
                 // W199 (юзер): кучки золота — подход ближе клетки собирает
                 // заготовленные 1–3 золота (сумма кинута при генерации,
                 // переживает сейв): звон монет, всплывающая сумма, факт —
@@ -2996,6 +3092,7 @@
                 tickTowerFlags(); // W225: флаги наблюдательных башен вьются
                 CFX.tick(cityFx); // W226: живые города (только видимые)
                 CFX.tick(caveFx); // W227: живые входы подземелий (только видимые)
+                CFX.tick(alchFx); // W254: живые дома алхимика (только видимые)
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3024,7 +3121,9 @@
                 // «поручение выполнено» (W54) — своей кнопкой, затем окно
                 // поручения (W45) — кнопкой «Уйти»
                 if (ctx.input.wasPressed("Escape") && (ctx.questModal || 0) > 0) {
-                    if (globalThis.GAME_EQUIP.close()) {
+                    if (globalThis.GAME_ALCHEMY.close()) {
+                        // окно «Алхимия» (W254) закрыто — как «Уйти»
+                    } else if (globalThis.GAME_EQUIP.close()) {
                         // окно снаряжения (W253) закрыто — остальное не трогаем
                     } else if (globalThis.GAME_SIDEQ
                         && globalThis.GAME_SIDEQ.closeComplete()) {
@@ -3809,6 +3908,24 @@
                 // живые входы подземелий (тесты, W227): записи того же
                 // GAME_CITYFX.decorate (детали, свет, карты, частицы)
                 caveFx: () => caveFx,
+                // W254 (тесты): дома алхимика — место, зелье, сварено ли,
+                // узел (видим/позиция), ключ «герой у дома», записи живых
+                // эффектов; open(i) — окно «Алхимия» напрямую (как подход)
+                alch: () => ({
+                    houses: (alchNodes || []).map((a) => ({
+                        gx: a.h.gx, gy: a.h.gy, elem: a.h.elem, potion: a.h.potion,
+                        crafted: globalThis.GAME_ALCHEMY.crafted(G, a.h),
+                        visible: !!a.node.visible, x: a.node.x, y: a.node.y,
+                        tex: a.node.children[0] && a.node.children[0].texture
+                            ? [a.node.children[0].texture.width, a.node.children[0].texture.height] : null,
+                    })),
+                    near: alchNear, size: GEN.KIND_SIZE.alch,
+                    fx: alchFx.length,
+                    fxParts: alchFx.reduce((n, r) => n + r.parts.length + r.glows.length, 0),
+                }),
+                alchFx: () => alchFx,
+                alchOpen: (i) => { const a = alchNodes && alchNodes[i]; return a ? openAlch(a.h) : false; },
+                alchDist: (i, x, y) => { const a = alchNodes && alchNodes[i]; return a ? alchDist(a.h, x, y) : null; },
                 // W233 (тесты): вход «Путь звезды» (место, узел, живой свет,
                 // непроходимый помост), Лучевые компасы, луч и иконка HUD
                 starGate: () => {
