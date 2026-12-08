@@ -746,6 +746,15 @@
                 globalThis.GAME_SETTINGS_SCENE.captureSettingsBg(ctx); // сзади — данж (юзер)
                 scenes.go("settings");
             }));
+            // W253 (юзер): снаряжение — медальон левее шестерёнки, как в мире;
+            // окно модальное (герой стоит), в городе и подземелье одинаково
+            c.addChild(globalThis.GAME_EQUIP.hudButton(ctx, {
+                x: 1839 - globalThis.GAME_EQUIP.HUD_DX, y: 66, size: 64,
+                onTap: () => {
+                    if (!(ctx.questModal > 0) && !winObj && !floorLock)
+                        globalThis.GAME_EQUIP.open(ctx);
+                },
+            }));
             // ── герой: круг-вырез из арта (просил юзер W120) — как в мире ─
             // клик — в колоду, наведение — полная карта натурального
             // размера 230×338 (ведёт update: плавный рост scale 0.45 → 1)
@@ -1602,6 +1611,7 @@
                 const st = myState;
                 floorLock = false;
                 globalThis.GAME_QUESTS.forcedClose(ctx); // диалог не сиротеет
+                globalThis.GAME_EQUIP.close(); // окно снаряжения (W253) — тоже
                 // heroPos пишем только пока G.dungeon — всё ещё состояние
                 // этой сцены: подъём/спуск свапнули его до переключения
                 if (st && heroId !== null && G.dungeon === st) {
@@ -1643,8 +1653,10 @@
                         // окно «поручение выполнено» (W54) — своей кнопкой
                         // (W249: в городе Escape его не закрывал, в мире —
                         // да); квест-диалог — своей; окно поручения (W45) —
-                        // тоже своей («Уйти»)
-                        if (globalThis.GAME_SIDEQ
+                        // тоже своей («Уйти»); окно снаряжения (W253) — ✕
+                        if (globalThis.GAME_EQUIP.close()) {
+                            // закрыто — остальное не трогаем
+                        } else if (globalThis.GAME_SIDEQ
                             && globalThis.GAME_SIDEQ.closeComplete()) {
                             // окно завершения закрыто — остальное не трогаем
                         } else if (!globalThis.GAME_QUESTS.tap()
@@ -1664,6 +1676,10 @@
                     G.uiReturn = "dungeon";
                     scenes.go("deck");
                 }
+                // I — снаряжение (W253): открыть/закрыть, как медальон HUD
+                if (ctx.input.wasPressed("KeyI"))
+                    globalThis.GAME_EQUIP.toggleKey(ctx,
+                        !(ctx.questModal > 0) && !winObj && !floorLock);
 
                 // скорость анимаций из настроек (0..10; 5 = скорость листа,
                 // ниже 2 — ползунок в минимум) — живая, как в бою (просил юзер)

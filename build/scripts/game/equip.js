@@ -1,0 +1,521 @@
+// СНАРЯЖЕНИЕ И КУКЛА ГЕРОЯ (W253, юзер) → globalThis.GAME_EQUIP.
+// По образцу экрана героя «Героев меча и магии»: кукла слева — шесть ячеек
+// (голова, корпус, ноги | украшение, рука, пояс), сумка справа — 5×4.
+// Вещи — id каталога ITEMS; состояние забега — G.equip = { slots: {head,
+// body, legs, jewel, hand, belt: id|null}, bag: [id|null ×20] } (сейв —
+// runSnapshot). Первый предмет — зелье лечения на поясе (спека юзера).
+// Управление окном: перетаскивание вещи на подходящую ячейку (занятое
+// меняется местами), клик — выбор и описание, двойной клик и кнопка —
+// надеть/снять. В бою (opts.battle) — только просмотр (ответ юзера): вещи
+// не перекладываются, зелье с пояса пьётся кнопкой «Выпить» (и иконкой пояса
+// в HUD боя — arenaHud.js). Мир/город/подземелье — open(ctx) (модально:
+// ctx.questModal, Escape/I — close), арена — build(ctx, opts) в своём
+// оверлее. Арт — Flow (for_work/eqp): images/ui/equip/*, images/items/*.
+(function () {
+    // порядок — колонки куклы: слева доспех (голова, корпус, ноги), справа
+    // снаряжение (украшение, рука, пояс)
+    const SLOTS = ["head", "body", "legs", "jewel", "hand", "belt"];
+    const BAG_COLS = 5, BAG_ROWS = 4, BAG_N = BAG_COLS * BAG_ROWS;
+    // Каталог вещей: slot — ячейка куклы; icon — images/items/<icon>.png;
+    // heal — жизни базе в бою (не выше максимума); once — одноразовая
+    // (после применения пропадает). Тексты — item.<id>.name/.desc (loc)
+    const ITEMS = {
+        potion_heal: { slot: "belt", icon: "potion_heal", heal: 3, once: true },
+    };
+
+    function fresh() {
+        const slots = {};
+        for (const k of SLOTS) slots[k] = null;
+        slots.belt = "potion_heal";
+        return { slots, bag: new Array(BAG_N).fill(null) };
+    }
+
+    // место вещи: { slot: "head" } — ячейка куклы, { bag: i } — сумка
+    const at = (eq, loc) => (loc.slot ? eq.slots[loc.slot] : eq.bag[loc.bag]) || null;
+    const put = (eq, loc, id) => {
+        if (loc.slot) eq.slots[loc.slot] = id; else eq.bag[loc.bag] = id;
+    };
+    const sameLoc = (a, b) => !!a && !!b && a.slot === b.slot && a.bag === b.bag;
+    // вещь id подходит месту loc (сумка — любая; пустота подходит всюду)
+    const fits = (id, loc) => !id || !loc.slot || (!!ITEMS[id] && ITEMS[id].slot === loc.slot);
+    // переложить from → to; занятое место — обмен, если обе вещи подходят
+    // своим новым местам
+    function move(eq, from, to) {
+        const a = at(eq, from), b = at(eq, to);
+        if (!a || sameLoc(from, to) || !fits(a, to) || !fits(b, from)) return false;
+        put(eq, to, a);
+        put(eq, from, b);
+        return true;
+    }
+    // надеть/снять одним действием: из сумки — в ячейку куклы своей вещи
+    // (надетое уходит на её место в сумке), с куклы — в первую свободную
+    // ячейку сумки. Возвращает false или причину-ключ отказа
+    function quick(eq, loc) {
+        const id = at(eq, loc);
+        if (!id || !ITEMS[id]) return "none";
+        if (loc.slot) {
+            const i = eq.bag.indexOf(null);
+            if (i < 0) return "equip.hint.full";
+            move(eq, loc, { bag: i });
+            return false;
+        }
+        move(eq, loc, { slot: ITEMS[id].slot });
+        return false;
+    }
+    function consume(eq, loc) { put(eq, loc, null); }
+
+    // ── Геометрия окна (дизайн 1920×1080) ──────────────────────────────
+    // Арт окна — Flow EQW1 (for_work/eqp), вырезка 1357×712 ×1.25 = 1696×890
+    // показ 1:1. Замер арта (px окна): ниша куклы x 70..519, y 102..826
+    // (кромка бронзы), силуэт x 172..409, y 234..760; правая доска — ниша
+    // x 639..1641, y 102..826; плашка заголовка — центр (848, 43)
+    const WIN = { x: 112, y: 95, w: 1696, h: 890 };
+    const SLOT_S = 92, CELL_S = 104, CELL_GAP = 12;
+    // ячейки куклы — на кромке ниши по бокам силуэта: слева доспех,
+    // справа снаряжение; ряды — уровни головы, пояса, голеней
+    const SLOT_POS = {
+        head: { x: 186, y: 320 }, body: { x: 186, y: 545 }, legs: { x: 186, y: 770 },
+        jewel: { x: 613, y: 320 }, hand: { x: 613, y: 545 }, belt: { x: 613, y: 770 },
+    };
+    const BAG = { x: 789, y: 268 }; // левый верх сетки сумки (5×4)
+    const INFO = { x: 1390, y: 268, w: 330 }; // колонка описания правее сумки
+    const FOOT = { x: 1252, y: 768, w: 930 }; // строки подсказок под сумкой
+    const bagXY = (i) => ({
+        x: BAG.x + (i % BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
+        y: BAG.y + Math.floor(i / BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
+    });
+
+    // ── Окно ───────────────────────────────────────────────────────────
+    // opts: battle — бой (только просмотр + «Выпить»); onClose — закрыть
+    // (кнопка ✕); drink() → true/ключ отказа — выпить зелье пояса (арена);
+    // canDrink() → null | ключ причины, почему нельзя сейчас
+    function build(ctx, opts = {}) {
+        const { T, fit, button } = globalThis.GAME_UI;
+        const t = (k, v) => globalThis.GAME_LOC.t(k, v);
+        const tex = (n) => ctx.uiTex(n);
+        const G = ctx.G, eq = G.equip;
+        const locked = !!opts.battle;
+        let sel = null, hover = null, press = null, drag = null, lastTap = null;
+        let hint = "", changedAny = false, dead = false;
+
+        const node = new PIXI.Container();
+        node.eventMode = "static"; // глотает клики — сцена под окном молчит
+        // окно снесли снаружи (оверлей арены destroy) — обработчики молчат,
+        // фильтры свечения ячеек освобождаются
+        node.once("destroyed", () => {
+            dead = true;
+            for (const c of cells) if (c.glowF) c.glowF.destroy();
+        });
+        const dim = new PIXI.Graphics();
+        dim.rect(-3000, -2000, 7920, 5080);
+        dim.fill({ color: 0x000000, alpha: 0.72 });
+        dim.eventMode = "static";
+        node.addChild(dim);
+        const art = new PIXI.Sprite(tex("equip/window.png"));
+        art.position.set(WIN.x, WIN.y);
+        art.width = WIN.w;
+        art.height = WIN.h;
+        art.eventMode = "static";
+        node.addChild(art);
+        const title = T(t("equip.title"), 40, 0xf0c96a, { stroke: { color: 0x241505, width: 7 } });
+        title.anchor.set(0.5);
+        title.position.set(TITLE.x, TITLE.y);
+        title.eventMode = "none";
+        fit(title, TITLE.w, 20);
+        node.addChild(title);
+        const bagT = T(t("equip.bag"), 30, 0xe9d3a0, { stroke: { color: 0x1c1207, width: 5 } });
+        bagT.anchor.set(0.5);
+        bagT.position.set(BAG.x + (BAG_COLS * (CELL_S + CELL_GAP) - CELL_GAP) / 2, BAG.y - 34);
+        bagT.eventMode = "none";
+        node.addChild(bagT);
+        // ✕ — с жёлтым свечением при наведении (правило UI W22)
+        const closeBtn = new PIXI.Container();
+        closeBtn.position.set(CLOSE.x, CLOSE.y);
+        closeBtn.eventMode = "static";
+        const closeSp = new PIXI.Sprite(tex("btn_close.png"));
+        closeSp.anchor.set(0.5);
+        closeBtn.addChild(closeSp);
+        globalThis.GAME_UI.addGlow(ctx, closeBtn, closeSp);
+        closeBtn.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); if (opts.onClose) opts.onClose(); });
+        node.addChild(closeBtn);
+
+        // ── ячейки куклы и сумки ──
+        const cells = [];
+        const cellLayer = new PIXI.Container();
+        node.addChild(cellLayer);
+        function makeCell(loc, x, y, s, frameTex) {
+            const c = new PIXI.Container();
+            c.position.set(x, y);
+            c.eventMode = "static";
+            c.hitArea = new PIXI.Rectangle(-s / 2, -s / 2, s, s);
+            const frame = new PIXI.Sprite(tex(frameTex));
+            frame.anchor.set(0.5);
+            frame.width = frame.height = s;
+            frame.eventMode = "none";
+            // подсветка — тот же арт рамки сложением (выбор, цель переноса)
+            const hl = new PIXI.Sprite(tex(frameTex));
+            hl.anchor.set(0.5);
+            hl.width = hl.height = s;
+            hl.blendMode = "add";
+            hl.tint = 0xffc451;
+            hl.visible = false;
+            hl.eventMode = "none";
+            const glyph = loc.slot ? new PIXI.Sprite(tex(`equip/g_${loc.slot}.png`)) : null;
+            if (glyph) {
+                glyph.anchor.set(0.5);
+                glyph.width = glyph.height = s * 0.56;
+                glyph.alpha = 0.3;
+                glyph.eventMode = "none";
+            }
+            const icon = new PIXI.Sprite(PIXI.Texture.EMPTY);
+            icon.anchor.set(0.5);
+            icon.eventMode = "none";
+            c.addChild(frame);
+            if (glyph) c.addChild(glyph);
+            c.addChild(icon, hl);
+            let label = null;
+            if (loc.slot) {
+                label = T(t("equip.slot." + loc.slot), 22, 0xd8c79d,
+                    { stroke: { color: 0x1c1207, width: 4 } });
+                label.anchor.set(0.5, 0);
+                label.position.set(0, s / 2 + 6);
+                label.eventMode = "none";
+                c.addChild(label);
+            }
+            const cell = { loc, x, y, s, node: c, frame, hl, glyph, icon, glowF: null };
+            c.on("pointerover", () => { hover = loc; renderCells(); renderInfo(); });
+            c.on("pointerout", () => {
+                if (sameLoc(hover, loc)) { hover = null; renderCells(); renderInfo(); }
+            });
+            c.on("pointerdown", (e) => {
+                const p = node.toLocal(e.global);
+                press = { loc, x: p.x, y: p.y };
+            });
+            cellLayer.addChild(c);
+            cells.push(cell);
+            return cell;
+        }
+        for (const k of SLOTS) makeCell({ slot: k }, SLOT_POS[k].x, SLOT_POS[k].y, SLOT_S, "equip/slot.png");
+        for (let i = 0; i < BAG_N; i++) {
+            const p = bagXY(i);
+            makeCell({ bag: i }, p.x, p.y, CELL_S, "equip/cell.png");
+        }
+        const cellAt = (x, y) => cells.find((c) =>
+            Math.abs(x - c.x) <= c.s / 2 && Math.abs(y - c.y) <= c.s / 2) || null;
+
+        // ── колонка описания (правее сумки) и строки подсказок под сумкой ──
+        const info = new PIXI.Container();
+        info.eventMode = "passive";
+        node.addChild(info);
+        const icx = INFO.x + INFO.w / 2;
+        const infoIcon = new PIXI.Sprite(PIXI.Texture.EMPTY);
+        infoIcon.anchor.set(0.5);
+        infoIcon.position.set(icx, INFO.y + 62);
+        infoIcon.eventMode = "none";
+        const infoName = T("", 30, 0xf0c96a, { stroke: { color: 0x241505, width: 6 } });
+        infoName.anchor.set(0.5, 0);
+        infoName.position.set(icx, INFO.y + 128);
+        infoName.eventMode = "none";
+        const infoKind = T("", 20, 0xbfae87, { stroke: { color: 0x1c1207, width: 3 } });
+        infoKind.anchor.set(0.5, 0);
+        infoKind.position.set(icx, INFO.y + 168);
+        infoKind.eventMode = "none";
+        const infoDesc = T("", 21, 0xf3e6c2, { wordWrap: true, wordWrapWidth: INFO.w - 8,
+            breakWords: true, lineHeight: 27, align: "center",
+            stroke: { color: 0x1c1207, width: 3 } });
+        infoDesc.anchor.set(0.5, 0);
+        infoDesc.position.set(icx, INFO.y + 204);
+        infoDesc.eventMode = "none";
+        const hintT = T("", 22, 0xef9f8c, { stroke: { color: 0x1c1207, width: 4 } });
+        hintT.anchor.set(0.5);
+        hintT.position.set(FOOT.x, FOOT.y);
+        hintT.eventMode = "none";
+        const helpT = T(t(locked ? "equip.helpBattle" : "equip.help"), 20, 0xbfae87,
+            { stroke: { color: 0x1c1207, width: 3 }, wordWrap: true, wordWrapWidth: FOOT.w,
+                breakWords: true, align: "center", lineHeight: 26 });
+        helpT.anchor.set(0.5, 0);
+        helpT.position.set(FOOT.x, FOOT.y + 26);
+        helpT.eventMode = "none";
+        info.addChild(infoIcon, infoName, infoKind, infoDesc, hintT, helpT);
+        let actBtn = null, actKey = null;
+
+        // перетаскиваемая копия иконки — поверх всего, клики сквозь неё
+        const ghost = new PIXI.Sprite(PIXI.Texture.EMPTY);
+        ghost.anchor.set(0.5);
+        ghost.alpha = 0.92;
+        ghost.visible = false;
+        ghost.eventMode = "none";
+        node.addChild(ghost);
+
+        const itemTex = (id) => tex(`items/${ITEMS[id].icon}.png`);
+        function setIcon(sp, id, size) {
+            if (!id || !ITEMS[id]) { sp.texture = PIXI.Texture.EMPTY; sp.visible = false; return; }
+            sp.texture = itemTex(id);
+            sp.visible = true;
+            const k = size / Math.max(sp.texture.width, sp.texture.height);
+            sp.scale.set(k);
+        }
+
+        // действие кнопки для выбранного места: "drink" | "put" | "take" | null
+        function actionOf(loc) {
+            const id = loc && at(eq, loc);
+            if (!id) return null;
+            if (locked) return ITEMS[id].heal && loc.slot === "belt" && opts.drink ? "drink" : null;
+            return loc.slot ? "take" : "put";
+        }
+        function renderInfo() {
+            if (dead) return;
+            const loc = sel || hover;
+            const id = loc && at(eq, loc);
+            infoName.style.fontSize = 30;
+            infoName.scale.x = 1;
+            if (id && ITEMS[id]) {
+                const it = ITEMS[id];
+                setIcon(infoIcon, id, 112);
+                infoName.text = t(`item.${id}.name`);
+                infoKind.text = t("equip.slot." + it.slot)
+                    + (it.once ? " · " + t("equip.once") : "");
+                infoDesc.text = t(`item.${id}.desc`, { n: it.heal || 0 });
+            } else if (loc && loc.slot) {
+                setIcon(infoIcon, null, 0);
+                infoName.text = t("equip.slot." + loc.slot);
+                infoKind.text = t("equip.emptySlot");
+                infoDesc.text = t("equip.helpSlot");
+            } else {
+                setIcon(infoIcon, null, 0);
+                infoName.text = "";
+                infoKind.text = "";
+                infoDesc.text = t("equip.pick");
+            }
+            fit(infoName, INFO.w, 18);
+            // кнопка — только для выбранного места (наведение её не меняет)
+            const act = actionOf(sel);
+            if (act !== actKey) {
+                if (actBtn) { actBtn.destroy({ children: true }); actBtn = null; }
+                actKey = act;
+                if (act) {
+                    actBtn = button(ctx, { tex: "button_menu.png", label: t("equip.btn." + act),
+                        x: ACT.x, y: ACT.y, scale: 0.8, fontSize: 40, onTap: () => doAction() });
+                    info.addChild(actBtn);
+                }
+            }
+            if (actBtn) {
+                const why = actKey === "drink" && opts.canDrink ? opts.canDrink() : null;
+                actBtn.alpha = why ? 0.55 : 1;
+            }
+            hintT.text = hint;
+        }
+        // жёлтое свечение рамки (шейдер кнопок — правило UI W22): фильтр
+        // создаётся лениво и висит только на подсвеченных ячейках
+        function setGlow(c, k) {
+            if (!k) { if (c.frame.filters) c.frame.filters = null; return; }
+            if (!c.glowF) c.glowF = globalThis.GAME_UI.constGlow(c.frame, k);
+            c.glowF.resources.glowU.uniforms.uStrength = k;
+            c.frame.filters = [c.glowF];
+        }
+        function renderCells() {
+            if (dead) return;
+            for (const c of cells) {
+                const id = at(eq, c.loc);
+                setIcon(c.icon, id, c.s * (c.loc.slot ? 0.72 : 0.76));
+                if (c.glyph) c.glyph.visible = !id;
+                c.icon.alpha = drag && sameLoc(drag.from, c.loc) ? 0.3 : 1;
+                // выбранная ячейка — ярко; ячейка куклы, куда подходит вещь
+                // выбора/переноса, — средне; под курсором — слабо
+                const src = drag ? drag.from : sel;
+                const sid = src && at(eq, src);
+                const isSel = sameLoc(sel, c.loc);
+                const target = !locked && !!sid && !!c.loc.slot && !sameLoc(src, c.loc)
+                    && fits(sid, c.loc);
+                const isHover = sameLoc(hover, c.loc) && (!!id || !!c.loc.slot || !!drag);
+                setGlow(c, isSel ? 1 : target ? 0.75 : isHover ? 0.5 : 0);
+                c.hl.visible = isSel || target;
+                c.hl.alpha = isSel ? 0.45 : 0.22;
+            }
+        }
+        function refresh() {
+            if (dead) return;
+            renderCells();
+            renderInfo();
+        }
+        function say(key) {
+            hint = key ? t(key) : "";
+            renderInfo();
+        }
+        function changed() {
+            changedAny = true;
+            if (ctx.sfx) ctx.sfx();
+            hint = "";
+            refresh();
+            if (opts.onChange) opts.onChange();
+        }
+        function doAction() {
+            if (!sel) return;
+            if (actKey === "drink") {
+                const r = opts.drink();
+                if (r !== true) say(r || null);
+                return;
+            }
+            const r = quick(eq, sel);
+            if (r) { say(r); return; }
+            sel = null;
+            changed();
+        }
+        function tap(loc) {
+            const now = performance.now();
+            const dbl = lastTap && sameLoc(lastTap.loc, loc) && now - lastTap.t < 380;
+            lastTap = dbl ? null : { loc, t: now };
+            if (dbl && at(eq, loc)) {
+                if (locked) { say("equip.hint.battle"); return; }
+                const r = quick(eq, loc);
+                if (r) { say(r); return; }
+                sel = null;
+                changed();
+                return;
+            }
+            hint = "";
+            sel = at(eq, loc) && !sameLoc(sel, loc) ? loc : null;
+            if (ctx.sfx) ctx.sfx();
+            refresh();
+        }
+        function dropOn(from, to) {
+            if (!to || sameLoc(from, to)) { refresh(); return; }
+            if (move(eq, from, to)) { sel = null; changed(); return; }
+            say("equip.hint.notHere");
+            renderCells();
+        }
+
+        node.on("globalpointermove", (e) => {
+            if (!press || dead) return;
+            const p = node.toLocal(e.global);
+            if (!drag) {
+                const id = at(eq, press.loc);
+                if (!id || Math.hypot(p.x - press.x, p.y - press.y) < 8) return;
+                if (locked) { press = null; say("equip.hint.battle"); return; }
+                drag = { from: press.loc };
+                setIcon(ghost, id, CELL_S * 0.8);
+                sel = null;
+                hint = "";
+                renderCells();
+                renderInfo();
+            }
+            ghost.position.set(p.x, p.y);
+        });
+        const onUp = (e) => {
+            if (dead) return;
+            const pr = press;
+            press = null;
+            const p = node.toLocal(e.global);
+            const c = cellAt(p.x, p.y);
+            if (drag) {
+                const from = drag.from;
+                drag = null;
+                ghost.visible = false;
+                dropOn(from, c && c.loc);
+                return;
+            }
+            if (pr && c && sameLoc(c.loc, pr.loc)) tap(pr.loc);
+        };
+        node.on("pointerup", onUp);
+        node.on("pointerupoutside", onUp);
+
+        refresh();
+        return {
+            node,
+            refresh,
+            changed: () => changedAny,
+            destroy() {
+                if (dead) return;
+                dead = true;
+                if (node.parent) node.parent.removeChild(node);
+                node.destroy({ children: true });
+            },
+            // тест-хуки (пробы): места и центры ячеек в координатах окна
+            api: {
+                cells: () => cells.map((c) => ({ loc: c.loc, x: c.x, y: c.y, s: c.s,
+                    id: at(eq, c.loc), hl: c.hl.visible })),
+                tap: (loc) => tap(loc),
+                drop: (from, to) => dropOn(from, to),
+                action: () => doAction(),
+                state: () => ({ sel, hint, act: actKey, title: title.text,
+                    name: infoName.text, desc: infoDesc.text, locked }),
+            },
+        };
+    }
+
+    // ── Окно поверх мира/города/подземелья (модально) ──────────────────
+    let cur = null;
+    function open(ctx) {
+        if (cur) return false;
+        const win = build(ctx, { onClose: () => close() });
+        ctx.ui.addChild(win.node);
+        ctx.questModal = (ctx.questModal || 0) + 1;
+        cur = { ctx, win };
+        return true;
+    }
+    function close() {
+        if (!cur) return false;
+        const d = cur;
+        cur = null;
+        d.ctx.questModal = Math.max(0, (d.ctx.questModal || 1) - 1);
+        // перемены снаряжения — сразу на диск (как покупка в магазине)
+        if (d.win.changed() && d.ctx.G.saveRun) d.ctx.G.saveRun();
+        d.win.destroy();
+        return true;
+    }
+    // клавиша I в сцене: открыть/закрыть (canOpen — модальных окон нет)
+    function toggleKey(ctx, canOpen) {
+        if (cur) return close();
+        if (!canOpen) return false;
+        if (ctx.sfx) ctx.sfx();
+        return open(ctx);
+    }
+
+    // ── Кнопка снаряжения в HUD (мир, город, подземелье, бой) ──────────
+    // Медальон (Flow) с жёлтым свечением при наведении (правило UI W22) и
+    // подписью-подсказкой под ним; label: true — подпись видна всегда (бой,
+    // рядом с «Журналом»). size — диаметр на экране
+    function hudButton(ctx, { x, y, size = 64, label = false, onTap }) {
+        const { T, addGlow } = globalThis.GAME_UI;
+        const c = new PIXI.Container();
+        c.position.set(x, y);
+        const sp = new PIXI.Sprite(ctx.uiTex("equip/btn.png"));
+        sp.anchor.set(0.5);
+        sp.scale.set(size / sp.texture.width);
+        sp.eventMode = "static";
+        sp.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); onTap(); });
+        c.addChild(sp);
+        const lab = T(globalThis.GAME_LOC.t(label ? "equip.btnLabel" : "equip.btnTip"), 20, 0xf3e6c2,
+            { stroke: { color: 0x1c1207, width: 5 } });
+        lab.anchor.set(0.5, 0);
+        lab.position.set(0, size / 2 + 4);
+        lab.eventMode = "none";
+        lab.alpha = label ? 1 : 0;
+        c.addChild(lab);
+        c.eventMode = "static";
+        addGlow(ctx, c, sp);
+        if (!label) {
+            c.on("pointerover", () => { if (!lab.destroyed) lab.alpha = 1; });
+            c.on("pointerout", () => { if (!lab.destroyed) lab.alpha = 0; });
+        }
+        c.userData = c.userData || {};
+        c.userData.sprite = sp;
+        c.userData.label = lab;
+        return c;
+    }
+
+    // заголовок — на плашке арта, ✕ — на правом верхнем углу доски, кнопка
+    // действия — внизу колонки описания
+    const TITLE = { x: 960, y: 138, w: 240 };
+    const CLOSE = { x: 1788, y: 152 };
+    const ACT = { x: INFO.x + INFO.w / 2, y: 682 };
+
+    globalThis.GAME_EQUIP = {
+        SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN,
+        HUD_DX: 84, // медальон в HUD мира/подземелья — левее шестерёнки на столько
+        fresh, at, fits, move, quick, consume, sameLoc,
+        build, open, close, toggleKey, hudButton,
+        isOpen: () => !!cur,
+        current: () => (cur ? cur.win : null),
+    };
+})();

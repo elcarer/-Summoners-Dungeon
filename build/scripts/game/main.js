@@ -88,6 +88,19 @@
         await Promise.all(UI_W248.map(async (name) => {
             uiTextures[`${name}.png`] = await assets.loadTexture(`./images/ui/${name}.png`);
         }));
+        // W253: снаряжение и кукла героя (Flow, for_work/eqp): фон окна,
+        // рамки ячеек куклы и сумки, медальон кнопки HUD, силуэты пустых
+        // ячеек; иконки вещей — images/items/<icon>.png (ключ items/<icon>.png)
+        const EQ = globalThis.GAME_EQUIP;
+        await Promise.all([
+            ...["window", "slot", "cell", "btn", ...EQ.SLOTS.map((k) => "g_" + k)]
+                .map(async (n) => {
+                    uiTextures[`equip/${n}.png`] = await assets.loadTexture(`./images/ui/equip/${n}.png`);
+                }),
+            ...Object.values(EQ.ITEMS).map(async (it) => {
+                uiTextures[`items/${it.icon}.png`] = await assets.loadTexture(`./images/items/${it.icon}.png`);
+            }),
+        ]);
         // фоны арен с нарисованной сеткой поля
         uiTextures["scenes/1.png"] = await assets.loadTexture("./images/scenes/1.png");
         uiTextures["scenes/2.png"] = await assets.loadTexture("./images/scenes/2.png");
@@ -603,6 +616,8 @@
             days: 0, // счётчик дней в открытом мире (W60, юзер)
             // W233: Лучевые компасы (одноразовые, за боссов подземелий)
             compass: 0,
+            // W253: снаряжение — кукла (6 ячеек) и сумка (GAME_EQUIP.fresh)
+            equip: null,
             // ресурсы стихий и бустеры кузницы (W40, просил юзер): на начало
             // игры нули; ресурсы дают побочные квесты ратуши, тратятся в
             // кузнице города (3 → бустер стихии города)
@@ -708,6 +723,8 @@
                 this.gold = 0;
                 this.days = 0; // дни открытого мира — с нуля (W60)
                 this.compass = 0; // Лучевые компасы — с нуля (W233)
+                // снаряжение — с нуля: зелье лечения на поясе (W253, юзер)
+                this.equip = globalThis.GAME_EQUIP.fresh();
                 // ресурсы стихий и бустеры — с нуля (W40)
                 for (const e of Object.keys(this.resources)) this.resources[e] = 0;
                 for (const e of Object.keys(this.boosters)) this.boosters[e] = 0;
@@ -772,6 +789,7 @@
                     gold: this.gold,
                     days: this.days || 0, // дни открытого мира (W60)
                     compass: this.compass || 0, // Лучевые компасы (W233)
+                    equip: JSON.parse(JSON.stringify(this.equip)), // снаряжение (W253)
                     // ресурсы стихий/бустеры (W40) и побочные квесты ратуши
                     resources: { ...this.resources },
                     boosters: { ...this.boosters },
@@ -1062,6 +1080,7 @@
             G.gold = r.gold || 0;
             G.days = r.days || 0;
             G.compass = r.compass || 0; // Лучевые компасы (W233)
+            G.equip = r.equip; // снаряжение (W253)
             // ресурсы стихий/бустеры (W40)
             G.resources = r.resources;
             G.boosters = r.boosters;
@@ -1228,6 +1247,14 @@
                 sfxCounts: () => ({ ...sfxCounts }),
             },
             toScreen: (x, y) => ({ x: ui.x + x * ui.scale.x, y: ui.y + y * ui.scale.y }),
+            // W253: снаряжение — окно мира/подземелья, модальность, текстуры
+            // медальона/шестерёнки (поиск кнопок HUD) и подъём забега из снимка
+            equipApi: {
+                modal: () => ctx.questModal || 0,
+                win: () => globalThis.GAME_EQUIP.current(),
+                tex: (name) => uiTex(name),
+                restore: (r) => applySavedRun(r),
+            },
             test: {
                 COMPONENTS,
                 setHeroPos(x, y) {

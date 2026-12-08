@@ -249,6 +249,15 @@
                 logLabel.eventMode = "none";
                 c.addChild(logLabel);
 
+                // W253 (юзер): снаряжение — медальон правее «Журнала» с
+                // подписью; в бою окно только для просмотра (+ «Выпить»)
+                const equipBtn = globalThis.GAME_EQUIP.hudButton(ctx, {
+                    x: 232, y: 56, size: 62, label: true,
+                    onTap: () => openOverlay("equip"),
+                });
+                equipBtn.userData.label.position.set(0, 29);
+                c.addChild(equipBtn);
+
                 // карточка героя (просил юзер): НАД колодой игрока, та же
                 // координата x. Его baseHp — жизни базы игрока. Наведение — рост
                 // до натурального размера (ctx.heroHover); большой вид смещается
@@ -265,6 +274,58 @@
                 ctx.heroHover(heroHolder, heroCard, 0, -128);
                 c.addChild(heroHolder);
 
+                // W253 (юзер): пояс героя — ячейка с зельем правее его карты
+                // (низ вровень с картой): клик — выпить (бесплатно, в свой
+                // ход, +жизни базе не выше максимума); наведение — подсказка
+                // над ячейкой. Пустой пояс — ячейки нет (refreshBelt)
+                const belt = new PIXI.Container();
+                belt.position.set(214, 712);
+                belt.eventMode = "static";
+                belt.hitArea = new PIXI.Rectangle(-40, -40, 80, 80);
+                const beltFrame = new PIXI.Sprite(uiTex("equip/slot.png"));
+                beltFrame.anchor.set(0.5);
+                beltFrame.width = beltFrame.height = 80;
+                beltFrame.eventMode = "none";
+                const beltIcon = new PIXI.Sprite(PIXI.Texture.EMPTY);
+                beltIcon.anchor.set(0.5);
+                beltIcon.eventMode = "none";
+                belt.addChild(beltFrame, beltIcon);
+                globalThis.GAME_UI.addGlow(ctx, belt, beltFrame);
+                const beltTip = new PIXI.Container();
+                beltTip.eventMode = "none";
+                beltTip.visible = false;
+                const beltTipBg = new PIXI.Graphics();
+                const beltTipT = T("", 20, 0xf3e6c2, { wordWrap: true, wordWrapWidth: 300,
+                    breakWords: true, lineHeight: 25 });
+                beltTipT.position.set(14, 11);
+                beltTip.addChild(beltTipBg, beltTipT);
+                // подсказка над ячейкой: описание; отказ глотка (полные
+                // жизни, чужой ход) — тем же окошком, оранжевым
+                const showBeltTip = (text, fill) => {
+                    beltTipT.text = text;
+                    beltTipT.style.fill = fill;
+                    const w = beltTipT.width + 28, h = beltTipT.height + 22;
+                    beltTipBg.clear();
+                    beltTipBg.roundRect(0, 0, w, h, 10);
+                    beltTipBg.fill({ color: 0x171310, alpha: 0.94 });
+                    beltTipBg.stroke({ width: 3, color: 0x6b5c40 });
+                    beltTip.position.set(174, 666 - h);
+                    beltTip.visible = true;
+                };
+                belt.on("pointerover", () => {
+                    const id = G.equip.slots.belt;
+                    if (!id) return;
+                    const it = globalThis.GAME_EQUIP.ITEMS[id];
+                    showBeltTip(t("equip.beltTip", { name: t(`item.${id}.name`), n: it.heal || 0 }), 0xf3e6c2);
+                });
+                belt.on("pointerout", () => { beltTip.visible = false; });
+                belt.on("pointertap", () => {
+                    const r = drinkBelt();
+                    if (r === true) beltTip.visible = false;
+                    else if (r) showBeltTip(t(r), 0xef9f8c);
+                });
+                c.addChild(belt);
+
                 const targetHint = T("", 24, 0xef9f8c, { stroke: { color: 0x1c1207, width: 6 } });
                 targetHint.anchor.set(0.5);
                 targetHint.position.set(960, 849);
@@ -278,12 +339,14 @@
                 banner.eventMode = "none"; // баннер не ест клики поля под ним
                 c.addChild(banner);
 
+                c.addChild(beltTip); // подсказка пояса — поверх HUD
                 c.userData = { eBar, eBaseT, eEnergyT, eCardsT, pBar, pBaseT, pEnergyT,
                     pEnergyGainT, pEnergyCostT, pCardsT, eDeckCnt, eDiscardCnt, pDeckCnt, discardCnt,
                     eEnergyIcon, pEnergyIcon, pDeckPile, eDeckPile,
                     discardFace, lastDiscard: undefined,
                     eDiscardFace, eLastDiscard: undefined,
-                    endBtn, endLabel, banner, targetHint,
+                    endBtn, endLabel, banner, targetHint, equipBtn,
+                    belt, beltIcon, beltTip, beltId: undefined,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb } };
                 return c;
             };
@@ -384,6 +447,23 @@
                     });
                     panel.applySound();
                     node.addChild(panel.node);
+                } else if (name === "equip") {
+                    // W253: окно снаряжения (equip.js) — в бою только
+                    // просмотр; «Выпить» пьёт зелье пояса и закрывает окно,
+                    // чтобы было видно лечение базы
+                    const win = globalThis.GAME_EQUIP.build(ctx, {
+                        battle: true,
+                        onClose: closeOverlay,
+                        canDrink: () => beltWhy(),
+                        drink: () => {
+                            const r = drinkBelt();
+                            if (r === true) closeOverlay();
+                            return r;
+                        },
+                    });
+                    dim.visible = false; // своё затемнение у окна
+                    node.addChild(win.node);
+                    node.userData = { equip: win };
                 } else if (name === "log") { // журнал разыгранных карт (W194 — юзер):
                     // кто разыграл и в какую цель (если была); новые сверху
                     const { T, button, scrollPane } = globalThis.GAME_UI;
@@ -626,7 +706,50 @@
                 ud.endBtn.eventMode = on ? "static" : "none";
                 ud.endLabel.alpha = on ? 1 : 0.45;
                 ud.targetHint.text = B.spellTarget ? t("arena.pickTarget") : "";
+                refreshBelt();
                 refreshSlider();
+            };
+
+            // ── W253 (юзер): зелье с пояса ─────────────────────────────────
+            // Почему сейчас нельзя выпить (ключ loc) или null: только в свой
+            // ход без открытых выборов; база с полными жизнями — не тратим
+            A.beltWhy = function beltWhy() {
+                if (!B || B.phase !== "player" || B.discarding || B.picking
+                    || B.journeySummon || B.resurrectSummon) return "equip.hint.turn";
+                if (B.playerBase >= B.playerBaseMax) return "equip.hint.hpFull";
+                return null;
+            };
+            // Выпить: +heal жизней базе (не выше максимума — cap healBase),
+            // одноразовое пропадает с пояса. Бесплатно, ход не кончается.
+            // true — выпито, иначе ключ причины отказа (или null — пусто)
+            A.drinkBelt = function drinkBelt() {
+                const EQ = globalThis.GAME_EQUIP;
+                const id = G.equip.slots.belt, it = id && EQ.ITEMS[id];
+                if (!it || !it.heal) return null;
+                const why = beltWhy();
+                if (why) return why;
+                healBase("p", it.heal, B.playerBaseMax);
+                if (it.once) EQ.consume(G.equip, { slot: "belt" });
+                if (ctx.sfx) ctx.sfx("chpoc");
+                refreshHud();
+                return true;
+            };
+            // ячейка пояса в HUD: иконка вещи, тусклая — когда выпить нельзя
+            A.refreshBelt = function refreshBelt() {
+                const ud = root && root.hud && root.hud.userData;
+                if (!ud || !ud.belt) return;
+                const id = G.equip.slots.belt;
+                const it = id && globalThis.GAME_EQUIP.ITEMS[id];
+                const show = !!(it && it.heal);
+                ud.belt.visible = show;
+                if (!show) { ud.beltTip.visible = false; ud.beltId = null; return; }
+                if (ud.beltId !== id) {
+                    ud.beltId = id;
+                    ud.beltIcon.texture = uiTex(`items/${it.icon}.png`);
+                    ud.beltIcon.scale.set(58 / Math.max(ud.beltIcon.texture.width,
+                        ud.beltIcon.texture.height));
+                }
+                ud.beltIcon.alpha = beltWhy() === "equip.hint.turn" ? 0.5 : 1;
             };
 
             A.bannerT = 0;

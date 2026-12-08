@@ -1194,16 +1194,20 @@
             // «Претендент на трон» (honThrone, просил юзер): когда у базы
             // ВЛАДЕЛЬЦА меньше 10 жизней и она получает жизни, она получает
             // на 1 жизнь больше (проверка по жизням ДО лечения).
-            A.healBase = function healBase(side, n) {
+            // cap (W253, зелье лечения с пояса): лечение не выше этого числа
+            // жизней — «не выше максимума» (спека юзера); бонус трона тоже
+            A.healBase = function healBase(side, n, cap = Infinity) {
                 if (!B || !(n > 0)) return;
                 const hd = heroDefOf(side);
+                const cur = side === "p" ? B.playerBase : B.enemyBase;
                 if (hd && hd.ability === "throneGuard") {
-                    const cur = side === "p" ? B.playerBase : B.enemyBase;
                     if (cur < 10) {
                         n += 1;
                         heroAbilUse(side, "throneGuard"); // W124
                     }
                 }
+                n = Math.min(n, cap - cur);
+                if (!(n > 0)) return;
                 const y = side === "p" ? 840 : 60;
                 if (side === "p") B.playerBase += n;
                 else B.enemyBase += n;

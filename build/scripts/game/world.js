@@ -1637,6 +1637,8 @@
             if (best) showSquadTip(best); else hideSquadTip();
         }
 
+        // W253: медальон снаряжения — на столько левее шестерёнки настроек
+        const EQUIP_DX = globalThis.GAME_EQUIP.HUD_DX;
         // Иконка-кнопка HUD (настройки/колода) — как в подземелье
         function hudIcon(texName, x, y, onTap, scale = 0.9) {
             const sp = new PIXI.Sprite(uiTex(texName));
@@ -1788,6 +1790,13 @@
                 scenes.go("settings");
             });
             c.addChild(settingsBtn);
+            // W253 (юзер): снаряжение — медальон левее шестерёнки (подпись
+            // при наведении); окно модальное — герой стоит, пока оно открыто
+            const equipBtn = globalThis.GAME_EQUIP.hudButton(ctx, {
+                x: 1839 - EQUIP_DX, y: 66, size: 64,
+                onTap: () => { if (!(ctx.questModal > 0) && !worldLock) globalThis.GAME_EQUIP.open(ctx); },
+            });
+            c.addChild(equipBtn);
             // счётчик дней открытого мира (W60, юзер; W122 — слева ПОД
             // панелью: иконка icon_day.png + число под кольцом героя, чуть
             // ниже рамки; живёт ребёнком панели — едет вместе с ней при
@@ -1858,7 +1867,7 @@
             // к краям ОКНА по горизонтали (просил юзер: при переходе
             // из полноэкранного в оконный letterbox-полосы канваса
             // отодвигали панель и настройки от краёв)
-            c.userData = { goldT, resT, mini, panel, settingsBtn, qRune, qSide,
+            c.userData = { goldT, resT, mini, panel, settingsBtn, equipBtn, qRune, qSide,
                 qComp, compN, dayT, heroFull, heroName, heroT: 0, heroA: 0, hint };
             heroHolder.on("pointerover", () => { c.userData.heroT = 1; });
             heroHolder.on("pointerout", () => { c.userData.heroT = 0; });
@@ -2680,6 +2689,7 @@
                     G.world.heroPos = { x: COMPONENTS.positionX[heroId], y: COMPONENTS.positionY[heroId] };
                 }
                 globalThis.GAME_QUESTS.forcedClose(ctx); // диалог не сиротеет
+                globalThis.GAME_EQUIP.close(); // окно снаряжения (W253) — тоже
                 // забег сохраняется и из мира (вход в пещеру/меню/настройки)
                 if (G.saveRun) G.saveRun();
                 // неактивные чанки (лежат в кэше, но не в layer) — вручную,
@@ -2958,6 +2968,7 @@
                     // (W122), едет вместе с ней)
                     ud.panel.position.set(lt.x, 0);
                     ud.settingsBtn.position.set(rt.x - 81, 66);
+                    ud.equipBtn.position.set(rt.x - 81 - EQUIP_DX, 66);
                     // плавное увеличение карты героя при наведении на
                     // кружок в кольце (W120): лерп alpha/масштаба к цели
                     ud.heroA += (ud.heroT - ud.heroA) * 0.22;
@@ -3013,7 +3024,9 @@
                 // «поручение выполнено» (W54) — своей кнопкой, затем окно
                 // поручения (W45) — кнопкой «Уйти»
                 if (ctx.input.wasPressed("Escape") && (ctx.questModal || 0) > 0) {
-                    if (globalThis.GAME_SIDEQ
+                    if (globalThis.GAME_EQUIP.close()) {
+                        // окно снаряжения (W253) закрыто — остальное не трогаем
+                    } else if (globalThis.GAME_SIDEQ
                         && globalThis.GAME_SIDEQ.closeComplete()) {
                         // окно завершения закрыто — остальное не трогаем
                     } else if (!globalThis.GAME_QUESTS.tap()
@@ -3034,6 +3047,9 @@
                     G.uiReturn = "world";
                     scenes.go("deck");
                 }
+                // I — снаряжение (W253): открыть/закрыть, как медальон HUD
+                if (ctx.input.wasPressed("KeyI"))
+                    globalThis.GAME_EQUIP.toggleKey(ctx, !(ctx.questModal > 0) && !worldLock);
 
                 // квест-диалог открыт (модальный) — герой стоит и не входит
                 // в пещеры, пока окно не закрыто

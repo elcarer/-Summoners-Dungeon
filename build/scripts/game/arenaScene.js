@@ -638,6 +638,12 @@
                     else closeRunesPanel(); // «Поиск рун» — отмена выбора
                     return;
                 }
+                // W253: I — снаряжение (как медальон у «Журнала»), повторно —
+                // закрыть; поверх других окон и выборов не открывается
+                if (B.phase !== "over" && ctx.input.wasPressed("KeyI")) {
+                    if (overlay && overlay.name === "equip") { closeOverlay(); return; }
+                    if (!overlay && !B.discarding) { if (ctx.sfx) ctx.sfx(); openOverlay("equip"); return; }
+                }
                 if (overlay && B.phase !== "over" && ctx.input.wasPressed("Escape")) {
                     // настройки: сначала шаг назад по их экранам (окно
                     // подтверждения → слоты → настройки), потом закрытие
