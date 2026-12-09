@@ -561,18 +561,24 @@
                 // иначе прежнее поведение. Спецрежимы не трогаем:
                 // lethal-пакет (W110) и «Искусственный маг» (chaosHold)
                 // остаются как были; при полной руке план не считается
-                // (придерживать некуда — перетекание в сброс)
+                // (придерживать некуда — перетекание в сброс; W263 —
+                // гейт treeFullOn ниже, переполнения сброса у ИИ давно нет)
                 let plan = null;
                 B.aiPlan = null; // след для проб: план текущего полухода
+                // W263 (treeFullOn): при полной руке план тоже считается —
+                // 1: только порядок (удержание при полной руке режет добор),
+                // 2: с удержаниями; 0 — прежнее (полная рука — без плана)
+                const handFull = B.eHand.length >= handMax("e");
                 if (AI_W.treeOn > 0 && !lethalSet && !chaosHold
-                    && B.eHand.length < handMax("e")) {
+                    && (!handFull || AI_W.treeFullOn > 0)) {
                     const preAff0 = B.eHand
                         .map((c) => ({ id: c, def: CARDS[c] }))
                         .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy);
                     // W132: придержанные половинки пар — не кандидаты плана
                     const preAff = comboHoldFilter(preAff0);
                     if (preAff.length >= AI_W.treeMinCards) {
-                        plan = aiPlanTurn(preAff, { monolithCombo });
+                        plan = aiPlanTurn(preAff, { monolithCombo,
+                            noHold: handFull && AI_W.treeFullOn === 1 });
                         if (plan) {
                             plan.left = plan.order.slice();
                             plan.done = false;
@@ -581,8 +587,36 @@
                         } else B.aiPlan = null;
                     }
                 }
+                // W263 (treeReplanOn): рука на момент плана (мультимножество
+                // id) — пришедшие ПОСЛЕ плана карты (поиск/добор/возврат)
+                // запускают пересчёт плана; прежде они шли жадным хвостом
+                let replanSeen = null;
+                if (AI_W.treeReplanOn) {
+                    replanSeen = {};
+                    for (const id of B.eHand) replanSeen[id] = (replanSeen[id] || 0) + 1;
+                }
                 for (;;) {
                     if (B.stopped || B.phase === "over") return;
+                    if (replanSeen && AI_W.treeOn > 0 && !lethalSet && !chaosHold) {
+                        const cnt = {};
+                        for (const id of B.eHand) cnt[id] = (cnt[id] || 0) + 1;
+                        let fresh = false;
+                        for (const id in cnt) if (cnt[id] > (replanSeen[id] || 0)) { fresh = true; break; }
+                        replanSeen = cnt;
+                        const full = B.eHand.length >= handMax("e");
+                        if (fresh && (!full || AI_W.treeFullOn > 0)) {
+                            const aff = comboHoldFilter(B.eHand
+                                .map((c) => ({ id: c, def: CARDS[c] }))
+                                .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy));
+                            plan = aff.length >= AI_W.treeMinCards
+                                ? aiPlanTurn(aff, { monolithCombo,
+                                    noHold: full && AI_W.treeFullOn === 1 })
+                                : null;
+                            if (plan) { plan.left = plan.order.slice(); plan.done = false; }
+                            B.aiPlan = plan ? { order: plan.order.slice(),
+                                hold: plan.hold.slice() } : null;
+                        }
+                    }
                     const rawAff = B.eHand
                         .map((c, i) => ({ i, id: c, def: CARDS[c] }))
                         .filter((x) => effCost(x.id, "e") <= B.eEnergy

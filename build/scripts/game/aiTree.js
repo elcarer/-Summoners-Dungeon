@@ -280,10 +280,39 @@
                 if (best) { deployM(m, best); modeled = true; }
             }
             if (s.healPlayer) { m.eBase += s.healPlayer; modeled = true; }
+            // ── W263 (treeModelOn): заклинания Мудрости, которые модель
+            // прежде брала статикой или считала «+1 карта» при любой руке
+            // (урок W246: «Дуновение опасности» −9.4 п.п. — ИИ жёг энергию
+            // на «Запутать руны»/«Поиск знаний» вместо «Слабости»/«Смыва»)
+            if (W.treeModelOn) {
+                // «Поток маны»: +1⚡ за свою ловушку — энергия плана
+                if (s.energyPerTrap) { m.energy += snap.eTraps || 0; modeled = true; }
+                // «Слабость»: −N к урону сильнейшей угрозы
+                if (s.debuffAtk) {
+                    const v = bestFoe(m);
+                    if (v) { v.curAtk = Math.max(0, v.curAtk - s.debuffAtk); modeled = true; }
+                }
+                // «Смыв»: существо — в руку владельца (с поля уходит сейчас)
+                if (s.bounce) {
+                    const v = bestFoe(m);
+                    if (v) { m.units.splice(m.units.indexOf(v), 1); modeled = true; }
+                }
+            }
             // ── добор (статическая ценность карты) ──
-            if (s.search || s.searchUnit || s.journey || s.discardPick || s.seek
+            const TM = W.treeModelOn;
+            // W263 (treeModelOn): «Поиск знаний» — в руку seekPicks карт
+            if (TM && s.seek) { acc.drew += s.seekPicks || 1; modeled = true; }
+            // W263 (treeModelOn): «Запутать руны» — своя рука в сброс, взамен
+            // N карт: прирост N − (остаток руки); карты плана после неё уже
+            // сброшены — последовательность на ней обрывается
+            if (TM && s.discardHandDraw) {
+                acc.drew += s.discardHandDraw - m.hand;
+                m.stop = true;
+                modeled = true;
+            }
+            if (s.search || s.searchUnit || s.journey || s.discardPick || (!TM && s.seek)
                 || s.grim || s.timeSearch || s.forbidden || s.brainstorm
-                || s.discardHandDraw) {
+                || (!TM && s.discardHandDraw)) {
                 acc.drew += s.forbidden ? 3 : 1;
                 modeled = true;
             }
@@ -319,6 +348,14 @@
                 + W.cPress * press;
             if (m.pBase <= 0) sc += W.cLethal;
             if (m.eBase <= 0) sc -= W.cSelfLethal; // W134: анти-летал
+            // W263 (cSlot): сыгранная карта освобождает место в руке — в
+            // конце хода шкала (turnNo+2 сфер) даст карту вместо ⚡; у руки
+            // далеко от лимита место ничего не меняет (добор и так влезал)
+            if (W.cSlot && snap.handMax) {
+                const cap0 = Math.max(0, snap.handMax - snap.eHand.length);
+                const cap1 = Math.max(0, snap.handMax - m.hand - acc.drew);
+                sc += W.cSlot * (Math.min(cap1, snap.spheres) - Math.min(cap0, snap.spheres));
+            }
             return sc;
         };
 
@@ -332,6 +369,7 @@
             const seq = [];
             for (const c of cands.slice().sort((a, b) => grp(a) - grp(b)
                 || cost(b) - cost(a))) {
+                if (m.stop) break; // W263 (treeModelOn): рука сброшена «Запутать руны»
                 if (cost(c) > m.energy) continue;
                 m.energy -= cost(c);
                 m.hand--;
@@ -342,8 +380,37 @@
             return { seq, score: evalModel(snap, m, acc) + comboBonus(seq) };
         };
 
+        // ── W263 (treeTailOn): жадный «хвост» — остаток кандидатов в порядке
+        // жадной базы поверх модели листа (лист не мутируется: перебор
+        // клонирует модель для детей, хвост — тоже на клоне)
+        const tailRun = (snap, m0, acc0, seq, cands, st) => {
+            if (m0.stop) return null; // W263: рука уже сброшена — хвоста нет
+            const m = {
+                units: m0.units.map(cloneU), pBase: m0.pBase, eBase: m0.eBase,
+                energy: m0.energy, hand: m0.hand, back: m0.back, altarB: m0.altarB,
+            };
+            const acc = { static: acc0.static, drew: acc0.drew };
+            const grp = (c) => d.aiGroup(c.id, c.def);
+            const cost = (c) => snap.costs[c.id];
+            const tail = [];
+            for (const c of cands.filter((x) => seq.indexOf(x.id) < 0)
+                .sort((a, b) => grp(a) - grp(b) || cost(b) - cost(a))) {
+                if (m.stop) break;
+                if (cost(c) > m.energy) continue;
+                m.energy -= cost(c);
+                m.hand--;
+                applyCard(m, c, acc, st, snap.altarB, snap);
+                tail.push(c.id);
+            }
+            if (!tail.length) return null;
+            const s2 = seq.concat(tail);
+            return { seq: s2, score: evalModel(snap, m, acc) + comboBonus(s2) };
+        };
+
         // ── перебор последовательностей (DFS по подмножествам и порядкам) ───
-        const planFrom = (snap, cands) => {
+        // flags.noHold (W263, treeFullOn 1 при полной руке): план обязан
+        // сыграть все карты-кандидаты — только порядок
+        const planFrom = (snap, cands, flags) => {
             if (!cands.length) return null;
             const st = (id) => {
                 const def = CARDS[id];
@@ -354,10 +421,23 @@
             let best = { seq: greedy.seq.slice(), score: greedy.score };
             const maxLen = Math.max(1, Math.min(W.treeLen | 0, cands.length));
             const costs = cands.map((c) => ({ c, cost: snap.costs[c.id] }));
+            const TAIL = W.treeTailOn | 0;
             const dfs = (m, seq, acc) => {
                 const sc = evalModel(snap, m, acc) + comboBonus(seq);
-                if (sc > best.score) { best.score = sc; best.seq = seq.slice(); }
-                if (seq.length >= maxLen || budget.left <= 0) return;
+                if (sc > best.score) {
+                    best.score = sc; best.seq = seq.slice();
+                    if (TAIL) { best.m = m; best.acc = acc; }
+                }
+                // W263 (treeTailOn 2): лист полной длины — ещё и вариант
+                // «последовательность + жадный хвост» (лимит длины не
+                // придерживает карты сам по себе)
+                if (TAIL >= 2 && seq.length >= maxLen && cands.length > maxLen) {
+                    const t = tailRun(snap, m, acc, seq, cands, st);
+                    if (t && t.score > best.score) {
+                        best.score = t.score; best.seq = t.seq; best.m = null;
+                    }
+                }
+                if (seq.length >= maxLen || budget.left <= 0 || m.stop) return;
                 for (const { c, cost } of costs) {
                     if (seq.indexOf(c.id) >= 0) continue;
                     if (cost > m.energy) continue;
@@ -374,13 +454,22 @@
                 }
             };
             dfs(mkModel(snap), [], { static: 0, drew: 0 });
+            // W263 (treeTailOn 1): лучший план во всю длину перебора — карты,
+            // не влезшие в длину, доигрываются жадным хвостом, если он не
+            // хуже (иначе удержание осознанное — как прежде)
+            if (TAIL === 1 && best.m && best.seq.length >= maxLen
+                && cands.length > best.seq.length) {
+                const t = tailRun(snap, best.m, best.acc, best.seq, cands, st);
+                if (t && t.score >= best.score) { best.score = t.score; best.seq = t.seq; }
+            }
             // план действует, только если он ЯВНО лучше жадной базы
             if (!best.seq.length) return null;
             if (best.score <= greedy.score + W.treeMargin * aiStyleMul("treeMargin"))
                 return null;
             // treeHold=0: план обязан играть ВСЕ карты-кандидаты (только
             // порядок) — иначе прежнее поведение
-            if (!W.treeHold && !cands.every((c) => best.seq.indexOf(c.id) >= 0))
+            if ((!W.treeHold || (flags && flags.noHold))
+                && !cands.every((c) => best.seq.indexOf(c.id) >= 0))
                 return null;
             const hold = cands.filter((c) => best.seq.indexOf(c.id) < 0)
                 .map((c) => c.id);
@@ -409,6 +498,9 @@
                     costs: {},
                     altarB: altarBonus("e"),
                     rows: deployRows("e"),
+                    handMax: handMax("e"), // W263 (cSlot): лимит руки и
+                    spheres: spheresTotal(), // сферы шкалы конца хода
+                    eTraps: (B.traps && B.traps.e) ? B.traps.e.length : 0, // W263: «Поток маны»
                 };
             };
             // Существование клетки призыва — БЕЗ случайностей: зеркала
