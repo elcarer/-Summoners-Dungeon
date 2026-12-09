@@ -30,7 +30,8 @@
                 sproutTick("p");   // ростки игрока подросли — конец его хода
                 auraLightTick("p"); // «Аура света» игрока — конец его хода
                 if (B.stopped || B.phase === "over") return;
-                banner(t("arena.enemyTurn"));
+                // W256: бой Арены — баннер с именем ходящего героя
+                banner(B.watch ? watchBanner() : t("arena.enemyTurn"));
                 fxEvent("turn", { side: "e", color: 0xff8a5e });
                 await delay(0.5 / animK());
                 if (B.stopped) return;
@@ -109,6 +110,9 @@
             // Рубашка колоды врага по стихии боя: враги Роста — природная
             // рубашка (card_nature_back), прочие (гоблины, драфт Силы) — гоблинская
             A.enemyBackTex = function enemyBackTex() {
+                // W256: бой Арены — рубашка верхнего героя (по его стихиям)
+                if (B && B.watch) return globalThis.GAME_UI.backTexOf(
+                    (HEROES[B.watch.top] && HEROES[B.watch.top].elems) || "strength");
                 const enc = ENCOUNTERS[B.encId];
                 const cave = G.dungeon && globalThis.GAME_DATA.CAVES[G.dungeon.cave];
                 const elem = (enc && enc.elem) || (cave && cave.elem);
@@ -121,6 +125,9 @@
             // юзер): у Горбага и прочих героев Силы — гоблинская, у героев
             // Роста — природная
             A.playerBackTex = function playerBackTex() {
+                // W256: бой Арены — рубашка нижнего героя (по его стихиям)
+                if (B && B.watch) return globalThis.GAME_UI.backTexOf(
+                    (HEROES[B.watch.low] && HEROES[B.watch.low].elems) || "strength");
                 // W54: герой с ДВУМЯ стихиями — обложка мультицвета
                 const hd = globalThis.GAME_DATA.HEROES[G.heroId];
                 return globalThis.GAME_UI.backTexOf(
@@ -144,7 +151,8 @@
             // пауза между розыгрышами (она же — сколько видна карта врага):
             // минимум 1.5 секунды — на 0.5 дольше прежнего, успеть разглядеть
             // (просил юзер); при замедленных анимациях — ещё дольше
-            A.enemyPlayDelay = () => Math.max(1.6, 1.6 / animK());
+            // W256: промотка боя Арены — как в лиговом симе (0.05 с)
+            A.enemyPlayDelay = () => (turbo() ? 0.05 : Math.max(1.6, 1.6 / animK()));
 
             // Полёт разыгранной врагом карты к цели (просил юзер — розыгрыши
             // с перемещением): карта с левого места показа летит к клетке/

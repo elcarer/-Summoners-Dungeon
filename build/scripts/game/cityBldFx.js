@@ -4,7 +4,8 @@
 // decorate/tick, вырезы, карты свечения, частицы), до dungeon.js.
 //
 // Арт зданий юзера images/buildings/<стихия>/<file>.png (384×320, ратуша
-// 384×448; W211) НЕ правится: анимация кладётся поверх спрайта по таблице
+// 384×448; W211; арена столицы W256 — 512×448) НЕ правится: анимация
+// кладётся поверх спрайта по таблице
 // BLD[стихия][тип здания] (типы — каталог city.js CITY_BLD_CATALOG).
 // Единицы — как в worldCityFx.js: точки, рамки, радиусы glow, высота
 // огня и размахи флагов/знамён — пиксели АРТА (на сцене ×0.5);
@@ -70,6 +71,18 @@
                 { fx: "steam", x: 275, y: 250, n: 4, burst: 4.5, c: 0xeef6ea, a: 0.4, life: 1.8, rise: 12, r0: 1.5, r1: 4.5 },
                 { fx: "motes", x: 276, y: 254, n: 3, c: 0x9dff6a, spread: 5, v: [3, 6] },
             ],
+            // W256 арена (частокол): жаровни и факелы у ворот, алые знамёна
+            // на шестах колышутся, вымпел над трибунами вьётся, вороньё
+            arena: [
+                { fx: "fire", x: 176, y: 393, h: 20, w: 1.6, lr: 32, la: 0.45, emb: 3 },
+                { fx: "fire", x: 336, y: 394, h: 20, w: 1.6, lr: 32, la: 0.45, emb: 3 },
+                { fx: "fire", x: 196, y: 375, h: 16, w: 1.1, lr: 20, la: 0.4, emb: 2 },
+                { fx: "fire", x: 315, y: 375, h: 16, w: 1.1, lr: 20, la: 0.4, emb: 2 },
+                { fx: "banner", rect: [144, 268, 172, 313], pred: "crimson", gap: 4, pad: 1, amp: 2.5, per: 3.2 },
+                { fx: "banner", rect: [342, 268, 370, 313], pred: "crimson", gap: 4, pad: 1, amp: 2.5, per: 3.5 },
+                { fx: "flag", rect: [296, 74, 340, 96], amp: 4 },
+                { fx: "birds", x: 256, y: 56, rx: 66, ry: 9, n: 3, c: 0x2a2018, per: 10 },
+            ],
         },
         // ── РОСТ: дома в живых деревьях ─────────────────────────────────
         growth: {
@@ -128,6 +141,21 @@
                 lamp(130, 183, 14), lamp(260, 183, 14), lamp(200, 177, 8), lamp(278, 57, 10),
                 { fx: "fireflies", area: [40, 130, 350, 290], n: 5, c: 0xd8ff6a },
                 { fx: "butterflies", area: [70, 196, 170, 240], n: 2, cs: BFLY },
+            ],
+            // W256 арена в кольце древ: окна башенок теплятся, фонари
+            // мерцают, золотой лист над воротами сияет, знамёна на стволах
+            // колышутся (padY — через золотой знак поперёк полотнища),
+            // светлячки, листопад, бабочки над поляной
+            arena: [
+                { fx: "banner", rect: [26, 222, 48, 262], pred: "cloth", gap: 6, pad: 1, padY: 8, amp: 2, per: 3.4 },
+                { fx: "banner", rect: [464, 218, 487, 261], pred: "cloth", gap: 6, pad: 1, padY: 8, amp: 2, per: 3.8 },
+                lamp(161, 309, 11), lamp(351, 309, 11),
+                lamp(187, 346, 13, { mode: "fire" }), lamp(325, 346, 13, { mode: "fire" }),
+                { fx: "glow", x: 256, y: 300, r: 16, c: 0xffd76a, mode: "pulse", a: 0.4, per: 3.6 },
+                { fx: "sparkle", area: [244, 288, 270, 312], pred: "gold", n: 2, c: 0xffffff },
+                { fx: "fireflies", area: [40, 120, 470, 400], n: 10, c: 0xd8ff6a },
+                { fx: "leaves", area: [40, 30, 470, 160], n: 7, cs: GREENS },
+                { fx: "butterflies", area: [170, 200, 340, 270], n: 3, cs: BFLY },
             ],
         },
         // ── МУДРОСТЬ: фиолетовый камень, звёздные крыши, руны ───────────
@@ -209,6 +237,34 @@
                 { fx: "glow", x: 172, y: 125, r: 14, c: 0xfff6c0, mode: "pulse", a: 0.25, per: 5 },
                 { fx: "sparkle", area: [130, 95, 280, 180], pred: "star", n: 2, c: 0xffffff },
             ],
+            // W256 арена: по кольцу рун в небе бежит свет, кристаллы шпилей
+            // и колонн дышат, синее пламя чаш у дверей, круг на арене
+            // пульсирует, по рунам стен и кристаллам вокруг бежит волна
+            // (три рамки — одна волна: общие c/n/per, круг арены — мимо),
+            // окна мерцают, лиловые знамёна колышутся, звёздная пыль
+            arena: [
+                { fx: "banner", rect: [199, 294, 213, 348], pred: "violet", gap: 4, pad: 1, amp: 1.6, per: 3.3 },
+                { fx: "banner", rect: [298, 294, 314, 348], pred: "violet", gap: 4, pad: 1, amp: 1.6, per: 3.7 },
+                { fx: "light", mode: "wave", pred: "bolt", area: [183, 14, 331, 84], c: [256, 49], n: 16, per: 5, a: 0.9, base: 0.2, ry: 2.4 },
+                { fx: "glow", x: 256, y: 49, r: 44, c: 0x8fc0ff, mode: "pulse", a: 0.25, per: 5 },
+                { fx: "light", mode: "pulse", pred: "cyan", area: [178, 212, 332, 280], per: 4, a: 0.7, base: 0.3 },
+                { fx: "light", mode: "wave", pred: "cyan", area: [0, 160, 178, 448], c: [256, 300], n: 16, per: 6, a: 0.8, base: 0.2, ry: 1.6 },
+                { fx: "light", mode: "wave", pred: "cyan", area: [178, 282, 334, 448], c: [256, 300], n: 16, per: 6, a: 0.8, base: 0.2, ry: 1.6 },
+                { fx: "light", mode: "wave", pred: "cyan", area: [334, 160, 512, 448], c: [256, 300], n: 16, per: 6, a: 0.8, base: 0.2, ry: 1.6 },
+                { fx: "light", mode: "pulse", pred: "pink", area: [0, 80, 512, 340], per: 4.4, a: 0.6, base: 0.3 },
+                { fx: "glow", x: 164, y: 15, r: 10, c: 0xc0b0ff, mode: "pulse", a: 0.5, per: 3.1 },
+                { fx: "glow", x: 347, y: 15, r: 10, c: 0xc0b0ff, mode: "pulse", a: 0.5, per: 3.6 },
+                { fx: "glow", x: 60, y: 84, r: 10, c: 0xc0b0ff, mode: "pulse", a: 0.5, per: 3.9 },
+                { fx: "glow", x: 451, y: 84, r: 10, c: 0xc0b0ff, mode: "pulse", a: 0.5, per: 3.3 },
+                { fx: "glow", x: 143, y: 192, r: 10, c: 0x8fd8ff, mode: "pulse", a: 0.5, per: 2.9 },
+                { fx: "glow", x: 369, y: 192, r: 10, c: 0x8fd8ff, mode: "pulse", a: 0.5, per: 3.4 },
+                { fx: "glow", x: 207, y: 279, r: 9, c: 0xc89aff, mode: "pulse", a: 0.5, per: 3.2 },
+                { fx: "glow", x: 304, y: 279, r: 9, c: 0xc89aff, mode: "pulse", a: 0.5, per: 3.7 },
+                { fx: "fire", x: 203, y: 376, h: 16, w: 1.4, pal: "blue", lr: 26, la: 0.45, emb: 3, ec: [0xcfe0ff, 0x4a7cf6] },
+                { fx: "fire", x: 308, y: 376, h: 16, w: 1.4, pal: "blue", lr: 26, la: 0.45, emb: 3, ec: [0xcfe0ff, 0x4a7cf6] },
+                { fx: "sparkle", area: [0, 250, 512, 440], pred: "shine", n: 4, c: 0xffffff },
+                { fx: "motes", x: 256, y: 250, n: 5, c: 0xbfe0ff, spread: 30 },
+            ],
         },
         // ── ТЛЕН: готический некрополь ──────────────────────────────────
         decay: {
@@ -251,6 +307,19 @@
                 { fx: "glow", x: 238, y: 218, r: 14, c: 0x5fe8a0, mode: "pulse", a: 0.5, per: 3.6 },
                 { fx: "glow", x: 205, y: 148, r: 8, c: 0x5fe8a0, mode: "pulse", a: 0.4, per: 4.4 },
                 { fx: "wisps", area: [270, 180, 340, 230], n: 2, c: 0x9dffd0 },
+            ],
+            // W256 арена-некрополь: зелёное пламя жаровен у ворот, глазницы
+            // черепа над воротами тлеют, во тьме за решёткой — глаза, у
+            // ворот стелется туман, души, вороньё
+            arena: [
+                { fx: "fire", x: 186, y: 374, h: 28, w: 2.2, pal: "green", lr: 36, la: 0.45, emb: 3, ec: [0xa6ffb0, 0x1fa35c] },
+                { fx: "fire", x: 324, y: 374, h: 28, w: 2.2, pal: "green", lr: 36, la: 0.45, emb: 3, ec: [0xa6ffb0, 0x1fa35c] },
+                { fx: "glow", x: 250.5, y: 289, r: 4, c: 0x5fe8a0, mode: "ghost", a: 0.85, per: 5.2, ph: 0 },
+                { fx: "glow", x: 260.5, y: 289, r: 4, c: 0x5fe8a0, mode: "ghost", a: 0.85, per: 5.2, ph: 0 },
+                { fx: "eyes", area: [236, 330, 276, 372], n: 1, c: 0x9dff6a, gap: 3, ew: 3, eh: 2, per: 7 },
+                { fx: "smoke", x: 256, y: 410, n: 5, c: 0xb8ffd4, a: 0.2, r0: 3, r1: 10, life: 5, rise: -2.5, wind: 0, spread: 60 },
+                { fx: "wisps", area: [40, 150, 470, 420], n: 6, c: 0x9dffd0 },
+                { fx: "birds", x: 256, y: 40, rx: 80, ry: 10, n: 3, c: 0x1c1c20, per: 10 },
             ],
         },
         // ── ЧЕСТЬ: рыцарский камень, красные крыши ──────────────────────
@@ -299,6 +368,29 @@
                 smoke(245, 52, 0x8e8a84),
                 { fx: "butterflies", area: [110, 186, 270, 214], n: 3, cs: BFLY },
                 { fx: "birds", x: 200, y: 50, rx: 50, ry: 8, n: 2, c: 0xf4f0e6, per: 10 },
+            ],
+            // W256 арена-колизей: вымпелы над трибунами вьются (крайний
+            // левый лежит на зубцах — не трогаем), алые знамёна с солнцем
+            // колышутся на стене и башнях, корона над воротами сияет, голуби
+            arena: [
+                { fx: "flag", rect: [97, 121, 121, 137], amp: 3 },
+                { fx: "flag", rect: [155, 100, 178, 117], amp: 3 },
+                { fx: "flag", rect: [220, 69, 246, 86], amp: 3.5 },
+                { fx: "flag", rect: [300, 69, 326, 86], amp: 3.5 },
+                { fx: "flag", rect: [362, 99, 386, 117], amp: 3 },
+                { fx: "flag", rect: [421, 120, 445, 139], amp: 3 },
+                { fx: "flag", rect: [462, 153, 489, 171], amp: 3 },
+                { fx: "banner", rect: [90, 307, 106, 352], pred: "red", gap: 4, pad: 1, amp: 1.6, per: 3.3 },
+                { fx: "banner", rect: [129, 323, 146, 369], pred: "red", gap: 4, pad: 1, amp: 1.7, per: 3.6 },
+                { fx: "banner", rect: [167, 332, 189, 387], pred: "red", gap: 12, pad: 1, amp: 2, per: 3.4 },
+                { fx: "banner", rect: [206, 333, 221, 381], pred: "red", gap: 4, pad: 1, amp: 1.7, per: 3.1 },
+                { fx: "banner", rect: [292, 333, 309, 380], pred: "red", gap: 4, pad: 1, amp: 1.7, per: 3.5 },
+                { fx: "banner", rect: [325, 333, 346, 386], pred: "red", gap: 12, pad: 1, amp: 2, per: 3.2 },
+                { fx: "banner", rect: [368, 326, 384, 368], pred: "red", gap: 4, pad: 1, amp: 1.7, per: 3.7 },
+                { fx: "banner", rect: [408, 308, 423, 349], pred: "red", gap: 4, pad: 1, amp: 1.6, per: 3.4 },
+                { fx: "glow", x: 256, y: 331, r: 14, c: 0xffd76a, mode: "pulse", a: 0.35, per: 3.2 },
+                { fx: "sparkle", area: [244, 322, 270, 340], pred: "gold", n: 2, c: 0xffffff },
+                { fx: "birds", x: 256, y: 40, rx: 90, ry: 10, n: 3, c: 0xf4f0e6, per: 11 },
             ],
         },
         // ── ВРЕМЯ: заводная латунь, трубы, шестерни, снег ───────────────
@@ -369,6 +461,24 @@
                 { fx: "glow", x: 310, y: 186, r: 18, c: LAMP, mode: "lamp", a: 0.5 },
                 lamp(226, 226, 12),
                 { fx: "snow", area: [0, 40, 384, 300], n: 10, c: 0xffffff },
+            ],
+            // W256 арена: трубы дымят (нарисованный дым стёрт — живой),
+            // шестерни стен вертятся (пары — навстречу), секундная стрелка
+            // часов над воротами, фонари у дверей теплятся, блики на льду
+            // арены, снег
+            arena: [
+                { fx: "erase", rect: [14, 158, 44, 187], pred: "any" },
+                { fx: "erase", rect: [441, 64, 468, 89], pred: "any" },
+                smoke(34, 188, 0x8e8a84, { r1: 7, wind: -4 }),
+                smoke(440, 90, 0x8e8a84, { n: 7, r1: 8, rise: 11, wind: 6 }),
+                { fx: "spin", c: [107.5, 301], r: 16, soft: 3, per: 12 },
+                { fx: "spin", c: [128.5, 330], r: 11, soft: 3, per: -8.5 },
+                { fx: "spin", c: [406.5, 301], r: 16, soft: 3, per: -12 },
+                { fx: "spin", c: [383.5, 329.5], r: 11, soft: 3, per: 8.5 },
+                { fx: "hand", c: [256, 295.5], len: 12, hw: 1.5, col: 0x3a1408 },
+                lamp(213, 351, 12, { c: LAMP }), lamp(298, 350, 12, { c: LAMP }),
+                { fx: "sparkle", area: [130, 170, 380, 280], pred: "shine", n: 3, c: 0xffffff },
+                { fx: "snow", area: [0, 60, 512, 440], n: 16, c: 0xffffff },
             ],
         },
     });

@@ -949,6 +949,18 @@
                 winObj = null;
                 return;
             }
+            if (o.type === "arena") {
+                // W256 (юзер): Арена столицы — окно «Бои» (турнир восьми
+                // лиговых героев на ставках, arenaCup.js); бой фаворита —
+                // сцена «Арена» в режиме зрителя
+                o.cool = true;
+                G.dungeon.win = { idx: G.dungeon.objects.indexOf(o) };
+                const w = globalThis.GAME_CUP.build(cityEnv(), o);
+                winNode = w.node;
+                winRefs = w.refs;
+                ctx.ui.addChild(winNode);
+                return;
+            }
             if (o.type === "armory" || o.type === "townHall"
                 || o.type === "collect") {
                 // кузница и ратуша (W40, просил юзер): крафт бустеров из
@@ -1606,6 +1618,12 @@
                 // СРАЗУ при входе в город-адресат, а не при выходе из него
                 // (прежде окно ждало возврата в открытый мир)
                 trySideNote();
+                // W256: этап турнира Арены сыгран — окно «Бои» с итогом
+                // открывается само по возвращении в столицу
+                const cupObj = globalThis.GAME_CUP.takePending();
+                if (cupObj !== null && st.city && st.objects[cupObj]
+                    && st.objects[cupObj].type === "arena" && !ctx.questModal)
+                    openObject(st.objects[cupObj]);
             },
             exit() {
                 const st = myState;

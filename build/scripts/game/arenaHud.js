@@ -85,7 +85,9 @@
                 // baseHp — жизни базы врага. Наведение — рост до натурального
                 // размера (как у карточки героя игрока). У драфта/Рощи карты
                 // пока нет — держатель не строится
-                const eHeroDef = ENCOUNTERS[B.encId] && ENCOUNTERS[B.encId].hero
+                // W256: бой Арены — верхний герой экрана (кресла меняются)
+                const eHeroDef = B.watch ? HEROES[B.watch.top] || null
+                    : ENCOUNTERS[B.encId] && ENCOUNTERS[B.encId].hero
                     && HEROES[ENCOUNTERS[B.encId].hero]
                     ? HEROES[ENCOUNTERS[B.encId].hero] : null;
                 if (eHeroDef) {
@@ -262,7 +264,8 @@
                 // координата x. Его baseHp — жизни базы игрока. Наведение — рост
                 // до натурального размера (ctx.heroHover); большой вид смещается
                 // вверх, чтобы не накрывать полосу базы и колоду
-                const aHeroDef = globalThis.GAME_DATA.HEROES[G.heroId]
+                // W256: бой Арены — нижний герой экрана (кресла меняются)
+                const aHeroDef = (B.watch ? HEROES[B.watch.low] : heroDefOf("p"))
                     || globalThis.GAME_DATA.HEROES.gorbag;
                 const heroHolder = new PIXI.Container();
                 heroHolder.position.set(25, 544);
@@ -363,7 +366,11 @@
                     eDiscardFace, eLastDiscard: undefined,
                     endBtn, endLabel, banner, targetHint, equipBtn,
                     belt, beltIcon, beltCnt, beltTip, beltId: undefined,
-                    slider: { wrap: slWrap, track: slTrack, thumb: slThumb } };
+                    slider: { wrap: slWrap, track: slTrack, thumb: slThumb },
+                    gear, logBtn, logLabel };
+                // W256: бой Арены (зритель) — без управления игрока; имена
+                // героев, этап турнира, кнопка «Промотать» (arenaWatch.js)
+                if (B.watch) watchHud(c);
                 return c;
             };
 
@@ -506,15 +513,19 @@
                     grid = new PIXI.Container();
                     const entries = (B.playLog || []).slice().reverse();
                     const ROW_H = 54;
-                    const mark = (s) => s === "p"
-                        ? t("arena.logOwn") : t("arena.logEnemy");
+                    // W256: бой Арены — стороны журнала = места на экране
+                    // (logPlay пишет их так), подписи — имена героев
+                    const wn = (s) => watchName(s === "p" ? B.watch.low : B.watch.top);
+                    const mark = (s) => (B.watch ? wn(s) : s === "p"
+                        ? t("arena.logOwn") : t("arena.logEnemy"));
                     entries.forEach((e, i) => {
                         const y = i * ROW_H + 14;
                         const turnT = T(`${t("arena.logTurn")} ${e.turn}`, 25, 0x8a7c5e);
                         turnT.position.set(16, y);
                         turnT.eventMode = "none";
                         grid.addChild(turnT);
-                        const who = e.side === "p" ? t("arena.logYou") : t("arena.logFoe");
+                        const who = B.watch ? wn(e.side)
+                            : e.side === "p" ? t("arena.logYou") : t("arena.logFoe");
                         const nm = GAME_LOC.t(`card.${e.cardId}.name`);
                         // W195 (юзер): в журнале ещё и атаки существ,
                         // и сработавшие ловушки — своим словом в строке
@@ -667,25 +678,31 @@
             A.refreshHud = function refreshHud() {
                 if (!root || !B) return;
                 const ud = root.hud.userData;
+                // W256: бой Арены — после зеркала рассадки поля сторон в B
+                // поменяны местами: HUD показывает героев по местам на экране
+                const F = viewFlip;
+                const eBase = F ? B.playerBase : B.enemyBase, eMax = F ? B.playerBaseMax : B.enemyBaseMax;
+                const pBase = F ? B.enemyBase : B.playerBase, pMax = F ? B.enemyBaseMax : B.playerBaseMax;
+                const eDiscard = F ? B.discard : B.eDiscard, pDiscard = F ? B.eDiscard : B.discard;
                 // полоса базы врага — верх экрана по центру (742..1182)
-                drawBar(ud.eBar, 742, 31, 440, 33, B.enemyBase / B.enemyBaseMax, 0xc0503c);
-                ud.eBaseT.text = `${Math.max(0, B.enemyBase)}/${B.enemyBaseMax}`;
+                drawBar(ud.eBar, 742, 31, 440, 33, eBase / eMax, 0xc0503c);
+                ud.eBaseT.text = `${Math.max(0, eBase)}/${eMax}`;
                 // энергия и карты врага — числа на иконках по краям его полосы
-                ud.eEnergyT.text = String(B.eEnergy);
-                ud.eCardsT.text = String(B.eHand.length);
+                ud.eEnergyT.text = String(F ? B.energy : B.eEnergy);
+                ud.eCardsT.text = String((F ? B.hand : B.eHand).length);
                 // база игрока — зелёная полоса слева, между картой героя и его
                 // колодой (просил юзер); энергия и карты — на иконках справа
                 // внизу, добавку шкалы дорисует refreshSlider
-                drawBar(ud.pBar, 25, 762, 428, 31, B.playerBase / B.playerBaseMax, 0x579e52);
-                ud.pBaseT.text = `${Math.max(0, B.playerBase)}/${B.playerBaseMax}`;
-                ud.pEnergyT.text = String(B.energy);
+                drawBar(ud.pBar, 25, 762, 428, 31, pBase / pMax, 0x579e52);
+                ud.pBaseT.text = `${Math.max(0, pBase)}/${pMax}`;
+                ud.pEnergyT.text = String(F ? B.eEnergy : B.energy);
                 updateEnergyHint(); // «−X» у энергии — стоимость карты под курсором
-                ud.pDeckCnt.text = String(B.deck.length);
-                ud.eDeckCnt.text = String(B.eDeck.length);
-                ud.discardCnt.text = String(B.discard.length);
-                ud.eDiscardCnt.text = String(B.eDiscard.length);
+                ud.pDeckCnt.text = String((F ? B.eDeck : B.deck).length);
+                ud.eDeckCnt.text = String((F ? B.deck : B.eDeck).length);
+                ud.discardCnt.text = String(pDiscard.length);
+                ud.eDiscardCnt.text = String(eDiscard.length);
                 // сброс: последняя ушедшая карта приглушённым лицом
-                const last = B.discard[B.discard.length - 1] || null;
+                const last = pDiscard[pDiscard.length - 1] || null;
                 if (ud.lastDiscard !== last) {
                     ud.lastDiscard = last;
                     if (last && CARDS[last] && CARDS[last].img) {
@@ -702,7 +719,7 @@
                 }
                 // сброс врага — та же механика (просил юзер), приглушённей:
                 // кучка полупрозрачная и в лицо последней карты
-                const eLast = B.eDiscard[B.eDiscard.length - 1] || null;
+                const eLast = eDiscard[eDiscard.length - 1] || null;
                 if (ud.eLastDiscard !== eLast) {
                     ud.eLastDiscard = eLast;
                     if (eLast && CARDS[eLast] && CARDS[eLast].img) {
@@ -769,6 +786,7 @@
             A.refreshBelt = function refreshBelt() {
                 const ud = root && root.hud && root.hud.userData;
                 if (!ud || !ud.belt) return;
+                if (B && B.watch) { ud.belt.visible = false; return; } // W256: бой Арены — пояса нет
                 const EQ = globalThis.GAME_EQUIP;
                 const id = G.equip.slots.belt;
                 const r = B && B.regen && B.regen.p;

@@ -360,7 +360,7 @@ const VARIANT = { strength: "dirt", growth: "grass", wisdom: "magic",
     decay: "waste", honor: "sand", time: "snow" };
 const CATALOG = globalThis.GAME_CITY.CITY_BLD_CATALOG;
 const BLD_RU = { townHall: "Ратуша", shop: "Магазин", armory: "Кузница",
-    collect: "Коллекционер", glomHouse: "Дом Глома" };
+    collect: "Коллекционер", glomHouse: "Дом Глома", arena: "Арена" };
 const CAP_SIZE = [24, 19], TOWN_SIZE = [20, 16];
 const LS_KEY = "sd_city_editor_v1";
 // красная подсветка недостижимых клеток (W71, юзер — «сделай отключаемой»):
@@ -944,6 +944,13 @@ function validate(d) {
             "не будет" });
     if (!bTypes.armory)
         probs.push({ lvl: "warn", msg: "Нет кузницы — бустеров не сковать" });
+    // W256: Арена (окно «Бои») — только в столице; в городе игра её не ставит
+    if (bTypes.arena && store.cur.kind !== "capital")
+        probs.push({ lvl: "warn", msg: "Арена в городе: игра ставит её " +
+            "только в столицах — здесь пятно будет пустым" });
+    if (store.cur.kind === "capital" && !bTypes.arena)
+        probs.push({ lvl: "info", msg: "Нет Арены — турнира «Бои» в " +
+            "этой столице не будет" });
     if (bTypes.glomHouse && store.cur.kind === "capital")
         probs.push({ lvl: "info", msg: "Дом Глома в столице: Глом живёт в " +
             "стартовом городе героя, здесь дом — декорация" });

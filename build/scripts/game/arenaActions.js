@@ -46,13 +46,17 @@
             // «trap» (W195 — сработала ловушка)
             A.logPlay = function logPlay(side, cardId, aim, kind) {
                 if (!B.playLog) B.playLog = [];
+                // W256: бой Арены — сторона = место на экране (кресла
+                // меняются зеркалом рассадки, журнал — нет)
+                const vs = (s) => (B.watch && s ? (lowSide(s) ? "p" : "e") : s);
+                side = vs(side);
                 let a = null;
                 if (aim && aim.u && aim.u.def) {
-                    a = { cardId: cardIdOf(aim.u.def), side: aim.u.side };
+                    a = { cardId: cardIdOf(aim.u.def), side: vs(aim.u.side) };
                     if (aim.u2 && aim.u2.def)
                         a.cardId2 = cardIdOf(aim.u2.def),
-                        a.side2 = aim.u2.side;
-                } else if (aim && aim.base) a = { base: true, side: aim.side };
+                        a.side2 = vs(aim.u2.side);
+                } else if (aim && aim.base) a = { base: true, side: vs(aim.side) };
                 else if (aim && aim.cell) a = { cell: true };
                 B.playLog.push({ turn: B.turnNo, side, cardId, aim: a,
                     kind: kind || "play" });
@@ -646,7 +650,7 @@
                     // выпад в базу противника — как марш: полклетки вперёд,
                     // урон базе, существо уходит с поля
                     const g = sceneGrid();
-                    const edgeY = u.side === "p" ? g.rows[0] : g.rows[GRID];
+                    const edgeY = lowSide(u.side) ? g.rows[0] : g.rows[GRID]; // W256: край — по экрану
                     glide(u, p.x, p.y + (edgeY - p.y) * 0.55);
                     setWalk(u, true);
                     await delay(0.5 / animK());

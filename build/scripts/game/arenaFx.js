@@ -518,6 +518,15 @@
                 // пусто в обеих таблицах — события нет
                 if (!A.fxEnabled || !root || !root.fx
                     || !(BUILD[kind] || (PFX && PFX[kind]))) return null;
+                // W256: бой Арены — промотка без эффектов; зеркальный вид:
+                // эффекты по центру (x = 960) и «своя база» (side) — по месту
+                // стороны на экране
+                if (turbo()) return null;
+                if (A.viewFlip) {
+                    if ((opts.x === undefined || opts.x === 960) && opts.y !== undefined)
+                        opts = { ...opts, y: flipY(opts.y) };
+                    if (opts.side) opts = { ...opts, side: opts.side === "p" ? "e" : "p" };
+                }
                 if (A.fxList.length >= MAX_FX) {
                     const old = A.fxList.shift();
                     if (old) destroyFx(old);

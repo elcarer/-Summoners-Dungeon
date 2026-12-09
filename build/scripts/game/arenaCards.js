@@ -140,6 +140,8 @@
             // и Рощи Роста карты пока нет — null.
             A.heroDefOf = function heroDefOf(side) {
                 if (!B) return null;
+                // W256: бой Арены — герои кресел (зеркало рассадки меняет их)
+                if (B.watch) return HEROES[B.watch.seats[side === "e" ? "e" : "p"]] || null;
                 if (side !== "e") return HEROES[G.heroId] || HEROES.gorbag;
                 const enc = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;
                 return enc.hero && HEROES[enc.hero] ? HEROES[enc.hero] : null;

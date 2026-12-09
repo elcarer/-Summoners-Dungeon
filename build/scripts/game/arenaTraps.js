@@ -1374,7 +1374,7 @@
                                 // W248: значок «?» — спрайт (синий свой, красный
                                 // чужой); маркер не ест клики клетки
                                 const c = markNode("trapMark",
-                                    side === "p" ? "trap_p" : "trap_e", p.x + dx, p.y, "", 40);
+                                    lowSide(side) ? "trap_p" : "trap_e", p.x + dx, p.y, "", 40); // W256
                                 c.alpha = 0.92;
                                 tr.__mx = p.x + dx; // для наведения на значок
                                 tr.__my = p.y;

@@ -1660,7 +1660,7 @@
                 // пустая вертикаль — стрела к базе противника
                 flyArrow(cellXY(u.col, u.row), { x: cellXY(u.col, 0).x,
                     y: cellXY(u.col, u.side === "p" ? 0 : GRID - 1).y
-                        + (u.side === "p" ? -15 : 15) });
+                        + (lowSide(u.side) ? -15 : 15) }); // W256: по экрану
                 damageBase(u.side === "p" ? "e" : "p", abilDmgBump(u, dmg),
                     u.side === "p"
                         ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
@@ -1715,7 +1715,7 @@
                 sfx("crash");
                 flyArrow(cellXY(u.col, u.row), { x: cellXY(u.col, 0).x,
                     y: cellXY(u.col, u.side === "p" ? 0 : GRID - 1).y
-                        + (u.side === "p" ? -15 : 15) });
+                        + (lowSide(u.side) ? -15 : 15) }); // W256: по экрану
                 damageBase(u.side === "p" ? "e" : "p", dmg,
                     u.side === "p"
                         ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
@@ -1772,7 +1772,7 @@
                 } else {
                     flyArrow(p, { x: cellXY(u.col, 0).x,
                         y: cellXY(u.col, u.side === "p" ? 0 : GRID - 1).y
-                            + (u.side === "p" ? -15 : 15) });
+                            + (lowSide(u.side) ? -15 : 15) }); // W256: по экрану
                     baseHit(u.side, u); // вертикаль пуста — выстрел в базу
                 }
                 for (const r of path) addUnit(u.side, "grw2", u.col, r, { token: true });

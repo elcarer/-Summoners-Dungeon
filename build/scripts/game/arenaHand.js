@@ -418,7 +418,7 @@
             // одной по мере прилёта. Врагу — короткий жест к его «руке»
             // (у врага рука не видна, карта растворяется у верхнего края)
             A.animateDraw = function animateDraw(side, drawn, baseIdx) {
-                if (!root || !root.cardFxLayer || !drawn.length) return;
+                if (!root || !root.cardFxLayer || !drawn.length || B.watch) return; // W256: руки Арены скрыты
                 const a = handAnchor(side, "deck");
                 const backTex = side === "p" ? playerBackTex() : enemyBackTex();
                 const k = animK();
@@ -458,7 +458,7 @@
             // Полёт карты руки в сброс (центр слота сброса). burn=true
             // («Сожжение») — карта сгорает: летит к центру поля, растворяясь
             A.flyToDiscard = function flyToDiscard(cardId, from, burn = false, side = "p") {
-                if (!root || !root.cardFxLayer || !B || B.stopped) return;
+                if (!root || !root.cardFxLayer || !B || B.stopped || B.watch) return;
                 const a = burn ? { x: 960, y: 560 } : handAnchor(side, "discard");
                 const node = makeFlightFace(cardId);
                 node.position.set(from.x, from.y);
@@ -474,7 +474,7 @@
             // с W18). Рубашка летит из зоны руки врага к слоту его сброса,
             // зеркально улетанию карт игрока. delay — stagger при выметании
             A.flyEnemyDiscard = function flyEnemyDiscard(from, delay = 0) {
-                if (!root || !root.cardFxLayer || !B || B.stopped) return;
+                if (!root || !root.cardFxLayer || !B || B.stopped || B.watch) return;
                 const f = from || {
                     x: 1520 + (Math.random() - 0.5) * 70,
                     y: 185 + (Math.random() - 0.5) * 24,
@@ -496,7 +496,7 @@
             // у обеих сторон. Крупный сброс показываем горсткой рубашек
             // (6 достаточно, чтобы прочитать жест), растворяются у колоды
             A.flyReshuffle = function flyReshuffle(side, n) {
-                if (!root || !root.cardFxLayer || !B || B.stopped || !(n > 0)) return;
+                if (!root || !root.cardFxLayer || !B || B.stopped || !(n > 0) || B.watch) return;
                 const from = handAnchor(side, "discard");
                 const deckR = side === "p" ? -0.55 : 0.55;
                 const backTex = side === "p" ? playerBackTex() : enemyBackTex();
@@ -526,6 +526,8 @@
             };
 
             A.layoutHand = function layoutHand() {
+                // W256: бой Арены (зритель) — рук на экране нет
+                if (B && B.watch) { root.cardsLayer.removeChildren().forEach((n) => n.destroy({ children: true })); return; }
                 // слепок прежних узлов — карты доигрывают перестроение руки
                 // плавно (в духе Balatro, просил юзер), а не прыгают
                 const snap = [];
@@ -920,6 +922,11 @@
             A.sliderGlide = null; // доскок { from, to, t0 }
             A.refreshSlider = function refreshSlider() {
                 if (!root || !B) return;
+                // W256: бой Арены — шкалы нет; у карт — рука нижнего героя
+                if (B.watch) {
+                    root.hud.userData.pCardsT.text = String((viewFlip ? B.eHand : B.hand).length);
+                    return;
+                }
                 const sl = root.hud.userData.slider;
                 const total = spheresTotal();
                 B.split = Math.max(0, Math.min(total, B.split));

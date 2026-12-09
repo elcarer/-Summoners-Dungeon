@@ -64,6 +64,9 @@
         armory: { file: "armory.png", w: 3, h: 2 },
         collect: { file: "collect.png", w: 3, h: 2 },
         glomHouse: { file: "glom_house.png", w: 3, h: 2 },
+        // W256 (юзер): Арена — только в столицах (окно «Бои», arenaCup.js);
+        // пятно 4×3, арт 512×448 (×2: пятно + 64 px запаса вверх)
+        arena: { file: "arena.png", w: 4, h: 3, capital: true },
     };
     // арт здания стихии города: путь от images/buildings/ (main.js грузит
     // ключи buildings/<стихия>/<file>, dungeon.js рисует по obj.build)
@@ -82,7 +85,7 @@
         const blds = [];
         for (const b of d.buildings || []) {
             const cat = CITY_BLD_CATALOG[b.type];
-            if (!cat) continue;
+            if (!cat || (cat.capital && !capital)) continue; // W256: Арена — только в столице
             blds.push({ type: b.type, build: bldArt(elem, cat.file),
                 gx: b.x, gy: b.y, w: cat.w, h: cat.h,
                 col: b.x + (cat.w >> 1) - 1, row: b.y + cat.h });
@@ -624,6 +627,202 @@
             }
     }
 
+    // арт бустера (500×300) — в canvas для нарезки кусков (W48)
+    function boosterCanvas(tex) {
+        const cv = document.createElement("canvas");
+        cv.width = 500; cv.height = 300;
+        cv.getContext("2d").drawImage(tex.source.resource, 0, 0, 500, 300);
+        return cv;
+    }
+    // текстура куска: полигон (в координатах арта 500×300) → canvas
+    function jagTex(base, poly, bx0, by0, bw, bh) {
+        const cv = document.createElement("canvas");
+        cv.width = bw; cv.height = bh;
+        const g = cv.getContext("2d");
+        g.beginPath();
+        poly.forEach((p, i) =>
+            (i ? g.lineTo : g.moveTo).call(g, p[0] - bx0, p[1] - by0));
+        g.closePath();
+        g.clip();
+        g.drawImage(base, -bx0, -by0);
+        return PIXI.Texture.from(cv);
+    }
+    // ── Вскрытие бустера (W45/W48; W256 — общее для кузницы и награды
+    // финала Арены): бустер дрожит, рвётся «ёлочкой», карты вылетают и
+    // встают в ряд, затем окно добычи. Нарезка арта — boosterCanvas/jagTex.
+    // W250 (юзер: «карты мелкие и нечитаемые»): карты добычи — в
+    // размер коллекции (0.5 эталона cardFace, ≈168×248), окно шире —
+    // ряд целиком внутри с полями. Геометрию делят анимация вскрытия
+    // и окно добычи: вылетевшие карты «приземляются» точно в слоты.
+    // Верх окна — тот же top, что у кузницы: арт бустера при смене
+    // окна остаётся на месте
+    function lootGeom(n, top) {
+        const sc = 0.5, cw = 495 * 230 / 338 * sc, spread = 200;
+        const pw = Math.max(800,
+            Math.round((Math.max(1, n) - 1) * spread + cw + 2 * 56));
+        return { sc, spread, pw, ph: 490, cy: top + 224, btnY: top + 422,
+            x: (i) => 960 + (i - (n - 1) / 2) * spread };
+    }
+    function lootPanel(g, top) {
+        const pn = new PIXI.Graphics();
+        pn.roundRect(960 - g.pw / 2, top, g.pw, g.ph, 18);
+        pn.fill({ color: 0x171310, alpha: 0.96 });
+        pn.stroke({ width: 4, color: 0x6b5c40 });
+        return pn;
+    }
+    // анимация вскрытия: панель как у окна добычи (lootGeom), в центре —
+    // арт бустера на месте арта кузницы (top + 168). opts: tex — ключ
+    // uiTex бустера (500×300), cards, top — верх окна, head — заголовок,
+    // onEnd() — доиграла (сцена ставит окно добычи)
+    function boosterOpenAnim(ctx, { tex: texKey, cards, top, head: headText, onEnd }) {
+        const t = GAME_LOC.t, uiTex = ctx.uiTex;
+        const { T, cardFace } = globalThis.GAME_UI;
+        const rc = new PIXI.Container();
+        rc.eventMode = "static";
+        const dm = new PIXI.Graphics();
+        dm.rect(-3000, -2000, 7920, 5080);
+        dm.fill({ color: 0x000000, alpha: 0.55 });
+        rc.addChild(dm);
+        const g = lootGeom(cards.length, top);
+        rc.addChild(lootPanel(g, top));
+        const head = T(headText || t("forge.opened"), 34, 0xf0c96a);
+        head.anchor.set(0.5, 0);
+        head.position.set(960, top + 30);
+        head.eventMode = "none";
+        rc.addChild(head);
+        const tex = uiTex(texKey);
+        const CX = 960, CY = top + 84 + 84, S = 0.56;
+        const whole = new PIXI.Sprite(tex);
+        whole.anchor.set(0.5);
+        whole.scale.set(S);
+        whole.position.set(CX, CY);
+        whole.eventMode = "none";
+        rc.addChild(whole);
+        // (W48, юзер) разрез — рваный, зигзагом-«ёлочкой»: обе
+        // половинки режутся ОДНОЙ ломаной, края комплементарны
+        const base = boosterCanvas(tex);
+        const AM = 15; // амплитуда ёлочки (px арта)
+        const zpts = [];
+        for (let y = 0, k = 0; y <= 300; y += 22, k++)
+            zpts.push([
+                250 + (k % 2 ? -AM : AM) * (0.8 + Math.random() * 0.4),
+                Math.min(300, y + (k ? (Math.random() - 0.5) * 6 : 0))]);
+        const polyL = [[0, 0], [zpts[0][0], 0], ...zpts, [0, 300]];
+        const polyR = [[500, 0], [zpts[0][0], 0], ...zpts, [500, 300]];
+        const txL = jagTex(base, polyL, 0, 0, 251 + AM, 301);
+        const txR = jagTex(base, polyR, 250 - AM - 1, 0, 250 + AM + 2, 301);
+        const xL0 = 960 + ((251 + AM) / 2 - 250) * S;
+        const xR0 = 960 + (250 - AM - 1 + (250 + AM + 2) / 2 - 250) * S;
+        const mkHalf = (tx, x0) => {
+            const s = new PIXI.Sprite(tx);
+            s.anchor.set(0.5);
+            s.scale.set(S);
+            s.eventMode = "none";
+            s.position.set(x0, CY);
+            s.visible = false;
+            rc.addChild(s);
+            return s;
+        };
+        const hl = mkHalf(txL, xL0), hr = mkHalf(txR, xR0);
+        const sc = g.sc, cy = g.cy, sy = cy - 20;
+        const cardsSp = cards.map((id, i) => {
+            const card = cardFace(ctx, id, { scale: 0.02 });
+            card.position.set(CX, sy);
+            card.alpha = 0;
+            card.eventMode = "none";
+            rc.addChild(card);
+            return { sp: card, ex: g.x(i), ey: cy };
+        });
+        const t0 = performance.now();
+        const SHAKE = 420, TEAR = 560, STAG = 90, FLY = 460;
+        const TOTAL = Math.max(SHAKE + 140
+            + (cards.length - 1) * STAG + FLY + 80, SHAKE + TEAR);
+        const tick = () => {
+            if (rc.destroyed) { PIXI.Ticker.shared.remove(tick); return; }
+            const el = performance.now() - t0;
+            if (el < SHAKE) { // дрожит нарастающе
+                const k = el / SHAKE;
+                whole.x = CX + Math.sin(el / 22) * 5 * k;
+                whole.rotation = Math.sin(el / 17) * 0.06 * k;
+            } else { // рвётся: половинки (край ёлочкой) разлетаются
+                whole.visible = false;
+                hl.visible = hr.visible = true;
+                const k = Math.min(1, (el - SHAKE) / TEAR);
+                const e = 1 - Math.pow(1 - k, 2);
+                hl.x = xL0 - 175 * e;
+                hl.y = CY + 14 * e;
+                hl.rotation = -0.55 * e;
+                hl.alpha = 1 - e;
+                hr.x = xR0 + 175 * e;
+                hr.y = CY + 14 * e;
+                hr.rotation = 0.55 * e;
+                hr.alpha = 1 - e;
+            }
+            for (let i = 0; i < cardsSp.length; i++) {
+                const cs = cardsSp[i];
+                const k = Math.min(1, Math.max(0,
+                    (el - SHAKE - 120 - i * STAG) / FLY));
+                const e = 1 - Math.pow(1 - k, 3);
+                cs.sp.alpha = e;
+                cs.sp.scale.set(0.02 + (sc - 0.02) * e);
+                cs.sp.x = CX + (cs.ex - CX) * e;
+                cs.sp.y = sy + (cs.ey - sy) * e;
+            }
+            if (el < TOTAL) return;
+            PIXI.Ticker.shared.remove(tick);
+            if (rc.destroyed) { // окно закрыли mid-anim — чистим
+                txL.destroy(true); txR.destroy(true);
+                return;
+            }
+            txL.destroy(true); txR.destroy(true);
+            if (onEnd) onEnd();
+        };
+        PIXI.Ticker.shared.add(tick);
+        return rc;
+    }
+    // окно добычи (как награда W32): ряд лиц с ховер-зумом и кнопка
+    function boosterLootWin(ctx, { cards, top, head: headText, label, onLeave }) {
+        const t = GAME_LOC.t;
+        const { T, button, cardFace, cardZoomer } = globalThis.GAME_UI;
+        const rc = new PIXI.Container();
+        const zr = cardZoomer(ctx, { host: rc });
+        rc.eventMode = "static";
+        const dm = new PIXI.Graphics();
+        dm.rect(-3000, -2000, 7920, 5080);
+        dm.fill({ color: 0x000000, alpha: 0.55 });
+        rc.addChild(dm);
+        const g = lootGeom(cards.length, top);
+        const pn = lootPanel(g, top);
+        rc.addChild(pn);
+        const head = T(headText || t("forge.opened"), 34, 0xf0c96a);
+        head.anchor.set(0.5, 0);
+        head.position.set(960, top + 30);
+        head.eventMode = "none";
+        rc.addChild(head);
+        // ряд лиц (как награда W32): ховер — зум до полного размера
+        const sc = g.sc, cy = g.cy;
+        const nodes = cards.map((id, i) => {
+            const card = cardFace(ctx, id, { scale: sc });
+            const cx = g.x(i);
+            card.position.set(cx, cy);
+            card.eventMode = "static";
+            card.on("pointerover", () => zr.show(id, cx, cy, card, sc));
+            card.on("pointerout", () => zr.hide(false));
+            rc.addChild(card);
+            return card;
+        });
+        const lv = button(ctx, {
+            tex: "button_menu.png", label,
+            x: 960, y: g.btnY, scale: 1,
+            onTap: () => { if (onLeave) onLeave(); },
+        });
+        rc.addChild(lv);
+        return { node: rc, leaveBtn: lv, loot: {
+            panel: pn, head, cards: nodes, ids: [...cards],
+            zoom: () => zr.state(),
+        } };
+    }
+
     // ── Кузница города (W40, просил юзер): бустер из 3 ресурсов стихии
     // города; вскрытие — 3 обычные + 2 редкие + 1 эпическая карта стихии
     // в коллекцию (dataCards.boosterCards). Арт бустера юзера
@@ -749,26 +948,7 @@
         // каждый кусок вырезается ломаным полигоном (случайная сетка
         // резов + дрожь края); соседи нахлёстываются (пиксели общие) —
         // в собранном виде швов нет, а во время полёта края рваные
-        function boosterBase() {
-            const cv = document.createElement("canvas");
-            cv.width = 500; cv.height = 300;
-            cv.getContext("2d").drawImage(
-                art.texture.source.resource, 0, 0, 500, 300);
-            return cv;
-        }
-        // текстура куска: полигон (в координатах арта 500×300) → canvas
-        function jagTex(base, poly, bx0, by0, bw, bh) {
-            const cv = document.createElement("canvas");
-            cv.width = bw; cv.height = bh;
-            const g = cv.getContext("2d");
-            g.beginPath();
-            poly.forEach((p, i) =>
-                (i ? g.lineTo : g.moveTo).call(g, p[0] - bx0, p[1] - by0));
-            g.closePath();
-            g.clip();
-            g.drawImage(base, -bx0, -by0);
-            return PIXI.Texture.from(cv);
-        }
+        function boosterBase() { return boosterCanvas(art.texture); }
         // ковка: арт бустера (500×300) режется на ~25-35 неровных
         // кусков; слетаются в свой слот по одному (стаггер 24мс,
         // ease-out), в конце — вспышка и «прикат» готового бустера
@@ -920,175 +1100,24 @@
                     cards: [...cards], need: false, needText: "" }),
             } });
         }
-        // W250 (юзер: «карты мелкие и нечитаемые»): карты добычи — в
-        // размер коллекции (0.5 эталона cardFace, ≈168×248), окно шире —
-        // ряд целиком внутри с полями. Геометрию делят анимация вскрытия
-        // и окно добычи: вылетевшие карты «приземляются» точно в слоты.
-        // Верх окна — тот же top, что у кузницы: арт бустера при смене
-        // окна остаётся на месте
-        function lootGeom(n) {
-            const sc = 0.5, cw = 495 * 230 / 338 * sc, spread = 200;
-            const pw = Math.max(800,
-                Math.round((Math.max(1, n) - 1) * spread + cw + 2 * 56));
-            return { sc, spread, pw, ph: 490, cy: top + 224, btnY: top + 422,
-                x: (i) => 960 + (i - (n - 1) / 2) * spread };
-        }
-        function lootPanel(g) {
-            const pn = new PIXI.Graphics();
-            pn.roundRect(960 - g.pw / 2, top, g.pw, g.ph, 18);
-            pn.fill({ color: 0x171310, alpha: 0.96 });
-            pn.stroke({ width: 4, color: 0x6b5c40 });
-            return pn;
-        }
-        // анимация вскрытия: панель как у forgeReward (lootGeom), в
-        // центре — арт бустера на месте арта кузницы
+        // W256: анимация вскрытия и окно добычи — общие с наградой финала
+        // Арены (boosterOpenAnim/boosterLootWin — уровень модуля, ниже)
         function buildOpenAnim(cards) {
-            const rc = new PIXI.Container();
-            rc.eventMode = "static";
-            const dm = new PIXI.Graphics();
-            dm.rect(-3000, -2000, 7920, 5080);
-            dm.fill({ color: 0x000000, alpha: 0.55 });
-            rc.addChild(dm);
-            const g = lootGeom(cards.length);
-            rc.addChild(lootPanel(g));
-            const head = T(t("forge.opened"), 34, 0xf0c96a);
-            head.anchor.set(0.5, 0);
-            head.position.set(960, top + 30);
-            head.eventMode = "none";
-            rc.addChild(head);
-            const tex = uiTex(`resources/buster_${elem}.png`);
-            const CX = 960, CY = top + 84 + 84, S = 0.56;
-            const whole = new PIXI.Sprite(tex);
-            whole.anchor.set(0.5);
-            whole.scale.set(S);
-            whole.position.set(CX, CY);
-            whole.eventMode = "none";
-            rc.addChild(whole);
-            // (W48, юзер) разрез — рваный, зигзагом-«ёлочкой»: обе
-            // половинки режутся ОДНОЙ ломаной, края комплементарны
-            const base = boosterBase();
-            const AM = 15; // амплитуда ёлочки (px арта)
-            const zpts = [];
-            for (let y = 0, k = 0; y <= 300; y += 22, k++)
-                zpts.push([
-                    250 + (k % 2 ? -AM : AM) * (0.8 + Math.random() * 0.4),
-                    Math.min(300, y + (k ? (Math.random() - 0.5) * 6 : 0))]);
-            const polyL = [[0, 0], [zpts[0][0], 0], ...zpts, [0, 300]];
-            const polyR = [[500, 0], [zpts[0][0], 0], ...zpts, [500, 300]];
-            const txL = jagTex(base, polyL, 0, 0, 251 + AM, 301);
-            const txR = jagTex(base, polyR, 250 - AM - 1, 0, 250 + AM + 2, 301);
-            const xL0 = 960 + ((251 + AM) / 2 - 250) * S;
-            const xR0 = 960 + (250 - AM - 1 + (250 + AM + 2) / 2 - 250) * S;
-            const mkHalf = (tx, x0) => {
-                const s = new PIXI.Sprite(tx);
-                s.anchor.set(0.5);
-                s.scale.set(S);
-                s.eventMode = "none";
-                s.position.set(x0, CY);
-                s.visible = false;
-                rc.addChild(s);
-                return s;
-            };
-            const hl = mkHalf(txL, xL0), hr = mkHalf(txR, xR0);
-            const sc = g.sc, cy = g.cy, sy = cy - 20;
-            const cardsSp = cards.map((id, i) => {
-                const card = cardFace(ctx, id, { scale: 0.02 });
-                card.position.set(CX, sy);
-                card.alpha = 0;
-                card.eventMode = "none";
-                rc.addChild(card);
-                return { sp: card, ex: g.x(i), ey: cy };
-            });
-            const t0 = performance.now();
-            const SHAKE = 420, TEAR = 560, STAG = 90, FLY = 460;
-            const TOTAL = Math.max(SHAKE + 140
-                + (cards.length - 1) * STAG + FLY + 80, SHAKE + TEAR);
-            const tick = () => {
-                if (rc.destroyed) { PIXI.Ticker.shared.remove(tick); return; }
-                const el = performance.now() - t0;
-                if (el < SHAKE) { // дрожит нарастающе
-                    const k = el / SHAKE;
-                    whole.x = CX + Math.sin(el / 22) * 5 * k;
-                    whole.rotation = Math.sin(el / 17) * 0.06 * k;
-                } else { // рвётся: половинки (край ёлочкой) разлетаются
-                    whole.visible = false;
-                    hl.visible = hr.visible = true;
-                    const k = Math.min(1, (el - SHAKE) / TEAR);
-                    const e = 1 - Math.pow(1 - k, 2);
-                    hl.x = xL0 - 175 * e;
-                    hl.y = CY + 14 * e;
-                    hl.rotation = -0.55 * e;
-                    hl.alpha = 1 - e;
-                    hr.x = xR0 + 175 * e;
-                    hr.y = CY + 14 * e;
-                    hr.rotation = 0.55 * e;
-                    hr.alpha = 1 - e;
-                }
-                for (let i = 0; i < cardsSp.length; i++) {
-                    const cs = cardsSp[i];
-                    const k = Math.min(1, Math.max(0,
-                        (el - SHAKE - 120 - i * STAG) / FLY));
-                    const e = 1 - Math.pow(1 - k, 3);
-                    cs.sp.alpha = e;
-                    cs.sp.scale.set(0.02 + (sc - 0.02) * e);
-                    cs.sp.x = CX + (cs.ex - CX) * e;
-                    cs.sp.y = sy + (cs.ey - sy) * e;
-                }
-                if (el < TOTAL) return;
-                PIXI.Ticker.shared.remove(tick);
-                if (rc.destroyed) { // окно закрыли mid-anim — чистим
-                    txL.destroy(true); txR.destroy(true);
-                    return;
-                }
-                animBusy = false;
-                animPhase = "idle";
-                const fr = forgeReward(cards);
-                env.replaceWin(fr.node, fr.refs);
-                txL.destroy(true); txR.destroy(true);
-            };
-            PIXI.Ticker.shared.add(tick);
-            return rc;
+            return boosterOpenAnim(ctx, { tex: `resources/buster_${elem}.png`,
+                cards, top, onEnd: () => {
+                    animBusy = false;
+                    animPhase = "idle";
+                    const fr = forgeReward(cards);
+                    env.replaceWin(fr.node, fr.refs);
+                } });
         }
         function forgeReward(cards) {
-            const rc = new PIXI.Container();
-            const zr = cardZoomer(ctx, { host: rc });
-            rc.eventMode = "static";
-            const dm = new PIXI.Graphics();
-            dm.rect(-3000, -2000, 7920, 5080);
-            dm.fill({ color: 0x000000, alpha: 0.55 });
-            rc.addChild(dm);
-            const g = lootGeom(cards.length);
-            const pn = lootPanel(g);
-            rc.addChild(pn);
-            const head = T(t("forge.opened"), 34, 0xf0c96a);
-            head.anchor.set(0.5, 0);
-            head.position.set(960, top + 30);
-            head.eventMode = "none";
-            rc.addChild(head);
-            // ряд лиц (как награда W32): ховер — зум до полного размера
-            const sc = g.sc, cy = g.cy;
-            const nodes = cards.map((id, i) => {
-                const card = cardFace(ctx, id, { scale: sc });
-                const cx = g.x(i);
-                card.position.set(cx, cy);
-                card.eventMode = "static";
-                card.on("pointerover", () => zr.show(id, cx, cy, card, sc));
-                card.on("pointerout", () => zr.hide(false));
-                rc.addChild(card);
-                return card;
-            });
-            const lv = button(ctx, {
-                tex: "button_menu.png", label: t("shop.leave"),
-                x: 960, y: g.btnY, scale: 1,
-                onTap: () => { o.cool = true; env.closeModal(); },
-            });
-            rc.addChild(lv);
+            const fr = boosterLootWin(ctx, { cards, top, label: t("shop.leave"),
+                onLeave: () => { o.cool = true; env.closeModal(); } });
             // forge: null — окно сменилось (кузницы больше нет); loot —
             // узлы окна добычи для проб (W250: геометрия ряда и панели)
-            return { node: rc, refs: { leaveBtn: lv, forge: null, loot: {
-                panel: pn, head, cards: nodes, ids: [...cards],
-                zoom: () => zr.state(),
-            } } };
+            return { node: fr.node, refs: { leaveBtn: fr.leaveBtn, forge: null,
+                loot: fr.loot } };
         }
         refresh();
         return { node: c, refs: { leaveBtn, forge: {
@@ -1362,6 +1391,7 @@
 
     globalThis.GAME_CITY = {
         CITY_VARIANTS, newCityState, designToState, CITY_BLD_CATALOG,
+        boosterOpenAnim, boosterLootWin, // W256: вскрытие бустера (кузница, Арена)
         addCityDeco,
         addCityGroundOverlays, addCityWaterBanks, buildForgeWin,
         buildQuestWin, addCityFires,

@@ -443,7 +443,7 @@
             };
             const ringDraw = (g, u, body) => {
                 const b = u.def.type === "building";
-                const st = SIDE_GLOW[u.side === "p" ? "p" : "e"];
+                const st = SIDE_GLOW[lowSide(u.side) ? "p" : "e"]; // W256: цвет — по месту на экране
                 const sheet = !b && sheetOf(u);
                 const SH = globalThis.GAME_SHADOWS;
                 if (body && SH.placeGlow(g, body, body.x, body.y, {
@@ -505,7 +505,7 @@
                     return finishNode(c, u);
                 }
                 if (spr) {
-                    const face = u.side === "p" ? "walk_back" : "walk_front";
+                    const face = lowSide(u.side) ? "walk_back" : "walk_front";
                     const body = new PIXI.AnimatedSprite(sheet.animations[face], false);
                     body.anchor.set(0.5, 0.85); // ноги (y≈0.93 кадра) чуть ниже центра клетки
                     body.scale.set(SPRITE_SCALE * (sheet.scale || 1));
@@ -524,7 +524,7 @@
                     const g = new PIXI.Graphics();
                     g.roundRect(-45, -45, 90, 90, 15);
                     g.fill(u.def.color);
-                    g.stroke({ width: 3.75, color: u.side === "p" ? 0x9fc4ef : 0xef9f8c });
+                    g.stroke({ width: 3.75, color: lowSide(u.side) ? 0x9fc4ef : 0xef9f8c });
                     c.addChild(g);
                 }
                 // числа существа: урон слева, жизни справа, оба — на подложках
@@ -575,7 +575,7 @@
                 }
                 const body = u.node.getChildByName("body");
                 if (body) {
-                    const face = u.side === "p" ? "walk_back" : "walk_front";
+                    const face = lowSide(u.side) ? "walk_back" : "walk_front";
                     const sheet = sheetOf(u);
                     if (sheet && sheet.animations[face]) {
                         body.textures = sheet.animations[face];
@@ -589,7 +589,7 @@
                         g.clear();
                         g.roundRect(-45, -45, 90, 90, 15);
                         g.fill(u.def.color);
-                        g.stroke({ width: 3.75, color: u.side === "p" ? 0x9fc4ef : 0xef9f8c });
+                        g.stroke({ width: 3.75, color: lowSide(u.side) ? 0x9fc4ef : 0xef9f8c });
                     }
                 }
             };
@@ -1364,14 +1364,19 @@
                     // жизням. Один раз за бой; после собственных эффектов карты
                     // (Хранитель леса переписывает жизни — герой поверх них).
                     // Тест-хук _spawn (opts.testSummon) подстройку поля героя
-                    // НЕ триггерит
-                    if (side === "p" && !B.heroFirstSummon && !opts.testSummon) {
-                        const hd = globalThis.GAME_DATA.HEROES[G.heroId]
+                    // НЕ триггерит. W256: в бою Арены (зритель) ходящий
+                    // ИИ сидит в «e» — его флаг B.watch.fsE (как обёртка
+                    // addUnit лигового сима); зеркало рассадки меняет флаги
+                    const fsSide = side === "p" ? !B.heroFirstSummon
+                        : !!(B.watch && !B.watch.fsE);
+                    if (fsSide && !opts.testSummon) {
+                        const hd = heroDefOf(side)
                             || globalThis.GAME_DATA.HEROES.gorbag;
-                        B.heroFirstSummon = true;
+                        if (side === "p") B.heroFirstSummon = true;
+                        else B.watch.fsE = true;
                         const hp2 = cellXY(col, row);
                         if (hd.ability === "firstSummonAtk") {
-                            heroAbilUse("p", "firstSummonAtk"); // W124
+                            heroAbilUse(side, "firstSummonAtk"); // W124
                             u.bonusAtk += hd.abilityVal;
                             recalcAuras();
                             const an = u.node.getChildByName("atk");
@@ -1379,7 +1384,7 @@
                             floatText(hp2.x, hp2.y - 75, `+${hd.abilityVal}⚔`, 0x9fd489);
                             sfx("chpoc");
                         } else if (hd.ability === "firstSummonHp") {
-                            heroAbilUse("p", "firstSummonHp"); // W124
+                            heroAbilUse(side, "firstSummonHp"); // W124
                             u.hp += hd.abilityVal;
                             recalcAuras();
                             const hn = u.node.getChildByName("hp");
@@ -1389,7 +1394,7 @@
                         } else if (hd.ability === "firstSummonWard") {
                             // Мира: первое призванное существо получает
                             // «Защиту от заклинаний» (u.spellWard)
-                            heroAbilUse("p", "firstSummonWard"); // W124
+                            heroAbilUse(side, "firstSummonWard"); // W124
                             u.spellWard = true;
                             addWardMark(u);
                             floatText(hp2.x, hp2.y - 75,
@@ -1546,6 +1551,10 @@
                 // эффект запаздывающего урона мог дожить до выхода со сцены
                 // (root уничтожен) — показывать уже нечего, молча пропускаем
                 if (!root || !root.fx) return;
+                // W256: бой Арены — промотка без надписей; надписи по
+                // центру (базы, энергия, руки) — по месту стороны на экране
+                if (turbo()) return;
+                if (x === 960) y = flipY(y);
                 const tt = T(text, 36, fill, { stroke: { color: 0x1c1207, width: 7.5 } });
                 tt.anchor.set(0.5);
                 tt.position.set(x, y);
@@ -1576,7 +1585,7 @@
                 const body = u.node && u.node.getChildByName("body");
                 const sheet = sheetOf(u);
                 if (!body || !body.textures || !sheet) return;
-                const name = face || (u.side === "p" ? "walk_back" : "walk_front");
+                const name = face || (lowSide(u.side) ? "walk_back" : "walk_front");
                 if (!sheet.animations[name]) return;
                 if (body.userData_face !== name) {
                     body.textures = sheet.animations[name];

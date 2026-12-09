@@ -347,6 +347,11 @@
             uiTextures[`resources/buster_${e}.png`] =
                 await assets.loadTexture(`./images/resources/buster_${e}.png`);
         }
+        // W256: двухцветные бустеры (награда финала Арены; Flow — for_work/arn)
+        await Promise.all(Object.keys(GAME_DATA.MULTI_LOGO).map(async (c) => {
+            uiTextures[`resources/buster_${c}.png`] =
+                await assets.loadTexture(`./images/resources/buster_${c}.png`);
+        }));
         const uiTex = (name) => {
             const t = uiTextures[name];
             if (!t) throw new Error(`нет текстуры ui/${name}`);

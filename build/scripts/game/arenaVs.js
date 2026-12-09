@@ -75,8 +75,9 @@
                 return null;
             }
 
-            A.startVsIntro = function startVsIntro(heroDef, eHero, eDeck) {
-                const done = () => banner(t("arena.yourTurn"));
+            // W256: onDone — бой Арены (зритель) начинает поединок ИИ-героев
+            A.startVsIntro = function startVsIntro(heroDef, eHero, eDeck, onDone) {
+                const done = onDone || (() => banner(t("arena.yourTurn")));
                 const pTex = vsCardTex(heroDef);
                 const eTex = vsCardTex(null, eHero, eDeck);
                 // без карт героя/противника (нечем показать) заставки нет

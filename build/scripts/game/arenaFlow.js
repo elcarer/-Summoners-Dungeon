@@ -36,7 +36,7 @@
                 // прилёт карт из колоды в слоты руки (просил юзер) — если
                 // есть что показывать: в начале боя root ещё не собран, добор
                 // мгновенный, как раньше
-                if (drawn.length && root && root.cardFxLayer && !B.stopped) {
+                if (drawn.length && root && root.cardFxLayer && !B.stopped && !B.watch) {
                     B.hiddenDraw = (B.hiddenDraw || 0) + drawn.length;
                     animateDraw("p", drawn, B.hand.length - drawn.length);
                 }
@@ -71,7 +71,7 @@
                 if (drawn.length) A.recalcAuras();
                 // жест добора врага (просил юзер): рубашка летит от его колоды
                 // к верхнему краю и растворяется — рука врага не видна
-                if (drawn.length && root && root.cardFxLayer && !B.stopped) {
+                if (drawn.length && root && root.cardFxLayer && !B.stopped && !B.watch) {
                     const a = handAnchor("e", "deck");
                     const k = animK();
                     drawn.forEach((id, j) => {
@@ -367,9 +367,9 @@
                     // атака базы, на 0.5с дольше (просил юзер)
                     const g = sceneGrid();
                     const cp = cellXY(u.col, u.row);
-                    const edgeY = u.side === "p" ? g.rows[GRID] : g.rows[0];
+                    const edgeY = lowSide(u.side) ? g.rows[GRID] : g.rows[0]; // W256: край — по экрану
                     glide(u, cp.x, cp.y + (edgeY - cp.y) * 0.55);
-                    setWalk(u, true, u.side === "p" ? "walk_front" : "walk_back");
+                    setWalk(u, true, lowSide(u.side) ? "walk_front" : "walk_back");
                     await delay(0.5 / animK());
                     if (B.stopped || !B.units.includes(u)) return;
                     ownBaseHit(u);
@@ -399,7 +399,7 @@
                 u.row = back;
                 const p = cellXY(u.col, u.row);
                 glide(u, p.x, p.y);
-                setWalk(u, true, u.side === "p" ? "walk_front" : "walk_back");
+                setWalk(u, true, lowSide(u.side) ? "walk_front" : "walk_back");
                 sfx("step");
                 await delay(0.52 / animK()); // глиссада + пауза: полный шаг походки
                 if (B.stopped) return;
@@ -563,7 +563,7 @@
                             // слишком быстро били базу и исчезали)
                             const g = sceneGrid();
                             const cp = cellXY(u.col, u.row);
-                            const edgeY = side === "p" ? g.rows[0] : g.rows[GRID];
+                            const edgeY = lowSide(side) ? g.rows[0] : g.rows[GRID]; // W256: край — по экрану
                             glide(u, cp.x, cp.y + (edgeY - cp.y) * 0.55);
                             setWalk(u, true);
                             await delay(0.5 / animK());
@@ -745,6 +745,9 @@
             // ОДНОЙ карты из драфт-колоды в меню трофея, поражение — ничего;
             // оба исхода ведут назад в подземелье, карта сокровищ расходуется.
             A.finish = function finish(victory) {
+                // W256: бой Арены (зритель) — свой итог (arenaWatch.js):
+                // без трофеев, квестов и потери карты
+                if (B.watch) { watchFinish(victory); return; }
                 B.phase = "over";
                 B.spellTarget = false;
                 // бой завершён — снапшот продолжения не нужен (W140):

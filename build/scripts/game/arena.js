@@ -28,6 +28,7 @@
 //   arenaFx.js      — процедурные эффекты боя (частицы на Graphics);
 //   arenaVs.js      — файтинговая заставка «VS» перед боем (W93);
 //   arenaScene.js   — enter/exit/update;
+//   arenaWatch.js   — бой Арены: зритель, ИИ за обе стороны (W256);
 //   arenaApi.js     — тестовый API арены.
 // arenaAI.js — корневой файл ИИ (заметки о происхождении «умности»), функций
 // не несёт. Модули вешают функции и состояние на A; их установщики работают
@@ -53,6 +54,7 @@
         NS.installSave(A); // снапшот/восстановление боя (W140)
         NS.installActions(A);
         NS.installSpells(A); // заклинания — вторая половина actions (W64)
+        NS.installWatch(A); // W256: бой Арены — зритель (после actions: обёртка playerTurnStart)
         NS.installFx(A);
         NS.installVs(A); // заставка «VS» (W93): startVsIntro/vsTick до сцены
         NS.installScene(A);

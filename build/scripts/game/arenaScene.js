@@ -68,10 +68,19 @@
                 ctx.ui.addChild(root);
             };
             A.enter = function enter() {
-                const encId = G.activeEnemy ? G.activeEnemy.enc : "gob";
+                // W256 (юзер, «Бои» Арены): бой двух героев турнира на глазах
+                // игрока — пара из очереди этапа G.watch (arenaCup.js);
+                // энкаунтер «cup» — верхний герой с ядром своей колоды
+                // кресла: W.p ходит первым, W.e — вторым (жребий этапа);
+                // на экране W.a (фаворит) — снизу: ходит вторым — вид
+                // с самого начала зеркальный
+                const W = G.watch ? G.watch.queue[G.watch.i] : null;
+                A.viewFlip = !!(W && W.p !== W.a);
+                if (W) globalThis.GAME_CUP.prepEncounter(G.watch, W);
+                const encId = W ? "cup" : G.activeEnemy ? G.activeEnemy.enc : "gob";
                 const enc = ENCOUNTERS[encId] || ENCOUNTERS.gob;
                 // герой забега: его baseHp — жизни базы игрока в бою (просил юзер)
-                const heroDef = globalThis.GAME_DATA.HEROES[G.heroId]
+                const heroDef = W ? HEROES[W.p] : globalThis.GAME_DATA.HEROES[G.heroId]
                     || globalThis.GAME_DATA.HEROES.gorbag;
                 // фон и сетка поля — по подземелью: гоблинские пещеры —
                 // scenes/1.png, Роща Роста — scenes/2.png (просил юзер),
@@ -97,7 +106,8 @@
                 // для прямого захода в бой из тестов. eDeckBase — эталон
                 // колоды врага для наград (rewardDeck); «подкрепления» из
                 // него сняты в W245 (у игрока их нет)
-                const eBase = G.activeEnemy && G.activeEnemy.deck
+                const eBase = W ? globalThis.GAME_CUP.deckOf(W.e)
+                    : G.activeEnemy && G.activeEnemy.deck
                     ? [...G.activeEnemy.deck]
                     : enemyDeck(encId, G.run ? G.run.floor : 1);
                 // карта персонажа противника: её baseHp — жизни базы врага
@@ -105,26 +115,27 @@
                 // Босс этажа крепчает с глубиной (просил юзер): +2 макс. жизни
                 // за номер этажа (2-й этаж — +4)
                 const eHeroDef = enc.hero && HEROES[enc.hero] ? HEROES[enc.hero] : null;
-                const bossHp = G.activeEnemy && G.activeEnemy.boss
+                const bossHp = !W && G.activeEnemy && G.activeEnemy.boss
                     ? 2 * (G.run ? G.run.floor : 1) : 0;
                 // дикий враг открытого мира: усиление вида за победы над
                 // одноимёнными — +1 макс. жизни за каждую (просил юзер W29)
-                const wildHp = G.activeEnemy && G.activeEnemy.hpBonus
+                const wildHp = !W && G.activeEnemy && G.activeEnemy.hpBonus
                     ? G.activeEnemy.hpBonus : 0;
                 // драфт («Карта сокровищ»): колода игрока — 12 отобранных карт,
                 // НЕ G.deck (настоящая колода в мини-игре не участвует)
-                const pDeck = G.draftBattle && G.draft ? G.draft.picks : G.deck;
+                const pDeck = W ? globalThis.GAME_CUP.deckOf(W.p)
+                    : G.draftBattle && G.draft ? G.draft.picks : G.deck;
                 // W140 (юзер): незавершённый бой продолжается с места выхода.
                 // Снапшот пишут exit()/beforeunload (arenaSave.snapshotBattle),
                 // здесь он съедается — иначе восстановленный бой заснапшотится
                 // при следующем выходе дважды
-                const save = G.battleSave || null;
-                G.battleSave = null;
+                const save = W ? null : G.battleSave || null;
+                if (!W) G.battleSave = null;
                 // F5/закрытие страницы (W140): снапшот в сейв — бой
                 // переживёт перезапуск (снимается в exit())
-                window.addEventListener("beforeunload", A.__snapOnUnload);
+                if (!W) window.addEventListener("beforeunload", A.__snapOnUnload);
                 B = {
-                    encId, phase: "player", stopped: false, turnNo: 1,
+                    encId, phase: W ? "anim" : "player", stopped: false, turnNo: 1,
                     // чей ход (p/e): ставят playerTurnStart/enemyTurn.
                     // Отдельное поле, потому что phase в окнах анимаций
                     // («anim») свою сторону не называет — а способности
@@ -133,7 +144,9 @@
                     turnSide: "p",
                     energy: 1, eEnergy: 1,
                     split: 1, // положение ползунка «карты↔энергия» (1 карта / 2 энергии)
-                    playerBase: heroDef.baseHp, playerBaseMax: heroDef.baseHp,
+                    // W256: в бою Арены у обоих — жизни лиги (CUP_HP, юзер)
+                    playerBase: W ? globalThis.GAME_CUP.HP : heroDef.baseHp,
+                    playerBaseMax: W ? globalThis.GAME_CUP.HP : heroDef.baseHp,
                     // способность героя «первое призванное существо…» — ещё
                     // не сработала в этом бою
                     heroFirstSummon: heroDef.ability !== "firstSummonAtk"
@@ -206,10 +219,10 @@
                     // бесплатна, пока в руке; не разыгранная — на верх
                     // колоды в начале хода противника (portalRefund)
                     pPortalFree: null, ePortalFree: null,
-                    enemyBase: (eHeroDef ? eHeroDef.baseHp : enc.baseHp)
-                        + bossHp + wildHp,
-                    enemyBaseMax: (eHeroDef ? eHeroDef.baseHp : enc.baseHp)
-                        + bossHp + wildHp,
+                    enemyBase: W ? globalThis.GAME_CUP.HP
+                        : (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
+                    enemyBaseMax: W ? globalThis.GAME_CUP.HP
+                        : (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
                     deck: shuffle([...pDeck]), discard: [], hand: [],
                     eDeck: shuffle([...eBase]),
                     eDeckBase: eBase,
@@ -273,6 +286,8 @@
                     // сброс — в начале каждого хода)
                     returnCount: { p: 0, e: 0 },
                 };
+                // W256: состояние боя Арены (кресла, промотка — arenaWatch.js)
+                B.watch = W ? watchState(W, pDeck) : null;
                 G.battle = B;
                 if (!save) {
                     // ── стартовые эффекты боя (W140): при восстановлении из
@@ -430,8 +445,11 @@
                 layoutHand();
                 refreshHud();
                 // W93 (юзер): файтинговая заставка «VS» перед боем — баннер
-                // «ваш ход» стартует, когда звезда-диафрагма откроет поле
-                startVsIntro(heroDef, eHeroDef, eBase);
+                // «ваш ход» стартует, когда звезда-диафрагма откроет поле.
+                // W256: бой Арены — после заставки поединок ведут оба ИИ;
+                // скрытые бои этапа (не фаворита) — сразу, под шторкой
+                if (W) watchEnter(heroDef, eHeroDef, eBase);
+                else startVsIntro(heroDef, eHeroDef, eBase);
             };
 
             // F5/закрытие страницы (W140): снапшот в сейв — бой переживёт
@@ -483,10 +501,28 @@
                 ovCards = [];
                 dragFx = null; // Graphics умер вместе с root — не держим мёртвую ссылку
                 G.battle = null;
+                A.viewFlip = false; // W256: зеркальный вид — только в бою Арены
             };
 
             A.update = function update(ticker) {
                 if (!root || !B) return;
+                // W256: бой Арены — промотка (несколько виртуальных кадров
+                // за кадр, сама зовёт frameStep) и кнопки зрителя
+                if (B.watch) watchTick(ticker);
+                if (!root || !B) return; // промотка могла закончить бой
+                frameStep(ticker);
+                // «Обряд перемен» (tim307): панели открываются ПОСЛЕ ухода
+                // карты заклинания в сброс — страховка для бесплатных кастов
+                // (руны/послушник/двойная магия), где castSpell не зовётся
+                if (B.phase === "player" && B.ritual && !B.ritual.opened
+                    && !B.discarding && !B.picking && !overlay && !B.stopped)
+                    ritualAfterCast();
+                updateInput();
+            };
+            // Кадр анимаций боя: эффекты, заставка, надписи, тряска, порталы,
+            // стрелы, глиссады, полёты карт, кадры спрайтов, баннер. W256:
+            // отдельно от ввода — промотка боя Арены зовёт её сама
+            A.frameStep = function frameStep(ticker) {
                 const dt = ticker.deltaMS / 1000;
                 fxTick(dt); // процедурные эффекты боя (искры, кольца, дым)
                 vsTick(dt); // заставка «VS» (W93): слайд карт, удар, star-iris
@@ -613,12 +649,9 @@
                     b.alpha = Math.min(1, bannerT / bannerFade);
                     b.scale.set(b.scale.x + (1.0 - b.scale.x) * 0.12);
                 } else root.hud.userData.banner.alpha = 0;
-                // «Обряд перемен» (tim307): панели открываются ПОСЛЕ ухода
-                // карты заклинания в сброс — страховка для бесплатных кастов
-                // (руны/послушник/двойная магия), где castSpell не зовётся
-                if (B.phase === "player" && B.ritual && !B.ritual.opened
-                    && !B.discarding && !B.picking && !overlay && !B.stopped)
-                    ritualAfterCast();
+            };
+            // ввод сцены: клавиши хода, выборов и оверлеев
+            A.updateInput = function updateInput() {
                 // «Конец хода» с клавиши: Пробел (только в свой ход, без панелей)
                 if (B.phase === "player" && !B.discarding && !overlay
                     && ctx.input.wasPressed("Space")) api.endTurn();
@@ -640,7 +673,7 @@
                 }
                 // W253: I — снаряжение (как медальон у «Журнала»), повторно —
                 // закрыть; поверх других окон и выборов не открывается
-                if (B.phase !== "over" && ctx.input.wasPressed("KeyI")) {
+                if (B.phase !== "over" && !B.watch && ctx.input.wasPressed("KeyI")) {
                     if (overlay && overlay.name === "equip") { closeOverlay(); return; }
                     if (!overlay && !B.discarding) { if (ctx.sfx) ctx.sfx(); openOverlay("equip"); return; }
                 }

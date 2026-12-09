@@ -1,0 +1,335 @@
+// СЦЕНА «АРЕНА»: БОЙ АРЕНЫ — ЗРИТЕЛЬ (W256, юзер: «Бои» Арены столиц).
+// Турнир восьми лиговых героев (arenaCup.js): игрок ставит на фаворита
+// и смотрит его бой в реальном времени, не влияя на него; «Промотать» —
+// бой досчитывается быстро. Прочие бои этапа идут скрыто под шторкой
+// (промотка сразу), потом — бой фаворита, итог, возврат в окно «Бои».
+//
+// Оба героя — ИИ. Ходящий всегда сидит в кресле «e» (зеркало рассадки —
+// порт swap() лигового сима for_work/sim_fast.mjs): перед полуходом стороны
+// меняются местами (поля B, ряды существ, ловушки, костры, «Сдвиги»,
+// флаги героев), и полуход играет штатный enemyTurn (aiPlay.js) — тот же
+// ИИ, что в бою с игроком. Экран при этом не переворачивается: A.viewFlip
+// (arenaCore.js) переводит ряды клеток, места сторон и Y надписей.
+// Правила боя — как в лиге: жизни баз HP (20) у обоих, ядро колоды
+// героя, кап 40 полных ходов (дальше — у кого больше жизней, поровну —
+// жребий). Итог боя не трогает забег (без трофеев/квестов/потерь).
+//
+// Модуль вешает на A: watchState/watchEnter/watchTick/watchFinish/
+// watchBanner/watchName/watchHud; playerTurnStart в бою Арены — пустой
+// (поединок ведёт watchLoop). Установщик — ПОСЛЕ installActions.
+(function () {
+    globalThis.GAME_ARENA.installWatch = function installWatch(A) {
+        with (A) {
+            const MAX_HALF = 80; // кап: 40 полных ходов, как в лиге
+            const TURBO_DT = 100; // мс виртуального кадра промотки
+            const TURBO_TICK = { deltaMS: TURBO_DT, deltaTime: TURBO_DT * 0.06,
+                elapsedMS: TURBO_DT };
+            const BUDGET_MS = 12; // реального времени промотки за кадр
+            const hasFS = (h) => !!h && (h.ability === "firstSummonAtk"
+                || h.ability === "firstSummonHp" || h.ability === "firstSummonWard");
+            // шторка скрытых боёв и промотки — в ui-слое ВНЕ root: живёт
+            // между боями этапа (exit/enter арены пересобирают root)
+            let curtain = null, pumping = false;
+
+            A.watchName = (h) => globalThis.GAME_UI.heroTitle(h);
+            // состояние боя Арены: кресла (кто сейчас «p»/«e»), нижний и
+            // верхний герой экрана, флаг первого призыва «e», счётчик
+            // полуходов, промотка; колода нижнего — эталон для зеркала
+            A.watchState = function watchState(W, pDeck) {
+                return { a: W.a, b: W.b, seats: { p: W.p, e: W.e },
+                    low: W.a, top: W.b, fsE: !hasFS(HEROES[W.e]),
+                    half: 0, show: !!W.show, turbo: !W.show, running: false,
+                    pDeckBase: pDeck.slice(), holdOther: null, why: null };
+            };
+            // баннер полухода: имя ходящего (он всегда в «e»)
+            A.watchBanner = () => t("cup.turn", { name: watchName(B.watch.seats.e) });
+
+            // ── шторка ──────────────────────────────────────────────────
+            function curtainShow(text) {
+                if (!curtain || curtain.destroyed) {
+                    curtain = new PIXI.Container();
+                    curtain.eventMode = "static"; // клики под шторку не идут
+                    const dim = new PIXI.Graphics();
+                    dim.rect(-3000, -2000, 7920, 5080);
+                    dim.fill({ color: 0x0b0a10, alpha: 0.94 });
+                    curtain.addChild(dim);
+                    const tx = T("", 54, 0xffe2a8, { stroke: { color: 0x1c1207, width: 9 } });
+                    tx.anchor.set(0.5);
+                    tx.position.set(960, 500);
+                    curtain.addChild(tx);
+                    const sub = T("", 30, 0xbfae87, { stroke: { color: 0x1c1207, width: 6 } });
+                    sub.anchor.set(0.5);
+                    sub.position.set(960, 580);
+                    curtain.addChild(sub);
+                    curtain.userData = { tx, sub };
+                    ctx.ui.addChild(curtain);
+                }
+                ctx.ui.addChild(curtain); // поверх свежего root
+                curtain.userData.tx.text = text;
+                curtain.userData.sub.text = "";
+                return curtain;
+            }
+            A.watchCurtainOff = function watchCurtainOff() {
+                if (curtain && !curtain.destroyed) curtain.destroy({ children: true });
+                curtain = null;
+            };
+
+            // ── вход в бой (конец enter): видимый — заставка VS, потом
+            // поединок; скрытый — сразу, промоткой, под шторкой ─────────
+            A.watchEnter = function watchEnter(heroDef, eHeroDef, eBase) {
+                const w = B.watch;
+                if (w.show) {
+                    watchCurtainOff();
+                    // заставка: слева — нижний герой (фаворит), справа — верхний
+                    startVsIntro(HEROES[w.low], HEROES[w.top], eBase, () => watchStart());
+                    return;
+                }
+                root.visible = false; // скрытый бой не рисуется
+                const q = G.watch;
+                const hidden = q.queue.filter((x) => !x.show).length;
+                const c = curtainShow(t("cup.others"));
+                c.userData.sub.text = t("cup.othersN",
+                    { n: Math.min(q.i + 1, hidden), of: hidden });
+                watchStart();
+            };
+            function watchStart() {
+                if (!B || !B.watch || B.watch.running) return;
+                B.watch.running = true;
+                watchLoop(B);
+            }
+
+            // ── поединок: полуход за полуходом, ходящий — в «e» ─────────
+            async function watchLoop(b) {
+                const w = b.watch;
+                try {
+                    while (B === b && !b.stopped && b.phase !== "over") {
+                        if (w.half >= MAX_HALF) { watchDecide("cap"); return; }
+                        watchSwap();
+                        // сброс «раз за ход» стороны (playerTurnStart в бою
+                        // Арены пустой): «Предвратие» снова может добрать
+                        b.heroFlags.lastCard = { p: false, e: false };
+                        await enemyTurn();
+                        if (B !== b || b.stopped) return;
+                        w.half += 1;
+                        if (w.half % 2 === 0) b.turnNo += 1; // полный ход — шкала +1
+                    }
+                } catch (e) {
+                    console.error("Бой Арены:", e);
+                    if (B === b && b.phase !== "over") watchDecide("error");
+                }
+            }
+            // playerTurnStart в бою Арены не нужен: следующий полуход
+            // начинает watchLoop (хвост enemyTurn зовёт его по имени)
+            const basePTS = A.playerTurnStart;
+            A.playerTurnStart = async function playerTurnStart() {
+                if (B && B.watch) return;
+                return basePTS.apply(this, arguments);
+            };
+
+            // Зеркало рассадки (порт swap() for_work/sim_fast.mjs + кэши
+            // ИИ полухода): ходящий садится в «e», экран — через viewFlip
+            A.watchSwap = function watchSwap() {
+                const w = B.watch;
+                const sw = (o, a, b) => { const x = o[a]; o[a] = o[b]; o[b] = x; };
+                for (const u of B.units) {
+                    u.side = u.side === "p" ? "e" : "p";
+                    u.row = GRID - 1 - u.row;
+                }
+                sw(B, "hand", "eHand"); sw(B, "deck", "eDeck");
+                sw(B, "discard", "eDiscard"); sw(B, "energy", "eEnergy");
+                if (B.holdAge) sw(B.holdAge, "p", "e");
+                if (B.heroAbil) sw(B.heroAbil, "p", "e");
+                sw(B, "playerBase", "enemyBase"); sw(B, "playerBaseMax", "enemyBaseMax");
+                sw(B, "pPortalFree", "ePortalFree"); sw(B, "cryptTaken", "eCryptTaken");
+                for (const k of ["scorch", "lastSpell", "forge", "convey",
+                    "nextTurnEnergy", "portalSeen", "extraTurn", "elemDisc"])
+                    if (B[k]) sw(B[k], "p", "e");
+                for (const k of Object.keys(B.heroFlags)) sw(B.heroFlags[k], "p", "e");
+                let x = B.heroFirstSummon; B.heroFirstSummon = w.fsE; w.fsE = x;
+                x = w.pDeckBase; w.pDeckBase = B.eDeckBase; B.eDeckBase = x;
+                sw(B.traps, "p", "e");
+                for (const s of ["p", "e"])
+                    for (const tr of B.traps[s]) if (!tr.unit) tr.row = GRID - 1 - tr.row;
+                for (const f of B.firewalls) {
+                    f.side = f.side === "p" ? "e" : "p";
+                    f.row = GRID - 1 - f.row;
+                }
+                sw(B.delayed, "p", "e");
+                for (const s of ["p", "e"])
+                    for (const d of B.delayed[s]) {
+                        d.side = d.side === "p" ? "e" : "p";
+                        d.row = GRID - 1 - d.row;
+                    }
+                // кэши ИИ полухода (ключ turnNo:turnSide у ходящего всегда
+                // «e») — иначе второй герой читал бы расчёты первого;
+                // счётчик удержаний комбо — у каждого героя свой
+                B.__pool = null; B.__pass = null; B.__combos = null;
+                B.__styleCtx = null; B.__stylePick = null; B.__dcCtx = null;
+                x = B.__comboHoldAge; B.__comboHoldAge = w.holdOther; w.holdOther = x;
+                sw(w.seats, "p", "e");
+                A.viewFlip = !A.viewFlip;
+                recalcAuras();
+                redrawTraps();
+                refreshHud();
+            };
+
+            // ── промотка: виртуальные кадры по TURBO_DT, пока не выйдет
+            // бюджет реального кадра; между шагами — микрозадачи (продолжения
+            // async-хода после delay) ───────────────────────────────────
+            async function pump(b) {
+                pumping = true;
+                const t0 = performance.now();
+                try {
+                    while (B === b && b.watch.turbo && b.phase !== "over"
+                        && !b.stopped && performance.now() - t0 < BUDGET_MS) {
+                        scheduler.update(TURBO_DT);
+                        if (B !== b || !root) break;
+                        frameStep(TURBO_TICK);
+                        for (let k = 0; k < 4; k++) await null;
+                    }
+                } finally { pumping = false; }
+            }
+            A.watchTick = function watchTick() {
+                const w = B.watch;
+                if (w.turbo && w.running && !pumping && B.phase !== "over") pump(B);
+            };
+            // «Промотать» (видимый бой): заставка — прочь, шторка, бой
+            // досчитывается промоткой; итог покажет поле как есть
+            A.watchSkip = function watchSkip() {
+                const w = B && B.watch;
+                if (!w || w.turbo || B.phase === "over") return;
+                if (vsState()) vsSkip(); // заставка VS ещё идёт — поединок сразу
+                w.turbo = true;
+                hideEnemyCard();
+                root.visible = false;
+                curtainShow(t("cup.skipping"));
+            };
+
+            // ── итог ────────────────────────────────────────────────────
+            // кап ходов или сбой — по жизням баз, поровну — жребий
+            function watchDecide(why) {
+                const w = B.watch;
+                w.why = why;
+                const p = B.playerBase, e = B.enemyBase;
+                const pWin = p === e ? Math.random() < 0.5 : p > e;
+                watchFinish(pWin);
+            }
+            A.watchFinish = function watchFinish(victory) {
+                if (B.phase === "over") return;
+                B.phase = "over";
+                B.spellTarget = false;
+                G.battleSave = null;
+                const w = B.watch;
+                const winner = victory ? w.seats.p : w.seats.e;
+                const hpOf = (h) => Math.max(0, w.seats.p === h ? B.playerBase : B.enemyBase);
+                const res = { a: w.a, b: w.b, w: winner, hpA: hpOf(w.a), hpB: hpOf(w.b),
+                    turns: Math.ceil(w.half / 2), why: w.why || "ko" };
+                globalThis.GAME_CUP.battleDone(G, res);
+                if (!w.show) { // скрытый бой — сразу следующий
+                    scheduler.after(0.01, () => watchNext());
+                    return;
+                }
+                w.turbo = false;
+                root.visible = true;
+                watchCurtainOff();
+                hideEnemyCard();
+                const sk = root.hud && root.hud.userData.watchSkip;
+                if (sk) sk.visible = false; // бой кончен — мотать нечего
+                const fav = G.watch.fav;
+                const favWon = winner === fav;
+                sfx(favWon ? "lvlUp" : "die");
+                if (favWon) fxEvent("victory", { x: 960, y: 430 });
+                refreshHud();
+                const ov = new PIXI.Container();
+                ov.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                ov.addChild(dim);
+                const panel = new PIXI.Sprite(uiTex("panel_allert.png"));
+                panel.anchor.set(0.5);
+                panel.scale.set(2.025);
+                panel.position.set(960, 450);
+                ov.addChild(panel);
+                const head = T(t("cup.winner", { name: watchName(winner) }), 50, 0xffe9b0,
+                    { stroke: { color: 0x1c1207, width: 9 } });
+                head.anchor.set(0.5);
+                globalThis.GAME_UI.fit(head, 820, 30);
+                head.position.set(960, 398);
+                ov.addChild(head);
+                const sub = T(t(favWon ? "cup.favWon" : "cup.favLost"), 30,
+                    favWon ? 0xb9f0a0 : 0xff8f6e, { stroke: { color: 0x1c1207, width: 7 } });
+                sub.anchor.set(0.5);
+                globalThis.GAME_UI.fit(sub, 820, 18);
+                sub.position.set(960, 470);
+                ov.addChild(sub);
+                const btn = globalThis.GAME_UI.button(ctx, {
+                    tex: "button_menu.png", label: t("cup.next"),
+                    x: 960, y: 585, scale: 1,
+                    onTap: () => watchNext(),
+                });
+                ov.addChild(btn);
+                B.resultBtn = btn;
+                root.addChild(ov);
+            };
+            // следующий бой очереди этапа — заново по enter; очередь
+            // кончилась — этап подведён, назад в город (окно «Бои»)
+            A.watchNext = function watchNext() {
+                const q = G.watch;
+                if (!q || q.leaving) return;
+                q.i += 1;
+                if (q.i < q.queue.length) {
+                    A.exit();
+                    A.enter();
+                    return;
+                }
+                q.leaving = true;
+                globalThis.GAME_CUP.stageDone(G);
+                watchCurtainOff();
+                scenes.go("dungeon");
+            };
+
+            // ── HUD зрителя: без управления игрока; имена героев, этап,
+            // «Промотать» на месте «Конца хода» ──────────────────────────
+            A.watchHud = function watchHud(c) {
+                const ud = c.userData;
+                for (const k of ["endBtn", "endLabel", "belt", "beltTip", "equipBtn",
+                    "gear", "pEnergyCostT", "pEnergyGainT", "targetHint"])
+                    if (ud[k]) ud[k].visible = false;
+                ud.slider.wrap.visible = false;
+                for (const k of ["pDeckPile", "eDeckPile", "discardFace", "eDiscardFace"])
+                    if (ud[k]) ud[k].eventMode = "none"; // колоды кресел меняются
+                // журнал — на место шестерёнки
+                ud.logBtn.position.x -= 67;
+                ud.logLabel.position.x -= 67;
+                const q = G.watch;
+                const nameStyle = { stroke: { color: 0x1c1207, width: 7 } };
+                const lowT = T(watchName(B.watch.low), 30, 0xb9d8ff, nameStyle);
+                lowT.anchor.set(0, 1);
+                lowT.position.set(25, 538);
+                globalThis.GAME_UI.fit(lowT, 430, 16);
+                lowT.eventMode = "none";
+                c.addChild(lowT);
+                const topT = T(watchName(B.watch.top), 30, 0xffb0a0, nameStyle);
+                topT.anchor.set(0.5, 0);
+                topT.position.set(962, 72);
+                globalThis.GAME_UI.fit(topT, 440, 16);
+                topT.eventMode = "none";
+                c.addChild(topT);
+                const stageT = T(t("cup.stageTitle", { stage: t("cup.stage" + q.stage),
+                    elem: t("elem." + q.elem) }), 26, 0xf0c96a, nameStyle);
+                stageT.anchor.set(0, 0.5);
+                stageT.position.set(150, 57);
+                stageT.eventMode = "none";
+                c.addChild(stageT);
+                const skip = globalThis.GAME_UI.button(ctx, {
+                    tex: "button_menu.png", label: t("cup.skip"),
+                    x: 1585, y: 930, scale: 0.9,
+                    onTap: () => watchSkip(),
+                });
+                c.addChild(skip);
+                ud.watchSkip = skip;
+            };
+        }
+    };
+})();

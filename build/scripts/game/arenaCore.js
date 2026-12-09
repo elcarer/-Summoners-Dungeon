@@ -110,13 +110,34 @@
         };
 
         A.t = (k, v) => GAME_LOC.t(k, v);
-        A.sfx = (name) => { if (ctx.sfx) ctx.sfx(name); };
+        // W256: промотка боя Арены (turbo) — без звуков
+        A.turbo = () => !!(A.B && A.B.watch && A.B.watch.turbo);
+        A.sfx = (name) => { if (ctx.sfx && !A.turbo()) ctx.sfx(name); };
         A.delay = (s) => new Promise((r) => scheduler.after(s, r));
         // Скорость анимаций и передвижений (ползунок «Анимации» в Настройках,
         // settings.animSpeed 0..12). 6 = дефолт — в 1.5 раза медленнее
         // исходной; все длительности (глиссады, паузы, всплывающий текст)
         // делятся на этот коэффициент, скорость походки — умножается.
-        A.animK = () => Math.max(0.25, (((G.settings && G.settings.animSpeed) ?? 6) * 2) / 18);
+        // W256: промотка боя Арены — ×50, как в лиговом симе
+        A.animK = () => (A.turbo() ? 50
+            : Math.max(0.25, (((G.settings && G.settings.animSpeed) ?? 6) * 2) / 18));
+        // W256 (юзер, «Бои» Арены): бой двух ИИ-героев на глазах игрока.
+        // Ходящий всегда сидит в кресле «e» (зеркало рассадки, как в
+        // лиговом симе — arenaWatch.js); viewFlip — данные сейчас
+        // перевёрнуты относительно экрана: ряд r рисуется рядом GRID−1−r,
+        // сторона — противоположной. Клетки (cellQuad/cellRect/cellXY)
+        // переводят ряд сами; lowSide(side) — сторона внизу экрана (вид
+        // жетонов, свечение, края поля); flipY — экранная Y надписей и
+        // эффектов по центру (x = 960: базы, руки, энергия) — floatText и
+        // fxEvent зовут её сами. Вне Арены viewFlip = false — всё как было
+        A.viewFlip = false;
+        A.vRow = (row) => (A.viewFlip ? GRID - 1 - row : row);
+        A.lowSide = (side) => (side === "p") !== A.viewFlip;
+        const FLIP_Y = { 60: 840, 70: 830, 240: 840, 250: 830, 280: 800,
+            300: 640, 318: 758, 340: 660, 380: 700, 520: 560,
+            840: 240, 830: 250, 800: 280, 640: 300, 758: 318, 660: 340,
+            700: 380, 560: 520, 790: 290 };
+        A.flipY = (y) => (A.viewFlip ? (FLIP_Y[y] ?? 950 - y) : y);
         // всего сфер на шкале конца хода: 3 на первом ходу, каждый ход +1
         A.spheresTotal = () => A.B.turnNo + 2;
 
@@ -130,6 +151,7 @@
         // плоский [x,y]×4 по часовой от левого верхнего (для Graphics.poly)
         A.cellQuad = (col, row, pad = 3) => {
             const g = A.sceneGrid();
+            row = A.vRow(row); // W256: зеркальный вид боя Арены
             const y0 = g.rows[row] + pad, y1 = g.rows[row + 1] - pad;
             return [A.gridX(col, y0) + pad, y0, A.gridX(col + 1, y0) - pad, y0,
                 A.gridX(col + 1, y1) - pad, y1, A.gridX(col, y1) + pad, y1];
@@ -138,6 +160,7 @@
         // центр трапеции; по нему стоят жетоны, костры, эффекты
         A.cellRect = (col, row) => {
             const g = A.sceneGrid();
+            row = A.vRow(row); // W256: зеркальный вид боя Арены
             const ym = (g.rows[row] + g.rows[row + 1]) / 2;
             const x0 = A.gridX(col, ym), x1 = A.gridX(col + 1, ym);
             return {
