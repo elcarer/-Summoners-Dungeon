@@ -814,6 +814,7 @@
                 this.activeEnemy = null;
                 this.battle = null;
                 this.battleSave = null; // снапшот продолжения боя (W140)
+                this.watch = null; // W266: этап «Боёв» Арены (arenaCup.js)
                 this.rewardDeck = null;
                 this.rewardDraft = false;
                 this.draft = null;
@@ -857,6 +858,10 @@
                     // незавершённый бой и недоигранный драфт продолжаются
                     // при возврате в игру (W140, просил юзер)
                     battleSave: this.battleSave || null,
+                    // W266 (юзер): этап «Боёв» Арены — очередь боёв, ставка
+                    // и итоги сыгранных; бой очереди — в battleSave каждый
+                    // полуход (arenaWatch): перезапуск не переставит фаворита
+                    watch: this.watch ? JSON.parse(JSON.stringify(this.watch)) : null,
                     draft: this.draft ? JSON.parse(JSON.stringify(this.draft)) : null,
                     worldPos: this.world.heroPos,
                     worldOut: this.world.out,
@@ -1121,7 +1126,24 @@
             // бой продолжается с места выхода (W140, юзер): снапшот несёт
             // и контекст врага/драфта — арена поднимет бой прямо из него;
             // снапшота нет — гасим ссылки на врага и накопленные награды
-            if (r.battleSave && r.battleSave.B && r.battleSave.activeEnemy) {
+            // W266 (юзер): этап «Боёв» Арены продолжается — очередь со
+            // ставкой из сейва; номер боя — по числу записанных итогов (бой,
+            // итог которого записан, не переигрывается). Снимок полухода
+            // годится только своему бою очереди
+            G.watch = r.watch || null;
+            if (G.watch) {
+                G.watch.i = G.watch.results.length;
+                G.watch.leaving = false;
+            }
+            const bsW = r.battleSave && r.battleSave.B && r.battleSave.mid === "watch"
+                && G.watch && r.battleSave.watch === G.watch.i ? r.battleSave : null;
+            if (bsW) {
+                G.battleSave = bsW;
+                G.activeEnemy = null;
+                G.draft = r.draft || null;
+                G.draftBattle = false;
+                G.worldFrom = false;
+            } else if (r.battleSave && r.battleSave.B && r.battleSave.activeEnemy) {
                 G.battleSave = r.battleSave;
                 G.activeEnemy = r.battleSave.activeEnemy;
                 G.draft = r.battleSave.draft || null;
@@ -1246,7 +1268,13 @@
             // в открытый мир (решает ОТФИЛЬТРОВАННОЕ состояние, не сейв).
             // Переход в текущую сцену — транзитом floorSwap (сцены не
             // умеют перезаходить в себя)
-            const target = G.battleSave ? "arena" : (G.dungeon ? "dungeon" : "world");
+            // W266: все бои этапа Арены сыграны до выхода (закрыл на окне
+            // итога) — этап подводится здесь: итоги в сетку, награда по
+            // ставке; окно «Бои» откроется при входе в город (takePending)
+            if (G.watch && G.watch.i >= G.watch.queue.length)
+                globalThis.GAME_CUP.stageDone(G);
+            const target = G.battleSave || G.watch ? "arena"
+                : (G.dungeon ? "dungeon" : "world");
             if (scenes.current === target) {
                 floorSwap.next = target;
                 scenes.go("floorSwap");

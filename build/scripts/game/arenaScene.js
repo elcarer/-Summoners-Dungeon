@@ -129,8 +129,13 @@
                 // Снапшот пишут exit()/beforeunload (arenaSave.snapshotBattle),
                 // здесь он съедается — иначе восстановленный бой заснапшотится
                 // при следующем выходе дважды
-                const save = W ? null : G.battleSave || null;
-                if (!W) G.battleSave = null;
+                // W266: бой Арены — снимок полухода СВОЕГО боя очереди этапа
+                // (watch — номер боя), чужой снимок не годится ни тем, ни этим
+                const bs = G.battleSave || null;
+                const save = !bs ? null
+                    : W ? (bs.mid === "watch" && bs.watch === G.watch.i ? bs : null)
+                    : (bs.mid !== "watch" ? bs : null);
+                G.battleSave = null;
                 // F5/закрытие страницы (W140): снапшот в сейв — бой
                 // переживёт перезапуск (снимается в exit())
                 if (!W) window.addEventListener("beforeunload", A.__snapOnUnload);

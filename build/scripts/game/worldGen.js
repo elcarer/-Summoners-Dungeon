@@ -854,7 +854,11 @@
             }
             markPoiMask("dungeon", x, y);
             blocked[y * W + x] = 0; // якорь-площадь свободен (низ футпринта)
-            pois.push({ kind: "dungeon", elem, gx: x, gy: y, cave });
+            // road — стихия остова, от которого к арке идёт дорога (секция
+            // 6): первая стихия сочетания. W266 (юзер): раньше остов брал
+            // данжи списком, и «Портал в бездну» в него забыли — дороги к
+            // нему не было, лес и болото запирали арку
+            pois.push({ kind: "dungeon", elem, gx: x, gy: y, cave, road: ea });
         }
 
         // ── 6. дороги: A* между площадями/арками. Внутри зоны — остов
@@ -941,19 +945,12 @@
         }
         const edges = [];
         for (let k = 0; k < 6; k++) {
-            // W54: «Рыжий лес» (elem "strGro") едет дорогой остова СИЛЫ —
-            // юзер: «чтобы к нему вела дорога». W61: «Белая пуща» (groHon)
-            // — дорогой остова РОСТА (первая стихия сочетания). W75:
-            // «Небесный дворец» (honWis) — дорогой остова ЧЕСТИ. W79:
-            // «Магодром» (wisTim) — дорогой остова МУДРОСТИ (первая
-            // стихия сочетания). W82: «Некро-раскопки» (timDec) — остова
-            // ВРЕМЕНИ
-            const nodes = pois.filter((p) => (p.elem === ELEMS[k]
-                || (p.cave === "sgr" && ELEMS[k] === "strength")
-                || (p.cave === "gh" && ELEMS[k] === "growth")
-                || (p.cave === "hw" && ELEMS[k] === "honor")
-                || (p.cave === "wt" && ELEMS[k] === "wisdom")
-                || (p.cave === "nec" && ELEMS[k] === "time")));
+            // Двухцветные данжи едут дорогой остова ПЕРВОЙ стихии сочетания
+            // (поле road, секция 5b; W54 юзер: «чтобы к нему вела дорога»):
+            // «Рыжий лес» — Силы, «Белая пуща» — Роста, «Небесный дворец» —
+            // Чести, «Магодром» — Мудрости, «Некро-раскопки» — Времени,
+            // «Портал в бездну» — Тлена (W266: прежний список его пропускал)
+            const nodes = pois.filter((p) => p.elem === ELEMS[k] || p.road === ELEMS[k]);
             const inTree = [0];
             const rest = nodes.map((_, i) => i).slice(1);
             while (rest.length) { // остов Прима по евклиду
@@ -1172,14 +1169,109 @@
             rows.push(s);
         }
 
+        // ── 8a. W266 (юзер): ВСЕ интерактивные объекты мира достижимы
+        // героем. Проходимость — как в игре (world.walkable): «.» в rows и
+        // не тело города (cityBody — W42: в мире тело города непроходимо;
+        // BFS по одним rows шёл сквозь него, и объекты падали в карман за
+        // городом или в само тело). heroReach — BFS от точек появления
+        // героя; по нему дальше ставятся отряды, стражи, дикие, дома,
+        // тайники, кучки и ресурсы. Арки данжей и ворота городов держат
+        // дороги (секция 6); страховка: арка/ворота вне heroReach (дорога
+        // шла фолбэком сквозь тело города) получают свою дорогу — A* до
+        // достижимой суши в обход тел городов, спрайтов данжей и башен
+        const heroReach = new Uint8Array(N);
+        // тело города в игре — и площадь-якорь (cityBlockAt): в cityBody её
+        // нет (цель дорог), а страж моста ставил на неё точку маршрута
+        const heroBlock = cityBody.slice();
+        for (const p of pois)
+            if (p.kind === "town" || p.kind === "capital") heroBlock[p.gy * W + p.gx] = 1;
+        const heroWalk = (x, y) => x >= 0 && y >= 0 && x < W && y < H
+            && rows[y][x] === "." && !heroBlock[y * W + x];
+        const growReach = (seeds) => {
+            const q = [];
+            for (const i0 of seeds)
+                if (!heroReach[i0] && heroWalk(i0 % W, (i0 / W) | 0)) {
+                    heroReach[i0] = 1; q.push(i0);
+                }
+            for (let qi = 0; qi < q.length; qi++) {
+                const c = q[qi], cx = c % W, cy = (c / W) | 0;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (!heroWalk(nx, ny)) continue;
+                    const ni = ny * W + nx;
+                    if (!heroReach[ni]) { heroReach[ni] = 1; q.push(ni); }
+                }
+            }
+        };
+        growReach(Object.values(spawn).filter(Boolean).map((s) => s.gy * W + s.gx));
+        let gateFix = 0; // страховочных дорог (проба W266: в норме 0)
+        {
+            // запрет страховочной дороги: тела городов и спрайты данжей
+            // (roadBan, арка — вход), спрайты башен с кольцом, рамка мира
+            const ban = roadBan.slice();
+            for (const p of pois) {
+                if (p.kind !== "tower") continue;
+                const [x0, y0, x1, y1] = objRect(p.kind, p.gx, p.gy);
+                for (let y = Math.max(0, y0 - ROAD_GAP); y <= Math.min(H - 1, y1 + ROAD_GAP); y++)
+                    for (let x = Math.max(0, x0 - ROAD_GAP); x <= Math.min(W - 1, x1 + ROAD_GAP); x++)
+                        ban[y * W + x] = 1;
+            }
+            const stepCost = (i) => {
+                const x = i % W, y = (i / W) | 0;
+                if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) return Infinity;
+                if (blocked[i] || ban[i]) return Infinity;
+                const t = ter[i];
+                return t === T_ROAD ? 0.75 : t === T_BRIDGE ? 0.9 : t === T_GROUND ? 1
+                    : t === T_FOREST ? 7 : t === T_SWAMP ? 8 : t === T_MOUNTAIN ? 9 : 13;
+            };
+            for (const p of pois) {
+                if (p.kind === "tower") continue;
+                // клетка входа: арка данжа — якорь, город — клетка у ворот
+                const gx = p.gx, gy = p.kind === "dungeon" ? p.gy : p.gy + 1;
+                if (gy >= H || heroReach[gy * W + gx]) continue;
+                const start = gy * W + gx;
+                const g = new Map([[start, 0]]);
+                const prev = new Map([[start, -1]]);
+                const open = [];
+                hPush(open, start, 0);
+                let hit = -1;
+                while (open.length) {
+                    const { item: cur, f } = hPop(open);
+                    if (f > g.get(cur)) continue;
+                    if (heroReach[cur]) { hit = cur; break; }
+                    const cx = cur % W, cy = (cur / W) | 0;
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const nx = cx + dx, ny = cy + dy;
+                        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                        const ni = ny * W + nx;
+                        const ng = f + stepCost(ni);
+                        if (ng < (g.get(ni) ?? Infinity)) {
+                            g.set(ni, ng); prev.set(ni, cur); hPush(open, ni, ng);
+                        }
+                    }
+                }
+                if (hit < 0) continue; // некуда (не бывает: мир связан дорогами)
+                gateFix++;
+                for (let c = hit; c >= 0; c = prev.get(c)) {
+                    if (blocked[c]) continue;
+                    if (ter[c] !== T_ROAD && ter[c] !== T_BRIDGE)
+                        ter[c] = ter[c] === T_WATER ? T_BRIDGE : T_ROAD;
+                    const cx = c % W, cy = (c / W) | 0;
+                    if (rows[cy][cx] !== ".")
+                        rows[cy] = rows[cy].slice(0, cx) + "." + rows[cy].slice(cx + 1);
+                }
+                growReach([start]);
+            }
+        }
+
         // ── 8b–8e. охрана и дикие точки — worldGenGuards.js (W64):
         // бродячие отряды у данжей, стражи мостов, стражи Тлена, фильтр
-        // «не у старта героя», дикие точки. Тела без изменений, rng
-        // общий — раскладка по сиду та же, что до выноса
+        // «не у старта героя», дикие точки. W266: точки — только в
+        // heroReach (8a) — враг стоит там, куда герой может дойти
         const { wanderers, bridgeGuards, decayGuards, wildSpawns, bossStops } =
             globalThis.GAME_WORLDGEN_GUARDS.placeGuards({ rows, pois, W, H, N,
                 rng, ter, zone, ELEMS, T_BRIDGE, T_ROAD, T_MOUNTAIN,
-                T_SWAMP, spawn, poiMask });
+                T_SWAMP, spawn, poiMask, heroReach });
 
         // ── 8f–8h2. Объекты мира без имён и дорог: дома алхимика 8h, тайники
         // 8h2, кучки золота 8f, ресурсы 8g. W265 (юзер): не на дорогах и не
@@ -1190,30 +1282,13 @@
         // крупному она бы его съела. rng — общий, в конце generate()
         const objNear = new Uint8Array(N);
         for (const p of pois) markObj(objNear, p.kind, p.gx, p.gy);
-        // достижимая суша — BFS по «.» от точек появления героя: ни дом, ни
-        // кучка не встанут в «кармане» (W265: и мелочь — раньше кучки и
-        // ресурсы падали и в отрезанные лесом/водой пятна суши). Кольцо «.»
-        // вокруг домов и тайников сохраняет связность — BFS один на блок
-        const reach = new Uint8Array(N);
-        {
-            const q = [];
-            for (const s of Object.values(spawn)) {
-                if (!s || !rows[s.gy] || rows[s.gy][s.gx] !== ".") continue;
-                const i0 = s.gy * W + s.gx;
-                if (!reach[i0]) { reach[i0] = 1; q.push(i0); }
-            }
-            for (let qi = 0; qi < q.length; qi++) {
-                const c = q[qi], cx = c % W, cy = (c / W) | 0;
-                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                    const nx = cx + dx, ny = cy + dy;
-                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-                    const ni = ny * W + nx;
-                    if (reach[ni] || rows[ny][nx] !== ".") continue;
-                    reach[ni] = 1;
-                    q.push(ni);
-                }
-            }
-        }
+        // достижимая суша — heroReach (секция 8a: «.» в rows без тел
+        // городов, от точек появления героя): ни дом, ни кучка не встанут в
+        // «кармане» (W265: раньше кучки и ресурсы падали в отрезанные
+        // лесом/водой пятна; W266: и в карман за телом города — BFS по rows
+        // проходил сквозь тело, а в игре оно непроходимо). Кольцо «.» вокруг
+        // домов и тайников сохраняет связность — BFS один на блок
+        const reach = heroReach;
 
         // ── 8h. Дома алхимика (W254, юзер): по ОДНОМУ в зоне каждой
         // стихии, футпринт KIND_SIZE.alch (якорь — нижняя средняя клетка),
@@ -1483,6 +1558,7 @@
             resNodes, // W200: ресурсы стихий — по 3 на зону (1×1, res_*.png)
             alchemy, // W254: дома алхимика — по одному на зону ({gx, gy, elem, potion})
             caches, // W264: Тайники древних — по одному на зону ({gx, gy, elem})
+            gateFix, // W266: страховочных дорог к аркам/воротам вне досягаемости
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
         };
         OBJ_MASKS.set(map, objNear); // W265: для входа «Путь звезды» (objFits)

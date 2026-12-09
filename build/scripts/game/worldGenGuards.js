@@ -7,6 +7,13 @@
         placeGuards(env) {
             const { rows, pois, W, H, N, rng, ter, zone, ELEMS,
                 T_BRIDGE, T_ROAD, T_MOUNTAIN, T_SWAMP, spawn, poiMask } = env;
+            // W266 (юзер: все интерактивные объекты достижимы героем):
+            // точки отрядов, стражей и диких — только в heroReach генератора
+            // (секция 8a: «.» в rows без тел городов, от точек появления
+            // героя). Компоненты от арки/моста/болота по одним rows
+            // проходили сквозь тела городов — враг вставал в тело города
+            // или в карман за ним, где герою до него не дойти
+            const heroReach = env.heroReach;
         // ── 8b. бродячие отряды — «охрана» подземелий (просил юзер): по 4
         // отряда у каждого данжа патрулируют окрестности. Маршрут — 5 точек
         // в кольце 5–12 клеток от арки, у каждого отряда СВОЙ сектор 90°
@@ -52,7 +59,8 @@
                                 const r = 5 + rng() * 7; // 5–12 клеток от арки
                                 const gx = dp.gx + Math.round(Math.cos(ang) * r);
                                 const gy = dp.gy + Math.round(Math.sin(ang) * r);
-                                if (!ok(gx, gy) || !comp[gy * W + gx]) continue;
+                                if (!ok(gx, gy) || !comp[gy * W + gx]
+                                    || !heroReach[gy * W + gx]) continue;
                                 if (taken.some((p) =>
                                     Math.hypot(p[0] - gx, p[1] - gy) < 3)) continue;
                                 pts.push([gx, gy]); taken.push(pts[pts.length - 1]);
@@ -122,7 +130,8 @@
                         const gx = mx + Math.round(Math.cos(ang) * r);
                         const gy = my + Math.round(Math.sin(ang) * r);
                         if (gx < 2 || gy < 2 || gx >= W - 2 || gy >= H - 2) continue;
-                        if (rows[gy][gx] !== "." || !comp[gy * W + gx]) continue;
+                        if (rows[gy][gx] !== "." || !comp[gy * W + gx]
+                            || !heroReach[gy * W + gx]) continue;
                         if (pts.some((p) => Math.hypot(p[0] - gx, p[1] - gy) < 2)) continue;
                         pts.push([gx, gy]);
                         break;
@@ -185,8 +194,8 @@
                         const gy = my + Math.round(Math.sin(ang) * r);
                         if (gx < 2 || gy < 2 || gx >= W - 2 || gy >= H - 2)
                             continue;
-                        if (rows[gy][gx] !== "." || !comp[gy * W + gx])
-                            continue;
+                        if (rows[gy][gx] !== "." || !comp[gy * W + gx]
+                            || !heroReach[gy * W + gx]) continue;
                         if (nearPoi(gx, gy)) continue;
                         if (pts.some((p) =>
                             Math.hypot(p[0] - gx, p[1] - gy) < 2)) continue;
@@ -358,35 +367,9 @@
             const farAll = (x, y, pts, d) => pts.every(([px, py]) =>
                 Math.hypot(px - x, py - y) >= d);
             // W60 (юзер): «карманы» — суша, запертая рекой и горами, —
-            // героя недостижимы, дикий там неопровержим. Достижимая суша =
-            // компонента связности точек появления героя (многоисточниковый
-            // BFS по «.»); точка вне её не берётся вообще
-            const reach = new Map();
-            {
-                const queue = [];
-                const seeds = Object.values(spawn).filter(Boolean);
-                for (const sp of seeds) {
-                    // spawn-точка — { gx, gy } (клетка у города), null — мимо
-                    if (!sp) continue;
-                    const sx = sp.gx, sy = sp.gy;
-                    if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
-                    if (rows[sy][sx] !== ".") continue;
-                    const k0 = sy * W + sx;
-                    if (!reach.has(k0)) { reach.set(k0, 0); queue.push([sx, sy]); }
-                }
-                while (queue.length) {
-                    const [x, y] = queue.shift();
-                    const d = reach.get(y * W + x);
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const nx = x + dx, ny = y + dy;
-                        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-                        const nk = ny * W + nx;
-                        if (reach.has(nk) || rows[ny][nx] !== ".") continue;
-                        reach.set(nk, d + 1);
-                        queue.push([nx, ny]);
-                    }
-                }
-            }
+            // героя недостижимы, дикий там неопровержим. Достижимая суша —
+            // heroReach генератора (W266: без тел городов, как в игре);
+            // точка вне её не берётся вообще
             for (let k = 0; k < 6; k++) {
                 const chosen = [];
                 for (let n = 0; n < 12; n++) {
@@ -400,7 +383,7 @@
                             const y = 3 + (rng() * (H - 6)) | 0;
                             const i = y * W + x;
                             if (zone[i] !== k || rows[y][x] !== ".") continue;
-                            if (!reach.has(i)) continue; // недостижимый «карман»
+                            if (!heroReach[i]) continue; // недостижимый «карман» (W266)
                             if (poiMask[i]) continue; // площади и стены зданий
                             if (!farAll(x, y, guardPts, 8)) continue;
                             if (!farAll(x, y, poiPts, 6)) continue;

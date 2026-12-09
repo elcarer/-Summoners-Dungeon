@@ -13,6 +13,10 @@
 // Правила боя — как в лиге: жизни баз HP (20) у обоих, ядро колоды
 // героя, кап 40 полных ходов (дальше — у кого больше жизней, поровну —
 // жребий). Итог боя не трогает забег (без трофеев/квестов/потерь).
+// W266 (юзер): бой пишется в сейв каждый полуход (snapshotWatch,
+// arenaSave.js), очередь этапа G.watch — в сейве забега: перезапуск игры
+// продолжает тот же бой с начала прерванного полухода, ставку этапа не
+// переставить (watchResume — продолжение без заставки).
 //
 // Модуль вешает на A: watchState/watchEnter/watchTick/watchFinish/
 // watchBanner/watchName/watchHud; playerTurnStart в бою Арены — пустой
@@ -78,18 +82,39 @@
             // поединок; скрытый — сразу, промоткой, под шторкой ─────────
             A.watchEnter = function watchEnter(heroDef, eHeroDef, eBase) {
                 const w = B.watch;
+                // W266: бой в сейв с самого начала (колоды уже перемешаны) —
+                // F5 на заставке не перетасует его заново
+                A.snapshotWatch();
                 if (w.show) {
                     watchCurtainOff();
                     // заставка: слева — нижний герой (фаворит), справа — верхний
                     startVsIntro(HEROES[w.low], HEROES[w.top], eBase, () => watchStart());
                     return;
                 }
-                root.visible = false; // скрытый бой не рисуется
+                hiddenCurtain();
+                watchStart();
+            };
+            // скрытый бой этапа не рисуется: шторка «Прочие бои этапа» с
+            // номером боя
+            function hiddenCurtain() {
+                root.visible = false;
                 const q = G.watch;
                 const hidden = q.queue.filter((x) => !x.show).length;
                 const c = curtainShow(t("cup.others"));
                 c.userData.sub.text = t("cup.othersN",
                     { n: Math.min(q.i + 1, hidden), of: hidden });
+            }
+            // W266: бой продолжается из снимка полухода (arenaSave —
+            // applyBattleSnapshot): шторка скрытого боя или промотки — как
+            // была, бой фаворита вживую — сразу, без заставки VS
+            A.watchResume = function watchResume() {
+                const w = B.watch;
+                w.running = false; // снимок снят на ходу поединка
+                if (!w.show) hiddenCurtain();
+                else if (w.turbo) {
+                    root.visible = false;
+                    curtainShow(t("cup.skipping"));
+                } else watchCurtainOff();
                 watchStart();
             };
             function watchStart() {
@@ -104,6 +129,9 @@
                 try {
                     while (B === b && !b.stopped && b.phase !== "over") {
                         if (w.half >= MAX_HALF) { watchDecide("cap"); return; }
+                        // W266 (юзер): бой — в сейв КАЖДЫЙ полуход (между
+                        // полуходами; F5 вернёт начало этого полухода)
+                        A.snapshotWatch();
                         watchSwap();
                         // сброс «раз за ход» стороны (playerTurnStart в бою
                         // Арены пустой): «Предвратие» снова может добрать
@@ -228,6 +256,10 @@
                 const res = { a: w.a, b: w.b, w: winner, hpA: hpOf(w.a), hpB: hpOf(w.b),
                     turns: Math.ceil(w.half / 2), why: w.why || "ko" };
                 globalThis.GAME_CUP.battleDone(G, res);
+                // W266: итог — сразу в сейв (снимок полухода снят выше):
+                // закрыл игру на окне итога — «Продолжить» не переиграет
+                // последний полуход, этап подведётся при подъёме забега
+                if (G.saveRun && G.live) G.saveRun();
                 if (!w.show) { // скрытый бой — сразу следующий
                     scheduler.after(0.01, () => watchNext());
                     return;
