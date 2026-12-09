@@ -818,12 +818,18 @@
                 for (const f of B.firewalls) {
                     for (let col = 0; col < GRID; col++) {
                         const rc = cellRect(col, f.row);
-                        const x = rc.x + rc.w / 2, y = rc.y + rc.h - 4;
+                        // W258 (юзер): костёр по центру клетки, не у нижней
+                        // кромки. Тело костра (поленья + пламя) в кадре 128 px
+                        // — на 12 px выше его «земли» (origin): землю ставим
+                        // на центр + 12·k — тело в центре клетки, поленья на
+                        // линии колец существ (центр + 12, arenaBoard).
+                        const size = rc.h + 26;
+                        const x = rc.x + rc.w / 2, y = rc.y + rc.h / 2 + size * 12 / 128;
                         // seed/сторона дают клетке свой узнаваемый костёр,
                         // который переживает перерисовки (снапшот W140 и т.п.)
                         if (globalThis.GAME_FX && globalThis.GAME_FX.available
                             && globalThis.GAME_FX.spawn(root.fireLayer, "fire/campfire",
-                                { x, y, size: rc.h + 26,
+                                { x, y, size,
                                     seed: f.row * 31 + col * 7 + (f.side === "e" ? 11 : 0) })) continue;
                         const sp = new PIXI.Sprite(uiTex("effects/fire.png"));
                         sp.anchor.set(0.5);
