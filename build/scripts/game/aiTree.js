@@ -323,9 +323,21 @@
         // ── оценка листа ────────────────────────────────────────────────────
         const evalModel = (snap, m, acc) => {
             let own = 0, foe = 0, press = 0;
+            // W263 (cExpose): свой объект прямо перед вражеским существом,
+            // чей удар его убивает (игрок ходит следующим, марш — к ряду 0),
+            // дешевеет ×(1 − cExpose): лист видит «подставу» и ценит
+            // заклинание, снимающее угрозу (0 — прежняя оценка)
+            const EXP = W.cExpose || 0;
             for (const u of m.units) {
                 if (u.side === "e") {
-                    own += d.aiVal(u);
+                    let v = d.aiVal(u);
+                    if (EXP && u.row != null) {
+                        const a = mAt(m, u.col, u.row + 1);
+                        if (a && a.side === "p" && a.def && a.def.type === "unit"
+                            && (a.curAtk || 0) >= (u.hp || 0) && !u.def.undying)
+                            v *= 1 - EXP;
+                    }
+                    own += v;
                     // W134 (юзер): давление позиции — наш юнит ближе к базе
                     // игрока (ряд GRID−1); постройки не маршируют
                     if (u.def && u.def.type === "unit" && u.row != null)
@@ -339,9 +351,16 @@
             // W134 (юзер): поздние ресурсы дешевеют — карту/энергию уже не
             // успеть разыграть с полной отдачей (множители, 1 = всегда)
             const late = (snap.turnNo || 0) >= W.lateTurn;
+            // W263 (cBaseLowK/cSelfLowK): урон базе дороже, чем ниже база на
+            // старте полухода (ближе летал/гибель): ×(1 + K·(1 − база/макс));
+            // 0 — прежний линейный вес
+            const lowP = W.cBaseLowK && snap.playerBaseMax
+                ? 1 + W.cBaseLowK * (1 - Math.max(0, snap.playerBase) / snap.playerBaseMax) : 1;
+            const lowE = W.cSelfLowK && snap.enemyBaseMax
+                ? 1 + W.cSelfLowK * (1 - Math.max(0, snap.enemyBase) / snap.enemyBaseMax) : 1;
             let sc = W.cBoard * (own - foe)
-                + W.cBase * aiStyleMul("cBase") * (snap.playerBase - m.pBase) // W154: стиль
-                + W.cSelfBase * aiStyleMul("cSelfBase") * (m.eBase - snap.enemyBase)
+                + W.cBase * aiStyleMul("cBase") * lowP * (snap.playerBase - m.pBase) // W154: стиль
+                + W.cSelfBase * aiStyleMul("cSelfBase") * lowE * (m.eBase - snap.enemyBase)
                 + W.cEnergy * aiStyleMul("cEnergy") * m.energy * (late ? W.cEnergyLate : 1)
                 + W.cDraw * aiStyleMul("cDraw") * acc.drew * (late ? W.cDrawLate : 1)
                 + W.cStatic * acc.static
@@ -501,6 +520,8 @@
                     handMax: handMax("e"), // W263 (cSlot): лимит руки и
                     spheres: spheresTotal(), // сферы шкалы конца хода
                     eTraps: (B.traps && B.traps.e) ? B.traps.e.length : 0, // W263: «Поток маны»
+                    playerBaseMax: B.playerBaseMax, // W263 (cBaseLowK/cSelfLowK)
+                    enemyBaseMax: B.enemyBaseMax,
                 };
             };
             // Существование клетки призыва — БЕЗ случайностей: зеркала

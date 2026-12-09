@@ -602,19 +602,33 @@
                         for (const id of B.eHand) cnt[id] = (cnt[id] || 0) + 1;
                         let fresh = false;
                         for (const id in cnt) if (cnt[id] > (replanSeen[id] || 0)) { fresh = true; break; }
+                        // W263 (treeReplanOn ≥ 2): пересчёт и после каждой
+                        // сыгранной/ушедшей карты — реальное поле после
+                        // розыгрыша расходится с моделью (клетка призыва,
+                        // цель, случайные эффекты); 2 — новый план, только
+                        // если пересчёт его нашёл (иначе прежний план с его
+                        // удержаниями), 3 — что дал пересчёт (нет плана —
+                        // жадный хвост)
+                        let changed = false;
+                        if (!fresh && AI_W.treeReplanOn >= 2)
+                            for (const id in replanSeen)
+                                if ((cnt[id] || 0) !== replanSeen[id]) { changed = true; break; }
                         replanSeen = cnt;
                         const full = B.eHand.length >= handMax("e");
-                        if (fresh && (!full || AI_W.treeFullOn > 0)) {
+                        if ((fresh || changed) && (!full || AI_W.treeFullOn > 0)) {
                             const aff = comboHoldFilter(B.eHand
                                 .map((c) => ({ id: c, def: CARDS[c] }))
                                 .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy));
-                            plan = aff.length >= AI_W.treeMinCards
+                            const np = aff.length >= AI_W.treeMinCards
                                 ? aiPlanTurn(aff, { monolithCombo,
                                     noHold: full && AI_W.treeFullOn === 1 })
                                 : null;
-                            if (plan) { plan.left = plan.order.slice(); plan.done = false; }
-                            B.aiPlan = plan ? { order: plan.order.slice(),
-                                hold: plan.hold.slice() } : null;
+                            if (np || fresh || AI_W.treeReplanOn >= 3) {
+                                plan = np;
+                                if (plan) { plan.left = plan.order.slice(); plan.done = false; }
+                                B.aiPlan = plan ? { order: plan.order.slice(),
+                                    hold: plan.hold.slice() } : null;
+                            }
                         }
                     }
                     const rawAff = B.eHand
