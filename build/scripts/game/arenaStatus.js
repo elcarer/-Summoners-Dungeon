@@ -272,7 +272,7 @@
                     if (st.tagKey !== undefined && u.tagOver)
                         delete u.tagOver[st.tagKey];
                     if (st.uKey === "protect") refreshProtectMark(u);
-                    if (st.uKey === "berserk") { // бейдж «×(N+1)» — снять
+                    if (st.uKey === "berserk") { // бейдж «Берсерка» — снять
                         const mark = u.node.getChildByName("berserkMark");
                         if (mark) mark.destroy({ children: true });
                     }
@@ -466,9 +466,12 @@
                 if (mark) mark.destroy({ children: true });
             };
 
-            // «Берсерк N» («Двойная атака»): бейдж «×(N+1)» на жетоне зеркально
-            // метке «Огненного дыхания»; в марш своего хода существо атакует
-            // N дополнительных раз и платит за каждую 1 жизнью (см. marchSide)
+            // «Берсерк N»: бейдж с числом N на жетоне зеркально метке
+            // «Огненного дыхания»; в марш своего хода существо атакует
+            // N дополнительных раз и платит за каждую 1 жизнью (см. marchSide).
+            // W260 (баг юзера): на бейдже — значение эффекта N, как у прочих
+            // меток с числом (было «×(N+1)» — всего атак, наследие «Двойной
+            // атаки»: «Берсерк 2» показывал «×3»)
             A.addBerserk = function addBerserk(u, n) {
                 u.berserk = (u.berserk || 0) + n;
                 let mark = u.node.getChildByName("berserkMark");
@@ -476,9 +479,10 @@
                     mark = markNode("berserkMark", "berserk", -36, -54);
                     u.node.addChild(mark);
                 }
-                mark.getChildAt(1).text = `×${u.berserk + 1}`;
+                mark.getChildAt(1).text = String(u.berserk);
                 const p = cellXY(u.col, u.row);
-                floatText(p.x, p.y - 66, `⚔×${u.berserk + 1}`, 0xffb26e);
+                floatText(p.x, p.y - 66, GAME_LOC.t("status.berserk.name")
+                    + ` ${u.berserk}`, 0xffb26e);
                 fxEvent("buff", { x: p.x, y: p.y - 12, color: 0xff8a5e, scale: 0.72 });
                 A.onEffectGain(u); // «Изменённый» (W84): полученный «Берсерк»
             };

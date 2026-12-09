@@ -1193,6 +1193,12 @@
                 closeDropPanel();
                 B.discarding = true;
                 const chosen = new Set();
+                // «Игра в кости» (dstr292, W260): скинуть можно не больше,
+                // чем карт призыва в своём сбросе (каждой скинутой — пара
+                // из удалённых); счёт ДО скидывания — сама кость
+                // (заклинание) уже в сбросе и в счёт не идёт
+                const dice = !!(pending && pending.dice);
+                const cap = dice ? unitsInDiscard("p").length : Infinity;
                 const node = new PIXI.Container();
                 node.eventMode = "static";
                 const dim = new PIXI.Graphics();
@@ -1206,14 +1212,17 @@
                 frame.stroke({ width: 3, color: 0x6b5c40 });
                 node.addChild(frame);
                 const title = T(t(opts && opts.titleKey
-                    || "drop.title"), 39, 0xf0c96a,
+                    || (dice ? "drop.diceTitle" : "drop.title"), { n: cap }),
+                    39, 0xf0c96a,
                     { stroke: { color: 0x241505, width: 7.5 } });
                 title.anchor.set(0.5, 0);
                 title.position.set(960, 273);
                 title.eventMode = "none";
                 node.addChild(title);
                 const hint = T(t(opts && opts.hintKey
-                    || "drop.hint"), 25, 0xd8c79d);
+                    || (dice ? "drop.diceHint" : "drop.hint"), { n: cap }),
+                    25, 0xd8c79d, { wordWrap: true, wordWrapWidth: 1380,
+                        align: "center" });
                 hint.anchor.set(0.5, 0);
                 hint.position.set(960, 339);
                 hint.eventMode = "none";
@@ -1257,6 +1266,10 @@
                             if (r) { r.destroy(); rims.delete(idx); }
                             c.y = 560;
                         } else {
+                            if (chosen.size >= cap) { // предел «Игры в кости»
+                                punch(hint);
+                                return;
+                            }
                             chosen.add(idx);
                             const r = new PIXI.Graphics();
                             r.roundRect(-100, -148, 200, 296, 12);
@@ -1289,6 +1302,10 @@
                         }
                         const dropped = idxs.map((i) => B.hand.splice(i, 1)[0])
                             .filter(Boolean);
+                        // «Игра в кости»: изъятие карт призыва — ДО того, как
+                        // скинутые лягут в сброс (пара = скинутая + удалённая,
+                        // разные карты — W260)
+                        const pairs = dice ? diceExile("p", dropped.length) : 0;
                         dropped.forEach((id) => {
                             B.discard.push(id);
                             noteDiscard(1, "p", [id], "discard");
@@ -1301,9 +1318,9 @@
                             opts.onDone(dropped);
                             return;
                         }
-                        const target = { col: pending.col, row: pending.row };
-                        if (pending.dice) dicePlayAct("p", dropped.length);
-                        else dropHandAct(target, dropped.length);
+                        if (dice) dicePlayAct("p", pairs);
+                        else dropHandAct({ col: pending.col, row: pending.row },
+                            dropped.length);
                     },
                 }));
                 root.addChild(node);

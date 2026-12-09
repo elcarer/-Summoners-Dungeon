@@ -901,6 +901,9 @@
             // W95: discard-any-number panel
             "drop.title": "Discard any number of cards",
             "drop.hint": "Click a card to mark it, click again to unmark; Done confirms",
+            // W260: Game of Dice — limit = summon cards in your discard
+            "drop.diceTitle": "Discard cards: at most {n}",
+            "drop.diceHint": "Summon cards in your discard: {n}. Each discarded card removes one of them for the rest of the battle and summons a Goblin 2/2",
             // W100: alternative-cost panel (Kindled Bat)
             "drop.altTitle": "Discard cards worth exactly 8 energy",
             "drop.altHint": "Instead of paying: the total cost of discarded cards must equal the bat's cost",

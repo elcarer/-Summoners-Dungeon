@@ -891,7 +891,7 @@
                         if (u.berserk === 0) {
                             const mk = u.node.getChildByName("berserkMark");
                             if (mk) mk.destroy({ children: true });
-                        } else mkText("berserkMark", `×${u.berserk + 1}`);
+                        } else mkText("berserkMark", String(u.berserk));
                     }
                     if (u.confused > 0) {
                         u.confused = Math.max(0, u.confused + dir);

@@ -309,17 +309,13 @@
                     return;
                 }
                 if (s.dicePlay) { // «Игра в кости» (dstr292, W95): скинуть
-                    // ровно столько карт, сколько карт призыва в его
-                    // сбросе (каждой паре — Гоблин 2/2); цель по спеке
-                    // любое существо — эффект её не читает (передаём
-                    // первое попавшееся)
-                    const any = B.units.filter((v) => v.def.type === "unit"
-                        && B.units.includes(v));
-                    const unitsInDisc = B.eDiscard.filter((id) => CARDS[id]
-                        && CARDS[id].type === "unit").length;
-                    // играемая карта руки скинуться не может
-                    let n = Math.min(unitsInDisc,
-                        Math.max(0, B.eHand.length - 1));
+                    // не больше карт, чем карт призыва в его сбросе
+                    // (каждой паре — Гоблин 2/2); W260 — без цели
+                    const unitsInDisc = unitsInDiscard("e").length;
+                    // играемая карта руки скинуться не может (aiDropWorst
+                    // пропускает ВСЕ её копии — считаем по ним же)
+                    let n = Math.min(unitsInDisc, B.eHand
+                        .filter((x) => x !== cardIdOf(def)).length);
                     // W143: dscDropOn — пары, пока маржинальная пара
                     // (Гоблин 2/2 + приёмники − потеря карты) в плюс
                     if (AI_W.dscDropOn && A.aiDiscardOne && n > 0
@@ -336,10 +332,13 @@
                         }
                         n = nn;
                     }
-                    if (n > 0 && any.length) {
-                        aimOff(any[0]);
-                        const dropped = aiDropWorst("e", n, cardIdOf(def));
-                        dicePlayAct("e", dropped);
+                    if (n > 0) {
+                        // изъятие — ДО скидывания (W260: пара = скинутая
+                        // + удалённая, разные карты); n не больше карт
+                        // руки без кости — aiDropWorst скинет ровно n
+                        const pairs = diceExile("e", n);
+                        aiDropWorst("e", pairs, cardIdOf(def));
+                        dicePlayAct("e", pairs);
                     }
                     return;
                 }

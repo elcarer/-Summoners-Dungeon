@@ -214,8 +214,10 @@
                 if (u.poison > 0) badge("poisonMark", "poison", -18, -66, String(u.poison));
                 if (u.entangle > 0) badge("entangleMark", "entangle", -36, -66,
                     String(u.entangle));
-                if (u.berserk > 0) badge("berserkMark", "berserk", 36, -66,
-                    "×" + (u.berserk + 1));
+                // W260: место — как у addBerserk (было 36,−66 — на метке
+                // «Выкапывания» справа), число — значение «Берсерка»
+                if (u.berserk > 0) badge("berserkMark", "berserk", -36, -54,
+                    String(u.berserk));
                 if (u.confused > 0) badge("confuseMark", "confuse", -36, -54,
                     String(u.confused));
                 if (u.spellWard) badge("wardMark", "ward", 36, -54);
