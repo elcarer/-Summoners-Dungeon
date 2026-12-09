@@ -1087,6 +1087,9 @@
             const anchors = map.pois.map((p) => [p.gx, p.gy]);
             const smalls = [...(map.goldPiles || []), ...(map.resNodes || [])]
                 .map((p) => [p.gx, p.gy]);
+            // W257: точки остановки драконов — их крупный спрайт не должен
+            // садиться на лестницу (зеркало bossStopOk)
+            const stops = (map.bossStops || []).map((p) => [p.gx, p.gy]);
             const cand = [];
             for (let ay = 12; ay < H - 4; ay++) {
                 for (let ax = 8; ax < W - 8; ax++) {
@@ -1106,6 +1109,8 @@
                     if (smalls.some(([px, py]) =>
                         Math.abs(px - ax) <= GATE_HALF + 3 && py >= ay - GATE_ROWS - 2
                         && py <= ay + 2)) continue;
+                    if (stops.some(([px, py]) => Math.abs(px - ax) <= GATE_HALF + 4
+                        && py >= ay - 11 && py <= ay + 5)) continue;
                     cand.push([ax, ay]);
                 }
             }
@@ -1330,6 +1335,7 @@
         function bossPickStop(gx, gy) {
             let best = null, bd = Infinity;
             for (const p of G.world.map.bossStops || []) {
+                if (!bossStopOk(p)) continue; // W257
                 let busy = false;
                 for (const k of Object.keys(G.world.wander)) {
                     if (String(k).indexOf("boss:") !== 0) continue;
@@ -1411,6 +1417,49 @@
             ECS.addComponent(world, s.id, "ctrlVI", 0);
             ECS.addComponent(world, s.id, "ctrlVJ", 0);
             squads.push(s);
+        }
+        // W257 (юзер: дракон летал всегда «анфас»): в полёте позиция
+        // пишется напрямую, оси контроллера нулевые — контроллер считал
+        // дракона стоящим и морозил стоп-кадр строки взгляда. Строку листа
+        // и кадры дракона ведёт мир: ctrlLock снимает с него выбор строки
+        // (движение по осям на земле остаётся), взгляд — доминирующая ось
+        // направления с гистерезисом (по диагонали ряд не дёргается); лист
+        // летуна — машет крыльями и в покое (стоп-кадра нет)
+        const BOSS_ROW = { up: "walk_back", down: "walk_front",
+            left: "walk_left", right: "walk_right" };
+        function bossFace(s, dx, dy) {
+            const ax = Math.abs(dx), ay = Math.abs(dy);
+            if (ax + ay < 1e-6) return s.face || "down";
+            let horiz = ax >= ay;
+            if (s.face) {
+                const was = s.face === "left" || s.face === "right";
+                if (was !== horiz && (horiz ? ax < ay * 1.3 : ay < ax * 1.3))
+                    horiz = was;
+            }
+            return horiz ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+        }
+        function bossAnim(s, face) {
+            if (s.id === null) return;
+            COMPONENTS.ctrlLock[s.id] = 1;
+            const fr = s.sheetRef.animations[BOSS_ROW[face]];
+            if (!fr) return;
+            const sp = s.sprite;
+            if (s.face === face && sp.textures === fr && sp.playing) return;
+            const k = sp.currentFrame || 0; // фаза взмаха — через поворот
+            s.face = face;
+            sp.textures = fr;
+            sp.loop = true;
+            sp.gotoAndPlay(k % fr.length);
+        }
+        // W257 (юзер: дракон сел в спрайт города — к нему не подойти и он
+        // не гонится): точки остановки доводит генератор (worldGen 8i); здесь
+        // — страховка от того, что встало позже: клетка проходима и не под
+        // Лестницей звезды (спрайт 5×9 клеток над помостом)
+        function bossStopOk(p) {
+            if (!walkable(p.gx, p.gy)) return false;
+            const g = G.world.starGate;
+            return !g || Math.abs(p.gx - g.gx) > GATE_HALF + 4
+                || p.gy < g.gy - 11 || p.gy > g.gy + 5;
         }
         function spawnBoss(enc) {
             const D = globalThis.GAME_DATA;
@@ -3233,14 +3282,25 @@
                         placeShadow(s.shadow, s.sprite, sx, sy);
                         // красное свечение охотничьего монстра (W67, юзер):
                         // копия спрайта ВОКРУГ него — кадр анимации и позиция
-                        // следом за спрайтом, альфа пульсирует
+                        // следом за спрайтом, альфа пульсирует. W257 (юзер):
+                        // у драконов-боссов свечение горит только в погоне
+                        // (s.hunt — прошлый кадр), загорается и гаснет плавно
                         if (s.glow) {
                             s.glow.texture =
                                 s.sprite.textures[s.sprite.currentFrame];
                             s.glow.position.set(sx, sy);
                             s.glow.zIndex = sy - 0.4;
-                            s.glow.alpha = 0.45 + 0.25
+                            let ga = 0.45 + 0.25
                                 * Math.sin(performance.now() / 260);
+                            if (s.kind === "boss") {
+                                const gk = s.glowK || 0;
+                                s.glowK = gk + ((s.hunt ? 1 : 0) - gk)
+                                    * Math.min(1, ticker.deltaMS / 180);
+                                if (s.glowK < 0.005) s.glowK = 0;
+                                ga *= s.glowK;
+                            }
+                            s.glow.alpha = ga;
+                            s.glow.visible = ga > 0.005;
                         }
                         const dHero = Math.hypot(hx - sx, hy - sy);
                         // касание отряда — бой (как соприкосновение
@@ -3268,15 +3328,22 @@
                             s.aggro = false;
                             // РЕАКЦИЯ НА ИГРОКА (спека W136): рядом —
                             // босс летит НА него прямым полётом (касание —
-                            // бой); ушёл — продолжает путь к точке/краю
-                            const chase = dHero < WAND_AGGRO * 2;
+                            // диалог); ушёл — продолжает путь к точке/краю.
+                            // W257: отказавший/прощающийся (peaceful) не
+                            // гонится, после побега/поражения (battleCool)
+                            // — тоже: раньше он догонял героя, «долетал»
+                            // до него и садился телепортом на свою точку,
+                            // а улетающий исчезал прямо у героя
+                            const chase = !s.st.peaceful && dHero < WAND_AGGRO * 2
+                                && performance.now() >= (G.world.battleCool || 0);
+                            s.hunt = chase;
                             const btx = chase ? hx : s.st.tx;
                             const bty = chase ? hy : s.st.ty;
                             const bdx = btx - sx, bdy = bty - sy;
                             const bd = Math.hypot(bdx, bdy);
                             const step = Math.max(BOSS_SPEED
                                 * ticker.deltaMS / 1000, 1);
-                            if (bd <= Math.max(step * 1.5, TS / 3)) {
+                            if (!chase && bd <= Math.max(step * 1.5, TS / 3)) {
                                 if (s.st.phase === "fly") {
                                     s.st.phase = "sit";
                                     s.st.leaveDay = (G.days || 0) + 5;
@@ -3285,10 +3352,13 @@
                                     s.st.alive = false;
                                     s.gone = true;
                                 }
-                            } else {
-                                s.st.x = sx + bdx / bd * step;
-                                s.st.y = sy + bdy / bd * step;
+                            } else if (bd > 1) {
+                                const k = Math.min(step, bd) / bd;
+                                s.st.x = sx + bdx * k;
+                                s.st.y = sy + bdy * k;
                             }
+                            // W257 (юзер): машет крыльями в сторону полёта
+                            bossAnim(s, bossFace(s, bdx, bdy));
                             COMPONENTS.positionX[s.id] = s.st.x;
                             COMPONENTS.positionY[s.id] = s.st.y;
                             COMPONENTS.ctrlVI[s.id] = 0;
@@ -3377,6 +3447,12 @@
                         }
                         COMPONENTS.ctrlVI[s.id] = vx;
                         COMPONENTS.ctrlVJ[s.id] = vy;
+                        // W257: дракон на своей точке — строка листа по ходу
+                        // (стоя машет крыльями, не замирает), свечение — в погоне
+                        if (s.kind === "boss") {
+                            s.hunt = s.aggro;
+                            bossAnim(s, bossFace(s, vx, vy));
+                        }
                     }
                 } else if (squads.length) {
                     for (const s of squads) {
@@ -3903,6 +3979,43 @@
                     x: s.id !== null ? COMPONENTS.positionX[s.id] : null,
                     y: s.id !== null ? COMPONENTS.positionY[s.id] : null,
                 })),
+                // W257 (тесты): драконы-боссы — фаза, взгляд и ряд листа,
+                // погоня (hunt) и свечение, цель и точка посадки
+                bosses: () => squads.filter((s) => s.kind === "boss").map((s) => {
+                    const A = s.sheetRef.animations;
+                    return {
+                        enc: s.enc, phase: s.st.phase, face: s.face || null,
+                        row: Object.keys(A).find((k) => A[k] === s.sprite.textures) || null,
+                        playing: !!s.sprite.playing,
+                        lock: s.id !== null ? COMPONENTS.ctrlLock[s.id] : null,
+                        hunt: !!s.hunt, aggro: !!s.aggro, peaceful: !!s.st.peaceful,
+                        glowA: +s.glow.alpha.toFixed(3), glowV: !!s.glow.visible,
+                        x: s.id !== null ? COMPONENTS.positionX[s.id] : s.st.x,
+                        y: s.id !== null ? COMPONENTS.positionY[s.id] : s.st.y,
+                        tx: s.st.tx, ty: s.st.ty,
+                        stop: s.st.stop ? { gx: s.st.stop.gx, gy: s.st.stop.gy } : null,
+                    };
+                }),
+                bossSpawn: (enc) => { spawnBoss(enc); return squads.some((s) => s.kind === "boss" && s.enc === enc); },
+                // поставить дракона (x, y), сменить цель полёта, фазу, «мирный»
+                bossSet: (enc, o) => {
+                    const s = squads.find((q) => q.kind === "boss" && q.enc === enc);
+                    if (!s || s.id === null) return false;
+                    if (o.x !== undefined) {
+                        s.st.x = o.x; s.st.y = o.y;
+                        COMPONENTS.positionX[s.id] = o.x; COMPONENTS.positionY[s.id] = o.y;
+                    }
+                    if (o.tx !== undefined) { s.st.tx = o.tx; s.st.ty = o.ty; }
+                    if (o.phase) s.st.phase = o.phase;
+                    if (o.peaceful !== undefined) s.st.peaceful = o.peaceful;
+                    return true;
+                },
+                // убрать с карты все отряды, кроме драконов (пробы погони)
+                bossOnly: () => {
+                    let n = 0;
+                    for (const s of squads) if (s.kind !== "boss") { s.gone = true; n++; }
+                    return n;
+                },
                 // живые города (тесты, W226): записи украшений
                 // GAME_CITYFX.decorate (узел, пламя, свет, флаги, частицы)
                 cityFx: () => cityFx,

@@ -519,10 +519,14 @@
                         if (MAPROWS[y][x] === chNeed) ter[y * W + x] = val;
             return { w: W, h: H, ter };
         };
-        if (st.feat.swamp.length && WT && GEN && ctx.worldSheets.swamp)
+        // W257: свой лист 64 px (swamp_64.png, 1:1 — без мыла и ряби),
+        // нет его — лист мира (×2)
+        const swampSheets = ctx.swampCitySheet ? { swamp: ctx.swampCitySheet }
+            : ctx.worldSheets;
+        if (st.feat.swamp.length && WT && GEN && swampSheets && swampSheets.swamp)
             c.addChild(WT.renderSwampChunk(
                 mkTer(GEN.T.SWAMP, ".", st.feat.swamp),
-                ctx.worldSheets, TS, 0, 0).container);
+                swampSheets, TS, 0, 0).container);
         if (st.feat.forest.length && WT && GEN && ctx.worldSheets.wood)
             c.addChild(WT.renderForestChunk(
                 mkTer(GEN.T.FOREST, "F", st.feat.forest),

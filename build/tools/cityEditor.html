@@ -509,6 +509,16 @@ async function loadAssets() {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++)
         tex.moats.push(new PIXI.Texture({ source: msrc.source,
             frame: new PIXI.Rectangle(c * 64, r * 64, 64, 64) }));
+    // болота городов Тлена: swamp_64.png — дуал-грид 4×4 по 64px (W257,
+    // main.js); нет файла — превью рисует болото листом мира swamp.png
+    try {
+        const ssrc = await loadTex("../images/tiles/swamp_64.png");
+        const sw = [];
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++)
+            sw.push(new PIXI.Texture({ source: ssrc.source,
+                frame: new PIXI.Rectangle(c * 64, r * 64, 64, 64) }));
+        tex.swampCity = { textures: sw, ts: 64 };
+    } catch (e) { tex.swampCity = null; }
     for (let n = 1; n <= 10; n++)
         tex.trees.push(await loadTex(`../images/tiles/trees/${n}.png`));
     for (let n = 1; n <= 6; n++)
@@ -684,7 +694,8 @@ function rebuild() {
     const rows = d.rows.map((r) => r.split(""));
     const st = mockState(d, elem);
     const ctxF = { worldSheets: tex.sheets, treeTex: tex.trees,
-        mountainTex: tex.mounts, moatsTex: [], moatsCityTex: tex.moats };
+        mountainTex: tex.mounts, moatsTex: [], moatsCityTex: tex.moats,
+        swampCitySheet: tex.swampCity || null };
     const env = { ctx: ctxF, st, MAPROWS: rows, W, H, hsh };
     // 1) фон + пол (копия buildMapGfx, городская ветка)
     const floorC = new PIXI.Container();

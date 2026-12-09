@@ -270,6 +270,7 @@
         // слот героя: карта (известен) или пустая ниша «?»; выбывшие —
         // тусклые; участники текущего этапа — кликабельны (выбор фаворита)
         const cardNodes = [];
+        let bracketZoom = null; // ховер-зум карт героев сетки (W257)
         function slot(c, h, x, y, opts = {}) {
             const n = new PIXI.Container();
             n.position.set(x, y);
@@ -305,6 +306,13 @@
                 rebuild();
             });
             UI.addGlow(ctx, n, sp);
+            // W257 (юзер): наведение — копия карты растёт до натурального
+            // размера спрайта (230×338) поверх сетки; слот на время прячется
+            if (bracketZoom) {
+                const img = D().HEROES[h].img;
+                n.on("pointerover", () => bracketZoom.show(img, x, y, n, CS));
+                n.on("pointerout", () => bracketZoom.hide());
+            }
             cardNodes.push({ h, node: n, x, y });
             return n;
         }
@@ -324,6 +332,7 @@
         function buildBracket(c) {
             const cup = o.cup;
             cardNodes.length = 0;
+            bracketZoom = UI.heroZoomer(ctx, { host: c, from: CS, to: 1 });
             const done = cup.stage >= 3;
             // подзаголовок: этап и подсказка; итог прошлого этапа
             const sub = done ? t("cup.doneSub")
@@ -539,7 +548,26 @@
                 news: o.cup && o.cup.news ? { ...o.cup.news } : null,
                 rounds: o.cup ? JSON.parse(JSON.stringify(o.cup.rounds)) : null,
                 deck: deckView ? { h: deckView.h, n: deckView.deck.length } : null,
-                cards: cardNodes.map((c) => ({ h: c.h, x: c.x, y: c.y })) }),
+                cards: cardNodes.map((c) => ({ h: c.h, x: c.x, y: c.y })),
+                // W257: зумы карт героев — сетки и окна колоды
+                zoom: bracketZoom ? bracketZoom.state() : null,
+                deckZoom: deckView ? deckView.tip.heroZoom.state() : null }),
+            // W257 (пробы): наведение на карту героя сетки / окна колоды
+            hoverCard: (i, on = true) => {
+                const cn = cardNodes[i];
+                if (cn) cn.node.emit(on ? "pointerover" : "pointerout");
+                return !!cn;
+            },
+            hoverDeckHero: (on = true) => {
+                const hh = deckView && deckView.tip.heroNode;
+                if (hh) hh.emit(on ? "pointerover" : "pointerout");
+                return !!hh;
+            },
+            // центры по высоте числа «N×» и имени карты в строках колоды
+            deckRows: () => (deckView ? deckView.tip.rows.slice(0, 8).map((r) => {
+                const a = r.node.children[0].getBounds(), b = r.node.children[1].getBounds();
+                return { cy: +(a.y + a.height / 2).toFixed(1), ny: +(b.y + b.height / 2).toFixed(1) };
+            }) : null),
             focus: (h) => { focus = h; rebuild(); },
             deck: (h) => openDeck(h || focus),
             closeDeck: () => closeDeck(),

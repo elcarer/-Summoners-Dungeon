@@ -429,8 +429,10 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     // скролл-панели вызывающая сторона передаёт позицию с поправкой на
     // скролл (как showZoom в колоде). Обязателен для новых меню с картами.
     // host — узел или функция (сцены пересоздают root в rebuild).
+    // W257: make(id, scale) — своя копия вместо лица карты (карты героев —
+    // heroZoomer), halfW — её полуширина при scale 1 (кламп по x)
     function cardZoomer(ctx, { host, from = 0.5, to = 1, yMin = 270, yMax = 810,
-        clampX = true } = {}) {
+        clampX = true, make = null, halfW = 168 } = {}) {
         // один тикер на игру: зумеры живут в Set на контексте и убираются,
         // как только копия удалена (узел уничтожен при закрытии окна — тоже)
         const zooms = ctx.__cardZooms || (ctx.__cardZooms = new Set());
@@ -477,13 +479,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             // кликабельной, а dim-карта вернёт свою прозрачность
             let baseAlpha = 1;
             if (base && !base.destroyed) { baseAlpha = base.alpha; base.alpha = 0; }
-            const node = cardFace(ctx, id, { scale: fromScale || from });
+            const node = make ? make(id, fromScale || from)
+                : cardFace(ctx, id, { scale: fromScale || from });
             node.eventMode = "none"; // клики проходят к карте под копией
             // W249 (юзер: «ничего не должно отрезаться»): копия целиком в
             // экране и по ширине — у карт крайней правой колонки коллекции
             // стоимость упиралась в край (полкарты на полном масштабе — 168)
             if (clampX) { // хозяин — в дизайн-координатах экрана
-                const hwz = 168 * to + 12;
+                const hwz = halfW * to + 12;
                 x = Math.max(hwz, Math.min(1920 - hwz, x));
             }
             node.position.set(x, Math.max(yMin, Math.min(yMax, y)));
@@ -492,7 +495,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             zooms.add(zoom);
             // W150 (юзер): рядом с увеличенной картой — окошко описаний
             // стандартных способностей; справа, не влезает — слева
-            const box = abilTipOf(id);
+            const box = make ? null : abilTipOf(id);
             if (box) {
                 const hw = 168 * to + 22; // полкарты на полном масштабе + отступ
                 let bx = node.x + hw;
@@ -523,6 +526,19 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
                 ? { id: zoom.id, scale: Math.round(zoom.cur * 1000) / 1000, target: zoom.tgt }
                 : null),
         };
+    }
+
+    // W257 (юзер): ховер-зум КАРТЫ ГЕРОЯ (лицо heroes/<img>.png, 230×338)
+    // — тот же cardZoomer, копия — спрайт героя, растёт до натурального
+    // размера (scale 1); id в show — имя картинки героя (hd.img)
+    function heroZoomer(ctx, opts = {}) {
+        return cardZoomer(ctx, { yMin: 181, yMax: 899, ...opts, halfW: 115,
+            make: (img, s) => {
+                const sp = new PIXI.Sprite(ctx.uiTex(`heroes/${img}.png`));
+                sp.anchor.set(0.5);
+                sp.scale.set(s);
+                return sp;
+            } });
     }
 
     // Затемнённый полноэкранный фон сцены-меню
@@ -715,14 +731,28 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         bg.stroke({ width: 3, color: 0x6b5c40 });
         node.addChild(bg);
 
-        let hero = false;
+        let hero = false, heroNode = null;
         if (heroImg) {
+            // W257 (юзер): наведение на карту героя — копия растёт до
+            // натурального размера спрайта (heroZoomer), целиком в экране
+            const hh = new PIXI.Container();
+            hh.position.set(PAD + CARD_W / 2, PAD + CARD_H / 2);
+            hh.hitArea = new PIXI.Rectangle(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H);
+            hh.eventMode = "static";
             const sp = new PIXI.Sprite(ctx.uiTex(`heroes/${heroImg}.png`));
             sp.anchor.set(0.5);
             sp.scale.set(CARD_S);
-            sp.position.set(PAD + CARD_W / 2, PAD + CARD_H / 2);
-            node.addChild(sp);
+            sp.eventMode = "none";
+            hh.addChild(sp);
+            hh.on("pointerover", () => {
+                heroOn = true;
+                const [hx, hy] = heroZoomXY();
+                heroZoom.show(heroImg, hx, hy, sp, CARD_S);
+            });
+            hh.on("pointerout", () => { heroOn = false; heroZoom.hide(); });
+            node.addChild(hh);
             hero = true;
+            heroNode = hh;
         }
         const tx = PAD + CARD_W + 14;
         const titleT = T(title || "", 24, 0xffe9b0);
@@ -750,8 +780,11 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             cnt.position.set(44, ROW_H / 2);
             cnt.eventMode = "none";
             c.addChild(cnt);
+            // W257 (юзер): имя — по центру строки, как число «N×» (было
+            // верхним краем на середине строки — опускалось на полстроки)
             const name = T(GAME_LOC.t("card." + id + ".name"), 18, 0xd8c79d);
-            name.position.set(56, ROW_H / 2 - 1);
+            name.anchor.set(0, 0.5);
+            name.position.set(56, ROW_H / 2);
             name.eventMode = "none";
             c.addChild(name);
             const ry = PAD + headH + 10 + rowI * ROW_H;
@@ -770,6 +803,17 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         const zoom = { x: "r" }; // сторона зума — пересчитывается в place
         let zoomRow = null; // активная строка зума { id, ry }
         let last = null;
+        // зум карты героя (W257): локальные координаты панели, центр — на
+        // месте карты, сдвинут так, чтобы карта 230×338 легла в экран
+        const heroZoom = heroZoomer(ctx, { host: node, from: CARD_S, to: 1,
+            yMin: -4000, yMax: 4000, clampX: false });
+        let heroOn = false;
+        function heroZoomXY() {
+            const cx = PAD + CARD_W / 2, cy = PAD + CARD_H / 2;
+            if (!last) return [cx, cy];
+            return [Math.max(127, Math.min(1793, last.x + cx)) - last.x,
+                Math.max(181, Math.min(899, last.y + cy)) - last.y];
+        }
         function clampZoomY(ry) {
             // центр зума держим в границах экрана (локальные координаты)
             const top = last ? last.y : 0;
@@ -795,12 +839,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             // зум справа, пока полная карта влезает в экран; иначе — слева
             zoom.x = (x + W + CARD_W + 136 <= 1920) ? "r" : "l";
             rezoom(false); // живой зум переставить без перезапуска роста
+            if (heroOn) heroZoom.moveTo(...heroZoomXY());
         }
         function destroy() {
             zoomer.hide(true);
+            heroZoom.hide(true);
             node.destroy({ children: true });
         }
-        return { node, w: W, h: H, rows, hero, zoomer, place, destroy };
+        return { node, w: W, h: H, rows, hero, heroNode, zoomer, heroZoom, place, destroy };
     }
 
     // ── Плашка-подсказка слотов HUD (W150, юзер): «что это и зачем» ────────
@@ -923,5 +969,5 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return rt;
     }
 
-    globalThis.GAME_UI = { T, fit, button, chip, slice9, size9, checkBox, cardFace, cardZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
+    globalThis.GAME_UI = { T, fit, button, chip, slice9, size9, checkBox, cardFace, cardZoomer, heroZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
 })();

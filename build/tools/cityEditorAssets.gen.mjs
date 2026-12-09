@@ -50,6 +50,7 @@ if (!sheets.length || !wallNames.length || !lairs.length || !bldFiles.length
 const files = [];
 for (const n of sheets) files.push(`images/tiles/${n}.png`);
 files.push("images/tiles/moats_64.png");
+files.push("images/tiles/swamp_64.png"); // W257: болота городов Тлена
 for (let n = 1; n <= 10; n++) files.push(`images/tiles/trees/${n}.png`);
 for (let n = 1; n <= 6; n++) files.push(`images/tiles/montain/${n}.png`);
 for (const e of elems)

@@ -1540,6 +1540,106 @@
             }
         }
 
+        // ── 8i. W257 (юзер: дракон сел в спрайт города — к нему не подойти,
+        // и он не гонится: путь из непроходимой клетки не строится) — точки
+        // остановки мировых боссов (8f в worldGenGuards: проверяли только
+        // «.» в rows, а тело города в rows — «.») доводятся ПОСЛЕ всей
+        // раскладки, без rng: раскладка мира по сиду прежняя. Точка годна,
+        // когда под крупным спрайтом дракона (128 px: ±2 клетки по x, 4
+        // вверх от ног) — открытая доступная земля: прямоугольник
+        // [x−2..x+2]×[y−3..y+1] — «.» в rows, вне тел городов, достижим от
+        // точек появления героя; лес и горы не ближе двух рядов снизу (кроны
+        // ниже по y-sort легли бы поверх дракона); до спрайтов городов,
+        // подземелий, башен и домов алхимика — зазор ≥ клетки; кучки золота
+        // и ресурсы не под ним; от точек появления героя ≥ 8 клеток.
+        // Негодная — на ближайшую годную в радиусе 24 клеток, нет — выбывает
+        {
+            const reachB = new Uint8Array(N);
+            const qB = [];
+            for (const s of Object.values(spawn)) {
+                if (!s || !rows[s.gy] || rows[s.gy][s.gx] !== ".") continue;
+                const i0 = s.gy * W + s.gx;
+                if (!reachB[i0]) { reachB[i0] = 1; qB.push(i0); }
+            }
+            for (let qi = 0; qi < qB.length; qi++) {
+                const c = qB[qi], cx = c % W, cy = (c / W) | 0;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const ni = ny * W + nx;
+                    if (reachB[ni] || rows[ny][nx] !== "." || cityBody[ni]) continue;
+                    reachB[ni] = 1;
+                    qB.push(ni);
+                }
+            }
+            // запреты точки ног дракона — маской (проверка кандидата без
+            // перебора объектов): спрайты объектов мира [x0..x1]×[y0..y1]
+            // (клетки, низ — ряд якоря; город 288×192, столица 288×240,
+            // вход подземелья ≤206×249, башня ≤90×178, дом алхимика
+            // 120×138) против спрайта дракона [x−2..x+2]×[y−4..y] с
+            // зазором в клетку; кучки золота и ресурсы — не под драконом;
+            // точки появления героя — дальше 8 клеток
+            const banB = new Uint8Array(N);
+            const banRect = (x0, y0, x1, y1) => {
+                for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++)
+                    for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++)
+                        banB[y * W + x] = 1;
+            };
+            const banSprite = (x0, y0, x1, y1) => banRect(x0 - 3, y0 - 1, x1 + 3, y1 + 5);
+            for (const p of pois) {
+                if (p.kind === "town") banSprite(p.gx - 4, p.gy - 6, p.gx + 4, p.gy);
+                else if (p.kind === "capital") banSprite(p.gx - 4, p.gy - 8, p.gx + 4, p.gy);
+                else if (p.kind === "dungeon") banSprite(p.gx - 3, p.gy - 8, p.gx + 4, p.gy);
+                else if (p.kind === "tower") banSprite(p.gx - 2, p.gy - 6, p.gx + 2, p.gy);
+            }
+            for (const h of alchemy) banSprite(h.gx - 2, h.gy - 5, h.gx + 2, h.gy);
+            const banSmall = (sx, sy) => banRect(sx - 2, sy - 1, sx + 2, sy + 3);
+            for (const p of goldPiles) { banSmall(p.gx, p.gy); banSmall(p.gx + 1, p.gy); }
+            for (const p of resNodes) banSmall(p.gx, p.gy);
+            for (const s of Object.values(spawn)) {
+                if (!s) continue;
+                for (let y = s.gy - 7; y <= s.gy + 7; y++)
+                    for (let x = s.gx - 7; x <= s.gx + 7; x++)
+                        if (x >= 0 && y >= 0 && x < W && y < H
+                            && Math.hypot(s.gx - x, s.gy - y) < 8) banB[y * W + x] = 1;
+            }
+            const okBoss = (x, y) => {
+                if (x < 4 || y < 6 || x >= W - 4 || y >= H - 5 || banB[y * W + x]) return false;
+                for (let yy = y - 3; yy <= y + 1; yy++)
+                    for (let xx = x - 2; xx <= x + 2; xx++) {
+                        const i = yy * W + xx;
+                        if (rows[yy][xx] !== "." || cityBody[i] || !reachB[i]) return false;
+                    }
+                // лес и горы снизу — их кроны легли бы поверх дракона
+                for (let yy = y + 2; yy <= y + 3; yy++)
+                    for (let xx = x - 2; xx <= x + 2; xx++) {
+                        const t = ter[yy * W + xx];
+                        if (t === T_FOREST || t === T_MOUNTAIN) return false;
+                    }
+                return true;
+            };
+            const fixed = [];
+            const near = (x, y) => fixed.some((q) => Math.hypot(q.gx - x, q.gy - y) < 6);
+            for (const p of bossStops) {
+                let best = okBoss(p.gx, p.gy) && !near(p.gx, p.gy) ? [p.gx, p.gy] : null;
+                for (let r = 1; r <= 24 && !best; r++) {
+                    let bd = Infinity;
+                    for (let dy = -r; dy <= r; dy++)
+                        for (let dx = -r; dx <= r; dx++) {
+                            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                            const d = dx * dx + dy * dy;
+                            const x = p.gx + dx, y = p.gy + dy;
+                            if (d >= bd || !okBoss(x, y) || near(x, y)) continue;
+                            bd = d;
+                            best = [x, y];
+                        }
+                }
+                if (best) fixed.push({ gx: best[0], gy: best[1] });
+            }
+            bossStops.length = 0;
+            bossStops.push(...fixed);
+        }
+
         return {
             w: W, h: H, seed,
             ter, zone, rows, pois, spawn, wanderers, bridgeGuards, decayGuards,

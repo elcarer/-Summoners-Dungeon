@@ -216,6 +216,26 @@
                 source: moatsCitySrc.source,
                 frame: new PIXI.Rectangle(c * 64, r * 64, 64, 64),
             }));
+        // W257 (юзер: болота в городах Тлена мылились и рябили): лист
+        // болот городов swamp_64.png — тот же дуал-грид 4×4, что swamp.png
+        // мира, но по 64 px (клетка города — 1:1; 32 px лист растягивался
+        // вдвое ближайшим соседом). Каждый тайл — на своей канве: линейная
+        // фильтрация на кромке тайла не подмешивает соседа по атласу
+        // (кромки соседних тайлов листа стыкуются не все). Нет файла —
+        // город рисует болото прежним листом мира
+        let swampCitySheet = null;
+        try {
+            const src = (await assets.loadTexture("./images/tiles/swamp_64.png"))
+                .source.resource;
+            const textures = [];
+            for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+                const cv = document.createElement("canvas");
+                cv.width = cv.height = 64;
+                cv.getContext("2d").drawImage(src, c * 64, r * 64, 64, 64, 0, 0, 64, 64);
+                textures.push(PIXI.Texture.from(cv));
+            }
+            swampCitySheet = { textures, ts: 64 };
+        } catch (e) { console.warn("swamp_64.png:", e && e.message); }
         // горы: images/tiles/montain/<n>.png — спрайты юзера на слой
         // объектов (общий y-sort с деревьями, просил юзер)
         const mountainTex = [];
@@ -1054,6 +1074,7 @@
             roadsTex,    // тайлы дорог images/tiles/roads.png (11 видов)
             moatsTex,    // тайлы мостов images/tiles/moats.png (11 видов)
             moatsCityTex, // мосты городов moats_64.png (64px, 1:1)
+            swampCitySheet, // болота городов Тлена swamp_64.png (64px, 1:1; W257)
             mountainTex, // спрайты гор images/tiles/montain (слой объектов)
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
@@ -1271,6 +1292,10 @@
                 sfxCounts: () => ({ ...sfxCounts }),
             },
             toScreen: (x, y) => ({ x: ui.x + x * ui.scale.x, y: ui.y + y * ui.scale.y }),
+            // W257 (пробы): лист болот городов Тлена swamp_64.png
+            swampSheet: (raw) => (raw ? swampCitySheet : swampCitySheet ? { n: swampCitySheet.textures.length,
+                w: swampCitySheet.textures[0].width, h: swampCitySheet.textures[0].height,
+                ts: swampCitySheet.ts } : null),
             // W253: снаряжение — окно мира/подземелья, модальность, текстуры
             // медальона/шестерёнки (поиск кнопок HUD) и подъём забега из снимка
             equipApi: {
