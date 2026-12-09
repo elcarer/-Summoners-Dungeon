@@ -137,12 +137,15 @@
                 }
                 sw(B, "hand", "eHand"); sw(B, "deck", "eDeck");
                 sw(B, "discard", "eDiscard"); sw(B, "energy", "eEnergy");
-                if (B.holdAge) sw(B.holdAge, "p", "e");
                 if (B.heroAbil) sw(B.heroAbil, "p", "e");
                 sw(B, "playerBase", "enemyBase"); sw(B, "playerBaseMax", "enemyBaseMax");
                 sw(B, "pPortalFree", "ePortalFree"); sw(B, "cryptTaken", "eCryptTaken");
+                // B.elemDisc («Акралон») не меняем: метку ставит upkeep
+                // ходящего (всегда «e»), effCost сверяет turnNo и способность
+                // героя стороны; при обмене метка с общим turnNo раунда дала
+                // бы скидку Акралона и в полуходе соперника
                 for (const k of ["scorch", "lastSpell", "forge", "convey",
-                    "nextTurnEnergy", "portalSeen", "extraTurn", "elemDisc"])
+                    "nextTurnEnergy", "portalSeen", "extraTurn"])
                     if (B[k]) sw(B[k], "p", "e");
                 for (const k of Object.keys(B.heroFlags)) sw(B.heroFlags[k], "p", "e");
                 let x = B.heroFirstSummon; B.heroFirstSummon = w.fsE; w.fsE = x;
