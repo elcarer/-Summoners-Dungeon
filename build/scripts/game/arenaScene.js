@@ -517,6 +517,16 @@
                 if (B.phase === "player" && B.ritual && !B.ritual.opened
                     && !B.discarding && !B.picking && !overlay && !B.stopped)
                     ritualAfterCast();
+                // «Огненный бич»/«Игра в кости» (dstr291/292, W262): панель
+                // скидывания и при розыгрыше эффектом (руна случайного
+                // заклинания, «Скелет послушника», повтор «Горящих рун») —
+                // castSpell там не зовётся, B.dropPending ждёт здесь
+                if (B.phase === "player" && B.dropPending && !B.discarding
+                    && !B.picking && !overlay && !B.stopped && !B.watch) {
+                    const pending = B.dropPending;
+                    B.dropPending = null;
+                    buildDropPanel(pending);
+                }
                 updateInput();
             };
             // Кадр анимаций боя: эффекты, заставка, надписи, тряска, порталы,

@@ -679,7 +679,7 @@
             "card.tim236.name": "The Roller",
             "card.tim236.desc": "Gnome */6. This unit's damage equals the number of cards in your discard pile",
             "card.tim237.name": "Gnome Flagship",
-            "card.tim237.desc": "Gnome 9/9. Shift 4, Flight, Protection 1: any damage dealt to this unit is reduced by 1",
+            "card.tim237.desc": "Gnome 9/9. Shift 3, Flight, Protection 2: any damage dealt to this unit is reduced by 2",
             "card.tim238.name": "Arsonist",
             "card.tim238.desc": "Gnome 4/2. Shift 1: appears on the chosen cell at the start of your next turn if it stays free. When attacking a unit or building, deals damage to all units and buildings adjacent to the attacked one (not only the attacked)",
             "card.tim239.name": "Repair",
