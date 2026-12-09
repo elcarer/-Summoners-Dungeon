@@ -190,6 +190,8 @@
         crimson: (r, g, b, a) => a > 100 && r > 80 && g < r * 0.52 && b < r * 0.5,
         // лиловая ткань знамён Мудрости на сизом камне (у камня g > r)
         violet: (r, g, b, a) => a > 100 && b > 100 && b - r > 35 && r - g > -6,
+        // W264: пурпурная печать тайника Времени (лёд голубее: у него r < g)
+        purple: (r, g, b, a) => a > 150 && b > 150 && b - g > 60 && r - g > 30,
     };
 
     // ── ТАБЛИЦА ГОРОДОВ ───────────────────────────────────────────────
@@ -1010,14 +1012,17 @@
     // Возвращает запись для tick или null (нет данных — объект статичен)
     function decorate(c, sp, poi, kind) {
         const cave = kind === "cave", bld = kind === "bld", alch = kind === "alch";
+        const cache = kind === "cache"; // W264: Тайник древних (cacheFx.js)
         const items = cave ? CAVE[poi.cave]
             : bld ? API.BLD[poi.elem] && API.BLD[poi.elem][poi.type]
             : alch ? API.ALCH[poi.elem] // W254: дом алхимика (alchFx.js)
+            : cache ? API.CACHE[poi.elem]
             : ART[poi.elem] && ART[poi.elem][kind];
         if (!items || !items.length || !sp || !sp.texture || !globalThis.PIXI) return null;
         const T = textures();
         const K = kit(cave ? "cave|" + poi.cave : bld ? "bld|" + poi.elem + "|" + poi.type
-            : alch ? "alch|" + poi.elem : poi.elem + "|" + kind, items, sp.texture);
+            : alch ? "alch|" + poi.elem : cache ? "cache|" + poi.elem
+            : poi.elem + "|" + kind, items, sp.texture);
         sp.texture = K.body;
         const k = sp.scale.x, W = K.body.width, H = K.body.height;
         // пиксель арта → координаты контейнера — от позиции и анкера
@@ -1805,6 +1810,7 @@
 
     // BLD (W231) — таблица зданий городов, наполняет cityBldFx.js;
     // ALCH (W254) — дома алхимика мира по стихиям, наполняет alchFx.js
-    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, ALCH: {}, PAL, PRED, FLAG, waveFlag,
+    // CACHE (W264) — Тайники древних мира по стихиям, наполняет cacheFx.js
+    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, ALCH: {}, CACHE: {}, PAL, PRED, FLAG, waveFlag,
         decorate, tick, kit, kits: () => kits };
 })();

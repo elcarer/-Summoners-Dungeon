@@ -104,6 +104,11 @@
             (async () => {
                 uiTextures["alchemy/window.png"] = await assets.loadTexture("./images/ui/alchemy/window.png");
             })(),
+            // W264: окно «Тайник древних» — фон, ячейка-рамка под карту,
+            // печать (cache.js; Flow — for_work/cache)
+            ...["window", "slot", "seal"].map(async (n) => {
+                uiTextures[`cache/${n}.png`] = await assets.loadTexture(`./images/ui/cache/${n}.png`);
+            }),
         ]);
         // фоны арен с нарисованной сеткой поля
         uiTextures["scenes/1.png"] = await assets.loadTexture("./images/scenes/1.png");
@@ -270,6 +275,14 @@
         await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
             alchTex[e] = await assets.loadTexture(`./images/objects/alchemy/${e}.png`);
         }));
+        // Тайники древних мира (W264, юзер: свой у каждой стихии зоны,
+        // живые — cacheFx.js): закрытый <стихия>.png и вскрытый
+        // <стихия>_open.png (ключи cacheTex[e] и cacheTex[e + "_open"])
+        const cacheTex = {};
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).flatMap((e) => [e, e + "_open"])
+            .map(async (k) => {
+                cacheTex[k] = await assets.loadTexture(`./images/objects/cache/${k}.png`);
+            }));
         // кучки золота открытого мира (W199; арт W255 — Flow, кучка монет
         // с тенью по силуэту): 64×39, ширина = 2 клетки
         const goldPileTex = await assets.loadTexture(
@@ -784,6 +797,9 @@
                     // W254: дома алхимика, где зелье уже сварено (ключ
                     // «gx:gy») — один крафт на дом за забег
                     alch: {},
+                    // W264: вскрытые Тайники древних (ключ «gx:gy» → id
+                    // найденного артефакта; найденное вычеркнуто из выпадения)
+                    caches: {},
                     // W220: открытые двухцветные подземелья (ключ — id
                     // данжа): первый вход забирает ресурсы, дальше — нет
                     cavesOpen: {},
@@ -886,6 +902,8 @@
                         ? { ...this.world.resTaken } : null,
                     // W254: дома алхимика со сваренным зельем (ключ «gx:gy»)
                     worldAlch: this.world.alch ? { ...this.world.alch } : null,
+                    // W264: вскрытые Тайники древних (ключ «gx:gy» → артефакт)
+                    worldCaches: this.world.caches ? { ...this.world.caches } : null,
                     // W220: открытые двухцветные подземелья
                     worldCavesOpen: this.world.cavesOpen
                         ? { ...this.world.cavesOpen } : null,
@@ -1079,6 +1097,7 @@
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
             alchTex,     // дома алхимика мира images/objects/alchemy/<стихия> (W254)
+            cacheTex,    // Тайники древних images/objects/cache/<стихия>[_open] (W264)
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
             starGateTex, // вход «Путь звезды» images/objects/star_gate.png (W233)
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
@@ -1190,6 +1209,8 @@
                 resTaken: r.worldResTaken || null,
                 // W254: дома алхимика со сваренным зельем
                 alch: r.worldAlch || {},
+                // W264: вскрытые Тайники древних
+                caches: r.worldCaches || {},
                 // W220: открытые двухцветные подземелья (плата уже внесена)
                 cavesOpen: r.worldCavesOpen || null,
                 heroPos: r.worldPos || null,

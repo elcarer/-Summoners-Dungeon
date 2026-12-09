@@ -72,6 +72,9 @@
     // W254 (юзер): Дом алхимика — подход ближе ALCH_NEAR клеток к футпринту
     // открывает окно «Алхимия»; снова — только после отхода дальше ALCH_FAR
     const ALCH_NEAR = 1.2, ALCH_FAR = 2.2;
+    // W264 (юзер): Тайник древних — подход ближе CACHE_NEAR клеток к
+    // футпринту открывает окно тайника; снова — после отхода дальше CACHE_FAR
+    const CACHE_NEAR = 1.2, CACHE_FAR = 2.2;
     const TOWER_ART = {
         strength: { flag: [3, -165], fires: [[-30, -47, 9, 1]], pal: null }, // факел на столбе
         growth: { flag: [3, -133], fires: [[-24, -102, 8.5, 1]], pal: null }, // факел в лозе
@@ -170,6 +173,9 @@
         let alchFx = []; // живые дома алхимика (W254): записи того же decorate
         let alchNodes = null; // [{node, h}] — дома алхимика (W254)
         let alchNear = null; // ключ дома, у которого герой стоит (окно уже было)
+        let cacheFx = []; // живые Тайники древних (W264): записи decorate
+        let cacheNodes = null; // [{node, h}] — Тайники древних (W264)
+        let cacheNear = null; // ключ тайника, у которого герой стоит
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -683,7 +689,7 @@
             if (!fogSeen || gx < 0 || gy < 0 || gx >= map.w || gy >= map.h)
                 return false;
             let changed = false;
-            const r = radius > 0 ? radius : FOG_R, r2 = r * r;
+            const r = radius > 0 ? radius : viewR(), r2 = r * r; // W264: шлем +2
             for (let y = Math.max(0, gy - r); y <= Math.min(map.h - 1, gy + r); y++) {
                 const dy = y - gy;
                 for (let x = Math.max(0, gx - r); x <= Math.min(map.w - 1, gx + r); x++) {
@@ -1011,6 +1017,152 @@
                     { name: GAME_LOC.t(`item.${h.potion}.name`) }), cx, cy, 0xb9f0a0),
             });
         }
+        // Тайник древних (W264, юзер): свой спрайт у каждой стихии зоны
+        // (images/objects/cache/<стихия>.png, Flow), футпринт
+        // KIND_SIZE.cache, анкер — низ футпринта; закрытый — живой (свечение
+        // печати, частицы зоны: таблица GAME_CITYFX.CACHE, cacheFx.js),
+        // вскрытый — спрайт <стихия>_open без эффектов
+        function makeCache(h) {
+            const c = new PIXI.Container();
+            const s = GEN.KIND_SIZE.cache;
+            const x0 = h.gx - ((s.w - 1) >> 1), y0 = h.gy - (s.h - 1);
+            const open = globalThis.GAME_CACHE.opened(G, h);
+            const sp = new PIXI.Sprite(ctx.cacheTex[open ? h.elem + "_open" : h.elem]);
+            sp.anchor.set(0.5, 1);
+            c.addChild(sp);
+            if (!open) {
+                const r = CFX.decorate(c, sp, h, "cache");
+                if (r) cacheFx.push(r);
+            }
+            c.label = "cache:" + h.elem;
+            c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
+            c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
+            return c;
+        }
+        // расстояние героя (px мира) до футпринта тайника, в клетках
+        function cacheDist(h, hx, hy) {
+            const s = GEN.KIND_SIZE.cache;
+            const x0 = (h.gx - ((s.w - 1) >> 1)) * TS, y0 = (h.gy - s.h + 1) * TS;
+            const dx = Math.max(x0 - hx, 0, hx - (x0 + s.w * TS));
+            const dy = Math.max(y0 - hy, 0, hy - (y0 + s.h * TS));
+            return Math.hypot(dx, dy) / TS;
+        }
+        // W264 (юзер): подход к тайнику (ближе CACHE_NEAR клетки) открывает
+        // окно тайника — один раз на подход, как у дома алхимика; вскрытый
+        // тайник только напоминает, что он пуст
+        function cacheTick(hx, hy) {
+            if (!cacheNodes || !cacheNodes.length) return;
+            if (cacheNear) {
+                const cn = cacheNodes.find((a) => a.h.gx + ":" + a.h.gy === cacheNear);
+                if (!cn || cacheDist(cn.h, hx, hy) > CACHE_FAR) cacheNear = null;
+                return;
+            }
+            if (ctx.questModal || worldLock) return;
+            const cn = cacheNodes.find((a) => cacheDist(a.h, hx, hy) <= CACHE_NEAR);
+            if (!cn) return;
+            cacheNear = cn.h.gx + ":" + cn.h.gy;
+            openCache(cn.h);
+        }
+        function openCache(h) {
+            const CA = globalThis.GAME_CACHE;
+            const s = GEN.KIND_SIZE.cache;
+            const cx = (h.gx + 0.5) * TS, cy = (h.gy - s.h - 1.5) * TS; // над тайником
+            path = null;
+            setHeroAxes(0, 0);
+            if (CA.opened(G, h)) {
+                floatText(GAME_LOC.t("world.cache.used"), cx, cy, 0xd8c79d);
+                return false;
+            }
+            if (ctx.sfx) ctx.sfx("aqua");
+            return CA.show(ctx, h, {
+                onOpen: () => reviveCache(h), // вскрыт — открытый спрайт без эффектов
+                onClose: (hh, res) => {
+                    if (res) floatText(GAME_LOC.t("world.cache.found",
+                        { name: GAME_LOC.t(`item.${res.id}.name`) }), cx, cy, 0xb9f0a0);
+                },
+            });
+        }
+        // тайник вскрыт: узел пересобирается (открытый спрайт, эффекты
+        // сняты), точка мини-карты тускнеет
+        function reviveCache(h) {
+            const i = cacheNodes ? cacheNodes.findIndex((a) => a.h === h) : -1;
+            if (i < 0) return;
+            const old = cacheNodes[i].node;
+            cacheFx = cacheFx.filter((r) => r.node !== old);
+            const node = makeCache(h);
+            node.visible = old.visible;
+            const pi = poiNodes ? poiNodes.findIndex((q) => q.node === old) : -1;
+            if (pi >= 0) poiNodes[pi] = { node, poi: h, x: node.x, y: node.y };
+            if (old.parent) old.parent.addChild(node);
+            old.destroy({ children: true });
+            cacheNodes[i] = { node, h };
+            if (uiHud && uiHud.userData.mini) setMiniMode(miniMode);
+        }
+        // W264 (юзер): обзор героя — штатный FOG_R + бонус надетых вещей
+        // (Шлем древних +2)
+        const viewR = () => FOG_R + globalThis.GAME_EQUIP.bonus(G.equip, "vision");
+        // W264 (юзер): Карманный портал — из ячейки пояса переносит героя ко
+        // входу в столицу его стихии (как выход из города — свободная клетка
+        // у ворот), перезарядка ITEMS.art_portal.cd дней мира (G.equip.ready)
+        const capitalOf = (elem) => G.world.map && G.world.map.pois.find((q) =>
+            q.kind === "capital" && q.elem === elem);
+        function portalWhy(id) {
+            const EQ = globalThis.GAME_EQUIP, it = EQ.ITEMS[id];
+            if (!it || !it.portal) return "equip.hint.notHere";
+            if (G.equip.slots.belt !== id) return "equip.hint.beltOnly";
+            if (EQ.cdLeft(G.equip, id, G.days) > 0) return "equip.hint.cd";
+            if (worldLock || portalBusy) return "equip.hint.busy";
+            if (!capitalOf(G.elem)) return "equip.hint.noCapital";
+            return null;
+        }
+        let portalBusy = false; // перенос идёт (эффект ухода/прибытия)
+        function usePortal(id) {
+            const why = portalWhy(id);
+            if (why) return why;
+            const EQ = globalThis.GAME_EQUIP;
+            const cap = capitalOf(G.elem);
+            const to = freeCellNear(px(cap).x, px(cap).y);
+            G.equip.ready = G.equip.ready || {};
+            G.equip.ready[id] = (G.days || 0) + (EQ.ITEMS[id].cd || 0);
+            EQ.close(); // окно снаряжения — перенос виден в мире
+            path = null;
+            setHeroAxes(0, 0);
+            portalBusy = true;
+            worldLock = true; // герой стоит, пока портал уносит его
+            const FX = globalThis.GAME_FX;
+            const burst = (x, y) => {
+                if (!FX || !FX.available || !fxLayer || fxLayer.destroyed) return;
+                const hh = FX.spawn(fxLayer, "arcane/portal", { x, y: y - 10, size: 120,
+                    palette: FX.ramp ? FX.ramp(0x3fb8ff) : undefined });
+                if (hh) setTimeout(() => { try { hh.stop(); } catch (e) { /* снят */ } }, 900);
+            };
+            const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
+            burst(hx, hy);
+            if (ctx.sfx) ctx.sfx("aqua");
+            setTimeout(() => {
+                portalBusy = false;
+                worldLock = false;
+                if (heroId === null || !G.world.map) return; // сцена ушла
+                COMPONENTS.positionX[heroId] = to.x;
+                COMPONENTS.positionY[heroId] = to.y;
+                G.world.heroPos = { x: to.x, y: to.y };
+                // у ворот столицы — 3 с не входить в неё (как выход из города)
+                G.world.cityCoolMs = 3000;
+                G.world.cityCoolTw = cap.gx + ":" + cap.gy;
+                camera.centerOn(to.x, to.y);
+                camera.update({ deltaMS: 16.7 });
+                updateChunks();
+                updatePoiVisibility();
+                burst(to.x, to.y);
+                floatText(GAME_LOC.t("world.portal.arrive"), to.x, to.y - TS * 2.5, 0x9fd8ff);
+                if (ctx.sfx) ctx.sfx("lvlUp");
+                if (G.saveRun) G.saveRun();
+            }, 650);
+            return true;
+        }
+        // применение вещей пояса из окна снаряжения (только этот мир)
+        const equipUse = { why: (id) => portalWhy(id), run: (id) => usePortal(id) };
+
         // волна флагов башен (W225): бегущая от древка к краю волна —
         // общая с флагами городов (GAME_CITYFX.waveFlag, W226). Только
         // видимые (POI вне экрана скрывает updatePoiVisibility)
@@ -1912,7 +2064,10 @@
             // при наведении); окно модальное — герой стоит, пока оно открыто
             const equipBtn = globalThis.GAME_EQUIP.hudButton(ctx, {
                 x: 1839 - EQUIP_DX, y: 66, size: 64,
-                onTap: () => { if (!(ctx.questModal > 0) && !worldLock) globalThis.GAME_EQUIP.open(ctx); },
+                onTap: () => {
+                    if (!(ctx.questModal > 0) && !worldLock)
+                        globalThis.GAME_EQUIP.open(ctx, { use: equipUse }); // W264: портал из пояса
+                },
             });
             c.addChild(equipBtn);
             // счётчик дней открытого мира (W60, юзер; W122 — слева ПОД
@@ -2056,6 +2211,12 @@
                 const s = 4 * MS;
                 p.rect(h.gx * MS - s / 2 + MS / 2, (h.gy - 0.5) * MS - s / 2 + MS / 2, s, s);
                 p.fill(0xb98cff);
+            }
+            // Тайники древних (W264) — бирюзовые точки, вскрытые — серые
+            for (const h of map.caches || []) {
+                const s = 4 * MS;
+                p.rect(h.gx * MS - s / 2 + MS / 2, (h.gy - 0.5) * MS - s / 2 + MS / 2, s, s);
+                p.fill(globalThis.GAME_CACHE.opened(G, h) ? 0x7a7468 : 0x4fe0d0);
             }
             box.addChild(p);
             // W176: туман войны на мини-карте — чёрный холст поверх
@@ -2543,6 +2704,19 @@
                     const an = alchNodes.find((a) => alchDist(a.h, hp.x, hp.y) <= ALCH_FAR);
                     alchNear = an ? an.h.gx + ":" + an.h.gy : null;
                 }
+                // W264: Тайники древних — так же, как дома алхимика
+                cacheFx = [];
+                cacheNodes = [];
+                for (const h of map.caches || []) {
+                    const node = makeCache(h);
+                    cacheNodes.push({ node, h });
+                    poiNodes.push({ node, poi: h, x: node.x, y: node.y });
+                    objLayer.addChild(node);
+                }
+                {
+                    const cn = cacheNodes.find((a) => cacheDist(a.h, hp.x, hp.y) <= CACHE_FAR);
+                    cacheNear = cn ? cn.h.gx + ":" + cn.h.gy : null;
+                }
                 // W233: вход «Путь звезды» — при открытом квесте q8 (место
                 // выбирается один раз за забег и живёт в сейве)
                 starGate = null;
@@ -2860,6 +3034,11 @@
                 alchNodes = null;
                 alchNear = null;
                 if (globalThis.GAME_ALCHEMY) globalThis.GAME_ALCHEMY.close(); // окно не переживает выход
+                cacheFx = []; // W264: Тайники древних — туда же
+                cacheNodes = null;
+                cacheNear = null;
+                portalBusy = false;
+                if (globalThis.GAME_CACHE) globalThis.GAME_CACHE.close(true); // окно не переживает выход
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -2935,6 +3114,7 @@
                     }
                 }
                 alchTick(hx, hy); // W254: Дом алхимика — подход открывает «Алхимию»
+                cacheTick(hx, hy); // W264: Тайник древних — подход открывает окно тайника
                 // W199 (юзер): кучки золота — подход ближе клетки собирает
                 // заготовленные 1–3 золота (сумма кинута при генерации,
                 // переживает сейв): звон монет, всплывающая сумма, факт —
@@ -3077,8 +3257,10 @@
                 {
                     const t = G.world.map.ter[
                         Math.floor(hy / TS) * G.world.map.w + Math.floor(hx / TS)];
+                    // W264: Сапоги древних — +10 % (бонус надетых вещей)
                     COMPONENTS.ctrlSpeed[heroId] =
-                        t === T.ROAD || t === T.BRIDGE ? ROAD_SPEED : HERO_SPEED;
+                        (t === T.ROAD || t === T.BRIDGE ? ROAD_SPEED : HERO_SPEED)
+                        * (1 + globalThis.GAME_EQUIP.bonus(G.equip, "speed"));
                 }
                 // мини-карта: угол прижат к краю окна (letterbox), маркер
                 // героя живёт вместе с ним (пульс)
@@ -3143,6 +3325,7 @@
                 CFX.tick(cityFx); // W226: живые города (только видимые)
                 CFX.tick(caveFx); // W227: живые входы подземелий (только видимые)
                 CFX.tick(alchFx); // W254: живые дома алхимика (только видимые)
+                CFX.tick(cacheFx); // W264: живые Тайники древних (только видимые)
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3173,6 +3356,8 @@
                 if (ctx.input.wasPressed("Escape") && (ctx.questModal || 0) > 0) {
                     if (globalThis.GAME_ALCHEMY.close()) {
                         // окно «Алхимия» (W254) закрыто — как «Уйти»
+                    } else if (globalThis.GAME_CACHE.close()) {
+                        // окно тайника (W264) закрыто — как «Уйти»/«Забрать»
                     } else if (globalThis.GAME_EQUIP.close()) {
                         // окно снаряжения (W253) закрыто — остальное не трогаем
                     } else if (globalThis.GAME_SIDEQ
@@ -3198,7 +3383,8 @@
                 }
                 // I — снаряжение (W253): открыть/закрыть, как медальон HUD
                 if (ctx.input.wasPressed("KeyI"))
-                    globalThis.GAME_EQUIP.toggleKey(ctx, !(ctx.questModal > 0) && !worldLock);
+                    globalThis.GAME_EQUIP.toggleKey(ctx, !(ctx.questModal > 0) && !worldLock,
+                        { use: equipUse }); // W264: портал из ячейки пояса
 
                 // квест-диалог открыт (модальный) — герой стоит и не входит
                 // в пещеры, пока окно не закрыто
@@ -3720,7 +3906,7 @@
                     return {
                         seen,
                         total: G.world.map ? G.world.map.w * G.world.map.h : 0,
-                        radius: FOG_R,
+                        radius: viewR(), // W264: со шлемом — FOG_R + 2
                         cell: fogCell,
                         stats: fogStats,
                         mini: !!fogMini,
@@ -4039,6 +4225,29 @@
                 }),
                 alchFx: () => alchFx,
                 alchOpen: (i) => { const a = alchNodes && alchNodes[i]; return a ? openAlch(a.h) : false; },
+                // W264 (тесты): Тайники древних — место, стихия, вскрыт ли
+                // (и что нашёл), узел, текстура, «герой у тайника», живые
+                // эффекты; open(i) — окно тайника напрямую (как подход);
+                // portal — применение пояса (why/run), speed — шаг героя
+                caches: () => ({
+                    list: (cacheNodes || []).map((a) => ({
+                        gx: a.h.gx, gy: a.h.gy, elem: a.h.elem,
+                        found: (G.world.caches || {})[a.h.gx + ":" + a.h.gy] || null,
+                        visible: !!a.node.visible, x: a.node.x, y: a.node.y,
+                        tex: a.node.children[0] && a.node.children[0].texture
+                            ? [a.node.children[0].texture.width, a.node.children[0].texture.height] : null,
+                        fx: cacheFx.some((r) => r.node === a.node),
+                    })),
+                    near: cacheNear, size: GEN.KIND_SIZE.cache,
+                    fx: cacheFx.length,
+                    fxParts: cacheFx.reduce((n, r) => n + r.parts.length + r.glows.length + r.runes.length, 0),
+                }),
+                cacheFx: () => cacheFx,
+                cacheOpen: (i) => { const a = cacheNodes && cacheNodes[i]; return a ? openCache(a.h) : false; },
+                cacheDist: (i, x, y) => { const a = cacheNodes && cacheNodes[i]; return a ? cacheDist(a.h, x, y) : null; },
+                portal: { why: (id) => portalWhy(id), run: (id) => usePortal(id), busy: () => portalBusy },
+                heroSpeed: () => (heroId !== null ? COMPONENTS.ctrlSpeed[heroId] : null),
+                heroPos: () => (heroId !== null ? { x: COMPONENTS.positionX[heroId], y: COMPONENTS.positionY[heroId] } : null),
                 alchDist: (i, x, y) => { const a = alchNodes && alchNodes[i]; return a ? alchDist(a.h, x, y) : null; },
                 // W233 (тесты): вход «Путь звезды» (место, узел, живой свет,
                 // непроходимый помост), Лучевые компасы, луч и иконка HUD

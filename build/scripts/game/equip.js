@@ -34,21 +34,62 @@
         potion_transmute: { slot: "belt", icon: "potion_transmute", fx: "transmute", once: true },
         // копия последней карты противника — в колоду навсегда
         potion_copy: { slot: "belt", icon: "potion_copy", fx: "copy", once: true },
+        // W264 (юзер): артефакты Тайника древних (cache.js) — по одному на
+        // ячейку куклы. Бонус действует, пока вещь НАДЕТА (ячейка куклы, не
+        // сумка) — bonus(eq, поле): vision — клеток обзора героя в мире
+        // (world.js revealFog), speed — доля скорости героя в мире (ctrlSpeed),
+        // baseHp — жизни базы игрока в бою и их максимум (arenaScene),
+        // medal — в начале боя добор и замешать карту с руки в колоду
+        // (arenaScene + панель arenaHand «medal»), wand — урон первому
+        // существу противника за бой (arenaBoard addUnit), portal — перенос
+        // ко входу в столицу стихии героя из ячейки пояса в открытом мире
+        // (world.js usePortal), cd — перезарядка в днях мира (eq.ready)
+        art_helm: { slot: "head", icon: "art_helm", vision: 2 },
+        art_boots: { slot: "legs", icon: "art_boots", speed: 0.1 },
+        art_armor: { slot: "body", icon: "art_armor", baseHp: 1 },
+        art_medal: { slot: "jewel", icon: "art_medal", medal: 1 },
+        art_wand: { slot: "hand", icon: "art_wand", wand: 1 },
+        art_portal: { slot: "belt", icon: "art_portal", portal: true, cd: 50 },
     };
     // зелья, которые варит алхимик (порядок — как в спеке юзера)
     const ALCH_POTIONS = ["potion_regen", "potion_shot", "potion_draw",
         "potion_energy", "potion_transmute", "potion_copy"];
+    // W264: список выпадения Тайников древних (порядок — как в спеке юзера);
+    // найденное вычёркивается — остаток считает cache.js по G.world.caches
+    const CACHE_LOOT = ["art_helm", "art_boots", "art_armor", "art_medal",
+        "art_wand", "art_portal"];
     // вещь пьётся в бою с пояса (лечение или эффект глотка)
     const drinkable = (id) => !!(id && ITEMS[id] && (ITEMS[id].heal || ITEMS[id].fx));
-    // подстановки текстов вещи: {n} — сила, {t} — ходов
-    const vars = (id) => ({ n: (ITEMS[id] && (ITEMS[id].heal || ITEMS[id].n)) || 0,
-        t: (ITEMS[id] && ITEMS[id].turns) || 0 });
+    // подстановки текстов вещи: {n} — сила, {t} — ходов; W264: {p} —
+    // процент скорости, {d} — дней перезарядки
+    const vars = (id) => {
+        const it = ITEMS[id] || {};
+        return { n: it.heal || it.n || it.vision || it.baseHp || it.medal || it.wand || 0,
+            t: it.turns || 0, p: Math.round((it.speed || 0) * 100), d: it.cd || 0 };
+    };
+    // W264: сумма поля key по НАДЕТЫМ вещам (ячейки куклы; сумка не в счёт)
+    function bonus(eq, key) {
+        if (!eq || !eq.slots) return 0;
+        let n = 0;
+        for (const k of SLOTS) {
+            const it = ITEMS[eq.slots[k]];
+            if (it && typeof it[key] === "number") n += it[key];
+        }
+        return n;
+    }
+    // надета ли вещь id (в любой ячейке куклы)
+    const worn = (eq, id) => !!(eq && eq.slots && SLOTS.some((k) => eq.slots[k] === id));
+    // W264: перезарядка вещи — сколько дней мира осталось (0 — готова);
+    // eq.ready[id] — день мира, с которого вещь снова применяется
+    const cdLeft = (eq, id, days) =>
+        Math.max(0, ((eq && eq.ready && eq.ready[id]) || 0) - (days || 0));
 
     function fresh() {
         const slots = {};
         for (const k of SLOTS) slots[k] = null;
         slots.belt = "potion_heal";
-        return { slots, bag: new Array(BAG_N).fill(null) };
+        // ready — дни мира, с которых вещи с перезарядкой снова готовы (W264)
+        return { slots, bag: new Array(BAG_N).fill(null), ready: {} };
     }
 
     // место вещи: { slot: "head" } — ячейка куклы, { bag: i } — сумка
@@ -109,13 +150,16 @@
     // ── Окно ───────────────────────────────────────────────────────────
     // opts: battle — бой (только просмотр + «Выпить»); onClose — закрыть
     // (кнопка ✕); drink() → true/ключ отказа — выпить зелье пояса (арена);
-    // canDrink() → null | ключ причины, почему нельзя сейчас
+    // canDrink() → null | ключ причины, почему нельзя сейчас.
+    // W264: use — применение вещи из ячейки пояса (Карманный портал; только
+    // открытый мир): { why(id) → null | ключ причины, run(id) → true | ключ }
     function build(ctx, opts = {}) {
         const { T, fit, button } = globalThis.GAME_UI;
         const t = (k, v) => globalThis.GAME_LOC.t(k, v);
         const tex = (n) => ctx.uiTex(n);
         const G = ctx.G, eq = G.equip;
         const locked = !!opts.battle;
+        const use = opts.use || null;
         let sel = null, hover = null, press = null, drag = null, lastTap = null;
         let hint = "", changedAny = false, dead = false;
 
@@ -247,6 +291,13 @@
         infoDesc.anchor.set(0.5, 0);
         infoDesc.position.set(icx, INFO.y + 204);
         infoDesc.eventMode = "none";
+        // W264: строка состояния вещи с перезарядкой (готова / ещё N дней /
+        // только в открытом мире) — под описанием
+        const infoState = T("", 21, 0xb9f0a0, { wordWrap: true, wordWrapWidth: INFO.w - 8,
+            breakWords: true, lineHeight: 26, align: "center",
+            stroke: { color: 0x1c1207, width: 3 } });
+        infoState.anchor.set(0.5, 0);
+        infoState.eventMode = "none";
         const hintT = T("", 22, 0xef9f8c, { stroke: { color: 0x1c1207, width: 4 } });
         hintT.anchor.set(0.5);
         hintT.position.set(FOOT.x, FOOT.y);
@@ -257,8 +308,9 @@
         helpT.anchor.set(0.5, 0);
         helpT.position.set(FOOT.x, FOOT.y + 26);
         helpT.eventMode = "none";
-        info.addChild(infoIcon, infoName, infoKind, infoDesc, hintT, helpT);
-        let actBtn = null, actKey = null;
+        info.addChild(infoIcon, infoName, infoKind, infoDesc, infoState, hintT, helpT);
+        // actBtn2 — вторая кнопка «Снять» под «Применить» (W264, портал)
+        let actBtn = null, actBtn2 = null, actKey = null;
 
         // перетаскиваемая копия иконки — поверх всего, клики сквозь неё
         const ghost = new PIXI.Sprite(PIXI.Texture.EMPTY);
@@ -277,12 +329,24 @@
             sp.scale.set(k);
         }
 
-        // действие кнопки для выбранного места: "drink" | "put" | "take" | null
+        // действие кнопки для выбранного места: "drink" | "put" | "take" |
+        // "use" (W264: вещь с применением в ячейке пояса — «Применить» и
+        // вторая кнопка «Снять») | null
         function actionOf(loc) {
             const id = loc && at(eq, loc);
             if (!id) return null;
             if (locked) return drinkable(id) && loc.slot === "belt" && opts.drink ? "drink" : null;
+            if (use && loc.slot === "belt" && ITEMS[id] && ITEMS[id].portal) return "use";
             return loc.slot ? "take" : "put";
+        }
+        // W264: строка состояния вещи с перезарядкой
+        function stateLine(id) {
+            const it = ITEMS[id];
+            if (!it || !it.cd) return null;
+            const left = cdLeft(eq, id, G.days);
+            if (left > 0) return { s: t("equip.cdLeft", { n: left }), c: 0xf0b070 };
+            if (!use && !locked) return { s: t("equip.worldOnly"), c: 0xbfae87 };
+            return { s: t("equip.cdReady"), c: 0xb9f0a0 };
         }
         function renderInfo() {
             if (dead) return;
@@ -290,6 +354,7 @@
             const id = loc && at(eq, loc);
             infoName.style.fontSize = 30;
             infoName.scale.x = 1;
+            infoState.text = "";
             if (id && ITEMS[id]) {
                 const it = ITEMS[id];
                 setIcon(infoIcon, id, 112);
@@ -297,6 +362,12 @@
                 infoKind.text = t("equip.slot." + it.slot)
                     + (it.once ? " · " + t("equip.once") : "");
                 infoDesc.text = t(`item.${id}.desc`, vars(id));
+                const st = stateLine(id);
+                if (st) {
+                    infoState.text = st.s;
+                    infoState.style.fill = st.c;
+                    infoState.position.set(icx, infoDesc.y + infoDesc.height + 10);
+                }
             } else if (loc && loc.slot) {
                 setIcon(infoIcon, null, 0);
                 infoName.text = t("equip.slot." + loc.slot);
@@ -313,15 +384,26 @@
             const act = actionOf(sel);
             if (act !== actKey) {
                 if (actBtn) { actBtn.destroy({ children: true }); actBtn = null; }
+                if (actBtn2) { actBtn2.destroy({ children: true }); actBtn2 = null; }
                 actKey = act;
                 if (act) {
+                    // «Применить» + «Снять» (W264) — две кнопки столбиком
+                    const two = act === "use";
                     actBtn = button(ctx, { tex: "button_menu.png", label: t("equip.btn." + act),
-                        x: ACT.x, y: ACT.y, scale: 0.8, fontSize: 40, onTap: () => doAction() });
+                        x: ACT.x, y: two ? ACT.y2 : ACT.y, scale: 0.8, fontSize: 40,
+                        onTap: () => doAction() });
                     info.addChild(actBtn);
+                    if (two) {
+                        actBtn2 = button(ctx, { tex: "button_menu.png", label: t("equip.btn.take"),
+                            x: ACT.x, y: ACT.y3, scale: 0.8, fontSize: 40,
+                            onTap: () => doAction("take") });
+                        info.addChild(actBtn2);
+                    }
                 }
             }
             if (actBtn) {
-                const why = actKey === "drink" && opts.canDrink ? opts.canDrink() : null;
+                const why = actKey === "drink" && opts.canDrink ? opts.canDrink()
+                    : actKey === "use" ? use.why(at(eq, sel)) : null;
                 actBtn.alpha = why ? 0.55 : 1;
             }
             hintT.text = hint;
@@ -370,10 +452,17 @@
             refresh();
             if (opts.onChange) opts.onChange();
         }
-        function doAction() {
+        function doAction(which) {
             if (!sel) return;
             if (actKey === "drink") {
                 const r = opts.drink();
+                if (r !== true) say(r || null);
+                return;
+            }
+            // W264: применить вещь пояса (портал); удачно — окно закрывает
+            // сам run (перенос виден в мире)
+            if (actKey === "use" && which !== "take") {
+                const r = use.run(at(eq, sel));
                 if (r !== true) say(r || null);
                 return;
             }
@@ -458,17 +547,21 @@
                 tap: (loc) => tap(loc),
                 drop: (from, to) => dropOn(from, to),
                 action: () => doAction(),
+                action2: () => doAction("take"), // W264: «Снять» под «Применить»
                 state: () => ({ sel, hint, act: actKey, title: title.text,
-                    name: infoName.text, desc: infoDesc.text, locked }),
+                    name: infoName.text, desc: infoDesc.text, locked,
+                    stateLine: infoState.text, two: !!actBtn2,
+                    actAlpha: actBtn ? actBtn.alpha : null }),
             },
         };
     }
 
     // ── Окно поверх мира/города/подземелья (модально) ──────────────────
     let cur = null;
-    function open(ctx) {
+    // extra (W264): { use } — применение вещей пояса (только открытый мир)
+    function open(ctx, extra) {
         if (cur) return false;
-        const win = build(ctx, { onClose: () => close() });
+        const win = build(ctx, { onClose: () => close(), use: (extra && extra.use) || null });
         ctx.ui.addChild(win.node);
         ctx.questModal = (ctx.questModal || 0) + 1;
         cur = { ctx, win };
@@ -485,11 +578,11 @@
         return true;
     }
     // клавиша I в сцене: открыть/закрыть (canOpen — модальных окон нет)
-    function toggleKey(ctx, canOpen) {
+    function toggleKey(ctx, canOpen, extra) {
         if (cur) return close();
         if (!canOpen) return false;
         if (ctx.sfx) ctx.sfx();
-        return open(ctx);
+        return open(ctx, extra);
     }
 
     // ── Кнопка снаряжения в HUD (мир, город, подземелье, бой) ──────────
@@ -529,18 +622,30 @@
     // действия — внизу колонки описания
     const TITLE = { x: 960, y: 138, w: 240 };
     const CLOSE = { x: 1788, y: 152 };
-    const ACT = { x: INFO.x + INFO.w / 2, y: 682 };
+    // y2/y3 (W264) — «Применить» и «Снять» столбиком у вещи с применением
+    const ACT = { x: INFO.x + INFO.w / 2, y: 682, y2: 640, y3: 712 };
 
     globalThis.GAME_EQUIP = {
-        SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN, ALCH_POTIONS,
+        SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN, ALCH_POTIONS, CACHE_LOOT,
         HUD_DX: 84, // медальон в HUD мира/подземелья — левее шестерёнки на столько
         fresh, at, fits, move, quick, consume, sameLoc, drinkable, vars,
+        bonus, worn, cdLeft, // W264: бонусы надетых артефактов, перезарядка
         // W254: положить вещь в первую свободную ячейку сумки (крафт
         // алхимика) — индекс ячейки или -1 (сумка полна)
         give(eq, id) {
             const i = eq.bag.indexOf(null);
             if (i >= 0) eq.bag[i] = id;
             return i;
+        },
+        // W264: артефакт тайника — в свою ПУСТУЮ ячейку куклы (надет сразу,
+        // как находка в «Героях»), занята — в первую свободную ячейку сумки.
+        // Место { slot } | { bag: i } или null (некуда положить)
+        place(eq, id) {
+            const s = ITEMS[id] && ITEMS[id].slot;
+            if (s && !eq.slots[s]) { eq.slots[s] = id; return { slot: s }; }
+            const i = eq.bag.indexOf(null);
+            if (i >= 0) { eq.bag[i] = id; return { bag: i }; }
+            return null;
         },
         build, open, close, toggleKey, hudButton,
         isOpen: () => !!cur,

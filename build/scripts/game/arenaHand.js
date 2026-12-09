@@ -469,6 +469,30 @@
                     s: 0.72, arc: 70, life: 0.42 / animK(), a1: burn ? 0 : 1,
                 });
             };
+            // W264: полёт карты руки обратно в колоду (Медальон древних) —
+            // к слоту колоды, растворяясь у неё
+            A.flyToDeck = function flyToDeck(cardId, from) {
+                if (!root || !root.cardFxLayer || !B || B.stopped || B.watch) return;
+                const a = handAnchor("p", "deck");
+                const node = makeFlightFace(cardId);
+                node.position.set(from.x, from.y);
+                node.rotation = from.r || 0;
+                node.scale.set(from.s || 1);
+                handFlight(node, {
+                    target: () => ({ x: a.x, y: a.y, r: -0.55 }),
+                    s: 0.6, arc: 70, life: 0.42 / animK(), a1: 0,
+                });
+            };
+            // W264: панель Медальона древних — замешать карту руки в колоду
+            // (обязательно; после заставки боя и при восстановлении боя)
+            A.medalOpen = function medalOpen() {
+                if (!B || B.stopped || B.phase === "over" || B.watch) return false;
+                if (!(B.medalPick > 0)) return false;
+                if (!B.hand.length) { B.medalPick = 0; return false; }
+                if (B.discarding) return false; // уже открыта другая панель
+                buildDiscardPanel("medal");
+                return true;
+            };
             // Полёт сбрасываемой карты руки ВРАГА в его сброс (W32, просил
             // юзер: сброс с руки — с анимацией у обеих сторон, у игрока так
             // с W18). Рубашка летит из зоны руки врага к слоту его сброса,
@@ -1029,6 +1053,7 @@
                 node.addChild(frame);
                 const titleKey = mode === "trade" ? "trade.discard.title"
                     : mode === "tome" ? "tome.discard.title"
+                    : mode === "medal" ? "medal.discard.title" // W264: Медальон древних
                     : mode === "ritual" ? "ritual.discard.title" : "discard.title";
                 const title = T(t(titleKey),
                     39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
@@ -1038,6 +1063,7 @@
                 node.addChild(title);
                 const hint = T(mode === "trade" ? t("trade.discard.hint")
                     : mode === "tome" ? t("tome.discard.hint")
+                    : mode === "medal" ? t("medal.discard.hint")
                     : mode === "ritual" ? t("ritual.discard.hint")
                     : t("discard.hint", { n: B.hand.length - handMax("p"), max: handMax("p") }), 25, 0xd8c79d);
                 hint.anchor.set(0.5, 0);
@@ -1075,6 +1101,31 @@
             };
             A.pickDiscard = function pickDiscard(idx) {
                 if (!B || !B.discarding || !discardPanel) return;
+                // W264 (юзер): Медальон древних — выбранная карта руки не в
+                // сброс, а замешивается обратно в колоду (случайное место);
+                // это не сброс — способности «при сбросе» молчат
+                if (B.discardMode === "medal") {
+                    const cid = B.hand.splice(idx, 1)[0];
+                    if (cid) {
+                        B.deck.splice((Math.random() * (B.deck.length + 1)) | 0, 0, cid);
+                        B.scorch.p.delete(cid);
+                        const pn = discardPanel.children.find((n2) =>
+                            n2.__pickIdx === idx && !n2.destroyed);
+                        if (pn) flyToDeck(cid, { x: pn.x, y: pn.y, r: 0, s: 0.825 });
+                    }
+                    sfx("chpoc");
+                    B.medalPick = Math.max(0, (B.medalPick || 0) - 1);
+                    if (B.medalPick > 0 && B.hand.length) {
+                        layoutHand();
+                        buildDiscardPanel("medal");
+                    } else {
+                        B.medalPick = 0;
+                        closeDiscardPanel();
+                        layoutHand();
+                        refreshHud();
+                    }
+                    return;
+                }
                 const cardId = B.hand.splice(idx, 1)[0];
                 if (cardId) {
                     B.discard.push(cardId);

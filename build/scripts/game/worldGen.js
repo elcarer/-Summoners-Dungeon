@@ -71,7 +71,8 @@
     // наблюдательная башня (W182, юзер) — 3×3 под спрайт 96×103
     const KIND_SIZE = { town: { w: 5, h: 3 }, capital: { w: 5, h: 4 },
         dungeon: { w: 6, h: 4 }, tower: { w: 3, h: 3 },
-        alch: { w: 3, h: 2 } }; // W254: дом алхимика (не POI — map.alchemy)
+        alch: { w: 3, h: 2 }, // W254: дом алхимика (не POI — map.alchemy)
+        cache: { w: 3, h: 2 } }; // W264: Тайник древних (не POI — map.caches)
     // минимальная дистанция между якорями POI зоны (просил юзер ×2 к
     // редкости на карте вдвое больше: было 15 на карте 192×128)
     const MIN_POI_DIST = 30;
@@ -1460,6 +1461,7 @@
         // кучках золота и ресурсах (с их зазором), от якорей POI ≥ 10,
         // от точек появления ≥ 8 клеток
         const alchemy = [];
+        const caches = []; // W264: Тайники древних — 8h2 в том же блоке
         {
             const AS = KIND_SIZE.alch;
             const hw = (AS.w - 1) >> 1; // клеток от якоря до края по x
@@ -1538,6 +1540,49 @@
                     rows[yy] = rows[yy].slice(0, x - hw) + "#".repeat(AS.w)
                         + rows[yy].slice(x - hw + AS.w);
             }
+
+            // ── 8h2. Тайники древних (W264, юзер): по ОДНОМУ в зоне каждой
+            // стихии, футпринт KIND_SIZE.cache (якорь — нижняя средняя
+            // клетка), непроходим ('#' в rows), кольцо свободной суши вокруг.
+            // Правила места — как у домов 8h (достижимость, маршруты, кучки и
+            // ресурсы, POI ≥ 10, точки появления ≥ 8, без леса и гор по бокам
+            // и перед ним; дома 8h уже '#' в rows — на них не встанет) + от
+            // домов алхимика ≥ 12 клеток. Что выпадет — решает открытие
+            // (cache.js), не генерация. После домов: rng расходуется в конце —
+            // прежняя раскладка по сиду не меняется
+            const CS = KIND_SIZE.cache;
+            const chw = (CS.w - 1) >> 1;
+            const okCache = (x, y, k) => {
+                const x0 = x - chw - 1, x1 = x - chw + CS.w, y0 = y - CS.h, y1 = y + 1;
+                if (x0 < 3 || y0 < 2 || x1 > W - 4 || y1 > H - 5) return false;
+                for (let yy = y0; yy <= y1; yy++)
+                    for (let xx = x0; xx <= x1; xx++) {
+                        const i = yy * W + xx;
+                        if (rows[yy][xx] !== "." || !reach[i] || poiMask[i]
+                            || ban[i] || zone[i] !== k) return false;
+                    }
+                for (let yy = y - CS.h + 1; yy <= y + 3; yy++)
+                    for (let xx = x0 - 1; xx <= x1 + 1; xx++) {
+                        const t = ter[yy * W + xx];
+                        if (t === T_FOREST || t === T_MOUNTAIN) return false;
+                    }
+                if (pois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 10)) return false;
+                if (alchemy.some((h) => Math.hypot(h.gx - x, h.gy - y) < 12)) return false;
+                return !Object.values(spawn).some((s) => s
+                    && Math.hypot(s.gx - x, s.gy - y) < 8);
+            };
+            for (let k = 0; k < ELEMS.length; k++) {
+                const cand = [];
+                for (let y = 4; y < H - 4; y++)
+                    for (let x = 4; x < W - 4; x++)
+                        if (zone[y * W + x] === k && okCache(x, y, k)) cand.push({ x, y });
+                if (!cand.length) continue; // тесная зона — тайника нет
+                const { x, y } = cand[(rng() * cand.length) | 0];
+                caches.push({ gx: x, gy: y, elem: ELEMS[k] });
+                for (let yy = y - CS.h + 1; yy <= y; yy++)
+                    rows[yy] = rows[yy].slice(0, x - chw) + "#".repeat(CS.w)
+                        + rows[yy].slice(x - chw + CS.w);
+            }
         }
 
         // ── 8i. W257 (юзер: дракон сел в спрайт города — к нему не подойти,
@@ -1593,6 +1638,7 @@
                 else if (p.kind === "tower") banSprite(p.gx - 2, p.gy - 6, p.gx + 2, p.gy);
             }
             for (const h of alchemy) banSprite(h.gx - 2, h.gy - 5, h.gx + 2, h.gy);
+            for (const c of caches) banSprite(c.gx - 2, c.gy - 4, c.gx + 2, c.gy); // W264: тайники
             const banSmall = (sx, sy) => banRect(sx - 2, sy - 1, sx + 2, sy + 3);
             for (const p of goldPiles) { banSmall(p.gx, p.gy); banSmall(p.gx + 1, p.gy); }
             for (const p of resNodes) banSmall(p.gx, p.gy);
@@ -1647,6 +1693,7 @@
             goldPiles, // W199: кучки золота — по GOLD_PER_ZONE на зону стихии
             resNodes, // W200: ресурсы стихий — по 3 на зону (1×1, res_*.png)
             alchemy, // W254: дома алхимика — по одному на зону ({gx, gy, elem, potion})
+            caches, // W264: Тайники древних — по одному на зону ({gx, gy, elem})
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
         };
     }

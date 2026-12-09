@@ -178,9 +178,11 @@
                         redrawHighlight();
                         refreshHud();
                         banner(t("arena.yourTurn"));
+                        A.medalOpen(); // W264: недобранный выбор Медальона
                     })();
                 } else {
                     banner(t("arena.yourTurn"));
+                    A.medalOpen(); // W264: выход пришёлся на выбор Медальона
                 }
             };
 

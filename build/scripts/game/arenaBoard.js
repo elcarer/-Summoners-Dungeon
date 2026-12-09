@@ -752,6 +752,18 @@
                 mark.getChildAt(1).text = String(Math.max(0, u.ret));
             };
 
+            // W264 (юзер): Жезл древних — удар по первому существу
+            // противника за бой (зовёт addUnit после явления из портала)
+            A.wandStrike = function wandStrike(u) {
+                if (!B || B.stopped || !B.units.includes(u)) return;
+                const p = cellXY(u.col, u.row);
+                // цифру урона рисует сам damageUnit — здесь только имя жезла
+                floatText(p.x, p.y - 96, "✦ " + GAME_LOC.t("item.art_wand.name"), 0x9fd8ff);
+                fxEvent("spellHit", { x: p.x, y: p.y - 16, color: 0x7fd8ff, scale: 0.8 });
+                punch(u.node);
+                sfx("chpoc");
+                damageUnit(u, 1, null, "dam");
+            };
             A.addUnit = function addUnit(side, cardId, col, row, opts = {}) {
                 if (!root) return null; // сцена уже вышла: поле уничтожено, призыву некуда
                 const def = CARDS[cardId];
@@ -894,6 +906,17 @@
                             damageUnit(foes[pick], 2, u, "dam");
                         }
                     }
+                }
+                // W264 (юзер): Жезл древних (артефакт героя, надет) — первое
+                // за бой существо ПРОТИВНИКА, пришедшее в игру (любой призыв —
+                // рука, эффекты, жетоны, «Сдвиг»; постройки не считаются),
+                // получает 1 урон — после явления из портала. B.wandReady
+                // ставит arenaScene только при надетом жезле (бой Арены, симы
+                // и проверки ИИ собирают B без поля — жезла нет)
+                if (def.type === "unit" && side === "e" && B.wandReady && !B.watch
+                    && B.units.includes(u)) {
+                    B.wandReady = false;
+                    afterArrive(() => wandStrike(u));
                 }
                 // «Носитель пламени» (dstr297, W100 — спека юзера): приходит
                 // с собственным счётчиком «Призыв N» (selfSummonMark). Это

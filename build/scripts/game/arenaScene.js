@@ -134,6 +134,10 @@
                 // F5/закрытие страницы (W140): снапшот в сейв — бой
                 // переживёт перезапуск (снимается в exit())
                 if (!W) window.addEventListener("beforeunload", A.__snapOnUnload);
+                // W264 (юзер): артефакты Тайника древних — бонусы НАДЕТЫХ
+                // вещей героя (GAME_EQUIP.bonus); в бою Арены (зритель) нет
+                const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
+                const armorHp = eqB("baseHp"); // Броня древних: +1 к жизням базы и максимуму
                 B = {
                     encId, phase: W ? "anim" : "player", stopped: false, turnNo: 1,
                     // чей ход (p/e): ставят playerTurnStart/enemyTurn.
@@ -145,8 +149,14 @@
                     energy: 1, eEnergy: 1,
                     split: 1, // положение ползунка «карты↔энергия» (1 карта / 2 энергии)
                     // W256: в бою Арены у обоих — жизни лиги (CUP_HP, юзер)
-                    playerBase: W ? globalThis.GAME_CUP.HP : heroDef.baseHp,
-                    playerBaseMax: W ? globalThis.GAME_CUP.HP : heroDef.baseHp,
+                    playerBase: W ? globalThis.GAME_CUP.HP : heroDef.baseHp + armorHp,
+                    playerBaseMax: W ? globalThis.GAME_CUP.HP : heroDef.baseHp + armorHp,
+                    // W264: Жезл древних надет и ещё не бил (arenaBoard addUnit:
+                    // первое существо противника за бой получает 1 урон)
+                    wandReady: eqB("wand") > 0,
+                    // W264: Медальон древних — сколько карт ещё замешать с
+                    // руки в колоду (панель сброса «medal» после заставки)
+                    medalPick: 0,
                     // способность героя «первое призванное существо…» — ещё
                     // не сработала в этом бою
                     heroFirstSummon: heroDef.ability !== "firstSummonAtk"
@@ -442,6 +452,14 @@
                 // случайную постройку С РУКИ бесплатно (просил юзер)
                 if (eHeroDef && eHeroDef.ability === "startBuildingPlay") { heroAbilUse("e", "startBuildingPlay"); startBuildingPlay("e"); } // W124
                 if (heroDef && heroDef.ability === "startBuildingPlay") { heroAbilUse("p", "startBuildingPlay"); startBuildingPlay("p"); } // W124
+                // W264 (юзер): Медальон древних — в начале боя добор карты из
+                // колоды, затем ОБЯЗАТЕЛЬНО замешать любую карту с руки
+                // обратно в колоду (панель «medal» открывается после заставки)
+                const medal = eqB("medal");
+                if (medal > 0) {
+                    drawCards(medal);
+                    B.medalPick = medal;
+                }
                 layoutHand();
                 refreshHud();
                 // W93 (юзер): файтинговая заставка «VS» перед боем — баннер
@@ -449,7 +467,10 @@
                 // W256: бой Арены — после заставки поединок ведут оба ИИ;
                 // скрытые бои этапа (не фаворита) — сразу, под шторкой
                 if (W) watchEnter(heroDef, eHeroDef, eBase);
-                else startVsIntro(heroDef, eHeroDef, eBase);
+                else startVsIntro(heroDef, eHeroDef, eBase, () => {
+                    banner(t("arena.yourTurn"));
+                    A.medalOpen(); // W264: выбор карты Медальона — после заставки
+                });
             };
 
             // F5/закрытие страницы (W140): снапшот в сейв — бой переживёт
