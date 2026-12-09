@@ -333,7 +333,7 @@
                   rarity: "rare", elem: "honor",
                   color: 0xd8d3c8, img: "honor/316" },
         // «Гнев предков»: заклинание 2⚡ без цели — каждая СВОЯ постройка
-        // получает 0/+3 и наносит 3 урона случайному врагу в соседней
+        // получает 0/+2 и наносит 2 урона случайному врагу в соседней
         // клетке (ancestorWrath — arenaActions)
         hon317: { type: "spell", cost: 2,
                   spell: { target: "none", ancestorWrath: true },

@@ -600,7 +600,7 @@
             "card.hon316.name": "Living Wall",
             "card.hon316.desc": "Destroy your chosen building: an Elemental appears in its cell with attack and health equal to that building's health",
             "card.hon317.name": "Wrath of the Ancestors",
-            "card.hon317.desc": "Each of your buildings gains +3 health and deals 3 damage to a random enemy in an adjacent cell",
+            "card.hon317.desc": "Each of your buildings gains +2 health and deals 2 damage to a random enemy in an adjacent cell",
             "card.honElem.name": "Elemental",
             "card.honElem.desc": "Appears from Living Wall: its attack and health equal the health of the destroyed building",
             "card.parishioner.name": "Parishioner",

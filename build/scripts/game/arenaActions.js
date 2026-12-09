@@ -1551,10 +1551,10 @@
             };
 
             // «Гнев предков» (hon317, спека юзера): каждая СВОЯ постройка
-            // получает 0/+3 (штатное усиление — hp, метка, onBuff), затем
-            // наносит 3 урона случайному врагу в соседней клетке
+            // получает 0/+2 (штатное усиление — hp, метка, onBuff), затем
+            // наносит 2 урона случайному врагу в соседней клетке
             // (верт/гориз; существа и постройки, база не в клетке).
-            // Урон точный, 3 (счётный эффект, как у «Засеки»)
+            // Урон точный, 2 (счётный эффект, как у «Засеки»)
             A.ancestorWrathCast = function ancestorWrathCast(side) {
                 if (!B || B.stopped || B.phase === "over") return 0;
                 const own = B.units.filter((v) => v.side === side
@@ -1563,21 +1563,21 @@
                 let hits = 0;
                 for (const b of own) {
                     if (!B.units.includes(b)) continue;
-                    b.hp += 3;
+                    b.hp += 2;
                     const hn = b.node.getChildByName("hp");
                     if (hn) hn.text = String(b.hp);
                     const bp = cellXY(b.col, b.row);
-                    floatText(bp.x, bp.y - 75, "+3♥", 0x9fd489);
+                    floatText(bp.x, bp.y - 75, "+2♥", 0x9fd489);
                     fxEvent("buff", { x: bp.x, y: bp.y - 12, scale: 0.7 });
                     punch(b.node);
-                    onBuff(b, 0, 3); // «Белая пуща» (W61)
+                    onBuff(b, 0, 2); // «Белая пуща» (W61)
                     const foes = B.units.filter((v) => v.side !== side
                         && B.units.includes(v)
                         && Math.abs(v.col - b.col)
                             + Math.abs(v.row - b.row) === 1);
                     if (!foes.length) continue;
                     const t = foes[(Math.random() * foes.length) | 0];
-                    damageUnit(t, 3, null, "dam");
+                    damageUnit(t, 2, null, "dam");
                     hits++;
                 }
                 if (hits || own.length) sfx("chpoc");

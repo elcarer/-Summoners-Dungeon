@@ -2408,7 +2408,7 @@
                     if (s.livingWall) v += 0.8 + 0.3 * Math.min(6,
                         Math.max(0, ...B.units.filter((u) => u.side === "e"
                             && u.def.type === "building").map((u) => u.hp)));
-                    // hon317: +3♥ каждой постройке и 3 урона соседям
+                    // hon317: +2♥ каждой постройке и 2 урона соседям
                     if (s.ancestorWrath) {
                         const blds = B.units.filter((u) => u.side === "e"
                             && u.def.type === "building");
