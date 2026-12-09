@@ -161,6 +161,61 @@
         return cells;
     }
 
+    // W265 (юзер): интерактивные объекты мира — всё, кроме городов и
+    // столиц (данжи, башни, дома алхимика, тайники, кучки золота, ресурсы,
+    // вход «Путь звезды») — НЕ на дорогах и НЕ рядом с другими объектами.
+    // Меряется по спрайтам: прямоугольник спрайта в клетках [x0, y0, x1, y1]
+    // (включительно, низ — ряд якоря; по наибольшему арту вида, с подписью,
+    // флагом, дымом). Между спрайтами объекта и любого другого (города и
+    // столицы — тоже «другие») — не меньше OBJ_GAP свободных клеток;
+    // спрайт с кольцом ROAD_GAP — без дорог и мостов (дорога к арке данжа —
+    // его вход: якорь и клетка под ним — исключение)
+    const OBJ_GAP = 5, ROAD_GAP = 1;
+    function objRect(kind, gx, gy) {
+        switch (kind) {
+            case "town": return [gx - 4, gy - 6, gx + 4, gy]; // 288×192 + имя
+            case "capital": return [gx - 4, gy - 8, gx + 4, gy]; // 288×240 + имя
+            case "dungeon": return [gx - 3, gy - 8, gx + 4, gy]; // ≤206×249 + имя
+            case "tower": return [gx - 2, gy - 6, gx + 2, gy]; // ≤90×178, флаг, огонь
+            case "alch": return [gx - 2, gy - 5, gx + 2, gy]; // 120×≤138, дым
+            case "cache": return [gx - 2, gy - 4, gx + 2, gy]; // ≤118×118
+            case "gold": return [gx, gy - 1, gx + 1, gy]; // 64×39 на 2×1
+            case "starGate": return [gx - 3, gy - 9, gx + 3, gy]; // 168×289 + имя
+            default: return [gx, gy, gx, gy]; // ресурс 1×1
+        }
+    }
+    // свободных клеток между спрайтами (по Чебышёву; < 0 — перекрытие)
+    function objGap(ka, ax, ay, kb, bx, by) {
+        const a = objRect(ka, ax, ay), b = objRect(kb, bx, by);
+        return Math.max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3]) - 1;
+    }
+    const gapOk = (kind, x, y, list, g = OBJ_GAP) =>
+        list.every((p) => objGap(kind, x, y, p.kind, p.gx, p.gy) >= g);
+    // маска «рядом с объектом»: клетки ближе OBJ_GAP к спрайту объекта
+    function markObj(near, kind, gx, gy) {
+        const [x0, y0, x1, y1] = objRect(kind, gx, gy);
+        for (let y = Math.max(0, y0 - OBJ_GAP); y <= Math.min(H - 1, y1 + OBJ_GAP); y++)
+            for (let x = Math.max(0, x0 - OBJ_GAP); x <= Math.min(W - 1, x1 + OBJ_GAP); x++)
+                near[y * W + x] = 1;
+    }
+    // место под объект: спрайт — вне маски near, спрайт с кольцом
+    // ROAD_GAP — в пределах карты, без дорог и мостов
+    function objFits(near, ter, kind, gx, gy) {
+        const [x0, y0, x1, y1] = objRect(kind, gx, gy);
+        if (x0 - ROAD_GAP < 0 || y0 - ROAD_GAP < 0
+            || x1 + ROAD_GAP >= W || y1 + ROAD_GAP >= H) return false;
+        for (let y = y0 - ROAD_GAP; y <= y1 + ROAD_GAP; y++)
+            for (let x = x0 - ROAD_GAP; x <= x1 + ROAD_GAP; x++) {
+                const i = y * W + x;
+                if (ter[i] === T_ROAD || ter[i] === T_BRIDGE) return false;
+                if (near[i] && x >= x0 && x <= x1 && y >= y0 && y <= y1) return false;
+            }
+        return true;
+    }
+    // итоговая маска карты (все объекты генератора) — для входа «Путь
+    // звезды», который ставит мир (world.js): GAME_WORLDGEN.objFits(map, …)
+    const OBJ_MASKS = new WeakMap();
+
     function generate(seed) {
         seed = seed | 0;
         const rng = mulberry32(seed);
@@ -674,10 +729,13 @@
                 }
             return true;
         };
+        // W265: все проверки «рядом» — по спрайтам, и с объектами ПРЕЖНИХ
+        // зон (pois): у границы зон объект соседней не встанет вплотную
         for (let k = 0; k < 6; k++) {
             const c = centers[k];
             const zonePois = [];
-            const cap = spiral(c.x | 0, c.y | 0, placePred("capital", k), 16)
+            const cap = spiral(c.x | 0, c.y | 0, (x, y) =>
+                placePred("capital", k)(x, y) && gapOk("capital", x, y, pois), 16)
                 || spiral(c.x | 0, c.y | 0, (x, y) =>
                     x >= 3 && y >= 2 && x < W - 3 && y < H - 3
                     && ter[y * W + x] === T_GROUND, 16);
@@ -695,7 +753,8 @@
             // редкость (просил юзер ×2): якоря зон ≥22 клеток — в том
             // числе данж от столицы, на ВСЕХ кругах поиска
             const farFromPois = (x, y) =>
-                !zonePois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 22);
+                !zonePois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 22)
+                && gapOk("dungeon", x, y, pois);
             const dPred = (x, y) =>
                 placePred("dungeon", k)(x, y) && farFromPois(x, y);
             const carveSite = (x, y) => {
@@ -732,73 +791,50 @@
             while (zonePois.length < 2 + want && minD >= 22) {
                 const x = 4 + (rng() * (W - 8)) | 0, y = 3 + (rng() * (H - 6)) | 0;
                 if (placePred("town", k)(x, y)
-                    && !zonePois.some((p) => Math.hypot(p.gx - x, p.gy - y) < minD)) {
+                    && !zonePois.some((p) => Math.hypot(p.gx - x, p.gy - y) < minD)
+                    && gapOk("town", x, y, pois)) {
                     zonePois.push({ kind: "town", elem: c.elem, gx: x, gy: y });
                 } else if (++tries > 2200) { minD -= 0.5; tries = 0; }
             }
-            // наблюдательная башня (W182, юзер): ОДНА на зону стихии,
-            // 3×3, примерно в центре области — у столицы, но не в её
-            // футпринте (отступ от якорей POI 9 клеток, затем 6/4).
-            // Подход к башне открывает карту радиусом ~28 клеток (W185)
-            // (world.js), дорог к ней не ведём — сеть только для
-            // городов/данжей. Ставится ПОСЛЕ городов, чтобы счётчик
-            // `2 + want` не сбился (2 = столица + данж)
-            {
-                const towerPred = (dmin) => (x, y) =>
-                    placePred("tower", k)(x, y)
-                    && zonePois.every((p) =>
-                        Math.hypot(p.gx - x, p.gy - y) >= dmin);
-                const twr = spiral(zonePois[0].gx, zonePois[0].gy, towerPred(9), 26)
-                    || spiral(zonePois[0].gx, zonePois[0].gy, towerPred(6), 30)
-                    || spiral(zonePois[0].gx, zonePois[0].gy, towerPred(4), 36);
-                if (twr)
-                    zonePois.push({ kind: "tower", elem: c.elem,
-                        gx: twr.x, gy: twr.y });
-            }
-            // стены зданий вокруг площадей (сами площади свободны);
-            // башня непроходима ЦЕЛИКОМ, включая якорь (входов нет)
+            // стены зданий вокруг площадей (сами площади свободны)
             for (const p of zonePois) {
                 for (const [fx, fy, isAnchor] of footCells(p.kind, p.gx, p.gy)) {
-                    if (!isAnchor || p.kind === "tower") blocked[fy * W + fx] = 1;
+                    if (!isAnchor) blocked[fy * W + fx] = 1;
                 }
                 markPoiMask(p.kind, p.gx, p.gy); // прудам нельзя (и кольцо)
                 pois.push(p);
             }
         }
 
-        // ── 5b. «Рыжий лес» (W54, спека юзера): МУЛЬТИЦВЕТНЫЙ данж
-        // Сила+Рост (cave "sgr", elem "strGro") — генерится у ГРАНИЦЫ
-        // зон Силы и Роста. Кандидаты — клетки, где футпринт 6×4 лежит
-        // на суше этих ДВУХ зон (переходить чужие нельзя); якоря других
-        // POI держим на дистанции (ослабляем при тесной стране, как у
-        // городов). Дальше данж едет по общим конвейерам: дорога (в
-        // остов Силы), охрана у арки, имя (world.caveStrGro)
-        {
-            const ks = ELEMS.indexOf("strength"), kg = ELEMS.indexOf("growth");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== ks && z !== kg) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
+        // ── 5b. МУЛЬТИЦВЕТНЫЕ данжи (спеки юзера): футпринт 6×4 — на суше
+        // ДВУХ зон своего сочетания (в любой из них; чужие зоны переходить
+        // нельзя), якоря других POI — не ближе 22 клеток (тесная страна —
+        // 16, 12), спрайты — не ближе OBJ_GAP (W265). Дальше данж едет по
+        // общим конвейерам: дорога — от остова
+        // ПЕРВОЙ стихии сочетания (W54, юзер: «чтобы к нему вела дорога»),
+        // охрана у арки, имя (ELEM_CAVE_LABEL). W54 «Рыжий лес» Сила+Рост,
+        // W61 «Белая пуща» Рост+Честь, W75 «Небесный дворец» Честь+Мудрость,
+        // W79 «Магодром» Мудрость+Время, W82 «Некро-раскопки» Время+Тлен,
+        // W95 «Портал в бездну» Тлен+Сила
+        for (const [ea, eb, elem, cave] of [
+            ["strength", "growth", "strGro", "sgr"],
+            ["growth", "honor", "groHon", "gh"],
+            ["honor", "wisdom", "honWis", "hw"],
+            ["wisdom", "time", "wisTim", "wt"],
+            ["time", "decay", "timDec", "nec"],
+            ["decay", "strength", "decStr", "dstr"],
+        ]) {
+            const ka = ELEMS.indexOf(ea), kb = ELEMS.indexOf(eb);
             const cands = [];
             for (let y = 3; y < H - 3; y++)
                 for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === ks || z === kg) border = true;
-                    }
-                    if (border) cands.push([x, y]);
+                    if (footCells("dungeon", x, y).every(([fx, fy]) => {
+                        const i = fy * W + fx, z = zone[i], t = ter[i];
+                        return (z === ka || z === kb)
+                            && (t === T_GROUND || t === T_FOREST || t === T_SWAMP);
+                    })) cands.push([x, y]);
                 }
-            // перемешать по сиду, взять первую клетку, удалённую от всех
-            // POI; ослабление дистанции — как у городов (22 → 12)
+            // перемешать по сиду, взять первую клетку, удалённую от всех POI
             for (let i = cands.length - 1; i > 0; i--) {
                 const j = (rng() * (i + 1)) | 0;
                 const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
@@ -806,278 +842,19 @@
             let site = null;
             for (const minD of [22, 16, 12]) {
                 site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
+                    Math.hypot(p.gx - x, p.gy - y) < minD)
+                    && gapOk("dungeon", x, y, pois)) || null;
                 if (site) break;
             }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND; // площадка расчищена
-                    blocked[fy * W + fx] = 1; // стены спрайта данжа (юг — арка)
-                }
-                markPoiMask("dungeon", x, y);
-                // якорь-площадь свободен (у данжа якорь — низ футпринта)
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "strGro",
-                    gx: x, gy: y, cave: "sgr" });
+            if (!site) continue;
+            const [x, y] = site;
+            for (const [fx, fy] of footCells("dungeon", x, y)) {
+                ter[fy * W + fx] = T_GROUND; // площадка расчищена
+                blocked[fy * W + fx] = 1; // стены спрайта данжа (юг — арка)
             }
-        }
-
-        // ── 5c. «Белая пуща» (W61, спека юзера): МУЛЬТИЦВЕТНЫЙ данж
-        // Рост+Честь (cave "gh", elem "groHon") — по образцу «Рыжего
-        // леса»: у ГРАНИЦЫ зон Роста и Чести, дистанции от POI — как у
-        // городов (ослабление 22 → 12). Дорога — от остова РОСТА
-        {
-            const kg = ELEMS.indexOf("growth"), kh = ELEMS.indexOf("honor");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== kg && z !== kh) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
-            const cands = [];
-            for (let y = 3; y < H - 3; y++)
-                for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === kg || z === kh) border = true;
-                    }
-                    if (border) cands.push([x, y]);
-                }
-            for (let i = cands.length - 1; i > 0; i--) {
-                const j = (rng() * (i + 1)) | 0;
-                const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
-            }
-            let site = null;
-            for (const minD of [22, 16, 12]) {
-                site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
-                if (site) break;
-            }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND;
-                    blocked[fy * W + fx] = 1;
-                }
-                markPoiMask("dungeon", x, y);
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "groHon",
-                    gx: x, gy: y, cave: "gh" });
-            }
-        }
-
-        // ── 5d. «Небесный дворец» (W75, спека юзера): МУЛЬТИЦВЕТНЫЙ данж
-        // Честь+Мудрость (cave "hw", elem "honWis") — по образцу «Белой
-        // пущи»: у ГРАНИЦЫ зон Чести и Мудрости, дистанции от POI — как у
-        // городов (ослабление 22 → 12). Дорога — от остова ЧЕСТИ (первая
-        // стихия сочетания)
-        {
-            const kh = ELEMS.indexOf("honor"), kw = ELEMS.indexOf("wisdom");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== kh && z !== kw) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
-            const cands = [];
-            for (let y = 3; y < H - 3; y++)
-                for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === kh || z === kw) border = true;
-                    }
-                    if (border) cands.push([x, y]);
-                }
-            for (let i = cands.length - 1; i > 0; i--) {
-                const j = (rng() * (i + 1)) | 0;
-                const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
-            }
-            let site = null;
-            for (const minD of [22, 16, 12]) {
-                site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
-                if (site) break;
-            }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND;
-                    blocked[fy * W + fx] = 1;
-                }
-                markPoiMask("dungeon", x, y);
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "honWis",
-                    gx: x, gy: y, cave: "hw" });
-            }
-        }
-
-        // ── 5e. «Магодром» (W79, спека юзера): МУЛЬТИЦВЕТНЫЙ данж
-        // Мудрость+Время (cave "wt", elem "wisTim") — по образцу «Небесного
-        // дворца»: у ГРАНИЦЫ зон Мудрости и Времени, дистанции от POI —
-        // как у городов (ослабление 22 → 12). Дорога — от остова МУДРОСТИ
-        // (первая стихия сочетания)
-        {
-            const kw = ELEMS.indexOf("wisdom"), kt = ELEMS.indexOf("time");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== kw && z !== kt) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
-            const cands = [];
-            for (let y = 3; y < H - 3; y++)
-                for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === kw || z === kt) border = true;
-                    }
-                    if (border) cands.push([x, y]);
-                }
-            for (let i = cands.length - 1; i > 0; i--) {
-                const j = (rng() * (i + 1)) | 0;
-                const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
-            }
-            let site = null;
-            for (const minD of [22, 16, 12]) {
-                site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
-                if (site) break;
-            }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND;
-                    blocked[fy * W + fx] = 1;
-                }
-                markPoiMask("dungeon", x, y);
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "wisTim",
-                    gx: x, gy: y, cave: "wt" });
-            }
-        }
-
-        // Время+Тлен (cave "nec", elem "timDec") — по образцу «Магодрома»
-        // (W82, спека юзера): у ГРАНИЦЫ зон Времени и Тлена, дистанции от
-        // POI — как у городов (ослабление 22 → 12). Дорога — от остова
-        // ВРЕМЕНИ (первая стихия сочетания)
-        {
-            const kt = ELEMS.indexOf("time"), kd = ELEMS.indexOf("decay");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== kt && z !== kd) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
-            const cands = [];
-            for (let y = 3; y < H - 3; y++)
-                for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === kt || z === kd) border = true;
-                    }
-                    if (border) cands.push([x, y]);
-                }
-            for (let i = cands.length - 1; i > 0; i--) {
-                const j = (rng() * (i + 1)) | 0;
-                const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
-            }
-            let site = null;
-            for (const minD of [22, 16, 12]) {
-                site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
-                if (site) break;
-            }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND;
-                    blocked[fy * W + fx] = 1;
-                }
-                markPoiMask("dungeon", x, y);
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "timDec",
-                    gx: x, gy: y, cave: "nec" });
-            }
-        }
-
-        // Тлен+Сила (cave "dstr", elem "decStr") — по образцу «Некро-
-        // раскопок» (W95, спека юзера): у ГРАНИЦЫ зон Тлена и Силы,
-        // дистанции от POI — как у городов (ослабление 22 → 12). Дорога —
-        // от остова ТЛЕНА (первая стихия сочетания)
-        {
-            const kt = ELEMS.indexOf("decay"), kd = ELEMS.indexOf("strength");
-            const footOk = (x, y) => {
-                if (x < 3 || y < 2 || x >= W - 3 || y >= H - 3) return false;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    const i = fy * W + fx, z = zone[i];
-                    if (z !== kt && z !== kd) return false;
-                    const t = ter[i];
-                    if (t !== T_GROUND && t !== T_FOREST && t !== T_SWAMP)
-                        return false;
-                }
-                return true;
-            };
-            const cands = [];
-            for (let y = 3; y < H - 3; y++)
-                for (let x = 3; x < W - 3; x++) {
-                    if (!footOk(x, y)) continue;
-                    let border = false;
-                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const z = zone[(y + dy) * W + x + dx];
-                        if (z === kt || z === kd) border = true;
-                    }
-                    if (border) cands.push([x, y]);
-                }
-            for (let i = cands.length - 1; i > 0; i--) {
-                const j = (rng() * (i + 1)) | 0;
-                const t = cands[i]; cands[i] = cands[j]; cands[j] = t;
-            }
-            let site = null;
-            for (const minD of [22, 16, 12]) {
-                site = cands.find(([x, y]) => !pois.some((p) =>
-                    Math.hypot(p.gx - x, p.gy - y) < minD)) || null;
-                if (site) break;
-            }
-            if (site) {
-                const [x, y] = site;
-                for (const [fx, fy] of footCells("dungeon", x, y)) {
-                    ter[fy * W + fx] = T_GROUND;
-                    blocked[fy * W + fx] = 1;
-                }
-                markPoiMask("dungeon", x, y);
-                blocked[y * W + x] = 0;
-                pois.push({ kind: "dungeon", elem: "decStr",
-                    gx: x, gy: y, cave: "dstr" });
-            }
+            markPoiMask("dungeon", x, y);
+            blocked[y * W + x] = 0; // якорь-площадь свободен (низ футпринта)
+            pois.push({ kind: "dungeon", elem, gx: x, gy: y, cave });
         }
 
         // ── 6. дороги: A* между площадями/арками. Внутри зоны — остов
@@ -1103,10 +880,22 @@
                     cityBody[y * W + x] = 1;
                 }
         }
+        // W265 (юзер: объекты не на дорогах): в обход и спрайтов данжей с
+        // кольцом ROAD_GAP; дорога к арке приходит снизу — якорь и клетки
+        // под ним свободны (башни ставятся после дорог — 6c)
+        const roadBan = cityBody.slice();
+        for (const p of pois) {
+            if (p.kind !== "dungeon") continue;
+            const [x0, y0, x1, y1] = objRect(p.kind, p.gx, p.gy);
+            for (let y = Math.max(0, y0 - ROAD_GAP); y <= Math.min(H - 1, y1 + ROAD_GAP); y++)
+                for (let x = Math.max(0, x0 - ROAD_GAP); x <= Math.min(W - 1, x1 + ROAD_GAP); x++)
+                    roadBan[y * W + x] = 1;
+            for (let r = 0; r <= ROAD_GAP && p.gy + r < H; r++) roadBan[(p.gy + r) * W + p.gx] = 0;
+        }
         const costOf = (x, y, strict) => {
             const i = y * W + x;
             if (blocked[i]) return Infinity; // стены зданий не пересекаем
-            if (strict && cityBody[i]) return Infinity; // спрайт города — в обход
+            if (strict && roadBan[i]) return Infinity; // спрайты городов, данжей, башен — в обход
             const t = ter[i];
             if (t === T_ROAD) return 0.75; // дороги охотно сливаются
             if (t === T_BRIDGE) return 0.9;
@@ -1159,8 +948,7 @@
             // «Магодром» (wisTim) — дорогой остова МУДРОСТИ (первая
             // стихия сочетания). W82: «Некро-раскопки» (timDec) — остова
             // ВРЕМЕНИ
-            const nodes = pois.filter((p) => p.kind !== "tower"
-                && (p.elem === ELEMS[k]
+            const nodes = pois.filter((p) => (p.elem === ELEMS[k]
                 || (p.cave === "sgr" && ELEMS[k] === "strength")
                 || (p.cave === "gh" && ELEMS[k] === "growth")
                 || (p.cave === "hw" && ELEMS[k] === "honor")
@@ -1198,8 +986,8 @@
         }
         for (const [z1, z2] of ZONE_ADJ) { // межзонные тракты
             let bp = null, bd = Infinity;
-            for (const p of pois) if (p.kind !== "tower" && p.elem === ELEMS[z1])
-                for (const q of pois) if (q.kind !== "tower" && q.elem === ELEMS[z2]) {
+            for (const p of pois) if (p.elem === ELEMS[z1])
+                for (const q of pois) if (q.elem === ELEMS[z2]) {
                     const d = Math.hypot(p.gx - q.gx, p.gy - q.gy);
                     if (d < bd) { bd = d; bp = [p, q]; }
                 }
@@ -1232,6 +1020,58 @@
                 const other = Math.max(...wz.filter((_, z) => z !== 2));
                 if (wz[2] >= other * 1.15 + 30) break;
                 wisdomPond();
+            }
+        }
+
+        // ── 6c. наблюдательные башни (W182, юзер): ОДНА на зону стихии, 3×3,
+        // примерно в центре области — ближайшее к столице место (спираль):
+        // футпринт — суша своей зоны, вокруг — кольцо достижимой суши
+        // (подход с любой стороны, проход не перекрыт), спрайт не на дороге
+        // и не ближе OBJ_GAP к спрайтам POI (тесно — 2). Подход к башне
+        // открывает карту радиусом ~28 клеток (W185, world.js); дорог к ней
+        // не ведём. W265: ставится ПОСЛЕ дорог и прудов Мудрости — связность
+        // уже известна (башня у столицы до дорог могла встать за рекой без
+        // моста). Футпринт непроходим целиком, включая якорь (входов нет)
+        {
+            // достижимая суша: BFS от площадей городов и столиц (их связали
+            // дороги) по земле, дорогам и мостам — без стен и тел городов
+            const walk = (i) => !blocked[i] && !cityBody[i] && (ter[i] === T_GROUND
+                || ter[i] === T_ROAD || ter[i] === T_BRIDGE);
+            const reachT = new Uint8Array(N);
+            const q = [];
+            for (const p of pois) {
+                if (p.kind !== "town" && p.kind !== "capital") continue;
+                const i0 = p.gy * W + p.gx;
+                if (!reachT[i0]) { reachT[i0] = 1; q.push(i0); }
+            }
+            for (let qi = 0; qi < q.length; qi++) {
+                const c = q[qi], cx = c % W, cy = (c / W) | 0;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const ni = ny * W + nx;
+                    if (!reachT[ni] && walk(ni)) { reachT[ni] = 1; q.push(ni); }
+                }
+            }
+            const noObj = new Uint8Array(N); // objFits — только дороги и края
+            for (let k = 0; k < 6; k++) {
+                const cap = pois.find((p) => p.kind === "capital" && p.elem === ELEMS[k]);
+                if (!cap) continue;
+                const towerPred = (g) => (x, y) => {
+                    if (!placePred("tower", k)(x, y) || !gapOk("tower", x, y, pois, g)
+                        || !objFits(noObj, ter, "tower", x, y)) return false;
+                    for (let yy = y - 3; yy <= y + 1; yy++) // кольцо вокруг 3×3
+                        for (let xx = x - 2; xx <= x + 2; xx++)
+                            if ((yy === y - 3 || yy === y + 1 || xx === x - 2 || xx === x + 2)
+                                && !reachT[yy * W + xx]) return false;
+                    return true;
+                };
+                const twr = spiral(cap.gx, cap.gy, towerPred(OBJ_GAP), 40)
+                    || spiral(cap.gx, cap.gy, towerPred(2), 40);
+                if (!twr) continue;
+                for (const [fx, fy] of footCells("tower", twr.x, twr.y)) blocked[fy * W + fx] = 1;
+                markPoiMask("tower", twr.x, twr.y);
+                pois.push({ kind: "tower", elem: ELEMS[k], gx: twr.x, gy: twr.y });
             }
         }
 
@@ -1341,134 +1181,21 @@
                 rng, ter, zone, ELEMS, T_BRIDGE, T_ROAD, T_MOUNTAIN,
                 T_SWAMP, spawn, poiMask });
 
-        // ── 8f. кучки золота открытого мира (W199, юзер): по GOLD_PER_ZONE
-        // (14; W255 юзер: вдвое больше прежних 7) штук в
-        // случайных пустых доступных клетках зоны КАЖДОЙ стихии; размер
-        // 2×1 клетки, спрайт images/resources/gold_pile.png; подход героя
-        // собирает 1–3 золота (сумма кинута здесь — переживает сейв).
-        // Ставятся ПОСЛЕ дорог и охраны: rng расходуется в конце, поэтому
-        // раскладка отрядов/POI по сиду не меняется. «Доступная» клетка —
-        // '.' в rows (не вода/гора/лес/болото/стены), обе клетки 2×1 в
-        // одной зоне, вне маски POI (footprint + кольцо), не в клетке
-        // отряда/дикой точки/остановки босса и не ближе 3 клеток к точке
-        // появления героя (иначе кучка подбирается сама при старте);
-        // между кучками зазор в клетку — «раскидать», не сложить в кучу
-        const goldPiles = [];
+        // ── 8f–8h2. Объекты мира без имён и дорог: дома алхимика 8h, тайники
+        // 8h2, кучки золота 8f, ресурсы 8g. W265 (юзер): не на дорогах и не
+        // рядом с другими объектами — маска objNear («ближе OBJ_GAP к
+        // спрайту объекта»: города, столицы, данжи и башни — сразу, прочие —
+        // по мере раскладки), место — objFits. Порядок — крупные первыми
+        // (8h → 8h2 → 8f → 8g): мелочь в тесной зоне место найдёт, а
+        // крупному она бы его съела. rng — общий, в конце generate()
+        const objNear = new Uint8Array(N);
+        for (const p of pois) markObj(objNear, p.kind, p.gx, p.gy);
+        // достижимая суша — BFS по «.» от точек появления героя: ни дом, ни
+        // кучка не встанут в «кармане» (W265: и мелочь — раньше кучки и
+        // ресурсы падали и в отрезанные лесом/водой пятна суши). Кольцо «.»
+        // вокруг домов и тайников сохраняет связность — BFS один на блок
+        const reach = new Uint8Array(N);
         {
-            const occ = new Set();
-            for (const s of [...wanderers, ...bridgeGuards, ...decayGuards,
-                ...wildSpawns, ...bossStops]) occ.add(s.gy * W + s.gx);
-            const nearSpawn = (x, y) => Object.values(spawn)
-                .some((s) => Math.hypot(x - s.gx, y - s.gy) < 3);
-            const free = (x, y) => {
-                if (x < 2 || y < 2 || x + 1 > W - 3 || y > H - 3) return false;
-                const i = y * W + x;
-                if (rows[y][x] !== "." || rows[y][x + 1] !== ".") return false;
-                if (zone[i] !== zone[i + 1] || poiMask[i] || poiMask[i + 1])
-                    return false;
-                if (occ.has(i) || occ.has(i + 1) || nearSpawn(x, y))
-                    return false;
-                return true;
-            };
-            const cands = ELEMS.map(() => []);
-            for (let y = 2; y < H - 2; y++)
-                for (let x = 2; x < W - 3; x++) {
-                    const i = y * W + x;
-                    if (free(x, y)) cands[zone[i]].push({ x, y });
-                }
-            for (let k = 0; k < ELEMS.length; k++) {
-                const list = cands[k];
-                for (let n = 0; n < GOLD_PER_ZONE && list.length;) {
-                    const idx = (rng() * list.length) | 0;
-                    const { x, y } = list[idx];
-                    list.splice(idx, 1);
-                    // W255: кандидаты собраны ДО раскладки — клетку, которую
-                    // уже заняла соседняя кучка с зазором, пропустить (иначе
-                    // кучки слипались и даже перекрывались)
-                    if (occ.has(y * W + x) || occ.has(y * W + x + 1)) continue;
-                    n++;
-                    // зазор вокруг footprint 2×1 (с учётом второй клетки)
-                    for (let fy = y - 1; fy <= y + 1; fy++)
-                        for (let fx = x - 1; fx <= x + 2; fx++)
-                            occ.add(fy * W + fx);
-                    goldPiles.push({ gx: x, gy: y, elem: ELEMS[k],
-                        amount: 1 + (rng() * 3 | 0) });
-                }
-            }
-        }
-
-        // ── 8g. ресурсы стихий открытого мира (W200, юзер): по 3 штуки в
-        // случайных пустых доступных клетках зоны КАЖДОЙ стихии; размер
-        // 1×1 клетка, спрайт images/resources/res_<стихия>.png (тот же
-        // арт, что иконка в HUD); подход героя собирает 1 ресурс стихии.
-        // Ставятся ПОСЛЕ кучек золота 8f: rng расходуется в конце, поэтому
-        // раскладка отрядов/POI/кучек по сиду не меняется. «Доступная»
-        // клетка — '.' в rows, вне маски POI, не в клетке отряда/дикой
-        // точки/остановки босса/кучки золота (с их клеткой зазора) и не
-        // ближе 3 клеток к точке появления героя (иначе ресурс собирается
-        // сам при старте); между ресурсами зазор в клетку — «раскидать»
-        const resNodes = [];
-        {
-            const occ = new Set();
-            for (const s of [...wanderers, ...bridgeGuards, ...decayGuards,
-                ...wildSpawns, ...bossStops]) occ.add(s.gy * W + s.gx);
-            // клетки кучек золота с их зазором вокруг 2×1 footprint
-            for (const p of goldPiles)
-                for (let fy = p.gy - 1; fy <= p.gy + 1; fy++)
-                    for (let fx = p.gx - 1; fx <= p.gx + 2; fx++)
-                        occ.add(fy * W + fx);
-            const nearSpawn = (x, y) => Object.values(spawn)
-                .some((s) => Math.hypot(x - s.gx, y - s.gy) < 3);
-            const free = (x, y) => {
-                if (x < 2 || y < 2 || x > W - 3 || y > H - 3) return false;
-                const i = y * W + x;
-                if (rows[y][x] !== "." || poiMask[i] || occ.has(i)
-                    || nearSpawn(x, y)) return false;
-                return true;
-            };
-            const cands = ELEMS.map(() => []);
-            for (let y = 2; y < H - 2; y++)
-                for (let x = 2; x < W - 2; x++) {
-                    const i = y * W + x;
-                    if (free(x, y)) cands[zone[i]].push({ x, y });
-                }
-            for (let k = 0; k < ELEMS.length; k++) {
-                const list = cands[k];
-                for (let n = 0; n < 3 && list.length; n++) {
-                    const idx = (rng() * list.length) | 0;
-                    const { x, y } = list[idx];
-                    list.splice(idx, 1);
-                    // зазор вокруг клетки ресурса (соседям не стоять вплотную)
-                    for (let fy = y - 1; fy <= y + 1; fy++)
-                        for (let fx = x - 1; fx <= x + 1; fx++)
-                            occ.add(fy * W + fx);
-                    resNodes.push({ gx: x, gy: y, elem: ELEMS[k] });
-                }
-            }
-        }
-
-        // ── 8h. Дома алхимика (W254, юзер): по ОДНОМУ в зоне каждой
-        // стихии, футпринт KIND_SIZE.alch (якорь — нижняя средняя клетка),
-        // непроходим целиком ('#' в rows), вокруг — кольцо свободной суши:
-        // дом не перекрывает проход, подойти можно с любой стороны.
-        // Зелье дома (подход героя открывает окно «Алхимия», alchemy.js) —
-        // случайная перестановка шести зелий алхимика: в мире каждое по
-        // разу. Ставятся ПОСЛЕ ресурсов 8g: rng расходуется в конце, поэтому
-        // раскладка отрядов/POI/кучек/ресурсов по сиду не меняется.
-        // Кандидат: футпринт с кольцом — «.» в rows той же зоны, достижимы
-        // от точек появления героя (карманов нет), вне маски POI; от
-        // маршрутов отрядов/диких/остановок боссов ≥ 3 клеток, не на
-        // кучках золота и ресурсах (с их зазором), от якорей POI ≥ 10,
-        // от точек появления ≥ 8 клеток
-        const alchemy = [];
-        const caches = []; // W264: Тайники древних — 8h2 в том же блоке
-        {
-            const AS = KIND_SIZE.alch;
-            const hw = (AS.w - 1) >> 1; // клеток от якоря до края по x
-            const POTS = ["potion_regen", "potion_shot", "potion_draw",
-                "potion_energy", "potion_transmute", "potion_copy"];
-            // достижимая суша — BFS по «.» от точек появления героя
-            const reach = new Uint8Array(N);
             const q = [];
             for (const s of Object.values(spawn)) {
                 if (!s || !rows[s.gy] || rows[s.gy][s.gx] !== ".") continue;
@@ -1486,7 +1213,25 @@
                     q.push(ni);
                 }
             }
-            // запреты: окрестность маршрутов (радиус 3), кучки и ресурсы
+        }
+
+        // ── 8h. Дома алхимика (W254, юзер): по ОДНОМУ в зоне каждой
+        // стихии, футпринт KIND_SIZE.alch (якорь — нижняя средняя клетка),
+        // непроходим целиком ('#' в rows), вокруг — кольцо свободной суши:
+        // дом не перекрывает проход, подойти можно с любой стороны.
+        // Зелье дома (подход героя открывает окно «Алхимия», alchemy.js) —
+        // случайная перестановка шести зелий алхимика: в мире каждое по
+        // разу. Кандидат: футпринт с кольцом — «.» в rows той же зоны,
+        // достижимы от точек появления героя (карманов нет); от маршрутов
+        // отрядов/диких/остановок боссов ≥ 3 клеток, от точек появления ≥ 8;
+        // место — objFits (W265: заменило «от якорей POI ≥ 10»)
+        const alchemy = [];
+        const caches = []; // W264: Тайники древних — 8h2 в том же блоке
+        {
+            const AS = KIND_SIZE.alch;
+            const POTS =["potion_regen", "potion_shot", "potion_draw",
+                "potion_energy", "potion_transmute", "potion_copy"];
+            // запреты: окрестность маршрутов (радиус 3)
             const ban = new Uint8Array(N);
             const banR = (x, y, r) => {
                 for (let yy = y - r; yy <= y + r; yy++)
@@ -1498,28 +1243,36 @@
                 banR(s.gx, s.gy, 3);
                 for (const [rx, ry] of s.route || []) banR(rx, ry, 3);
             }
-            for (const p of goldPiles) { banR(p.gx, p.gy, 1); banR(p.gx + 1, p.gy, 1); }
-            for (const p of resNodes) banR(p.gx, p.gy, 1);
-            const okAt = (x, y, k) => {
-                const x0 = x - hw - 1, x1 = x - hw + AS.w, y0 = y - AS.h, y1 = y + 1;
+            // место дома/тайника kind (футпринт sz) в зоне k
+            const okAt = (kind, sz, x, y, k) => {
+                const h0 = (sz.w - 1) >> 1;
+                const x0 = x - h0 - 1, x1 = x - h0 + sz.w, y0 = y - sz.h, y1 = y + 1;
                 if (x0 < 3 || y0 < 2 || x1 > W - 4 || y1 > H - 5) return false;
                 for (let yy = y0; yy <= y1; yy++)
                     for (let xx = x0; xx <= x1; xx++) {
                         const i = yy * W + xx;
-                        if (rows[yy][xx] !== "." || !reach[i] || poiMask[i]
-                            || ban[i] || zone[i] !== k) return false;
+                        if (rows[yy][xx] !== "." || !reach[i] || ban[i]
+                            || zone[i] !== k) return false;
                     }
                 // кроны леса и горы не заслоняют дом: по 2 клетки с боков
                 // и 3 ряда перед ним (спрайт шире футпринта, деревья ниже
                 // по y-sort рисуются поверх)
-                for (let yy = y - AS.h + 1; yy <= y + 3; yy++)
+                for (let yy = y - sz.h + 1; yy <= y + 3; yy++)
                     for (let xx = x0 - 1; xx <= x1 + 1; xx++) {
                         const t = ter[yy * W + xx];
                         if (t === T_FOREST || t === T_MOUNTAIN) return false;
                     }
-                if (pois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 10)) return false;
+                if (!objFits(objNear, ter, kind, x, y)) return false;
                 return !Object.values(spawn).some((s) => s
                     && Math.hypot(s.gx - x, s.gy - y) < 8);
+            };
+            // поставить: футпринт — стена в строках коллизий, спрайт — в маску
+            const put = (kind, sz, x, y) => {
+                const h0 = (sz.w - 1) >> 1;
+                for (let yy = y - sz.h + 1; yy <= y; yy++)
+                    rows[yy] = rows[yy].slice(0, x - h0) + "#".repeat(sz.w)
+                        + rows[yy].slice(x - h0 + sz.w);
+                markObj(objNear, kind, x, y);
             };
             // зелья — перестановка (Фишер — Йейтс на общем rng)
             const perm = POTS.slice();
@@ -1531,58 +1284,99 @@
                 const cand = [];
                 for (let y = 4; y < H - 4; y++)
                     for (let x = 4; x < W - 4; x++)
-                        if (zone[y * W + x] === k && okAt(x, y, k)) cand.push({ x, y });
+                        if (zone[y * W + x] === k && okAt("alch", AS, x, y, k)) cand.push({ x, y });
                 if (!cand.length) continue; // тесная зона — дома нет
                 const { x, y } = cand[(rng() * cand.length) | 0];
                 alchemy.push({ gx: x, gy: y, elem: ELEMS[k], potion: perm[k % perm.length] });
-                // футпринт — стена в строках коллизий
-                for (let yy = y - AS.h + 1; yy <= y; yy++)
-                    rows[yy] = rows[yy].slice(0, x - hw) + "#".repeat(AS.w)
-                        + rows[yy].slice(x - hw + AS.w);
+                put("alch", AS, x, y);
             }
 
             // ── 8h2. Тайники древних (W264, юзер): по ОДНОМУ в зоне каждой
             // стихии, футпринт KIND_SIZE.cache (якорь — нижняя средняя
             // клетка), непроходим ('#' в rows), кольцо свободной суши вокруг.
-            // Правила места — как у домов 8h (достижимость, маршруты, кучки и
-            // ресурсы, POI ≥ 10, точки появления ≥ 8, без леса и гор по бокам
-            // и перед ним; дома 8h уже '#' в rows — на них не встанет) + от
-            // домов алхимика ≥ 12 клеток. Что выпадет — решает открытие
-            // (cache.js), не генерация. После домов: rng расходуется в конце —
-            // прежняя раскладка по сиду не меняется
+            // Правила места — как у домов 8h (дома уже в маске и '#' в rows)
+            // + от домов алхимика ≥ 12 клеток. Что выпадет — решает открытие
+            // (cache.js), не генерация
             const CS = KIND_SIZE.cache;
-            const chw = (CS.w - 1) >> 1;
-            const okCache = (x, y, k) => {
-                const x0 = x - chw - 1, x1 = x - chw + CS.w, y0 = y - CS.h, y1 = y + 1;
-                if (x0 < 3 || y0 < 2 || x1 > W - 4 || y1 > H - 5) return false;
-                for (let yy = y0; yy <= y1; yy++)
-                    for (let xx = x0; xx <= x1; xx++) {
-                        const i = yy * W + xx;
-                        if (rows[yy][xx] !== "." || !reach[i] || poiMask[i]
-                            || ban[i] || zone[i] !== k) return false;
-                    }
-                for (let yy = y - CS.h + 1; yy <= y + 3; yy++)
-                    for (let xx = x0 - 1; xx <= x1 + 1; xx++) {
-                        const t = ter[yy * W + xx];
-                        if (t === T_FOREST || t === T_MOUNTAIN) return false;
-                    }
-                if (pois.some((p) => Math.hypot(p.gx - x, p.gy - y) < 10)) return false;
-                if (alchemy.some((h) => Math.hypot(h.gx - x, h.gy - y) < 12)) return false;
-                return !Object.values(spawn).some((s) => s
-                    && Math.hypot(s.gx - x, s.gy - y) < 8);
-            };
             for (let k = 0; k < ELEMS.length; k++) {
                 const cand = [];
                 for (let y = 4; y < H - 4; y++)
                     for (let x = 4; x < W - 4; x++)
-                        if (zone[y * W + x] === k && okCache(x, y, k)) cand.push({ x, y });
+                        if (zone[y * W + x] === k && okAt("cache", CS, x, y, k)
+                            && !alchemy.some((h) => Math.hypot(h.gx - x, h.gy - y) < 12))
+                            cand.push({ x, y });
                 if (!cand.length) continue; // тесная зона — тайника нет
                 const { x, y } = cand[(rng() * cand.length) | 0];
                 caches.push({ gx: x, gy: y, elem: ELEMS[k] });
-                for (let yy = y - CS.h + 1; yy <= y; yy++)
-                    rows[yy] = rows[yy].slice(0, x - chw) + "#".repeat(CS.w)
-                        + rows[yy].slice(x - chw + CS.w);
+                put("cache", CS, x, y);
             }
+        }
+
+        // клетки отрядов, диких точек и остановок боссов — не под мелочью;
+        // ближе 3 клеток к точке появления героя мелочь подбиралась бы сама
+        const occ = new Set();
+        for (const s of [...wanderers, ...bridgeGuards, ...decayGuards,
+            ...wildSpawns, ...bossStops]) occ.add(s.gy * W + s.gx);
+        const nearSpawn = (x, y) => Object.values(spawn)
+            .some((s) => Math.hypot(x - s.gx, y - s.gy) < 3);
+        // раскладка мелочи: count штук на зону из кандидатов cands[зона];
+        // кандидаты собраны ДО раскладки — место, которое заняла уже
+        // поставленная соседка, пропускается (W255: иначе слипались)
+        const scatter = (kind, cands, count, make) => {
+            for (let k = 0; k < ELEMS.length; k++) {
+                const list = cands[k];
+                for (let n = 0; n < count && list.length;) {
+                    const idx = (rng() * list.length) | 0;
+                    const { x, y } = list[idx];
+                    list.splice(idx, 1);
+                    if (!objFits(objNear, ter, kind, x, y)) continue;
+                    n++;
+                    markObj(objNear, kind, x, y);
+                    make(x, y, ELEMS[k]);
+                }
+            }
+        };
+
+        // ── 8f. кучки золота открытого мира (W199, юзер): по GOLD_PER_ZONE
+        // (14; W255 юзер: вдвое больше прежних 7) в случайных пустых
+        // клетках зоны КАЖДОЙ стихии; размер 2×1 клетки, спрайт
+        // images/resources/gold_pile.png; подход героя собирает 1–3 золота
+        // (сумма кинута здесь — переживает сейв). Клетки — '.' в rows (не
+        // вода/гора/лес/болото/стены) одной зоны, достижимы, не в клетке
+        // отряда/дикой точки/остановки босса, не у точки появления; место —
+        // objFits
+        const goldPiles = [];
+        {
+            const cands = ELEMS.map(() => []);
+            for (let y = 2; y < H - 2; y++)
+                for (let x = 2; x < W - 3; x++) {
+                    const i = y * W + x;
+                    if (rows[y][x] !== "." || rows[y][x + 1] !== "." || !reach[i]
+                        || zone[i] !== zone[i + 1] || occ.has(i) || occ.has(i + 1)
+                        || nearSpawn(x, y) || !objFits(objNear, ter, "gold", x, y)) continue;
+                    cands[zone[i]].push({ x, y });
+                }
+            scatter("gold", cands, GOLD_PER_ZONE, (x, y, elem) => goldPiles.push(
+                { gx: x, gy: y, elem, amount: 1 + (rng() * 3 | 0) }));
+        }
+
+        // ── 8g. ресурсы стихий открытого мира (W200, юзер): по 3 штуки в
+        // случайных пустых клетках зоны КАЖДОЙ стихии; размер 1×1 клетка,
+        // спрайт images/resources/res_<стихия>.png (тот же арт, что иконка в
+        // HUD); подход героя собирает 1 ресурс стихии. Клетка — '.' в rows,
+        // достижима, не в клетке отряда/дикой точки/остановки босса, не у
+        // точки появления; место — objFits
+        const resNodes = [];
+        {
+            const cands = ELEMS.map(() => []);
+            for (let y = 2; y < H - 2; y++)
+                for (let x = 2; x < W - 2; x++) {
+                    const i = y * W + x;
+                    if (rows[y][x] !== "." || !reach[i] || occ.has(i) || nearSpawn(x, y)
+                        || !objFits(objNear, ter, "res", x, y)) continue;
+                    cands[zone[i]].push({ x, y });
+                }
+            scatter("res", cands, 3, (x, y, elem) => resNodes.push({ gx: x, gy: y, elem }));
         }
 
         // ── 8i. W257 (юзер: дракон сел в спрайт города — к нему не подойти,
@@ -1618,30 +1412,25 @@
                 }
             }
             // запреты точки ног дракона — маской (проверка кандидата без
-            // перебора объектов): спрайты объектов мира [x0..x1]×[y0..y1]
-            // (клетки, низ — ряд якоря; город 288×192, столица 288×240,
-            // вход подземелья ≤206×249, башня ≤90×178, дом алхимика
-            // 120×138) против спрайта дракона [x−2..x+2]×[y−4..y] с
-            // зазором в клетку; кучки золота и ресурсы — не под драконом;
-            // точки появления героя — дальше 8 клеток
+            // перебора объектов): спрайт любого объекта мира (objRect: города,
+            // данжи, башни, дома, тайники, кучки, ресурсы) против спрайта
+            // дракона [x−2..x+2]×[y−4..y] с зазором в клетку; точки появления
+            // героя — дальше 8 клеток
             const banB = new Uint8Array(N);
             const banRect = (x0, y0, x1, y1) => {
                 for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++)
                     for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++)
                         banB[y * W + x] = 1;
             };
-            const banSprite = (x0, y0, x1, y1) => banRect(x0 - 3, y0 - 1, x1 + 3, y1 + 5);
-            for (const p of pois) {
-                if (p.kind === "town") banSprite(p.gx - 4, p.gy - 6, p.gx + 4, p.gy);
-                else if (p.kind === "capital") banSprite(p.gx - 4, p.gy - 8, p.gx + 4, p.gy);
-                else if (p.kind === "dungeon") banSprite(p.gx - 3, p.gy - 8, p.gx + 4, p.gy);
-                else if (p.kind === "tower") banSprite(p.gx - 2, p.gy - 6, p.gx + 2, p.gy);
-            }
-            for (const h of alchemy) banSprite(h.gx - 2, h.gy - 5, h.gx + 2, h.gy);
-            for (const c of caches) banSprite(c.gx - 2, c.gy - 4, c.gx + 2, c.gy); // W264: тайники
-            const banSmall = (sx, sy) => banRect(sx - 2, sy - 1, sx + 2, sy + 3);
-            for (const p of goldPiles) { banSmall(p.gx, p.gy); banSmall(p.gx + 1, p.gy); }
-            for (const p of resNodes) banSmall(p.gx, p.gy);
+            const banSprite = (kind, gx, gy) => {
+                const [x0, y0, x1, y1] = objRect(kind, gx, gy);
+                banRect(x0 - 3, y0 - 1, x1 + 3, y1 + 5);
+            };
+            for (const p of pois) banSprite(p.kind, p.gx, p.gy);
+            for (const h of alchemy) banSprite("alch", h.gx, h.gy);
+            for (const c of caches) banSprite("cache", c.gx, c.gy);
+            for (const p of goldPiles) banSprite("gold", p.gx, p.gy);
+            for (const p of resNodes) banSprite("res", p.gx, p.gy);
             for (const s of Object.values(spawn)) {
                 if (!s) continue;
                 for (let y = s.gy - 7; y <= s.gy + 7; y++)
@@ -1686,7 +1475,7 @@
             bossStops.push(...fixed);
         }
 
-        return {
+        const map = {
             w: W, h: H, seed,
             ter, zone, rows, pois, spawn, wanderers, bridgeGuards, decayGuards,
             wildSpawns, bossStops, // W136: 12 точек остановки мировых боссов
@@ -1696,6 +1485,8 @@
             caches, // W264: Тайники древних — по одному на зону ({gx, gy, elem})
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
         };
+        OBJ_MASKS.set(map, objNear); // W265: для входа «Путь звезды» (objFits)
+        return map;
     }
 
     // ── имена точек интереса: столицы/данжи — из локализации, города —
@@ -1728,6 +1519,10 @@
     globalThis.GAME_WORLDGEN = {
         W, H, ELEMS, ELEM_CAVE, KIND_SIZE, namePois, generate, hash2,
         TREE_SETS, GOLD_PER_ZONE,
+        // W265: правило места объектов мира — прямоугольник спрайта и
+        // проверка «не на дороге, не рядом с объектами» по итоговой маске карты
+        OBJ_GAP, ROAD_GAP, objRect,
+        objFits: (map, kind, gx, gy) => objFits(OBJ_MASKS.get(map), map.ter, kind, gx, gy),
         ELEM_CAVE_LABEL, // ключи названий данжей — подстановка {cave} в квестах Глома
         T: { GROUND: T_GROUND, MOUNTAIN: T_MOUNTAIN, FOREST: T_FOREST,
             WATER: T_WATER, ROAD: T_ROAD, BRIDGE: T_BRIDGE, SWAMP: T_SWAMP },

@@ -125,7 +125,6 @@
     const GATE_HALF = 2; // клеток от центра помоста до края по x
     const GATE_ROWS = 3; // рядов помоста (нижний — gy)
     const GATE_MIN_HERO = [40, 20, 0]; // от героя, клеток (по ступеням ослабления)
-    const GATE_POI_GAP = 10; // от якорей городов/подземелий/башен, клеток
     // Лучевой компас (W233): клик по иконке в мире — луч к входу горит
     // 5 с, затем компас тратится
     const COMPASS_SEC = 5;
@@ -1207,8 +1206,10 @@
         // ── ВХОД «ПУТЬ ЗВЕЗДЫ» (W233, юзер) ─────────────────────────────
         // Случайная доступная точка суши: помост 5×3 и кольцо вокруг —
         // ровная земля (не дорога/лес/горы/болото/вода, не тело города),
-        // над помостом — без леса и гор (лестница уходит в небо), до
-        // городов/подземелий/башен ≥ GATE_POI_GAP, до кучек/ресурсов ≥ 3,
+        // над помостом — без леса и гор (лестница уходит в небо), спрайт —
+        // не на дороге и не рядом с объектами мира (W265: правило
+        // генератора GEN.objFits — до городов, данжей, башен, домов,
+        // тайников, кучек и ресурсов ≥ OBJ_GAP свободных клеток),
         // клетка перед помостом достижима от героя. Предпочтение — ещё
         // не открытые туманом места и подальше от героя (ступени
         // GATE_MIN_HERO: 40 → 20 → 0 клеток); выбор — Math.random, точка
@@ -1236,9 +1237,6 @@
             const terAt = (x, y) => map.ter[y * W + x];
             const flat = (x, y) => terAt(x, y) === T.GROUND && walkable(x, y);
             const noTall = (x, y) => terAt(x, y) !== T.FOREST && terAt(x, y) !== T.MOUNTAIN;
-            const anchors = map.pois.map((p) => [p.gx, p.gy]);
-            const smalls = [...(map.goldPiles || []), ...(map.resNodes || [])]
-                .map((p) => [p.gx, p.gy]);
             // W257: точки остановки драконов — их крупный спрайт не должен
             // садиться на лестницу (зеркало bossStopOk)
             const stops = (map.bossStops || []).map((p) => [p.gx, p.gy]);
@@ -1256,11 +1254,7 @@
                         for (let x = ax - 2; x <= ax + 2; x++)
                             if (!noTall(x, y)) { ok = false; break; }
                     if (!ok) continue;
-                    if (anchors.some(([px, py]) =>
-                        Math.hypot(px - ax, py - ay) < GATE_POI_GAP)) continue;
-                    if (smalls.some(([px, py]) =>
-                        Math.abs(px - ax) <= GATE_HALF + 3 && py >= ay - GATE_ROWS - 2
-                        && py <= ay + 2)) continue;
+                    if (!GEN.objFits(map, "starGate", ax, ay)) continue;
                     if (stops.some(([px, py]) => Math.abs(px - ax) <= GATE_HALF + 4
                         && py >= ay - 11 && py <= ay + 5)) continue;
                     cand.push([ax, ay]);
