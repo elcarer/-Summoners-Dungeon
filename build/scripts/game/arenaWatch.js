@@ -204,6 +204,58 @@
                 refreshHud();
             };
 
+            // ── W275 (баг юзера): ответные касты кресла «p» — решает ИИ ────
+            // Ходящий всегда в «e», поэтому у «p» в бою Арены бывают только
+            // ОТВЕТНЫЕ бесплатные касты: руна/«Роща лоз» (castRandomSpell) и
+            // «Послушник»/«Техноруны» (acolyteCast). Их ветка «p» — игроцкая
+            // (applySpellP): «Проекция прошлого», «Поиск рун», «Кровавая
+            // луна», «Обряд перемен» и т. п. открывали панели выбора, и
+            // зритель мог нажать кнопку за ИИ (а несобранная панель ждала
+            // клика). Здесь такой каст идёт ЗЕРКАЛОМ: стороны на миг
+            // меняются местами (реагирующий герой — в «e»), каст исполняет
+            // ветка ИИ — его выбор целей и панелей, его веса героя
+            // (heroDefOf("e") читает кресла). Эффекты синхронны — зеркало
+            // атомарно; вложенный ответ (уже в зеркале) зеркалится обратно.
+            function watchMirror(fn) {
+                const sw = (o) => { const x = o.p; o.p = o.e; o.e = x; };
+                // кэши ИИ ходящего — мимо зеркала (watchSwap их гасит)
+                const keep = { pool: B.__pool, pass: B.__pass, combos: B.__combos,
+                    styleCtx: B.__styleCtx, stylePick: B.__stylePick, dcCtx: B.__dcCtx };
+                const ts = B.turnSide, ph = B.phase;
+                const flip = () => {
+                    watchSwap();
+                    // счётчики ТЕКУЩЕГО хода: watchSwap их не трогает (между
+                    // полуходами они сбрасываются), посреди хода — меняем
+                    for (const k of ["dmgHalt", "turnSummons", "returnCount"])
+                        if (B[k]) sw(B[k]);
+                };
+                flip();
+                // ход теперь у героя в «p», фаза — нейтральная «anim» (как у
+                // ответов ИИ в марше игрока; «player» открыла бы панели «p»)
+                B.turnSide = ts === "e" ? "p" : "e";
+                if (B.phase !== "over") B.phase = "anim";
+                try {
+                    return fn();
+                } finally {
+                    if (B && B.watch) {
+                        flip();
+                        B.turnSide = ts;
+                        if (B.phase !== "over") B.phase = ph;
+                        B.__pool = keep.pool; B.__pass = keep.pass;
+                        B.__combos = keep.combos; B.__styleCtx = keep.styleCtx;
+                        B.__stylePick = keep.stylePick; B.__dcCtx = keep.dcCtx;
+                    }
+                }
+            }
+            for (const name of ["castRandomSpell", "acolyteCast"]) {
+                const base = A[name];
+                A[name] = function (side, ...rest) {
+                    if (!B || !B.watch || side !== "p" || B.phase === "over")
+                        return base.apply(this, arguments);
+                    return watchMirror(() => base.call(this, "e", ...rest));
+                };
+            }
+
             // ── промотка: виртуальные кадры по TURBO_DT, пока не выйдет
             // бюджет реального кадра; между шагами — микрозадачи (продолжения
             // async-хода после delay) ───────────────────────────────────
