@@ -1339,6 +1339,7 @@
                 if (d.leaderAura || d.plantEcho || d.druidEnergy || d.sisterDraw
                     || d.spellBuffAura || d.spellAura || d.campAura) s += 1.1;
                 if (d.aura) s += 1.3; // «Святой Грааль»
+                if (d.elemAura) s += 1.3; // all322: аура по стихиям (W279)
                 if (d.tradeDraw) s += 1.0; // «Торговец»
                 if (d.undying) s += 1.2; // «Снизошедший»: своё терять дороже
                 if (d.medicHeal) s += 1.0; // «Полевой медик»: движок хила
@@ -1547,6 +1548,7 @@
                     if (s.livingWall) return 3; // hon316: тело по жизням постройки
                     if (s.summonPoints) return 4; // sg249/250: крупное Животное с распределением
                     if (s.wolfSummon) return 4; // gh252 (W61): Животное 2/3 с аурой усиления
+                    if (s.sixSpirit) return 3; // all321 (W279): Элементаль 1/1, растёт от поля
                     if (s.captivate) return 2; // hon197: вынос карты призыва — контроль
                     if (s.resurrect) return 3; // hon200: бесплатное тело — как призыв
                     if (s.ritualTrade) return 3; // tim307: обмен тела на тело
@@ -2246,6 +2248,7 @@
                         || d.sisterDraw || d.spellBuffAura) s += 0.9;
                     if (d.deckLookGrow) s += 0.4; // W235: растёт от просмотра колоды
                     if (d.keeperScale) s += 0.6;
+                    if (d.elemArrive) s += 0.8; // all321 (W279): +1/+1 за стихии поля
                     if (d.energyToStats) s += 0.4;
                     if (d.trapGrow) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15;
                     if (d.frostAttack) s += 0.4;
@@ -2322,6 +2325,7 @@
                         + (d.banner ? 1.5 : 0) // Ответ всем своим — ценнее с существами на поле
                         + (d.trebuchet ? 1.7 : 0) // −2 базы врага каждый ход
                         + (d.aura ? 2.2 : 0) // hon185 «Грааль»: +2/+2 всем своим
+                        + (d.elemAura ? 1.8 : 0) // all322 «Всецветный монумент» (W279)
                         + (d.siegeShot ? (d.siegeFollow ? 1.8 : 0.8) : 0) // hon188: ездит и стреляет
                         + (d.pillarEnergy ? 1.2 : 0) // hon198: +1⚡ за атаку по себе
                         // Время (tim204/205/210/216): движки «Сдвига» и «Возврата»

@@ -806,5 +806,45 @@
                   rarity: "legendary", elem: "strTimHon",
                   multi: ["strength", "time", "honor"],
                   color: 0xb08a55, img: "strength_time_honor/302" },
+
+        // ── W279 (спека юзера): ШЕСТИЦВЕТНЫЕ карты 321–322 — все шесть
+        // стихий (Сила+Рост+Мудрость+Время+Честь+Тлен). Встречаются только
+        // в специальных местах — пока только в колоде героя Таннара (его
+        // введём позже); в пулы наград/добора/магазина НЕ входят.
+        // elem "multi6" — собственная шестицветная стихия (рубашка
+        // card_multi_back.png), multi — все шесть родных стихий.
+        // «Всецветный дух» (all321): заклинание-призыв — Элементаль
+        // (жетон allElem) 1/1 на случайную пустую клетку. Когда он
+        // приходит на поле боя, получает +1/+1 за каждую РАЗНУЮ стихию
+        // других существ и построек на поле боя (обе стороны; максимум
+        // шесть). Подсчёт — fieldElemCount (arenaCards), начисление —
+        // def.elemArrive в addUnit (arenaBoard)
+        all321: { type: "spell", cost: 3,
+                  spell: { target: "none", sixSpirit: true },
+                  kind: "summon", // тип эффекта — по спеке юзера (Призыв)
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0xb98ee8, img: "multi/321" },
+        // Элементаль из «Всецветного духа» (all321) — служебная карта без
+        // лица, как icePixie/skel: спавнится только заклинанием. ЖЕТОН
+        // БЕЗ multi — как sgrRootElf/ghWolf: бонус даётся при призыве, а не
+        // при розыгрыше карты. elem "multi6" — жетон сам шестицветный:
+        // для «Всецветного монумента» считаются все его стихии
+        allElem: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                   creature: "goblin", sheet: "air_el",
+                   elemArrive: true,
+                   subtype: "elemental", // подтип — по спеке юзера (Элементаль)
+                   rarity: "common", elem: "multi6",
+                   color: 0xb98ee8 },
+        // «Всецветный монумент» (all322): постройка 0/4 — все СВОИ существа
+        // имеют +1/+1 за каждую ИХ стихию (одноцветное +1/+1, двухцветное
+        // +2/+2, шестицветное +6/+6). Аура живёт, пока монумент на поле;
+        // считается в recalcAuras (arenaBoard) по def.elemAura, несколько
+        // монументов складываются
+        all322: { type: "building", cost: 4, atk: 0, hp: 4,
+                  elemAura: true,
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0xc9a25e, img: "multi/322" },
     };
 })();

@@ -673,10 +673,15 @@
                     return n * 2;
                 };
                 for (const side of ["p", "e"]) {
-                    let atk = 0, hp = 0;
+                    let atk = 0, hp = 0, elemAura = 0;
                     for (const u of B.units) if (u.side === side && u.def.type === "building") {
                         atk += (u.def.aura && u.def.aura.atk) || 0;
                         hp += (u.def.aura && u.def.aura.hp) || 0;
+                        // «Всецветный монумент» (all322, W279): +1/+1 за
+                        // каждую стихию САМОГО существа — считается на юните
+                        // ниже (elemCountOf); несколько монументов
+                        // складываются, гибель снимается этим же пересчётом
+                        if (u.def.elemAura) elemAura += 1;
                     }
                     for (const u of B.units) if (u.side === side && u.def.type === "unit") {
                         // «Каток» (tim236): базовый урон равен числу карт
@@ -704,12 +709,17 @@
                                 u.cerbHandMark = cerbHand;
                             }
                         }
+                        // «Всецветный монумент» (all322, W279): свой бонус
+                        // считается ПО СТИХИЯМ КАЖДОГО существа — одноцветное
+                        // +1/+1, двухцветное +2/+2, шестицветное +6/+6
+                        const elemBonus = elemAura * A.elemCountOf(u.def);
                         // «Шипастые лозы» уводят бонус в минус — урон не ниже нуля;
                         // atkPenalty — постоянная убыль «Песчаного духа» (wis109);
                         // atkZero — «Ловушка-пузырь» (wis119): урон ровно 0
                         const newAtk = u.atkZero ? 0
                             : Math.max(0, baseAtk + (u.bonusAtk || 0)
-                                + (u.atkPenalty || 0) + atk - tarDebuff(u)
+                                + (u.atkPenalty || 0) + atk + elemBonus
+                                - tarDebuff(u)
                                 + (u.def.subtype === "skeleton" ? kings : 0)
                                 - cerbHand);
                         if (u.curAtk !== newAtk) {
@@ -717,13 +727,13 @@
                             const n = u.node.getChildByName("atk");
                             if (n) n.text = String(u.curAtk);
                         }
-                        const delta = hp - (u.auraHp || 0);
+                        const delta = hp + elemBonus - (u.auraHp || 0);
                         if (delta) {
                             u.hp = Math.max(1, u.hp + delta);
                             const n = u.node.getChildByName("hp");
                             if (n) n.text = String(u.hp);
                         }
-                        u.auraHp = hp;
+                        u.auraHp = hp + elemBonus;
                         if (A.refreshProtectMark) A.refreshProtectMark(u);
                     }
                 }
@@ -840,6 +850,27 @@
                 sfx("aqua"); // призыв (обе стороны)
                 B.units.push(u);
                 recalcAuras(); // строение могло появиться раньше юнита — аура живёт всегда
+                // «Всецветный дух» (all321, W279 — спека юзера): когда
+                // существо приходит на поле боя, оно получает +1/+1 за
+                // каждую РАЗНУЮ стихию других существ и построек (обе
+                // стороны; сам дух не считается). Бонус перманентный —
+                // bonusAtk + жизни, как у «Хранителя леса»
+                if (def.type === "unit" && def.elemArrive
+                    && B.units.includes(u)) {
+                    const n = fieldElemCount(u);
+                    if (n) {
+                        u.bonusAtk += n;
+                        u.hp += n;
+                        recalcAuras();
+                        const an = u.node.getChildByName("atk");
+                        if (an) an.text = String(u.curAtk);
+                        const hn = u.node.getChildByName("hp");
+                        if (hn) hn.text = String(u.hp);
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 75, `+${n}⚔ +${n}♥`, 0xdca8f0);
+                        sfx("chpoc");
+                    }
+                }
                 // «Бешеные шестерни» (wtGears, W79 — спека юзера): когда на
                 // поле боя приходит ТРЕТЬЕ существо владельца на этом ходу —
                 // +1 энергии. Считаются СУЩЕСТВА (постройки нет); приход

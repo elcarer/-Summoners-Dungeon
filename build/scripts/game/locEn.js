@@ -890,6 +890,11 @@
             // W137: tri-color Strength+Time+Honor (world boss «Matuzorg»)
             "card.sth302.name": "Gifts of Matuzorg",
             "card.sth302.desc": "Target creature gains «Flame 1» (whenever this creature attacks, it deals 1 damage to all creatures and buildings in the attacked one's row), «Recoil 1» (after this creature attacks, it moves 1 cell back toward its base if that cell is empty) and «Guard 1» (if your creature in an adjacent cell takes damage, this creature redirects 1 of that damage to itself)",
+            // W279 (user): six-color cards 321–322 (Tannar)
+            "card.all321.name": "All-Color Spirit",
+            "card.all321.desc": "Elemental 1/1. When this creature enters the battlefield, it gains +1/+1 for each different element among other creatures and buildings on the battlefield",
+            "card.all322.name": "All-Color Monument",
+            "card.all322.desc": "Building 0/4. All your creatures have +1/+1 for each of their elements",
             "hero.necMutant.ability": "Whenever your creature gains an effect, it also gains +1/+1",
             "spell.rot.name": "Necrosis",
             "spell.rot.desc": "This creature takes twice as much damage from all sources; the mark lasts until the target dies",
@@ -1110,6 +1115,8 @@
             "elem.decay.short": "Decay",
             "elem.groWisDec": "Growth + Wisdom + Decay",
             "elem.strTimHon": "Strength + Time + Honor",
+            "elem.multi6": "Strength + Growth + Wisdom + Time + Honor + Decay",
+            "elem.multi6.short": "All",
             "elem.honor": "Honor",
             "elem.honor.short": "Honor",
             "elem.time": "Time",

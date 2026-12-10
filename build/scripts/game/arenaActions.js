@@ -1481,6 +1481,20 @@
                 return true;
             };
 
+            // Общий призыв жетона на СЛУЧАЙНУЮ пустую клетку поля боя
+            // (W279): «Всецветный дух» (all321) спавнит allElem; заготовка
+            // для будущих шестицветных призывов. Поле забито — false
+            A.tokenSpawn = function tokenSpawn(side, tokenId) {
+                const empty = [];
+                for (let row = 0; row < GRID; row++)
+                    for (let col = 0; col < GRID; col++)
+                        if (!unitAt(col, row)) empty.push([col, row]);
+                if (!empty.length) return false;
+                const [col, row] = empty[(Math.random() * empty.length) | 0];
+                addUnit(side, tokenId, col, row, { token: true });
+                return true;
+            };
+
             // «Огнелис»/«Огнемедведь» (sg249/250, W57): призыв Животного
             // (жетон sgrFox/sgrBear) в СЛУЧАЙНУЮ пустую клетку поля боя с
             // распределёнными очками характеристик. База жетона в каталоге =

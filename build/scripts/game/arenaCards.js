@@ -7,6 +7,48 @@
             A.goblinDiscount = function goblinDiscount(side) {
                 return B.units.some((u) => u.side === side && u.def.leaderAura) ? 1 : 0;
             };
+            // ── Стихии карты (W279) — для шестицветных карт и их подсчётов.
+            // Используются ТОЛЬКО базовые шесть стихий; мульти-карты дают
+            // все свои стихии (двухцвет/трёхцвет/шестицвет), жетоны с
+            // составным elem (strGro и т.п.) — стихии по elem.
+            const BASE_ELEMS = ["strength", "growth", "wisdom", "time", "honor", "decay"];
+            const ELEM_PARTS = {
+                strGro: ["strength", "growth"],
+                groHon: ["growth", "honor"],
+                honWis: ["honor", "wisdom"],
+                wisTim: ["wisdom", "time"],
+                timDec: ["time", "decay"],
+                decStr: ["decay", "strength"],
+                groWisDec: ["growth", "wisdom", "decay"],
+                strTimHon: ["strength", "time", "honor"],
+                multi6: BASE_ELEMS,
+            };
+            A.defElems = function defElems(def) {
+                if (!def) return [];
+                if (def.multi && def.multi.length) return def.multi;
+                if (BASE_ELEMS.includes(def.elem)) return [def.elem];
+                return ELEM_PARTS[def.elem] || [];
+            };
+            A.elemCountOf = function elemCountOf(def) {
+                return A.defElems(def).length;
+            };
+            // Разные стихии ДРУГИХ существ и построек на поле боя (обе
+            // стороны; для «Всецветного духа» all321). Сам «кроме» исключён;
+            // максимум шесть — по числу стихий в игре
+            A.fieldElemCount = function fieldElemCount(except) {
+                const seen = {};
+                let n = 0;
+                for (const u of B.units) {
+                    if (u === except) continue;
+                    if (u.def.type !== "unit" && u.def.type !== "building") continue;
+                    for (const e of A.defElems(u.def)) {
+                        if (seen[e]) continue;
+                        seen[e] = 1;
+                        if (++n >= BASE_ELEMS.length) return BASE_ELEMS.length;
+                    }
+                }
+                return n;
+            };
             A.effCost = function effCost(cardId, side = "p", target = null) {
                 const def = CARDS[cardId];
                 if (!def) return 0;
