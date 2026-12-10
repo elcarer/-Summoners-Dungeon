@@ -609,14 +609,31 @@
             };
             // Живой вектор: база + flat-override (тюнер, globalThis
             // .AI_W_OVERRIDE) + пер-геройские исключения (globalThis
-            // .AI_W_HERO_OVERRIDE, формат { "decBones.drawAllEnergy": 13 }).
-            // Proxy читает глобалы на КАЖДОЕ обращение — впрыск сима после
-            // загрузки страницы доезжает без переприсваивания (прежде
-            // injectWeights переприсваивал A.AI_W, и const AI_W внутри
-            // aiValue.js держала старый объект — плоские веса до aiVal/
-            // aiThreat доезжали только через перезагрузку страницы).
-            // Герой кресла «e» — через heroDefOf("e") (в симе патчится на
-            // S.seats, так что работает в обоих мирах одинаково).
+            // .AI_W_HERO_OVERRIDE, формат { "decBones.drawAllEnergy": 13 })
+            // + слой стиль-плана (W158, PLAN_KEYS ниже).
+            // W271 (юзер: «лиги и турниры идут слишком долго»): СНИМОК вместо
+            // Proxy. Proxy резолвил всё это на КАЖДОЕ чтение веса — в симе
+            // 57% времени боя (дерево ИИ читает веса в горячем цикле).
+            // Теперь A.AI_W — обычный объект с быстрыми свойствами, ССЫЛКА
+            // на него не меняется никогда (const AI_W ниже и with (A)
+            // соседних модулей держат тот же объект — грабля старого
+            // переприсваивания A.AI_W в injectWeights не возвращается).
+            // Значения пересобирает A.aiWSync(): при установке, в начале
+            // каждого полухода ИИ (aiPlay) и в симе — после впрыска глобалов
+            // и смены вектора стороны; без перемен глобалов — ноу-оп (сверка
+            // двух ссылок). Override — неизменяемый объект: сменить = присвоить
+            // новый (правка на месте не видна до A.aiWSync(true)).
+            // Резолюция прежняя бит-в-бит: база → override → герой кресла
+            // «e» → план стиля. Ключи, чьё значение зависит от МОМЕНТА
+            // чтения, остаются живыми геттерами с прежней логикой: геройские
+            // (задан AI_W_HERO_OVERRIDE; герой — heroDefOf("e"), в симе
+            // патчится на S.seats) и план-ключи при включённом слое
+            // (styleOn+stylePlanOn; aiStyle() читает B). Геттеры переводят
+            // снимок в словарный режим V8 (медленнее, но быстрее Proxy) —
+            // только в этих редких конфигурациях. Ключи override вне базы
+            // лежат в прототипе снимка: свои ключи снимка = ровно база
+            // (JSON/Object.keys — как у Proxy). Записи в A.AI_W нет и не
+            // поддерживается: веса меняются глобалами + A.aiWSync().
             // Override виден и заданный ДО установки (снапшот — офлайн-черки
             // install(override) восстанавливают globalThis сразу после
             // install), и живой глобал (впрыск сима после загрузки страницы)
@@ -646,53 +663,89 @@
                 treeOn: "TreeOn", treeLen: "TreeLen", treeMinCards: "TreeMinCards",
                 treeMargin: "TreeMargin",
             };
-            A.AI_W = new Proxy(Object.assign({}, A.AI_W_BASE), {
-                get(t, k) {
-                    if (typeof k !== "string") return t[k];
-                    let v = t[k];
-                    const ov = globalThis.AI_W_OVERRIDE || __wOvSnap;
-                    if (ov && k in ov) v = ov[k];
-                    try {
-                        const ho = globalThis.AI_W_HERO_OVERRIDE;
-                        if (ho) {
-                            const hd = heroDefOf && heroDefOf("e");
-                            const hid = hd && hd.id;
-                            if (hid && (hid + "." + k) in ho) v = ho[hid + "." + k];
-                        }
-                    } catch (e) { /* B ещё не поднят — только база */ }
-                    // W158 (юзер: «стиль как гейт планов»): выбранный КНБ
-                    // ответ переключает подсистемы ПОЛИТИКИ — план<Стиль><Ключ>
-                    // заменяет глобальное значение plan-ключа; веса оценщика
-                    // не тронуты. Гейт stylePlanOn (0 = слой молчит бит-в-бит);
-                    // дефолты plan-ключей = глобальные → слой с дефолтами
-                    // паритетен. Гейты читаем через ту же резолюцию (овверрайд
-                    // кандидата обязан работать), план-значение — тоже.
-                    if (PLAN_KEYS[k]) {
-                        // aiStyle читает B — вне боя плана нет; гасим в
-                        // глобальное значение (страховка, бои не задето:
-                        // канарейки 180 боёв без чтений вне контекста)
-                        try {
-                            const g = (kk) => {
-                                let x = t[kk];
-                                if (ov && kk in ov) x = ov[kk];
-                                return x;
-                            };
-                            if (g("styleOn") && g("stylePlanOn")) {
-                                const st = aiStyle();
-                                if (st) {
-                                    const pk = "plan" + st[0].toUpperCase()
-                                        + st.slice(1) + PLAN_KEYS[k];
-                                    let pv = t[pk];
-                                    if (ov && pk in ov) pv = ov[pk];
-                                    if (pv !== undefined) v = pv;
-                                }
-                            }
-                        } catch (e) { /* B ещё не поднят — глобальное */ }
+            // база на момент установки (как цель прежнего Proxy)
+            const __wBase = Object.assign({}, A.AI_W_BASE);
+            const __wBaseKeys = Object.keys(__wBase);
+            const __wHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+            // ключи override вне базы — прототип снимка
+            const __wExtra = {};
+            // спред литерала даёт быстрые свойства V8 (Object.assign на
+            // 405 ключей — словарный режим), прототип ставится один раз
+            const __wSnap = Object.setPrototypeOf({ ...A.AI_W_BASE }, __wExtra);
+            let __wOv = null, __wHo = null, __wDyn = [], __wSynced = false;
+            // живой геттер ключа k — прежняя резолюция Proxy; s — база +
+            // override, plan — для k действует слой стиль-плана
+            const __wLive = (k, s, ov, ho, plan) => function () {
+                let v = s;
+                try {
+                    if (ho) {
+                        const hd = heroDefOf && heroDefOf("e");
+                        const hid = hd && hd.id;
+                        if (hid && (hid + "." + k) in ho) v = ho[hid + "." + k];
                     }
+                } catch (e) { /* B ещё не поднят — только база */ }
+                // W158 (юзер: «стиль как гейт планов»): выбранный КНБ
+                // ответ переключает подсистемы ПОЛИТИКИ — план<Стиль><Ключ>
+                // заменяет глобальное значение plan-ключа; веса оценщика
+                // не тронуты. Гейт stylePlanOn (0 = слой молчит бит-в-бит);
+                // дефолты plan-ключей = глобальные → слой с дефолтами
+                // паритетен. Гейты и план-значение — через базу + override
+                // (без геройского слоя, как было в Proxy)
+                if (plan) {
+                    // aiStyle читает B — вне боя плана нет; гасим в
+                    // глобальное значение (страховка, бои не задето:
+                    // канарейки 180 боёв без чтений вне контекста)
+                    try {
+                        const st = aiStyle();
+                        if (st) {
+                            const pk = "plan" + st[0].toUpperCase()
+                                + st.slice(1) + PLAN_KEYS[k];
+                            let pv = __wBase[pk];
+                            if (ov && pk in ov) pv = ov[pk];
+                            if (pv !== undefined) v = pv;
+                        }
+                    } catch (e) { /* B ещё не поднят — глобальное */ }
+                }
+                return v;
+            };
+            A.aiWSync = function aiWSync(force) {
+                const ov = globalThis.AI_W_OVERRIDE || __wOvSnap;
+                const ho = globalThis.AI_W_HERO_OVERRIDE || null;
+                if (__wSynced && !force && ov === __wOv && ho === __wHo) return false;
+                __wSynced = true; __wOv = ov; __wHo = ho;
+                const val = (k) => {
+                    let v = __wBase[k];
+                    if (ov && k in ov) v = ov[k];
                     return v;
-                },
-                set(t, k, val) { t[k] = val; return true; },
-            });
+                };
+                // прежние живые геттеры — обратно в данные
+                for (const k of __wDyn)
+                    Object.defineProperty(__wHas(__wBase, k) ? __wSnap : __wExtra, k,
+                        { value: undefined, writable: true, enumerable: true, configurable: true });
+                __wDyn = [];
+                for (const k of __wBaseKeys) __wSnap[k] = val(k);
+                for (const k of Object.keys(__wExtra)) delete __wExtra[k];
+                if (ov) for (const k of Object.keys(ov))
+                    if (!__wHas(__wBase, k)) __wExtra[k] = ov[k];
+                // живые ключи: геройские (все хвосты после точки —
+                // надмножество безопасно, геттер сверяет «герой.ключ» сам)
+                // и план-ключи при включённом слое
+                const dyn = new Set();
+                if (ho) for (const hk in ho)
+                    for (let i = hk.indexOf("."); i >= 0; i = hk.indexOf(".", i + 1))
+                        dyn.add(hk.slice(i + 1));
+                const plan = !!(val("styleOn") && val("stylePlanOn"));
+                if (plan) for (const k in PLAN_KEYS) dyn.add(k);
+                for (const k of dyn) {
+                    Object.defineProperty(__wHas(__wBase, k) ? __wSnap : __wExtra, k, {
+                        get: __wLive(k, val(k), ov, ho, plan && __wHas(PLAN_KEYS, k)),
+                        enumerable: true, configurable: true });
+                    __wDyn.push(k);
+                }
+                return true;
+            };
+            A.AI_W = __wSnap;
+            A.aiWSync();
             const AI_W = A.AI_W;
             // Сумма урона по базе в ПУБЛИЧНОМ пуле игрока (колода+сброс):
             // руки ИИ не видит, но рубашку колоды игрок кликает — состав

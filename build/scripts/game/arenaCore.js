@@ -189,11 +189,25 @@
             text, style: { fontFamily: "Kereru", fontSize: size, fill, ...opts },
         });
         A.isGoblin = (def) => !!def && (def.creature === "goblin" || def.race === "goblin");
+        // W271: кэш def → id. Перебор каталога на каждый вызов съедал в симе
+        // 11% времени боя (ИИ зовёт cardIdOf в горячем цикле). Ответ прежний
+        // — ПЕРВЫЙ ключ каталога; запись кэша перепроверяется (CARDS[id] —
+        // всё ещё этот def или его __base), промахи (жетоны вне каталога) не
+        // кэшируются — для них перебор, как раньше
+        const __cidOf = new WeakMap();
         A.cardIdOf = function cardIdOf(def) {
+            const obj = !!def && typeof def === "object";
+            if (obj) {
+                const c = __cidOf.get(def);
+                if (c !== undefined && (CARDS[c] === def
+                    || (def.__base && CARDS[c] === def.__base))) return c;
+            }
             // «Извлечение духа» подменяет def существа «очищенной» копией —
             // в копии остаётся ссылка __base на исходную карту каталога
-            return Object.keys(CARDS).find((k) => CARDS[k] === def
+            const id = Object.keys(CARDS).find((k) => CARDS[k] === def
                 || (def && def.__base && CARDS[k] === def.__base));
+            if (obj && id !== undefined) __cidOf.set(def, id);
+            return id;
         };
         // Значение ЧИСЛОВОЙ метки эффекта существа («Выстрел N» — shotDmg,
         // «Защита N» — protect, «Ответ N» — counterSpike): персональная
