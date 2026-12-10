@@ -290,17 +290,20 @@
                     { stroke: { color: 0x1c1207, width: 9 } });
                 head.anchor.set(0.5);
                 globalThis.GAME_UI.fit(head, 820, 30);
-                head.position.set(960, 398);
+                head.position.set(960, 390);
                 ov.addChild(head);
+                // подпись — переносом в 2 строки по ширине доски панели
                 const sub = T(t(favWon ? "cup.favWon" : "cup.favLost"), 30,
-                    favWon ? 0xb9f0a0 : 0xff8f6e, { stroke: { color: 0x1c1207, width: 7 } });
+                    favWon ? 0xb9f0a0 : 0xff8f6e, { stroke: { color: 0x1c1207, width: 7 },
+                        wordWrap: true, wordWrapWidth: 420, align: "center", lineHeight: 36 });
                 sub.anchor.set(0.5);
-                globalThis.GAME_UI.fit(sub, 820, 18);
-                sub.position.set(960, 470);
+                globalThis.GAME_UI.fit(sub, 430, 18);
+                sub.position.set(960, 478);
                 ov.addChild(sub);
+                // кнопка — под панелью (низ панели y≈614), не на ней
                 const btn = globalThis.GAME_UI.button(ctx, {
                     tex: "button_menu.png", label: t("cup.next"),
-                    x: 960, y: 585, scale: 1,
+                    x: 960, y: 662, scale: 1,
                     onTap: () => watchNext(),
                 });
                 ov.addChild(btn);
