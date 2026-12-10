@@ -1176,8 +1176,11 @@
                         if (o === u || o.side !== side || o.def.type !== "building"
                             || !o.def.monolith || !B.units.includes(o)
                             || Math.abs(o.col - col) + Math.abs(o.row - row) !== 1) continue;
-                        if (side === "p") queueMonolithSearch(def.cost + 1);
-                        else monolithEnemyTake(def.cost + 1);
+                        // W276: в бою ИИ против ИИ «p» — тоже ИИ: поиск
+                        // выбирает он (зеркалом), панели игрока нет
+                        if (side !== "p") monolithEnemyTake(def.cost + 1);
+                        else if (pIsAI()) aiForP(() => monolithEnemyTake(def.cost + 1));
+                        else queueMonolithSearch(def.cost + 1);
                         const mp = cellXY(o.col, o.row);
                         floatText(mp.x, mp.y - 60, "−1♥", 0xef9f8c);
                         punch(o.node);
@@ -1387,16 +1390,17 @@
                     // жизням. Один раз за бой; после собственных эффектов карты
                     // (Хранитель леса переписывает жизни — герой поверх них).
                     // Тест-хук _spawn (opts.testSummon) подстройку поля героя
-                    // НЕ триггерит. W256: в бою Арены (зритель) ходящий
-                    // ИИ сидит в «e» — его флаг B.watch.fsE (как обёртка
-                    // addUnit лигового сима); зеркало рассадки меняет флаги
+                    // НЕ триггерит. W256/W276: в бою ИИ против ИИ (бой Арены,
+                    // лиговый сим) ходящий ИИ сидит в «e» — его флаг
+                    // B.eFirstSummon (false — ещё не сработала; в бою с игроком
+                    // поля нет); зеркало рассадки меняет флаги
                     const fsSide = side === "p" ? !B.heroFirstSummon
-                        : !!(B.watch && !B.watch.fsE);
+                        : B.eFirstSummon === false;
                     if (fsSide && !opts.testSummon) {
                         const hd = heroDefOf(side)
                             || globalThis.GAME_DATA.HEROES.gorbag;
                         if (side === "p") B.heroFirstSummon = true;
-                        else B.watch.fsE = true;
+                        else B.eFirstSummon = true;
                         const hp2 = cellXY(col, row);
                         if (hd.ability === "firstSummonAtk") {
                             heroAbilUse(side, "firstSummonAtk"); // W124

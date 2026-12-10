@@ -19,7 +19,9 @@
 // переставить (watchResume — продолжение без заставки).
 //
 // Модуль вешает на A: watchState/watchEnter/watchTick/watchFinish/
-// watchBanner/watchName/watchHud; playerTurnStart в бою Арены — пустой
+// watchBanner/watchName/watchHud и, W276, aiSeatSwap/pIsAI/aiForP (бой ИИ
+// против ИИ: зеркало рассадки лигового сима, ветка ИИ за кресло «p»);
+// playerTurnStart в бою Арены — пустой
 // (поединок ведёт watchLoop). Установщик — ПОСЛЕ installActions.
 (function () {
     globalThis.GAME_ARENA.installWatch = function installWatch(A) {
@@ -29,19 +31,19 @@
             const TURBO_TICK = { deltaMS: TURBO_DT, deltaTime: TURBO_DT * 0.06,
                 elapsedMS: TURBO_DT };
             const BUDGET_MS = 12; // реального времени промотки за кадр
-            const hasFS = (h) => !!h && (h.ability === "firstSummonAtk"
-                || h.ability === "firstSummonHp" || h.ability === "firstSummonWard");
             // шторка скрытых боёв и промотки — в ui-слое ВНЕ root: живёт
             // между боями этапа (exit/enter арены пересобирают root)
             let curtain = null, pumping = false;
 
             A.watchName = (h) => globalThis.GAME_UI.heroTitle(h);
             // состояние боя Арены: кресла (кто сейчас «p»/«e»), нижний и
-            // верхний герой экрана, флаг первого призыва «e», счётчик
-            // полуходов, промотка; колода нижнего — эталон для зеркала
+            // верхний герой экрана, счётчик полуходов, промотка; колода
+            // нижнего — эталон для зеркала. Флаг первого призыва героя
+            // в «e» — в самом бою (B.eFirstSummon, W276: общий с лиговым
+            // симом)
             A.watchState = function watchState(W, pDeck) {
                 return { a: W.a, b: W.b, seats: { p: W.p, e: W.e },
-                    low: W.a, top: W.b, fsE: !hasFS(HEROES[W.e]),
+                    low: W.a, top: W.b,
                     half: 0, show: !!W.show, turbo: !W.show, running: false,
                     pDeckBase: pDeck.slice(), holdOther: null, why: null };
             };
@@ -176,8 +178,8 @@
                     "nextTurnEnergy", "portalSeen", "extraTurn"])
                     if (B[k]) sw(B[k], "p", "e");
                 for (const k of Object.keys(B.heroFlags)) sw(B.heroFlags[k], "p", "e");
-                let x = B.heroFirstSummon; B.heroFirstSummon = w.fsE; w.fsE = x;
-                x = w.pDeckBase; w.pDeckBase = B.eDeckBase; B.eDeckBase = x;
+                sw(B, "heroFirstSummon", "eFirstSummon");
+                let x = w.pDeckBase; w.pDeckBase = B.eDeckBase; B.eDeckBase = x;
                 sw(B.traps, "p", "e");
                 for (const s of ["p", "e"])
                     for (const tr of B.traps[s]) if (!tr.unit) tr.row = GRID - 1 - tr.row;
@@ -216,16 +218,23 @@
             // ветка ИИ — его выбор целей и панелей, его веса героя
             // (heroDefOf("e") читает кресла). Эффекты синхронны — зеркало
             // атомарно; вложенный ответ (уже в зеркале) зеркалится обратно.
-            function watchMirror(fn) {
+            // W276 (юзер: «в лиговом симе все механики — как в игре»): то же
+            // в любом бою ИИ против ИИ без B.watch — лиговый сим
+            // (for_work/sim_fast.mjs) ставит A.aiSeatSwap — своё зеркало
+            // рассадки (watchSwap — его порт). В игре вне боя Арены поле
+            // пустое: в бою с игроком кресло «p» — живой игрок с панелями
+            A.aiSeatSwap = null;
+            function seatMirror(swap, fn) {
+                const b = B;
                 const sw = (o) => { const x = o.p; o.p = o.e; o.e = x; };
-                // кэши ИИ ходящего — мимо зеркала (watchSwap их гасит)
+                // кэши ИИ ходящего — мимо зеркала (зеркало рассадки их гасит)
                 const keep = { pool: B.__pool, pass: B.__pass, combos: B.__combos,
                     styleCtx: B.__styleCtx, stylePick: B.__stylePick, dcCtx: B.__dcCtx };
                 const ts = B.turnSide, ph = B.phase;
                 const flip = () => {
-                    watchSwap();
-                    // счётчики ТЕКУЩЕГО хода: watchSwap их не трогает (между
-                    // полуходами они сбрасываются), посреди хода — меняем
+                    swap();
+                    // счётчики ТЕКУЩЕГО хода: зеркало рассадки их не трогает
+                    // (между полуходами они сбрасываются), посреди хода — меняем
                     for (const k of ["dmgHalt", "turnSummons", "returnCount"])
                         if (B[k]) sw(B[k]);
                 };
@@ -237,7 +246,9 @@
                 try {
                     return fn();
                 } finally {
-                    if (B && B.watch) {
+                    // бой закончился внутри каста — кресла всё равно назад:
+                    // итог уже снят по креслам зеркала (watchFinish/сим)
+                    if (B === b) {
                         flip();
                         B.turnSide = ts;
                         if (B.phase !== "over") B.phase = ph;
@@ -247,12 +258,19 @@
                     }
                 }
             }
+            // кресло «p» — ИИ: бой ИИ против ИИ (бой Арены или лиговый сим)
+            A.pIsAI = () => !!(B && (B.watch || A.aiSeatSwap));
+            // ветка ИИ (кресло «e») за героя в «p» — зеркалом; только при
+            // pIsAI(). Для выборов «p» вне его хода, которые в бою с игроком
+            // открывают панель (руна, «Послушник», «Три монолита»)
+            A.aiForP = (fn) => seatMirror(B.watch ? watchSwap : A.aiSeatSwap, fn);
+            // и в законченном бою (W276): эффект, доигрывающий после финиша,
+            // открыл бы игроцкую панель поверх окна итога
             for (const name of ["castRandomSpell", "acolyteCast"]) {
                 const base = A[name];
                 A[name] = function (side, ...rest) {
-                    if (!B || !B.watch || side !== "p" || B.phase === "over")
-                        return base.apply(this, arguments);
-                    return watchMirror(() => base.call(this, "e", ...rest));
+                    if (side !== "p" || !pIsAI()) return base.apply(this, arguments);
+                    return aiForP(() => base.call(this, "e", ...rest));
                 };
             }
 

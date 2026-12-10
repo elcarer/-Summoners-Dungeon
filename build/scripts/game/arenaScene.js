@@ -143,6 +143,10 @@
                 // вещей героя (GAME_EQUIP.bonus); в бою Арены (зритель) нет
                 const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
                 const armorHp = eqB("baseHp"); // Броня древних: +1 к жизням базы и максимуму
+                // способность героя «первое призванное существо…» (Горбаг,
+                // Эльмир, Мира)
+                const fsAbility = (h) => !!h && (h.ability === "firstSummonAtk"
+                    || h.ability === "firstSummonHp" || h.ability === "firstSummonWard");
                 B = {
                     encId, phase: W ? "anim" : "player", stopped: false, turnNo: 1,
                     // чей ход (p/e): ставят playerTurnStart/enemyTurn.
@@ -164,9 +168,13 @@
                     medalPick: 0,
                     // способность героя «первое призванное существо…» — ещё
                     // не сработала в этом бою
-                    heroFirstSummon: heroDef.ability !== "firstSummonAtk"
-                        && heroDef.ability !== "firstSummonHp"
-                        && heroDef.ability !== "firstSummonWard",
+                    heroFirstSummon: !fsAbility(heroDef),
+                    // то же у ИИ в кресле «e» боя ИИ против ИИ (W276: бой
+                    // Арены и лиговый сим — он ставит A.aiSeatSwap; до
+                    // стартовых призывов «Великой битвы»): зеркало рассадки
+                    // меняет его с heroFirstSummon. В бою с игроком поля нет —
+                    // у врага способности первого призыва нет
+                    eFirstSummon: W || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
                     // флаги способностей карт персонажей: первое уронное
                     // заклинание боя; возврат первого погибшего гоблина;
                     // возврат первого Силового заклинания («Мастера огня»);

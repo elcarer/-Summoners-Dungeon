@@ -455,7 +455,8 @@
             // панель откроется в начале его хода (механизм «Торговца»):
             // гибель существа часто случается в ход врага, и модальная
             // панель открыла бы его ход поверх себя. ИИ скидывает сразу
-            // (самую дешёвую/слабую карту)
+            // (самую дешёвую/слабую карту) — W276: и ИИ в кресле «p» боя
+            // ИИ против ИИ (бой Арены, лиговый сим: хода игрока там нет)
             A.guardDeathAct = function guardDeathAct(side, hd) {
                 const hand = side === "p" ? B.hand : B.eHand;
                 const discard = side === "p" ? B.discard : B.eDiscard;
@@ -491,7 +492,9 @@
                     if (cur <= 3) healBase(side, 1);
                 } else if (hd.ability === "elemDeathLoot") {
                     if (side === "p") drawCards(1); else drawEnemy(1);
-                    if (side === "p") B.pendingDiscard = (B.pendingDiscard || 0) + 1;
+                    // W276: в бою ИИ против ИИ «p» — тоже ИИ (его хода игрока
+                    // с панелью сброса не будет): скидывает сразу
+                    if (side === "p" && !pIsAI()) B.pendingDiscard = (B.pendingDiscard || 0) + 1;
                     else dropWorst();
                 } else if (hd.ability === "elemDeathReturn") {
                     // последняя ушедшая в сброс карта призыва — первой обратно
@@ -503,8 +506,8 @@
                             break;
                         }
                     }
-                    if (side === "p") B.pendingDiscard = (B.pendingDiscard || 0) + 1;
-                    else dropWorst();
+                    if (side === "p" && !pIsAI()) B.pendingDiscard = (B.pendingDiscard || 0) + 1;
+                    else dropWorst(); // W276: ИИ в «p» — сразу (см. выше)
                 } else if (hd.ability === "elemDeathDelay") {
                     // «Охранник Времени» (53, просил юзер): случайное СВОЁ
                     // существо в «Сдвиге» (значок-счётчик ещё тает, left > 0;
