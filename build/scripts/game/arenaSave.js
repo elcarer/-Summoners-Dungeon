@@ -21,6 +21,9 @@
                 if (val === undefined || typeof val === "function"
                     || typeof val === "symbol") return undefined;
                 if (val instanceof Set) return { __set: [...val] };
+                // W277: Map (B.flyFrom — откуда прилетит вернувшаяся в руку
+                // карта) JSON пишет как {} — поднятый бой падал на .set()
+                if (val instanceof Map) return { __map: [...val] };
                 if (val === null || typeof val !== "object") return val;
                 if (key === "def") {
                     const id = A.cardIdOf(val);
@@ -35,10 +38,12 @@
                     || val.texture || val.animations || val.frame) return undefined;
                 return val;
             };
-            // Обратная ветка: {__set} → Set, {__def} → объект, массивы/объекты
+            // Обратная ветка: {__set} → Set, {__map} → Map, {__def} → объект,
+            // массивы/объекты
             A.__snapRevive = function (v) {
                 if (v === null || typeof v !== "object") return v;
                 if (v.__set) return new Set(v.__set);
+                if (v.__map) return new Map(v.__map.map((e) => [e[0], A.__snapRevive(e[1])]));
                 if (v.__def) return A.__snapRevive(v.__def);
                 if (Array.isArray(v)) return v.map(A.__snapRevive);
                 const o = {};
