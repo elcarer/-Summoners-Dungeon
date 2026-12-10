@@ -1781,7 +1781,7 @@
             "cup.othersN": "fight {n} of {of}",
             "cup.skipping": "Fast-forwarding…",
             "cup.skip": "Fast-forward",
-            "cup.winner": "Winner: {name}",
+            "cup.winner": "Winner:\n{name}",
             "cup.favWon": "Your favorite won! The reward is in the Fights window",
             "cup.favLost": "Your favorite lost",
             "cup.next": "Next",

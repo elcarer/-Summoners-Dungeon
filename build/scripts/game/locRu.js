@@ -1806,7 +1806,7 @@
             "cup.othersN": "бой {n} из {of}",
             "cup.skipping": "Перемотка боя…",
             "cup.skip": "Промотать",
-            "cup.winner": "Победа: {name}",
+            "cup.winner": "Победа:\n{name}",
             "cup.favWon": "Ваш фаворит победил! Награда ждёт в окне «Бои»",
             "cup.favLost": "Ваш фаворит проиграл",
             "cup.next": "Дальше",

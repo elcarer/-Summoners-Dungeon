@@ -286,11 +286,12 @@
                 panel.scale.set(2.025);
                 panel.position.set(960, 450);
                 ov.addChild(panel);
-                const head = T(t("cup.winner", { name: watchName(winner) }), 50, 0xffe9b0,
-                    { stroke: { color: 0x1c1207, width: 9 } });
+                // доска панели — y≈320…580, x≈740…1180: заголовок «Победа:» /
+                // имя (2 строки) и подпись (до 2 строк)
+                const head = T(t("cup.winner", { name: watchName(winner) }), 46, 0xffe9b0,
+                    { stroke: { color: 0x1c1207, width: 9 }, align: "center", lineHeight: 50 });
                 head.anchor.set(0.5);
-                globalThis.GAME_UI.fit(head, 820, 30);
-                head.position.set(960, 390);
+                globalThis.GAME_UI.fit(head, 420, 26);
                 ov.addChild(head);
                 // подпись — переносом в 2 строки по ширине доски панели
                 const sub = T(t(favWon ? "cup.favWon" : "cup.favLost"), 30,
@@ -298,7 +299,10 @@
                         wordWrap: true, wordWrapWidth: 420, align: "center", lineHeight: 36 });
                 sub.anchor.set(0.5);
                 globalThis.GAME_UI.fit(sub, 430, 18);
-                sub.position.set(960, 478);
+                // блок «заголовок + зазор 16 + подпись» — по центру доски (y 450)
+                const top = 450 - (head.height + 16 + sub.height) / 2;
+                head.position.set(960, top + head.height / 2);
+                sub.position.set(960, top + head.height + 16 + sub.height / 2);
                 ov.addChild(sub);
                 // кнопка — под панелью (низ панели y≈614), не на ней
                 const btn = globalThis.GAME_UI.button(ctx, {
