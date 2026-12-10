@@ -1548,7 +1548,6 @@
                     if (s.livingWall) return 3; // hon316: тело по жизням постройки
                     if (s.summonPoints) return 4; // sg249/250: крупное Животное с распределением
                     if (s.wolfSummon) return 4; // gh252 (W61): Животное 2/3 с аурой усиления
-                    if (s.sixSpirit) return 3; // all321 (W279): Элементаль 1/1, растёт от поля
                     if (s.captivate) return 2; // hon197: вынос карты призыва — контроль
                     if (s.resurrect) return 3; // hon200: бесплатное тело — как призыв
                     if (s.ritualTrade) return 3; // tim307: обмен тела на тело
