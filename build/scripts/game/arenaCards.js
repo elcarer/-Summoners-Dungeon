@@ -163,6 +163,19 @@
                     const aim = unitAt(target.col, target.row);
                     if (aim && aim.def.targetDiscount) d += 1;
                 }
+                // «Гнев стихий» (all325, W283 — спека юзера): пока на поле
+                // боя есть существо с меткой, заклинания стороны со
+                // стихиями, совпадающими со стихиями этого существа, стоят
+                // на 1 энергию дешевле. Метка u.elemWrath хранит сторону
+                // ВЛАДЕЛЬЦА ловушки, поэтому скидка достаётся ему, кто бы
+                // ни вошёл на клетку. Несколько меток не складываются
+                if (def.type === "spell" && B) {
+                    const se = A.defElems(def);
+                    if (B.units.some((v) => v.elemWrath === side
+                        && B.units.includes(v)
+                        && A.defElems(v.def).some((e) => se.includes(e))))
+                        d += 1;
+                }
                 return Math.max(0, def.cost - d);
             };
             // «Архилич» (decLich): трата флага первой Эпической карты —

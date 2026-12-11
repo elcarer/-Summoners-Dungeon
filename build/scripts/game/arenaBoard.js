@@ -871,6 +871,37 @@
                         sfx("chpoc");
                     }
                 }
+                // «Монстр стихий» (all326, W283 — спека юзера): когда
+                // существо приходит на поле боя, оно наносит 1 урон КАЖДОМУ
+                // вражескому существу (постройки — не существа; W73: под
+                // «Лесным оплотом» и постройки — effCreature, как у прочих
+                // способностей призыва). Удар — после явления из портала;
+                // сам погиб от ловушки на призыве — способность молчит
+                if (def.type === "unit" && def.elemSplash
+                    && B.units.includes(u)) {
+                    afterArrive(() => {
+                        if (!B.units.includes(u)) return;
+                        const foes = B.units.filter((v) => v.side !== side
+                            && effCreature(v) && B.units.includes(v));
+                        if (!foes.length) return;
+                        const spN = cellXY(u.col, u.row);
+                        floatText(spN.x, spN.y - 96,
+                            GAME_LOC.t(`card.${cardId}.name`), 0xdca8f0);
+                        for (const v of foes) {
+                            if (!B.units.includes(v)) continue;
+                            const vp = cellXY(v.col, v.row);
+                            fxEvent("buff", { x: vp.x, y: vp.y - 12,
+                                scale: 0.8 });
+                        }
+                        sfx("chpoc");
+                        for (const v of foes) {
+                            if (!B.units.includes(v)) continue; // пал от предыдущего
+                            damageUnit(v, abilDmgBump(u, def.elemSplash),
+                                u, "dam");
+                        }
+                        refreshHud();
+                    });
+                }
                 // «Бешеные шестерни» (wtGears, W79 — спека юзера): когда на
                 // поле боя приходит ТРЕТЬЕ существо владельца на этом ходу —
                 // +1 энергии. Считаются СУЩЕСТВА (постройки нет); приход

@@ -2250,6 +2250,8 @@
                     if (d.deckLookGrow) s += 0.4; // W235: растёт от просмотра колоды
                     if (d.keeperScale) s += 0.6;
                     if (d.elemArrive) s += 0.8; // all321 (W279): +1/+1 за стихии поля
+                    // all326 (W283): 1 урон каждому вражескому существу при приходе
+                    if (d.elemSplash) s += 0.6 * d.elemSplash;
                     if (d.energyToStats) s += 0.4;
                     if (d.trapGrow) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15;
                     if (d.frostAttack) s += 0.4;
@@ -2533,6 +2535,12 @@
                     if (d.trap.effect === "timeTrap") v += 1.3; // tim207: существо из игры на 2 хода
                     if (d.trap.effect === "fateThorns") v += 0.5; // W235: эффект ловушки из топ-6
                     if (d.trap.effect === "natureSecrets") v += 0.9; // W235: бесплатный призыв из топ-6
+                    // all325 (W283): пока помеченное существо живо, свои
+                    // заклинания его стихий дешевле на 1⚡ — тем ценнее,
+                    // чем больше заклинаний в руке
+                    if (d.trap.effect === "elemWrath" && B)
+                        v += 0.5 + Math.min(4, B.eHand.filter((id) =>
+                            CARDS[id] && CARDS[id].type === "spell").length) * 0.2;
                     return v + syn;
                 }
                 return 1 + syn;

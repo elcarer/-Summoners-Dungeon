@@ -865,5 +865,34 @@
                   rarity: "legendary", elem: "multi6",
                   multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
                   color: 0x9d86d8, img: "multi/324" },
+
+        // ── W283 (спека юзера): шестицветные карты 325–326 — все шесть
+        // стихий. Встречаются только в специальных местах — пока только в
+        // колоде героя Таннара (его введём позже); в пулы наград/добора/
+        // магазина НЕ входят. elem "multi6" — шестицветная стихия (рубашка
+        // card_multi_back.png), multi — все шесть родных стихий.
+        // «Ловушка стихий» (all325): НЕЙТРАЛЬНАЯ ловушка 0⚡ на ПУСТУЮ
+        // клетку — перемещение/призыв ЛЮБОГО существа на эту клетку даёт
+        // ему «Гнев стихий» (метка u.elemWrath хранит сторону ВЛАДЕЛЬЦА
+        // ловушки): пока существо на поле боя, заклинания этой стороны со
+        // стихиями, совпадающими со стихиями существа, стоят на 1⚡ дешевле
+        // (effCost — arenaCards). Несколько меток не складываются
+        all325: { type: "trap", cost: 0,
+                  trap: { event: "onAnyCell", effect: "elemWrath" },
+                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0x8f7ac9, img: "multi/325" },
+        // «Монстр стихий» (all326): обычное существо-призыв (НЕ
+        // заклинание) — Элементаль 4/4 за 5⚡. Когда приходит на поле боя,
+        // наносит 1 урон КАЖДОМУ вражескому существу (def.elemSplash —
+        // addUnit в arenaBoard, после явления из портала)
+        all326: { type: "unit", cost: 5, atk: 4, hp: 4, speed: 1,
+                  creature: "goblin", sheet: "air_el", // лист элементаля
+                  elemSplash: 1,
+                  subtype: "elemental", // подтип — по спеке юзера (Элементаль)
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0xb98ee8, img: "multi/326" },
     };
 })();

@@ -304,6 +304,7 @@
                             || e === "baseSelfDmg" // «Возврат опасности» — только существа
                             || e === "fateThorns" // «Гадание на колючках» — только существа (W235)
                             || e === "natureSecrets" // «Тайны природы» — только существа (W235)
+                            || e === "elemWrath" // «Ловушка стихий» — только существа (W283)
                             )
                             return u.def.type === "unit";
                         return e === "cellDmg" || e === "cellDmgMin"
@@ -348,7 +349,9 @@
                             || (t.def.trap.effect === "fateThorns"
                                 && u.def.type === "unit") // W235: нейтральная
                             || (t.def.trap.effect === "natureSecrets"
-                                && u.def.type === "unit"))); // W235: нейтральная
+                                && u.def.type === "unit") // W235: нейтральная
+                            || (t.def.trap.effect === "elemWrath"
+                                && u.def.type === "unit"))); // W283: нейтральная
                 }
                 if (i < 0) return;
                 const trap = B.traps[side].splice(i, 1)[0];
@@ -584,6 +587,28 @@
                     addSpores(u);
                     refreshHud();
                     checkEnd();
+                    return;
+                }
+                if (trap.def.trap.effect === "elemWrath") {
+                    // «Ловушка стихий» (all325, W283 — спека юзера):
+                    // вошедшее существо получает «Гнев стихий». Метка несёт
+                    // СТОРОНУ владельца ловушки: пока существо на поле боя,
+                    // заклинания этой стороны со стихиями, совпадающими со
+                    // стихиями существа, стоят на 1⚡ дешевле (effCost —
+                    // arenaCards). Повтор на том же существе ничего не
+                    // меняет — скидка одна
+                    u.elemWrath = side;
+                    if (!u.node.getChildByName("elemWrathMark")) {
+                        const mark = markNode("elemWrathMark", "aura", 36, -66);
+                        u.node.addChild(mark);
+                    }
+                    const p2 = cellXY(u.col, u.row);
+                    floatText(p2.x, p2.y - 66,
+                        "✵ " + GAME_LOC.t("status.elemWrath.name"), 0xdca8f0);
+                    fxEvent("buff", { x: p2.x, y: p2.y - 12, scale: 0.8 });
+                    punch(u.node);
+                    sfx("chpoc");
+                    onEffectGain(u); // «Изменённый» (W84): полученный эффект
                     return;
                 }
                 if (trap.def.trap.effect === "selfDmg") {
