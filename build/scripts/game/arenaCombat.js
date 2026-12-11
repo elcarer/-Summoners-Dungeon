@@ -330,6 +330,9 @@
             // нет, snd "dam"): «Защита» режет, «Воздушный щит» гасит
             A.zapRandomFoe = function zapRandomFoe(u, dmg = 1) {
                 if (!u || !u.def || !B.units.includes(u)) return;
+                // W284: разряд — урон источника-существа (Таннар усиливает
+                // его счётчиками стихий «Элементаля молнии»)
+                A.withDmgSrc({ side: u.side, def: u.def }, () => {
                 const op = u.side === "p" ? "e" : "p";
                 const foes = B.units.filter((v) => v.side === op);
                 const k = (Math.random() * (foes.length + 1)) | 0; // + база
@@ -349,6 +352,7 @@
                                 y: cellXY(u.col, 0).y - 15, fill: 0xffe08c });
                 }
                 sfx("chpoc");
+                });
             };
 
             // ── «Белая пуща» (W61, спека юзера): единый хук УСИЛЕНИЯ ────────
@@ -1664,7 +1668,8 @@
                 damageBase(u.side === "p" ? "e" : "p", abilDmgBump(u, dmg),
                     u.side === "p"
                         ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
-                        : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e });
+                        : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e },
+                    u);
                 refreshHud();
                 checkEnd();
             };
@@ -1719,7 +1724,8 @@
                 damageBase(u.side === "p" ? "e" : "p", dmg,
                     u.side === "p"
                         ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
-                        : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e });
+                        : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e },
+                    u);
                 refreshHud();
                 checkEnd();
             };

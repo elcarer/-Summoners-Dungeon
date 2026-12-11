@@ -895,7 +895,7 @@
                             // «Магопуты»-герой игрока (W77): первая карта врага
                             // за бой отменяется раньше способности мага —
                             // chaosUsed не тратится (порядок как до W241)
-                            if (heroVoidFirstCancel("e")) {
+                            if (heroVoidFirstCancel("e", cardId)) {
                                 B.eHand.splice(B.eHand.indexOf(cardId), 1);
                                 B.eEnergy -= effCost(cardId, "e");
                                 notePlay("e");
@@ -982,10 +982,10 @@
                             // «Магопуты»-герой игрока (W77): первая карта
                             // врага за бой отменяется — то же самое
                             if ((def.type === "unit"
-                                    && (heroVoidFirstCancel("e")
+                                    && (heroVoidFirstCancel("e", cardId)
                                         || counterTrapConsume("p", "counterSummon")))
                                 || (def.type === "building"
-                                    && (heroVoidFirstCancel("e")
+                                    && (heroVoidFirstCancel("e", cardId)
                                         || counterTrapConsume("p", "counterBuilding")))) {
                                 B.eHand.splice(B.eHand.indexOf(cardId), 1);
                                 B.eEnergy -= effCost(cardId, "e");
@@ -1076,7 +1076,7 @@
                                 cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                                 // «Магопуты»-герой игрока (W77): первая карта
                                 // врага — отменена (энергия потрачена)
-                                if (heroVoidFirstCancel("e")) {
+                                if (heroVoidFirstCancel("e", cardId)) {
                                     floatText(cellXY(pu.col, pu.row).x,
                                         cellXY(pu.col, pu.row).y - 60,
                                         "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1121,7 +1121,7 @@
                                 cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                                 // «Магопуты»-герой игрока (W77): первая карта
                                 // врага — отменена (энергия потрачена)
-                                if (heroVoidFirstCancel("e")) {
+                                if (heroVoidFirstCancel("e", cardId)) {
                                     floatText(cellXY(blds[0].col, blds[0].row).x,
                                         cellXY(blds[0].col, blds[0].row).y - 60,
                                         "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1166,7 +1166,7 @@
                             multiPortal(cardId, "e"); // «Из портала» (Портал в бездну, W95)
                             // «Магопуты»-герой игрока (W77): первая карта
                             // врага — отменена (энергия потрачена)
-                            if (heroVoidFirstCancel("e")) {
+                            if (heroVoidFirstCancel("e", cardId)) {
                                 floatText(cellXY(col, row).x, cellXY(col, row).y - 60,
                                     "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                                 hideEnemyCard();
@@ -1197,7 +1197,7 @@
                             // срабатывает, карта и энергия врага потрачены.
                             // «Магопуты»-герой игрока (W77): первая карта
                             // врага за бой отменяется — то же самое
-                            if (heroVoidFirstCancel("e")
+                            if (heroVoidFirstCancel("e", cardId)
                                 || counterTrapConsume("p", "counterSpell")) {
                                 B.eHand.splice(B.eHand.indexOf(cardId), 1);
                                 B.eDiscard.push(cardId);

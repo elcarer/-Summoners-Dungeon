@@ -833,8 +833,8 @@
         // ── «Путь звезды» (W238, спека юзера): испытания и печати спусков.
         // Пройдено испытание — Учитель побеждён (жетон мёртв). Спуск 1-го
         // этажа открывает квест Глома (q9 выдан), спуск 2-го — победы над
-        // всеми Учителями; 3-го этажа (Таннар) пока нет — открытый спуск
-        // 2-го отвечает заглушкой
+        // всеми Учителями; 3-й этаж (Зал звезды с Таннаром, W284) открыт
+        // после шести испытаний, спуска ниже него нет
         function starTrialsWon(st) {
             return st.enemies.filter((e) => e.trial && !e.alive).length;
         }
@@ -855,7 +855,7 @@
             if (starExitSealed(st))
                 return GAME_LOC.t("dungeon.starSealed",
                     { n: starTrialsWon(st), total: starTrialsTotal(st) });
-            return GAME_LOC.t("dungeon.starHall"); // 3-й этаж — со спекой юзера
+            return null; // W284: 3-й этаж открыт — спуск к Таннару
         }
 
         // ── Подсказка на врага (наведение курсором): W141 (юзер) — окно с
@@ -1785,9 +1785,11 @@
                             : cd.study ? GAME_LOC.t("dungeon.study")
                             : cd.plague ? GAME_LOC.t("dungeon.plague")
                             : cd.portal ? GAME_LOC.t("dungeon.portal")
-                            // W238: «Путь звезды», 2-й этаж — счёт испытаний
-                            : cd.final && st.floor >= 2 ? GAME_LOC.t("dungeon.starTrials",
+                            // W238: «Путь звезды», 2-й этаж — счёт испытаний;
+                            // W284: на 3-м — Зал звезды с Таннаром
+                            : cd.final && st.floor === 2 ? GAME_LOC.t("dungeon.starTrials",
                                 { n: starTrialsWon(st), total: starTrialsTotal(st) })
+                            : cd.final && st.floor >= 3 ? GAME_LOC.t("dungeon.starBoss")
                             : "")
                         : "";
                 }
@@ -2136,7 +2138,8 @@
                         // выход «остынет» и снова заработает
                     }
                     // W238: «Путь звезды» — спуск 1-го открывает квест Глома,
-                    // 2-го — шесть побед в испытаниях (3-й этаж — заглушка)
+                    // 2-го — шесть побед в испытаниях (W284: дальше 3-й этаж,
+                    // Зал звезды с Таннаром)
                     else if (st.cave === "star" && starExitDeny(st)) {
                         showToast(starExitDeny(st));
                     }

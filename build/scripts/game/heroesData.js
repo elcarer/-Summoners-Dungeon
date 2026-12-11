@@ -696,6 +696,18 @@
         starDec: { id: "starDec", rarity: "epic", baseHp: 18,
                    elems: ["decay"], starter: "decay",
                    img: "97", ability: "deathPing", abilityVal: 1 },
+        // ── ТАННАР (W284, спека юзера): ПОСЛЕДНИЙ босс «Пути звезды»,
+        // 3-й этаж (Зал звезды). Шестицветный герой (арт heroes/98.png),
+        // 40♥, легендарный; минимальная колода — 60 карт. Способность
+        // elemCounters: 6 счётчиков стихий, первая за бой карта каждой
+        // ещё не «наполненной» стихии отменяется и ставит счётчики этих
+        // стихий в 1; весь урон его карт/существ/источников растёт на
+        // сумму счётчиков стихий источника (arenaCards/arenaDamage).
+        tannar: { id: "tannar", rarity: "legendary", baseHp: 40,
+                  elems: ["strength", "growth", "wisdom", "time",
+                          "honor", "decay"],
+                  starter: "tannar", img: "98", ability: "elemCounters",
+                  deckMin: 60 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -755,7 +767,9 @@
         // мировой босс, трёхцветный Сила+Время+Честь (W137, спека юзера)
         "akralon", "matuzorg",
         // Учителя испытаний «Пути звезды», 2-й этаж (W238, спека юзера)
-        "starStr", "starGrw", "starWis", "starTim", "starHon", "starDec"];
+        "starStr", "starGrw", "starWis", "starTim", "starHon", "starDec",
+        // Таннар — последний босс «Пути звезды», 3-й этаж (W284)
+        "tannar"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

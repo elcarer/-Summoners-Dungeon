@@ -754,6 +754,15 @@
             // W34: атака ("sword"/"dam") → crash, заклинания ("rocket"/
             // "monolith") → chpoc, ловушки ("acid") → mine, яд ("poison")
             A.damageUnit = function damageUnit(target, amount, killer = null, snd = "dam") {
+                // W284 (спека юзера): урон источников Таннара растёт на сумму
+                // счётчиков стихий ИСТОЧНИКА. Источник — killer-существо
+                // (атака/способность), иначе верх стека A.dmgSrcStack
+                // (заклинание/ловушка/тик постройки). Считаем ДО всех гейтов
+                // поглощения: усиленный урон и «пробивает» те же проверки.
+                if (amount > 0) {
+                    const src = killer && killer.def ? killer : A.curDmgSrc();
+                    amount = A.srcAmp(amount, src);
+                }
                 // «Абсолютная защита» (hw267, W78 — спека юзера): гейт стоит
                 // ПЕРВЫМ — ход, «оглохший» после срабатывания ловушки, вообще
                 // не наносит урон (щиты/броня/услуги не важны). После него —
@@ -1230,8 +1239,11 @@
             // ЦЕЛИКОМ уходит в неё (без остатка базе; несколько — первая).
             // where — позиция/цвет всплывающего «−N» у базы (при редиректе
             // не показывается: урон виден на самой постройке).
-            A.damageBase = function damageBase(side, amount, where = null) {
+            A.damageBase = function damageBase(side, amount, where = null, src = null) {
                 if (!B || !(amount > 0)) return;
+                // W284: усиление урона базе источником Таннара — переданный
+                // src (существо/постройка) или верх стека (заклинание/ловушка)
+                amount = A.srcAmp(amount, src || A.curDmgSrc());
                 // «Абсолютная защита» (hw267, W78): оглохший ход урон базе
                 // не наносит (гейт первым — редирект «Домов на деревьях»
                 // тоже не спасает). Активацию ловушки см. ниже — ПОСЛЕ
@@ -1328,7 +1340,8 @@
                     damageBase(side === "p" ? "e" : "p", baseDmg,
                         side === "p"
                             ? { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e }
-                            : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e });
+                            : { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e },
+                        u);
                     bigStomp(u); // «Большой размер» (sgrBig): существо 6+⚔ атакует базу — +1 урон базе
                 };
                 strike();

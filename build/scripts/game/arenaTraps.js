@@ -540,9 +540,15 @@
             // атаки существ, не урон ловушки)
             A.applyCellTrap = function applyCellTrap(trap, side, u) {
                 A.fxHint = "trap";
+                // W284: урон сработавшей ловушки — урон её КАРТЫ (Таннар
+                // усиливает его счётчиками стихий ловушки)
+                A.dmgSrcStack.push({ side, def: trap.def });
                 try {
                     applyCellTrapRaw(trap, side, u);
-                } finally { A.fxHint = null; }
+                } finally {
+                    A.dmgSrcStack.pop();
+                    A.fxHint = null;
+                }
             };
             A.applyCellTrapRaw = function applyCellTrapRaw(trap, side, u) {
                 if (trap.def.trap.effect === "fateThorns") {

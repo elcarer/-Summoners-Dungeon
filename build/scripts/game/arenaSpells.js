@@ -354,6 +354,10 @@
                 // считается «нанесённым уроном» (W40)
                 const prevCast = A.castSide;
                 A.castSide = "p";
+                // W284: источник урона заклинания — сама карта (Таннар
+                // усиливает урон счётчиками ЕЁ стихий; вложенные касты —
+                // стеком). Снимается в finally вместе с castSide.
+                A.dmgSrcStack.push({ side: "p", def: CARDS[cardId] });
                 try {
                     if (outer) {
                         try { return applySpellPInner(cardId, target, free, opts); }
@@ -365,6 +369,7 @@
                     A.castFuseExit();
                     A.spellCasting = false;
                     A.castSide = prevCast;
+                    A.dmgSrcStack.pop();
                 }
             };
             A.applySpellPInner = function applySpellPInner(cardId, target, free = false, opts = null) {
@@ -886,7 +891,8 @@
                         return true;
                     }
                     B.firewalls.push({ col: target.col, row: target.row, side: "p",
-                        left: def.spell.turns, dmg: def.spell.firewall });
+                        left: def.spell.turns, dmg: def.spell.firewall,
+                        cardId: cardIdOf(def) });
                     redrawFirewalls();
                     sfx("chpoc");
                 }
@@ -1525,7 +1531,7 @@
                     : target && target.col !== undefined ? { cell: true } : null;
                 // «Магопуты» (firstCardVoid, W77): первая карта игрока за
                 // бой отменяется героем врага — карта и энергия потрачены
-                if (heroVoidFirstCancel("p")) {
+                if (heroVoidFirstCancel("p", cardId)) {
                     if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты

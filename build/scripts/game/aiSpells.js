@@ -50,6 +50,10 @@
                 // считается «нанесённым уроном» (W40)
                 const prevCast = A.castSide;
                 A.castSide = "e";
+                // W284: источник урона заклинания ИИ — сама карта (Таннар
+                // усиливает его счётчиками её стихий); вложенные касты —
+                // стеком, снимается в finally вместе с castSide.
+                A.dmgSrcStack.push({ side: "e", def });
                 // заклинание ИЗ РУКИ рождает эффект в центре показанной
                 // карты врага (просил юзер), не в центре экрана; руны и
                 // повторы без показанной карты — как раньше
@@ -67,6 +71,7 @@
                     A.castFuseExit();
                     A.spellCasting = false;
                     A.castSide = prevCast;
+                    A.dmgSrcStack.pop();
                 }
             };
             // Скидывание ИИ «любого количества» («Огненный бич»/
@@ -865,7 +870,7 @@
                     const row = aiFirewallRow();
                     if (row === null) return; // невыгодного ряда нет — гейт держал карту
                     B.firewalls.push({ col: 2, row, side: "e",
-                        left: s.turns, dmg: s.firewall });
+                        left: s.turns, dmg: s.firewall, cardId: cardIdOf(def) });
                     redrawFirewalls();
                     sfx("chpoc");
                 }

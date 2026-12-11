@@ -1235,7 +1235,7 @@
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
                         consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
-                        if (heroVoidFirstCancel("p")) {
+                        if (heroVoidFirstCancel("p", cardId)) {
                             const sp = cellXY(u.col, u.row);
                             floatText(sp.x, sp.y - 60,
                                 "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1270,7 +1270,7 @@
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
                         consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
-                        if (heroVoidFirstCancel("p")) {
+                        if (heroVoidFirstCancel("p", cardId)) {
                             const sp = cellXY(u.col, u.row);
                             floatText(sp.x, sp.y - 60,
                                 "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1305,7 +1305,7 @@
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     let armed = false;
                     // «Магопуты» (W77): первая карта игрока — отменена
-                    if (heroVoidFirstCancel("p")) {
+                    if (heroVoidFirstCancel("p", cardId)) {
                         const sp = cellXY(col, row);
                         floatText(sp.x, sp.y - 60,
                             "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
@@ -1359,10 +1359,10 @@
                 // «Магопуты» (firstCardVoid, W77): первая карта игрока за
                 // бой отменяется героем врага — карта и энергия потрачены
                 if ((CARDS[cardId].type === "unit"
-                        && (heroVoidFirstCancel("p")
+                        && (heroVoidFirstCancel("p", cardId)
                             || counterTrapConsume("e", "counterSummon")))
                     || (CARDS[cardId].type === "building"
-                        && (heroVoidFirstCancel("p")
+                        && (heroVoidFirstCancel("p", cardId)
                             || counterTrapConsume("e", "counterBuilding")))) {
                     const sp = cellXY(col, row);
                     floatText(sp.x, sp.y - 60,

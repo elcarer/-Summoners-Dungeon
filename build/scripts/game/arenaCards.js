@@ -646,6 +646,63 @@
                     staffRelicAct(u, () => honorRelayAct(u, () => { zapRandomFoe(u); return true; }));
                 }
             };
+            // ── W284 (спека юзера): ТАННАР — шесть счётчиков стихий ───────
+            // Счётчик стороны = 1, если первая за бой карта этой стихии была
+            // отменена его способностью. Урон источников Таннара растёт на
+            // сумму счётчиков СТИХИЙ ИСТОЧНИКА (карта/существо/постройка):
+            // двухцветная карта получает сумму двух счётчиков, шестицветная
+            // — всех шести. Счётчики чужих героев не читаются.
+            A.elemCounterBonus = function elemCounterBonus(side, def) {
+                if (!B || !B.elemCounters || !def) return 0;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "elemCounters") return 0;
+                const c = B.elemCounters[side];
+                if (!c) return 0;
+                let n = 0;
+                for (const e of A.defElems(def)) n += c[e] || 0;
+                return n;
+            };
+            // Усиление готового урона источником: unit ({side, def}) или
+            // запись {side, def}. Нет источника/стихий — без изменений.
+            A.srcAmp = function srcAmp(amount, src) {
+                if (!(amount > 0) || !src) return amount;
+                if (src.def) return amount + A.elemCounterBonus(src.side, src.def);
+                if (src.elem || src.multi)
+                    return amount + A.elemCounterBonus(src.side, src);
+                return amount;
+            };
+            // Стек источника урона: заклинания/ловушки/тики построек кладут
+            // сюда свою карту, damageUnit/damageBase читают верх стека, если
+            // у удара нет killer-существа. Вложенные касты — тоже стек.
+            A.dmgSrcStack = A.dmgSrcStack || [];
+            A.withDmgSrc = function withDmgSrc(src, fn) {
+                A.dmgSrcStack.push(src);
+                try { return fn(); } finally { A.dmgSrcStack.pop(); }
+            };
+            A.curDmgSrc = function curDmgSrc() {
+                return A.dmgSrcStack[A.dmgSrcStack.length - 1] || null;
+            };
+            // Первая карта каждой ещё не наполненной стихии отменяется, а
+            // счётчики этих стихий становятся 1. Мультицветная карта с ДВУМЯ
+            // пустыми стихиями заполняет обе; если хотя бы одна пуста —
+            // отменяется вся карта. Все счётчики полны — карта играется.
+            A.elemVoidCheck = function elemVoidCheck(side, cardId) {
+                if (!B || B.phase === "over" || !cardId) return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "elemCounters") return false;
+                const def = CARDS[cardId];
+                if (!def || !B.elemCounters) return false;
+                const c = B.elemCounters[side];
+                const open = A.defElems(def).filter((e) => !c[e]);
+                if (!open.length) return false; // все стихии уже наполнены
+                for (const e of open) c[e] = 1;
+                heroAbilUse(side, "elemCounters");
+                const names = open.map((e) => GAME_LOC.t("elem." + e)).join(", ");
+                floatText(960, side === "p" ? 660 : 380,
+                    `✦ ${names} → 1`, 0xd8b0ff);
+                sfx("chpoc");
+                return true;
+            };
             // «Магопуты» (hwMagebonds, firstCardVoid, W77 спека юзера):
             // ПЕРВАЯ за бой карта, которую противник РАЗЫГРЫВАЕТ (юнит/
             // постройка, заклинание, ловушка — все розыгрыши ИЗ РУКИ),
@@ -654,14 +711,21 @@
             // розыгрыша карт: arenaActions/aiPlay (юнит и 3 ветки ловушек),
             // arenaSpells.castSpell и aiPlay (заклинание). Флаг firstCard
             // ставится при КАЖДОМ розыгрыше стороны — способность срабатывает
-            // ровно один раз, на первой карте, независимо от героя
-            A.heroVoidFirstCancel = function heroVoidFirstCancel(side) {
-                if (!B || B.heroFlags.firstCard[side]) return false; // не первая
+            // ровно один раз, на первой карте, независимо от героя.
+            // W284: та же точка — счётчики стихий Таннара (elemVoidCheck):
+            // его собственная первая карта каждой стихии отменяется.
+            A.heroVoidFirstCancel = function heroVoidFirstCancel(side, cardId) {
+                if (!B) return false;
+                const wasFirst = !B.heroFlags.firstCard[side];
                 B.heroFlags.firstCard[side] = true;
-                const hd = heroDefOf(side === "p" ? "e" : "p");
-                if (!hd || hd.ability !== "firstCardVoid") return false;
-                heroAbilUse(side === "p" ? "e" : "p", "firstCardVoid"); // W124
-                return true;
+                let cancel = false;
+                const opp = heroDefOf(side === "p" ? "e" : "p");
+                if (wasFirst && opp && opp.ability === "firstCardVoid") {
+                    heroAbilUse(side === "p" ? "e" : "p", "firstCardVoid"); // W124
+                    cancel = true;
+                }
+                if (A.elemVoidCheck(side, cardId)) cancel = true;
+                return cancel;
             };
         }
     };

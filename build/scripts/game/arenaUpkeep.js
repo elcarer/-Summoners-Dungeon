@@ -375,7 +375,8 @@
                         damageBase(side === "p" ? "e" : "p", b.def.trebuchet,
                             side === "p"
                                 ? { x: 960, y: 60, fill: 0xff8f6e }
-                                : { x: 960, y: 840, fill: 0xff5f4e });
+                                : { x: 960, y: 840, fill: 0xff5f4e },
+                            b);
                         sfx("chpoc");
                     }
                 }
@@ -644,12 +645,16 @@
                             if (v.side === side || !B.units.includes(v)) continue;
                             if (Math.abs(v.col - bc) + Math.abs(v.row - br) !== 1)
                                 continue;
-                            damageUnit(v, pw, null, "rocket");
+                            // W284: взрыв — урон источника-постройки (Таннар
+                            // усиливает его счётчиком стихии Времени)
+                            A.withDmgSrc({ side, def: u.def },
+                                () => damageUnit(v, pw, null, "rocket"));
                         }
                         if (B.stopped || B.phase === "over") return;
                         const op = side === "p" ? "e" : "p";
                         damageBase(op, pw,
-                            { x: 960, y: op === "p" ? 840 : 240, fill: 0xffa45e });
+                            { x: 960, y: op === "p" ? 840 : 240, fill: 0xffa45e },
+                            u);
                         refreshHud();
                         sfx("chpoc");
                         if (checkEnd()) return;
@@ -846,10 +851,14 @@
                 for (const f of B.firewalls) {
                     if (f.side !== side) continue;
                     A.spellCasting = true;
-                    for (const v of B.units.slice()) {
-                        if (v.row !== f.row || !B.units.includes(v)) continue;
-                        damageUnit(v, f.dmg + altarBonus(side), null, "rocket");
-                    }
+                    // W284: урон стены — урон её карты (Таннар усиливает
+                    // счётчиком стихии Силы)
+                    A.withDmgSrc({ side, def: CARDS[f.cardId] || null }, () => {
+                        for (const v of B.units.slice()) {
+                            if (v.row !== f.row || !B.units.includes(v)) continue;
+                            damageUnit(v, f.dmg + altarBonus(side), null, "rocket");
+                        }
+                    });
                     A.spellCasting = false;
                     f.left -= 1;
                 }

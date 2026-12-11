@@ -9,6 +9,7 @@
         const { T, cardFace, dimBg, button, cardZoomer } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
         let root = null, options = [], picked = null, draftMode = false, wonHero = null;
+        let allMode = false; // W284: Таннар — сразу все шесть карт
         let compassGain = 0; // W233: Лучевые компасы, полученные в этом бою
         // правило UI: наведение на карту — копия растёт до полного размера
         // (host-функция: root пересоздаётся в rebuild)
@@ -27,7 +28,18 @@
             return pool.slice(0, 3);
         }
 
+        function leaveReward() {
+            // снимок фона отработал — не держим до следующего боя
+            if (G.__rewardShot) {
+                G.__rewardShot.destroy(true);
+                G.__rewardShot = null;
+            }
+            scenes.go(G.worldFrom ? "world" : "dungeon");
+            G.worldFrom = false;
+        }
+
         function choose(index) {
+            if (allMode) { leaveReward(); return; } // W284: уже всё забрано
             if (picked !== null || !options[index]) return;
             picked = index;
             const id = options[index];
@@ -39,15 +51,7 @@
             // подсветка выбора видна ~0.7с, затем карта сама ведёт дальше:
             // бой из открытого мира — в мир, из подземелья — в подземелье
             scheduler.after(0.7, () => {
-                if (root && picked !== null) {
-                    // снимок фона отработал — не держим до следующего боя
-                    if (G.__rewardShot) {
-                        G.__rewardShot.destroy(true);
-                        G.__rewardShot = null;
-                    }
-                    scenes.go(G.worldFrom ? "world" : "dungeon");
-                    G.worldFrom = false;
-                }
+                if (root && picked !== null) leaveReward();
             });
         }
 
@@ -77,14 +81,16 @@
                     scenes.go("deck");
                 },
             }));
-            const title = T(t(draftMode ? "reward.titleDraft" : "reward.title"), 60,
+            const title = T(t(allMode ? "reward.titleAll"
+                : draftMode ? "reward.titleDraft" : "reward.title"), 60,
                 0xf0c96a, { stroke: { color: 0x241505, width: 10.5 } });
             title.anchor.set(0.5, 0);
             title.position.set(960, 66);
             title.eventMode = "none";
             root.addChild(title);
             // W249: обводка — подзаголовок читается и на светлом фоне
-            const sub = T(t(draftMode ? "reward.pickDraft" : "reward.pick"), 30, 0xd8c79d,
+            const sub = T(t(allMode ? "reward.pickAll"
+                : draftMode ? "reward.pickDraft" : "reward.pick"), 30, 0xd8c79d,
                 { stroke: { color: 0x1c1207, width: 6 } });
             sub.anchor.set(0.5, 0);
             sub.position.set(960, 159);
@@ -150,7 +156,13 @@
             options.forEach((id, i) => {
                 const isPicked = picked === i;
                 let x, y, sc;
-                if (draftMode) {
+                if (allMode) {
+                    // W284: шесть карт Таннара — сетка 3×2, все яркие
+                    const cols = 3, rowI = (i / cols) | 0;
+                    x = 960 + (i % cols - 1) * 330;
+                    y = rowI === 0 ? 405 : 780;
+                    sc = 0.62;
+                } else if (draftMode) {
                     // сетка до 4 карт в ряд (драфт-колода — до 12 разных);
                     // строки центрируются, верхней хватает места под заголовком
                     const cols = 4, rowI = (i / cols) | 0;
@@ -177,15 +189,27 @@
                     glow.stroke({ width: 7.5, color: 0xf0c96a });
                     card.addChildAt(glow, 0);
                 }
-                if (picked === null) {
+                if (picked === null && !allMode) {
                     card.eventMode = "static";
                     card.on("pointertap", () => choose(i));
                     // правило UI: копия растёт с текущего масштаба карты
                     card.on("pointerover", () => zoomer.show(id, x, y, card, sc));
                     card.on("pointerout", () => zoomer.hide(false));
+                } else if (allMode) {
+                    // карты — только витрина: всё уже в коллекции, уводит
+                    // кнопка «Забрать все» (ховер-зум остаётся)
+                    card.on("pointerover", () => zoomer.show(id, x, y, card, sc));
+                    card.on("pointerout", () => zoomer.hide(false));
                 }
                 root.addChild(card);
             });
+            // W284: «Забрать все» — экран награды Таннара закрывается
+            if (allMode) {
+                root.addChild(button(ctx, {
+                    tex: "button_menu.png", label: t("reward.takeAll"),
+                    x: 960, y: 1010, scale: 1, onTap: leaveReward,
+                }));
+            }
 
             ui.addChild(root);
         }
@@ -212,6 +236,9 @@
                     // (просил юзер), иначе 3 карты колоды побеждённого
                     draftMode = !!G.rewardDraft;
                     G.rewardDraft = false;
+                    // W284: Таннар — сразу все шесть наградных карт
+                    allMode = !!G.rewardAll;
+                    G.rewardAll = false;
                     // фиксированная награда мирового босса (W136): его
                     // уникальная карта, БЕЗ выбора из трёх (спека юзера)
                     if (G.rewardFixed) {
@@ -221,6 +248,15 @@
                         options = draftMode
                             ? [...new Set(G.rewardDeck || [])].filter((id) => CARDS[id])
                             : pickThree();
+                    }
+                    // W284: все шесть кладутся в коллекцию СРАЗУ (один раз —
+                    // при входе; возврат из «Колоды» идёт через rewardKeep)
+                    if (allMode) {
+                        for (const id of options)
+                            G.collection[id] = (G.collection[id] || 0) + 1;
+                        G.persistMeta();
+                        if (G.saveRun) G.saveRun();
+                        if (ctx.sfx) ctx.sfx("coins");
                     }
                     picked = null;
                     // карта персонажа, завоёванная в этом бою (арена кладёт

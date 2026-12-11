@@ -40,6 +40,7 @@
             "dungeon.starListen": "Hear Glom out first",
             "dungeon.starSealed": "The stairs are sealed: pass all the element trials ({n}/{total})",
             "dungeon.starHall": "The way to Tannar is closed for now…",
+            "dungeon.starBoss": "Star Hall: Tannar",
             "dungeon.exitDeck": "Descending needs at least {n} cards in the deck",
             "dungeon.exitBottom": "The dungeon ends here: no descent below floor six",
             "dungeon.ladder": "UP",
@@ -1277,6 +1278,9 @@
             "reward.pick": "Choose one card for your collection",
             "reward.titleDraft": "DRAFT PRIZE",
             "reward.pickDraft": "Choose one card of your draft deck",
+            "reward.titleAll": "TANNAR'S TROPHIES",
+            "reward.pickAll": "All six legendary six-color cards are yours",
+            "reward.takeAll": "Take all",
             "draft.title": "DRAFT",
             "draft.round": "Round {n} of 12",
             "draft.pick": "Click a card to add it to your deck",
@@ -1586,6 +1590,8 @@
             "hero.starHon.ability": "When your building dies, a random building of yours gets 0/+1",
             "enc.starDec.title": "Teacher of Decay",
             "hero.starDec.ability": "When your creature dies, it deals 1 damage to a random enemy",
+            "enc.tannar.title": "Tannar",
+            "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

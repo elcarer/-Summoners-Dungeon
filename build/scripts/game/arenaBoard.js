@@ -1563,7 +1563,8 @@
                         if (hdA && hdA.ability === "firstSkeletonStrike") {
                             B.heroFlags.skeletonStrike[side] = true;
                             if (u.curAtk > 0) {
-                                damageBase(side === "p" ? "e" : "p", u.curAtk);
+                                damageBase(side === "p" ? "e" : "p", u.curAtk,
+                                    null, u);
                                 const sp = cellXY(col, row);
                                 floatText(sp.x, sp.y - 108, `⚔${u.curAtk}`, 0xef9f8c);
                                 sfx("chpoc");

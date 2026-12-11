@@ -169,6 +169,12 @@
                 sw(B, "discard", "eDiscard"); sw(B, "energy", "eEnergy");
                 if (B.heroAbil) sw(B.heroAbil, "p", "e");
                 sw(B, "playerBase", "enemyBase"); sw(B, "playerBaseMax", "enemyBaseMax");
+                // W284: счётчики стихий Таннара — вместе с креслами
+                // (sw(B, "elemCounters") нельзя: ключи p/e внутри объекта)
+                if (B.elemCounters) {
+                    const ec = B.elemCounters;
+                    const ect = ec.p; ec.p = ec.e; ec.e = ect;
+                }
                 sw(B, "pPortalFree", "ePortalFree"); sw(B, "cryptTaken", "eCryptTaken");
                 // B.elemDisc («Акралон») не меняем: метку ставит upkeep
                 // ходящего (всегда «e»), effCost сверяет turnNo и способность

@@ -285,7 +285,7 @@
             g[8][18] = "X";
             glom = [17, 7];
             roomCenters.push([14, 7]);
-        } else {
+        } else if (floor === 2) {
             room(11, 6, 7, 5); // центральный зал
             roomCenters.push([14, 8]);
             for (const t of STAR_TRIALS) {
@@ -305,7 +305,18 @@
             for (const y of [5, 6, 10, 11]) cells.push([4, y], [24, y]);
             for (const [x, y] of cells) g[y][x] = ".";
             g[9][12] = "H"; // лестница наверх — клеткой выше
-            g[8][16] = "X"; // спуск к Таннару (3-й этаж — со спекой юзера)
+            g[8][16] = "X"; // спуск к Таннару
+        } else {
+            // W284 (спека юзера): 3-й этаж — «Зал звезды». Герой появляется
+            // в МАЛЕНЬКОЙ комнате сверху (у лестницы наверх), из неё вниз
+            // ведёт коридор в центральную большую комнату; Таннар стоит
+            // ровно в середине зала. Маркеров B/X нет: босс кладётся в
+            // состояние этажа (st.enemies), спуска ниже нет.
+            room(12, 1, 6, 3);       // стартовая комната 6×3
+            room(14, 4, 1, 3);       // коридор вниз
+            room(7, 7, 16, 9);       // центральный зал 16×9
+            g[2][14] = "H";          // герой под лестницей наверх
+            roomCenters.push([14, 11]); // середина зала — Таннар
         }
         return { rows: g.map((r) => r.join("")), roomCenters, trials, glom };
     }
@@ -315,7 +326,9 @@
         const st = {
             cave: "star", floor, heroPos: null, spawn: null, ladder: null,
             enemies: [], exit: null, exitCool: false,
-            bossDead: true, // боссов нет — спуск не запечатан боссом
+            // боссов нет на 1–2 этажах — спуск не запечатан боссом;
+            // на 3-м живёт Таннар (W284): победа над ним открывает этаж
+            bossDead: floor < 3,
             toast: null, toastT: 0, win: null,
             rows: map.rows, roomCenters: map.roomCenters, lootCenters: [],
             objects: [], // без сундуков/куч/магазинов (спека: только Глом/испытания)
@@ -332,6 +345,13 @@
             st.enemies.push({ ...at(t.col, t.row), enc: t.enc, elem: t.elem,
                 deck: enemyDeck(t.enc, floor), alive: true, boss: false,
                 trial: true });
+        }
+        // W284 (спека юзера): Таннар — последний босс «Пути звезды», стоит
+        // в середине центрального зала 3-го этажа. Колода — его 60 карт
+        // (ENCOUNTERS.tannar.core), добора нет — enemyDeck играет ядром.
+        if (floor >= 3) {
+            st.enemies.push({ ...at(14, 11), enc: "tannar", elem: "multi6",
+                deck: enemyDeck("tannar", floor), alive: true, boss: true });
         }
         // Глом «предбанника»: стоит у спуска, сам подходит к герою, когда
         // ему есть что сказать (общий движок Глома города, dungeon.js)

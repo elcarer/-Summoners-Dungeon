@@ -699,6 +699,7 @@
             rewardDeck: null, // колода побеждённого — пул трофея «1 из 3»
             wonHero: null, // карта персонажа, завоёванная в последнем бою
             rewardDraft: false, // трофей — выбор из всей драфт-колоды (драфт)
+            rewardAll: false, // W284: Таннар — все шесть наградных карт сразу
             draft: null, // мини-игра «Карта сокровищ»: picks/ePicks/objIdx
             draftBattle: false, // текущий бой — драфт-бой (итог ведёт в подземелье)
             uiReturn: null, // откуда открыты настройки/колода (кнопка «Назад»)
@@ -817,6 +818,7 @@
                 this.watch = null; // W266: этап «Боёв» Арены (arenaCup.js)
                 this.rewardDeck = null;
                 this.rewardDraft = false;
+                this.rewardAll = false; // W284: награда «все шесть» — только на экране боя
                 this.draft = null;
                 this.draftBattle = false;
                 // сюжетная линия — с первого квеста (анонс при входе в мир)
@@ -1159,6 +1161,7 @@
             G.battle = null;
             G.rewardDeck = null;
             G.rewardDraft = false;
+            G.rewardAll = false;
             G.live = true;
             G.hero = { hp: r.hero.hp, maxHp: r.hero.maxHp };
             G.gold = r.gold || 0;

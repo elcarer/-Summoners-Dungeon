@@ -354,7 +354,8 @@
                 damageBase(u.side, u.curAtk,
                     u.side === "p"
                         ? { x: cellXY(u.col, GRID - 1).x, y: cellXY(u.col, GRID - 1).y + 15, fill: 0xff5f4e }
-                        : { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e });
+                        : { x: cellXY(u.col, 0).x, y: cellXY(u.col, 0).y - 15, fill: 0xff8f6e },
+                    u);
             };
             // Ход запутанного существа (вместо марша): шаг назад или удар
             // встанавшего на пути; у задней кромки позади своя база — бьёт её
@@ -800,6 +801,11 @@
                     // карта энкаунтера (rewardScene читает G.rewardFixed)
                     G.rewardFixed = (ENCOUNTERS[B.encId]
                         && ENCOUNTERS[B.encId].reward) || null;
+                    // W284 (спека юзера): Таннар отдаёт СРАЗУ все шесть
+                    // наградных карт (rewardAll — rewardScene кладёт их в
+                    // коллекцию и показывает одним экраном)
+                    G.rewardAll = !!(ENCOUNTERS[B.encId]
+                        && ENCOUNTERS[B.encId].rewardAll);
                     // карта персонажа побеждённого — игроку (просил юзер):
                     // показывается в меню трофея рядом с картами
                     const enc2 = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;
@@ -951,19 +957,27 @@
                             }
                             if (G.activeEnemy.boss) {
                                 G.dungeon.bossDead = true;
+                                // W284: у финального «Пути звезды» награда —
+                                // только шесть карт Таннара (rewardAll):
+                                // лишних компасов и «Карты сокровищ» нет
+                                const cvF = G.dungeon && G.dungeon.cave
+                                    ? globalThis.GAME_DATA.CAVES[G.dungeon.cave] : null;
+                                const finalCave = !!(cvF && cvF.final);
                                 // W233 (юзер): любой побеждённый хозяин
                                 // подземелья оставляет Лучевой компас
                                 // (копятся с начала игры; трофей покажет +1)
-                                G.compass = (G.compass || 0) + 1;
-                                G.compassGain = (G.compassGain || 0) + 1;
+                                if (!finalCave) {
+                                    G.compass = (G.compass || 0) + 1;
+                                    G.compassGain = (G.compassGain || 0) + 1;
+                                }
                                 // «Карта сокровищ» (просил юзер): только на
                                 // последнем этаже данжа с боссом и только
                                 // после победы над боссом — объект появляется
                                 // на его клетке отдельным кодом (не из пула
                                 // генерации этажа); 64 — клетка данжа
-                                const cv = G.dungeon && G.dungeon.cave
-                                    ? globalThis.GAME_DATA.CAVES[G.dungeon.cave] : null;
-                                if (cv && cv.boss && G.dungeon.floor === cv.maxFloor
+                                const cv = cvF;
+                                if (!finalCave && cv && cv.boss
+                                    && G.dungeon.floor === cv.maxFloor
                                     && !G.dungeon.objects.some((o) => o.type === "map")) {
                                     G.dungeon.objects.push({
                                         type: "map",
