@@ -1592,6 +1592,13 @@
                 // карт) видит noteDiscard для способности «Сброс разума»
                 // (decMind); снимается после выхода карты в сброс
                 B.playCtx = { side: "p", cardId };
+                // W288 (баг юзера): карты, разыгрывающие ДРУГУЮ карту
+                // (высокая мощность/двойная магия/общие загадки), пишутся в
+                // журнал ДО эффекта — иначе вложенный каст ложился раньше
+                // самой карты. Своей цели у них нет; если эффект не состоялся
+                // (applySpellP вернул false) — запись снимаем
+                const preLog = (def.spell.highPower || def.spell.hwSpellPlay
+                    || def.spell.riddles) ? logPlay("p", cardId, null) : null;
                 // «Растущая доблесть» (Белая пуща, W62): ДО эффекта —
                 // случайное существо из стоящих на поле (призванное этой
                 // картой в пул не попадает); отменённое «Отменой
@@ -1605,6 +1612,10 @@
                 if (!applySpellP(cardId, target, false,
                     (resetHand || brainstorm) ? { skipHandReset: true } : null)) {
                     B.playCtx = null;
+                    if (preLog) { // каст не состоялся — убрать преждевременную запись
+                        const li = B.playLog.indexOf(preLog);
+                        if (li >= 0) B.playLog.splice(li, 1);
+                    }
                     return false;
                 }
                 fxSpellCast(cardId, target, "p", origin);
@@ -1613,7 +1624,7 @@
                     || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
                     ? 0 : freeP ? B.energy : B.energy - effCost(cardId, "p", target);
                 consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
-                spendCard(handIdx, aim); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
+                spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
                 B.playCtx = null;
                 if (resetHand) confuseRunes("p", resetHand); // обе стороны (спека)
                 if (brainstorm) // сброс остатка руки уже без карты штурма:

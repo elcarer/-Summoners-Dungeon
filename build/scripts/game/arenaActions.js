@@ -58,8 +58,12 @@
                         a.side2 = vs(aim.u2.side);
                 } else if (aim && aim.base) a = { base: true, side: vs(aim.side) };
                 else if (aim && aim.cell) a = { cell: true };
-                B.playLog.push({ turn: B.turnNo, side, cardId, aim: a,
-                    kind: kind || "play" });
+                const entry = { turn: B.turnNo, side, cardId, aim: a,
+                    kind: kind || "play" };
+                B.playLog.push(entry);
+                // W288: запись возвращается — вызывающий снимет её, если
+                // розыгрыш в итоге не состоялся (карту вернул гейт эффекта)
+                return entry;
             };
 
             A.playerTurnStart = async function playerTurnStart() {
@@ -126,10 +130,12 @@
             };
 
             // ── Действия игрока ────────────────────────────────────────────────
-            A.spendCard = function spendCard(handIdx, aim) { // вынимает карту из руки в сброс
+            A.spendCard = function spendCard(handIdx, aim, noLog) { // вынимает карту из руки в сброс
                 const cardId = B.hand[handIdx];
                 notePlay("p"); // «Конвейер» (tim225): разыграна карта с руки
-                logPlay("p", cardId, aim); // журнал разыгранных карт (W194)
+                // W288: noLog — карта уже записана в журнал ДО эффекта
+                // (карты, разыгрывающие другую карту: журнал без инверсии)
+                if (!noLog) logPlay("p", cardId, aim); // журнал разыгранных карт (W194)
                 // «Ярость природы» (Рыжий лес, W54): заклинания/ловушки —
                 // юниты и постройки бьются в addUnit (общая точка сторон)
                 if (CARDS[cardId]

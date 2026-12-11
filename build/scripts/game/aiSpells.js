@@ -837,7 +837,11 @@
                         // к нашей базе. Точный урон считается по цели (скидка
                         // древоброда, алтарь, герой), прикидка — без траты
                         // флага «первого уронного» (consume=false).
-                        let best = aiDmgTargetPick(def, targets, free, false);
+                        // W288 (юзер): карта с контролем/сдвигом бьёт и
+                        // нелетально («Заморозен»/сдвиг окупают урон) —
+                        // гейт aiSpellPlayable проверяет то же правило
+                        let best = aiDmgTargetPick(def, targets, free, false,
+                            aiCtlRider(s));
                         if (focus && targets.includes(focus)) best = focus; // руна
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока

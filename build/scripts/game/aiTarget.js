@@ -213,6 +213,16 @@
                     && (v.def.type === "unit"
                         || (v.def.type === "building" && !s.noBuildings))));
             };
+            // W288 (юзер): урон с КОНТРОЛЕМ/СДВИГОМ (заморозка «Ядра кометы»,
+            // «Гидроудар», «Смыв», «Ледяной удар», опутывание/запутанность/
+            // возврат) — не «пинг»: выжившая цель всё равно теряет атаку или
+            // сдвигается. Такой карте разрешён нелетальный удар (nl в
+            // aiDmgTargetPick и гейт aiSpellPlayable); чистый урон по-прежнему
+            // бьёт только насмерть, иначе карту держим
+            A.aiCtlRider = function aiCtlRider(s) {
+                return !!(s && (s.freeze || s.hydroPunch || s.iceStrike
+                    || s.bounce || s.entangle || s.confuse || s.ret));
+            };
             // Выбор цели урона. W104 (юзер): приоритеты заклинаний —
             // 1) сразу УБИТЬ опасное существо/постройку противника,
             // 2) ударить базу (null → вызовущий бьёт базу/пропускает каст).
@@ -222,9 +232,15 @@
             // дротики без базовой цели), разрешён и нелетальный удар по
             // опасной постройке — урон по зданию «прилипает», в отличие
             // от существа.
+            // W288 (юзер): nl=true — карте с контролем/сдвигом (aiCtlRider)
+            // разрешён и НЕЛЕТАЛЬНЫЙ удар по существу: добивание всё равно
+            // приоритетнее (best), а нет добивания — берём самую опасную
+            // цель по угрозе/близости. Без nl поведение прежнее: null →
+            // вызывающий держит карту (гейт) или бьёт базу
             A.aiDmgTargetPick = function aiDmgTargetPick(def, targets,
-                free = false, baseOk = true) {
+                free = false, baseOk = true, nl = false) {
                 let best = null, bestScore = -Infinity;
+                let nlBest = null, nlScore = -Infinity;
                 for (const v of targets) {
                     const dmg = aiDmgFor(def, v, free, false);
                     if (dmg <= 0) continue;
@@ -235,8 +251,18 @@
                         score = AI_W.tgtKillBase + aiThreat(v) * AI_W.tgtKillThreatK
                             + pos + dg * AI_W.tgtDangerBldK
                             - Math.max(0, dmg - v.hp) * AI_W.tgtOverKillK;
+                    } else if (nl && v.def.type === "unit") {
+                        // нелетально, но с контролем: цель по угрозе и
+                        // близости; идёт в запас — убийство приоритетнее
+                        score = aiThreat(v) * AI_W.tgtKillThreatK + pos;
+                        // W144 (statOn): купол (tim234) режет любой урон по
+                        // цели до 1 — нелетальная заморозка купольной цели
+                        // всё ещё полезна, но урон не окупается
+                        if (AI_W.statOn && v.dome) score -= AI_W.tDomeK * 5;
+                        if (score > nlScore) { nlScore = score; nlBest = v; }
+                        continue;
                     } else if (baseOk || !dg) {
-                        continue; // нелетально по существу — никогда
+                        continue; // нелетально по существу — никогда (без nl)
                     } else { // нелетально по опасной постройке (дротик без базы)
                         score = AI_W.tgtBldNLK * dg + dmg * AI_W.tgtBldDmgK + pos;
                     }
@@ -245,7 +271,7 @@
                     if (AI_W.statOn && v.dome) score -= AI_W.tDomeK * 5;
                     if (score > bestScore) { bestScore = score; best = v; }
                 }
-                return best;
+                return best || nlBest;
             };
             // Оценка клетки ловушки: на пути самого опасного существа игрока;
             // мина любит скопления (сплэш по соседям жертвы), приманка — соседство
@@ -588,10 +614,27 @@
                 })) return false;
                 // «Высокая мощность» (wt274, W80): в колоде нет заклинания
                 // с ценой, равной остатку энергии минус цена самой карты,
-                // — эффекту нечего разыгрывать, карту переводить зря
-                if (s.highPower && !B.eDeck.some((id) => (CARDS[id].cost || 0)
-                    === B.eEnergy - Math.max(0, effCost(cardIdOf(def), "e"))))
-                    return false;
+                // — эффекту нечего разыгрывать, карту переводить зря.
+                // W288 (баг юзера): гейт обязан смотреть ровно как powerAct —
+                // только ЗАКЛИНАНИЯ, без второй копии себя И с проверкой
+                // применимости (иначе выбранное заклинание само могло быть
+                // неиграбельным — «Ядро кометы» без цели в пустом поле — и
+                // карта сжигала всю энергию вхолостую). __hpGate — защита от
+                // рекурсии (в колоде «Горящие руны» → повтор → снова гейт)
+                if (s.highPower) {
+                    const selfId = cardIdOf(def);
+                    const spent = B.eEnergy - Math.max(0, effCost(selfId, "e"));
+                    const deep = A.__hpGate;
+                    A.__hpGate = true;
+                    let ok = false;
+                    try {
+                        ok = B.eDeck.some((id) => id !== selfId && CARDS[id]
+                            && CARDS[id].type === "spell"
+                            && (CARDS[id].cost || 0) === spent
+                            && (deep || aiSpellPlayable(CARDS[id])));
+                    } finally { A.__hpGate = deep; }
+                    if (!ok) return false;
+                }
                 // «Проекция прошлого» (wt277, W81): жетонов эффекта на
                 // поле боя нет ни у кого — применять нечего (вхолостую),
                 // карту переводить зря
@@ -1007,8 +1050,18 @@
                 // срабатывает — уничтожение остаётся)
                 if ((s.poison || s.destroy) && !spellTargets(B.units.filter((v) => v.side === "p"
                     && v.def.type === "unit")).length) return false;
-                // дротик/варево/огнешар — только если есть цель
-                if (s.target === "anyUnitDmg" && !aiDmgTargets(def).length) return false;
+                // дротик/варево/огнешар — только если есть цель. W288 (баг
+                // юзера): чистому урону нужна ДОБИВАЕМАЯ цель (иначе карта
+                // уходила в пустоту: гейт пускал, а aiDmgTargetPick возвращал
+                // null и эффект молчал); карте с контролем/сдвигом (заморозка
+                // «Ядра кометы») хватает любой цели — нелетальный удар она
+                // отыгрывает (nl в aiDmgTargetPick)
+                if (s.target === "anyUnitDmg") {
+                    const tg = aiDmgTargets(def);
+                    if (!tg.length) return false;
+                    if (!aiCtlRider(s)
+                        && !aiDmgTargetPick(def, tg, false, false)) return false;
+                }
                 // «Лавовое цунами» (str311, W234): без своих существ урона
                 // нет; если бить некого (нет вражеских объектов и база не
                 // добивается) — карту держим

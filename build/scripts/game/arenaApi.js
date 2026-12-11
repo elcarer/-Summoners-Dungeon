@@ -643,7 +643,10 @@
                 // выбор цели урона/усиления/стрелка/круговой/ловушки
                 _aiDmgPick: (id, free = false) => {
                     if (!B || !CARDS[id] || !CARDS[id].spell) return null;
-                    const u = aiDmgTargetPick(CARDS[id], aiDmgTargets(CARDS[id]), !!free);
+                    // W288: nl — как в эффекте (урон с контролем/сдвигом
+                    // бьёт и нелетально), иначе хук расходился с ИИ
+                    const u = aiDmgTargetPick(CARDS[id], aiDmgTargets(CARDS[id]),
+                        !!free, true, aiCtlRider(CARDS[id].spell));
                     return u ? { col: u.col, row: u.row, id: cardIdOf(u.def) } : null;
                 },
                 _aiBuffPick: (id) => {

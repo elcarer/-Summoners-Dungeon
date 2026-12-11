@@ -1909,9 +1909,15 @@
                     B.lastSpell.p = pick.id;
                     if (B.ritual) ritualAfterCast(); // «Обряд перемен» из руны
                 } else {
+                    // W288: карты-«касты другой карты» (высокая мощность/
+                    // двойная магия) пишутся в журнал ДО эффекта — иначе
+                    // вложенный каст ложился раньше самой карты
+                    const selfFirst = !!(def.spell.highPower || def.spell.hwSpellPlay);
+                    if (selfFirst) logPlay("e", pick.id, null);
                     enemyCastSpellEffect(def, true, focus);
                     // W194: журнал — цель собрал aimOff (см. aiSpells)
-                    logPlay("e", pick.id, A.__aiAim ? { u: A.__aiAim } : null);
+                    if (!selfFirst)
+                        logPlay("e", pick.id, A.__aiAim ? { u: A.__aiAim } : null);
                     if (def.spell.drainAll || def.spell.stormAll) B.eEnergy = 0;
                     B.lastSpell.e = pick.id;
                 }
