@@ -28,10 +28,18 @@
 (function () {
     globalThis.GAME_ARENA.makeAiPlanner = function makeAiPlanner(d) {
         // d: { CARDS, GRID, W, aiVal, aiThreat, aiCardPower, aiGroup,
-        //      aiOwnValue, comboW } — W живой (AI_W контекста), остальное —
-        // чистые функции оценок; comboW (W132) — вес эмпирической пары
-        // карт (0 — пары нет), может отсутствовать.
-        const { CARDS, GRID, W, aiStyleMul = () => 1 } = d;
+        //      cardsElemCount, aiStyleMul?, comboW? } — W живой (AI_W контекста),
+        //      остальное — чистые функции оценок. Фабрика живёт ВНЕ with (A)
+        //      (установщик ниже), поэтому хелперы арены передаются явно:
+        //      cardsElemCount — A.cardsElemCount для «Круговорота энергии»/
+        //      «Всех знаний» (W280). aiStyleMul (W154) необязателен — офлайн-
+        //      чеки строят планировщик без него; comboW (W132) — вес
+        //      эмпирической пары карт (0 — пары нет), может отсутствовать.
+        const { CARDS, GRID, W, aiStyleMul = () => 1, cardsElemCount } = d;
+        const missing = ["CARDS", "GRID", "W", "aiVal", "aiThreat", "aiCardPower",
+            "aiGroup", "cardsElemCount"].filter((k) => d[k] == null);
+        if (missing.length)
+            throw new Error("makeAiPlanner: не переданы зависимости — " + missing.join(", "));
         // W154: множитель стиля (aiStyleMul, спека юзера) — опционален:
         // офлайн-чекеры (check_w114) строят планировщик без него
         // W132: бонус последовательности за эмпирические связки AI_COMBOS
@@ -657,6 +665,7 @@
                     A.__planner = globalThis.GAME_ARENA.makeAiPlanner({
                         CARDS, GRID, W: AI_W,
                         aiVal, aiThreat, aiCardPower, aiGroup, aiOwnValue,
+                        cardsElemCount, // W286: «Круговорот энергии»/«Все знания» в дереве
                         aiStyleMul, // W154: множитель стиля по матчапу
                         comboW: aiComboW, // W132: эмпирические пары AI_COMBOS
                     });
