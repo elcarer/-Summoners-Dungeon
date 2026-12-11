@@ -700,6 +700,10 @@
             wonHero: null, // карта персонажа, завоёванная в последнем бою
             rewardDraft: false, // трофей — выбор из всей драфт-колоды (драфт)
             rewardAll: false, // W284: Таннар — все шесть наградных карт сразу
+            // W287: правда Таннара ждёт показа после наградного экрана
+            // (окно — в Зале звезды, при входе в сцену подземелья)
+            tannarTruth: false,
+            tannarTruthDone: false, // окно правды уже показано (раз за забег)
             draft: null, // мини-игра «Карта сокровищ»: picks/ePicks/objIdx
             draftBattle: false, // текущий бой — драфт-бой (итог ведёт в подземелье)
             uiReturn: null, // откуда открыты настройки/колода (кнопка «Назад»)
@@ -819,6 +823,8 @@
                 this.rewardDeck = null;
                 this.rewardDraft = false;
                 this.rewardAll = false; // W284: награда «все шесть» — только на экране боя
+                this.tannarTruth = false; // W287: правда Таннара — заново
+                this.tannarTruthDone = false;
                 this.draft = null;
                 this.draftBattle = false;
                 // сюжетная линия — с первого квеста (анонс при входе в мир)
@@ -876,6 +882,10 @@
                     worldBossKilled: this.world.bossKilled
                         ? { ...this.world.bossKilled } : null,
                     worldBossFarewell: this.world.bossFarewell || null,
+                    // W287: непоказанная правда Таннара переживает перезапуск
+                    // (игрок мог выйти прямо на экране награды)
+                    tannarTruth: !!this.tannarTruth,
+                    tannarTruthDone: !!this.tannarTruthDone,
                     // W233: вход «Путь звезды» (клетка-якорь, ставится раз
                     // за забег при открытии квеста q8)
                     worldStarGate: this.world.starGate
@@ -1162,6 +1172,9 @@
             G.rewardDeck = null;
             G.rewardDraft = false;
             G.rewardAll = false;
+            // W287: правда Таннара — награда могла быть уже забрана
+            G.tannarTruth = r.tannarTruth === true;
+            G.tannarTruthDone = r.tannarTruthDone === true;
             G.live = true;
             G.hero = { hp: r.hero.hp, maxHp: r.hero.maxHp };
             G.gold = r.gold || 0;

@@ -806,6 +806,12 @@
                     // коллекцию и показывает одним экраном)
                     G.rewardAll = !!(ENCOUNTERS[B.encId]
                         && ENCOUNTERS[B.encId].rewardAll);
+                    // W287 (спека юзера): победа над Таннаром — после
+                    // наградного экрана он рассказывает правду о близнецах
+                    // (окно откроет GAME_QUESTS.onSceneEnter в Зале звезды;
+                    // флаг переживает перезапуск на экране трофея)
+                    if (B.encId === "tannar" && !G.tannarTruthDone)
+                        G.tannarTruth = true;
                     // карта персонажа побеждённого — игроку (просил юзер):
                     // показывается в меню трофея рядом с картами
                     const enc2 = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;

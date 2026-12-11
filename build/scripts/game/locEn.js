@@ -1444,6 +1444,27 @@
             "dragon.fight": "To battle!",
             "dragon.decline": "Decline",
             "dragon.farewell": "You have proven your resolve! Take my gift, find the Star and set us free!",
+            // W287 (user spec): Tannar's truth — the dialogue AFTER claiming
+            // the reward for beating him. Format "who|text" (tannar|hero);
+            // why he locked the twins away, what their merging into the
+            // Six-Headed means, that he lived his life and sought a successor
+            "tannar.truth": [
+                "tannar|So this is the end. The seal held on me. It is gone now.",
+                "hero|The dragons are free. You have lost, Tannar.",
+                "tannar|I have not. Listen while I can still speak. Akralon and Matuzorg are not brothers. They are two halves of one dragon.",
+                "hero|Two halves of one dragon?",
+                "tannar|Once he was whole — the Six-Headed. Six heads, six elements, and each gnawed at the one across from it. His pain broke the world. So he split in two, that enemies would not live in one body. That is how the star came to be.",
+                "tannar|But the halves are drawn to each other. In a century longing won, and the brothers chose to grow back together. They believed they would become a kind god. They would have become the same monster — only stronger.",
+                "tannar|I was their student. I begged them to stop. On the night of the merging I struck while they were still two: I took their power, locked the brothers apart — and held them for nine hundred years.",
+                "hero|Why did you not say so before?",
+                "tannar|I did. Nine hundred years ago — to everyone. They called me a thief, the Star Thief. Do you think I would have proven more to you?",
+                "tannar|My seal is cracking, and their power is already returning. Soon the brothers will fly to each other over Erda — and the Six-Headed will be born again.",
+                "tannar|I have lived my life, summoner. Nine hundred years I sought one who would walk the Path to its end. I sought a successor — and I found one.",
+                "hero|What am I to do now?",
+                "tannar|Six elements live in you, and they do not war. You are what the Six-Headed could never become. Only you can stand against him.",
+                "tannar|Erda's fate is in your hands now. Stop him. But do not lock the brothers away as I did — I never found the third path. Find it, you.",
+                "hero|I will.",
+            ],
             "city.name": "Town",
             "city.npcName": "Old Glom",
             "settings.title": "SETTINGS",

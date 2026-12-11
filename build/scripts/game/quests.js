@@ -619,7 +619,7 @@
     // две кнопки «В бой!» / «Отказаться». Прощание после победы — та же
     // сцена с одной кнопкой «Закрыть». ctx.questModal глушит мир, как у
     // диалогов Глома. cur — общий: второе окно поверх первого не встаёт.
-    function openDragonDialog(ctx, { enc, farewell, onFight, onDecline, onDone }) {
+    function openDragonDialog(ctx, { enc, farewell, lines: script, onFight, onDecline, onDone }) {
         if (!ctx || !ctx.G || cur) return false;
         const G = ctx.G;
         const node = new PIXI.Container();
@@ -667,7 +667,7 @@
         cur = {
             kind: farewell ? "dragonFarewell" : "dragonAsk",
             dragonEnc: enc, ctx, node, phase: "lines",
-            lines: [{ who: "dragon",
+            lines: script || [{ who: "dragon",
                 text: GAME_LOC.t(farewell ? "dragon.farewell" : "dragon.ask") }],
             li: 0, shown: 0, typing: false, acc: 0,
             primary: null, escapeBtn: null, fightBtn: null,
@@ -736,6 +736,26 @@
         return openDragonDialog(ctx, { enc, farewell: true, onDone });
     }
 
+    // W287 (спека юзера): правда Таннара — новелльное окно ПОСЛЕ награды за
+    // победу над ним (шесть карт уже забраны). Тот же движок, что у мировых
+    // драконов: слева портрет Таннара (heroes/98.png), справа герой, реплики
+    // печатаются по очереди, в конце одна кнопка «Закрыть». Текст —
+    // loc-список "tannar.truth" в формате «кто|текст» (кто = tannar|hero):
+    // зачем он запер близнецов, чем грозит их слияние в Шестиглавого и что
+    // искал преемника. Судьба Эрды дальше — на игроке (финальный босс
+    // появится отдельной волной).
+    function tannarTruth(ctx, onDone) {
+        const raw = GAME_LOC.arr("tannar.truth");
+        const lines = raw.map((s) => {
+            const i = s.indexOf("|");
+            const who = i > 0 && s.slice(0, i) === "hero" ? "hero" : "tannar";
+            return { who, text: i >= 0 ? s.slice(i + 1) : s };
+        });
+        if (!lines.length) return false;
+        return openDragonDialog(ctx, { enc: "tannar", farewell: true,
+            lines, onDone });
+    }
+
     // реплика: имя говорящего, текст, подсветка портрета, подсказка «далее»
     function startLine(i) {
         cur.li = i;
@@ -744,7 +764,7 @@
         cur.shown = 0;
         cur.typing = full.length > 0;
         cur.acc = 0;
-        cur.nameL.text = cur.dragonEnc
+        cur.nameL.text = cur.dragonEnc && L.who !== "hero"
             ? dragonTitle(cur.dragonEnc)
             : speakerName(cur.ctx.G, L.who);
         cur.body.text = "";
@@ -1063,8 +1083,18 @@
     function onSceneEnter(ctx) {
         const G = ctx.G;
         if (!G.quests || cur) return;
-        if (G.quests.pending)
+        if (G.quests.pending) {
             openDialog(ctx, { kind: "reward", questId: G.quests.pending });
+        } else if (G.tannarTruth && G.dungeon && G.dungeon.cave === "star") {
+            // W287 (спека юзера): награда за Таннара уже получена (экран
+            // шести карт позади) — в Зале звезды он открывает правду.
+            // Флаг снимается показом, второй раз окно не встанет
+            tannarTruth(ctx, () => {
+                G.tannarTruth = false;
+                G.tannarTruthDone = true;
+                if (G.saveRun) G.saveRun();
+            });
+        }
     }
 
     // Разговор с NPC: награда важнее выдачи, выдача важнее просмотра.
@@ -1124,6 +1154,8 @@
         onCaveEnter, // W92: вход в двухцветное подземелье (world.enterCave)
         // W229: диалоги мировых драконов (world.js) и финальная линия
         startFinalQuest, dragonTalk, dragonFarewell,
+        // W287: правда Таннара после награды (пробный хук и вызов из сцены)
+        tannarTruth,
         // W233: «Путь звезды» — окно нового задания, открыт ли вход
         showNotice, starPathOpen, dragonsDone,
         // W238: испытания «Пути звезды» — спуск с 1-го этажа (q9 выдан)
@@ -1145,9 +1177,11 @@
                     phase: cur.phase, line: cur.li + 1, lines: cur.lines.length,
                     typing: cur.phase === "lines" ? cur.typing : false,
                     speaker: L ? L.who : null,
-                    name: dragonTitle(cur.dragonEnc),
+                    name: L && L.who === "hero"
+                        ? speakerName(cur.ctx.G, "hero")
+                        : dragonTitle(cur.dragonEnc),
                     header: null,
-                    text: cur.phase === "lines" ? cur.body.text : cur.lines[0].text,
+                    text: cur.body ? cur.body.text : cur.lines[0].text,
                     buttons: cur.phase === "choice"
                         ? (cur.kind === "dragonAsk"
                             ? [GAME_LOC.t("dragon.fight"),
