@@ -720,6 +720,20 @@
                 if (s.growthHand && spellHitDmg(def, "e") < 1) return false;
                 // «Цветение кристаллов» — разгон: играется при 4+ картах в руке
                 if (s.energyPerHand && B.eHand.length < 4) return false;
+                // «Круговорот энергии» (all323, W280): +1⚡ за каждую разную
+                // стихию других карт в руке; меньше 2⚡ убыточно — придержим
+                if (s.energyPerElemHand) {
+                    const id323 = cardIdOf(def);
+                    if (cardsElemCount(B.eHand,
+                        B.eHand.includes(id323) ? id323 : null) < 2) return false;
+                }
+                // «Все знания» (all324, W280): добор за стихии сброса —
+                // пустой сброс (или без стихий) не окупает 2⚡
+                if (s.drawPerElemDiscard) {
+                    const id324 = cardIdOf(def);
+                    if (cardsElemCount(B.eDiscard,
+                        B.eHand.includes(id324) ? null : id324) < 1) return false;
+                }
                 // «Мозговой штурм» (tim206): полная смена руки +1 карта —
                 // окупается от трёх карт в руке (W144: порог holdBrainHand)
                 if (s.brainstorm && B.eHand.length < AI_W.holdBrainHand) return false;

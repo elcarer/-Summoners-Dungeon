@@ -1137,6 +1137,15 @@
                     punch(root.hud);
                     sfx("chpoc");
                 }
+                if (s.energyPerElemHand) { // «Круговорот энергии» (all323, W280): +1⚡ за каждую разную стихию других карт в руке (сама не считается)
+                    const id323 = cardIdOf(def);
+                    const got = cardsElemCount(B.eHand,
+                        B.eHand.includes(id323) ? id323 : null);
+                    B.eEnergy += got;
+                    floatText(960, 60, `+${got}⚡`, 0xffd98c);
+                    if (got) punch(root.hud);
+                    sfx("chpoc");
+                }
                 if (s.energyPerTrap) { // «Поток маны»: +1⚡ за свою ловушку
                     const got = B.traps.e.length;
                     B.eEnergy += got;
@@ -1365,6 +1374,15 @@
                     if (own[0]) { baseHit("e", own[0]); triggerAttackTraps(own[0]); }
                 }
                 if (s.draw) drawEnemy(s.draw);
+                if (s.drawPerElemDiscard) { // «Все знания» (all324, W280): 1 карта за каждую разную стихию других карт в сбросе ИИ
+                    // карта в руке — в сбросе только другие карты (копии
+                    // считаются); при повторе из сброса одна копия пропускается
+                    const got = cardsElemCount(B.eDiscard,
+                        B.eHand.includes(cardIdOf(def)) ? null : cardIdOf(def));
+                    if (got) drawEnemy(got);
+                    floatText(960, 190, `+${got} ⤴`, 0xc9a0ef);
+                    sfx("chpoc");
+                }
                 // «Добыча кристаллов» (tim211): +1⚡ за каждую единицу
                 // «Сдвига» своих ждущих карт (значков на клетках)
                 if (s.crystalHarvest) {

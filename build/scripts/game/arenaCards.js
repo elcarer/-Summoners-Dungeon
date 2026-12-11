@@ -49,6 +49,26 @@
                 }
                 return n;
             };
+            // Разные стихии ДРУГИХ карт в списке (ids): «Круговорот энергии»
+            // all323 (рука) и «Все знания» all324 (сброс). Мульти-карты дают
+            // все свои стихии (defElems). skipId — сама разрешаемая карта:
+            // пропускается ОДНА её копия (в руке она ещё лежит, при повторе
+            // может лежать и в сбросе). Максимум шесть — по числу стихий.
+            A.cardsElemCount = function cardsElemCount(ids, skipId) {
+                const seen = {};
+                let n = 0, skipped = false;
+                for (const id of ids) {
+                    if (!skipped && id === skipId) { skipped = true; continue; }
+                    const def = CARDS[id];
+                    if (!def) continue;
+                    for (const e of A.defElems(def)) {
+                        if (seen[e]) continue;
+                        seen[e] = 1;
+                        if (++n >= BASE_ELEMS.length) return BASE_ELEMS.length;
+                    }
+                }
+                return n;
+            };
             A.effCost = function effCost(cardId, side = "p", target = null) {
                 const def = CARDS[cardId];
                 if (!def) return 0;

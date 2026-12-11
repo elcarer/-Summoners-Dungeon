@@ -837,5 +837,33 @@
                   rarity: "legendary", elem: "multi6",
                   multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
                   color: 0xc9a25e, img: "multi/322" },
+
+        // ── W280 (спека юзера): шестицветные заклинания 323–324 — все шесть
+        // стихий. Встречаются только в специальных местах — пока только в
+        // колоде героя Таннара (его введём позже); в пулы наград/добора/
+        // магазина НЕ входят. elem "multi6" — шестицветная стихия (рубашка
+        // card_multi_back.png), multi — все шесть родных стихий.
+        // «Круговорот энергии» (all323): заклинание 1⚡ «Получение
+        // ресурсов» — +1⚡ за каждую РАЗНУЮ стихию других карт в руке.
+        // Сама карта не считается; мульти-карта даёт все свои стихии
+        // (подсчёт — cardsElemCount, arenaCards; начисление —
+        // energyPerElemHand в applySpellPInner/aiSpells)
+        all323: { type: "spell", cost: 1,
+                  spell: { target: "none", energyPerElemHand: true },
+                  kind: "resource", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0xc9a25e, img: "multi/323" },
+        // «Все знания» (all324): заклинание 2⚡ «Добор карт» — взять 1
+        // карту за каждую РАЗНУЮ стихию других карт в СВОЁМ сбросе.
+        // Сама карта не считается (лежит в руке; у переигранной копии —
+        // одна копия пропускается), мульти-карта даёт все свои стихии
+        // (drawPerElemDiscard в applySpellPInner/aiSpells)
+        all324: { type: "spell", cost: 2,
+                  spell: { target: "none", drawPerElemDiscard: true },
+                  kind: "draw", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "legendary", elem: "multi6",
+                  multi: ["strength", "growth", "wisdom", "time", "honor", "decay"],
+                  color: 0x9d86d8, img: "multi/324" },
     };
 })();

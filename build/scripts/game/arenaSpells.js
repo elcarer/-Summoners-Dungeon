@@ -1059,6 +1059,17 @@
                     punch(root.hud);
                     sfx("chpoc");
                 }
+                if (def.spell.energyPerElemHand) { // «Круговорот энергии» (all323, W280 — спека юзера): +1⚡ за каждую РАЗНУЮ стихию других карт в руке (сама карта не считается)
+                    // разыгрываемая карта обычно ещё в руке — пропускаем ОДНУ
+                    // её копию; при повторе из сброса её в руке нет — другие
+                    // копии в руке считаются как «другие карты»
+                    const got = cardsElemCount(B.hand,
+                        B.hand.includes(cardId) ? cardId : null);
+                    B.energy += got;
+                    floatText(960, 840, `+${got}⚡`, 0xffd98c);
+                    if (got) punch(root.hud);
+                    sfx("chpoc");
+                }
                 if (def.spell.target === "none" && def.spell.energyPerTrap) { // «Поток маны»: +1⚡ за свою ловушку
                     const got = B.traps.p.length;
                     B.energy += got;
@@ -1208,6 +1219,16 @@
                     } else return false;
                 }
                 if (def.spell.draw) drawCards(def.spell.draw);
+                if (def.spell.drawPerElemDiscard) { // «Все знания» (all324, W280 — спека юзера): 1 карта за каждую РАЗНУЮ стихию других карт в своём сбросе
+                    // разыгрываемая карта лежит в руке — в сбросе только ДРУГИЕ
+                    // карты (копии считаются); при повторе из сброса её копия
+                    // там же — одна пропускается
+                    const got = cardsElemCount(B.discard,
+                        B.hand.includes(cardId) ? null : cardId);
+                    if (got) drawCards(got);
+                    floatText(960, 840, `+${got} ⤴`, 0xc9a0ef);
+                    sfx("chpoc");
+                }
                 // «Временная петля» (tim229): после этого хода сторона
                 // играет ещё раз — флаг тратится в точке смены хода
                 // (endTurn/панель сброса/enemyTurn)

@@ -895,6 +895,11 @@
             "card.all321.desc": "Elemental 1/1. When this creature enters the battlefield, it gains +1/+1 for each different element among other creatures and buildings on the battlefield",
             "card.all322.name": "All-Color Monument",
             "card.all322.desc": "Building 0/4. All your creatures have +1/+1 for each of their elements",
+            // W280 (user): six-color cards 323–324 (Tannar)
+            "card.all323.name": "Energy Cycle",
+            "card.all323.desc": "Gain 1 energy for each different element among other cards in your hand",
+            "card.all324.name": "All Knowledge",
+            "card.all324.desc": "Draw 1 card for each different element among other cards in your discard pile",
             "hero.necMutant.ability": "Whenever your creature gains an effect, it also gains +1/+1",
             "spell.rot.name": "Necrosis",
             "spell.rot.desc": "This creature takes twice as much damage from all sources; the mark lasts until the target dies",

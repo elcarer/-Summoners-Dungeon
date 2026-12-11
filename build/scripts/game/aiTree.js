@@ -234,6 +234,13 @@
                 m.energy += Math.max(0, m.hand - 1); // сама карта не считается
                 modeled = true;
             }
+            // «Круговорот энергии» (all323, W280): +1⚡ за каждую разную
+            // стихию других карт в руке (снимок полухода; сама не считается)
+            if (s.energyPerElemHand) {
+                m.energy += cardsElemCount(snap.eHand,
+                    snap.eHand.includes(c.id) ? c.id : null);
+                modeled = true;
+            }
             if (s.darkExtract) {
                 const v = m.units.filter((u) => u.side === "e" && u.def.type === "unit")
                     .sort((a, b) => d.aiVal(a) - d.aiVal(b))[0];
@@ -314,6 +321,13 @@
                 || s.grim || s.timeSearch || s.forbidden || s.brainstorm
                 || (!TM && s.discardHandDraw)) {
                 acc.drew += s.forbidden ? 3 : 1;
+                modeled = true;
+            }
+            // «Все знания» (all324, W280): добор = числу разных стихий
+            // других карт в сбросе (снимок полухода; сама не считается)
+            if (s.drawPerElemDiscard) {
+                acc.drew += cardsElemCount(snap.eDiscard,
+                    snap.eHand.includes(c.id) ? null : c.id);
                 modeled = true;
             }
             if (!modeled) acc.static += st(c.id);

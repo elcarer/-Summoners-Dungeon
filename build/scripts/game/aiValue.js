@@ -1526,8 +1526,10 @@
                     if (s.wolfVolley && aiWolfLethal()) return 0; // волки добивают базу
                     // «Цветение кристаллов» — ускоритель: энергия за размер руки,
                     // разыгрывается первым, чтобы хватило и на остальные карты;
-                    // «Извлечение тьмы» (dec153) — тоже энергодвижок
+                    // «Извлечение тьмы» (dec153) — тоже энергодвижок;
+                    // «Круговорот энергии» (all323, W280) — энергия за стихии
                     if (s.energyPerHand || s.energyPerTrap || s.darkExtract
+                        || s.energyPerElemHand
                         || s.bloodMoon || s.nextEnergy
                         || s.target === "tagPick") return 1;
                     if (s.firewall || s.aoeDmg || s.dmg || s.drainAll || s.baseDmg
@@ -2365,6 +2367,21 @@
                     if (s.stealEnergy) v += 1.2;
                     if (s.energyPerHand) v += 0.8;
                     if (s.energyPerTrap) v += 0.6 + Math.min(4, B.traps.e.length) * 0.15;
+                    // «Круговорот энергии» (all323, W280): +1⚡ за разную стихию
+                    // других карт в руке — ценнее с бОльшим набором стихий
+                    if (s.energyPerElemHand) {
+                        const idE = cardIdOf(d);
+                        const inH = B && B.eHand.includes(idE);
+                        v += 0.5 + Math.min(6, B
+                            ? cardsElemCount(B.eHand, inH ? idE : null) : 0) * 0.25;
+                    }
+                    // «Все знания» (all324, W280): добор за стихии сброса
+                    if (s.drawPerElemDiscard) {
+                        const idD = cardIdOf(d);
+                        const inH = B && B.eHand.includes(idD);
+                        v += 0.6 + Math.min(6, B
+                            ? cardsElemCount(B.eDiscard, inH ? null : idD) : 0) * 0.3;
+                    }
                     // «Медитация» (hw268, W78): 3⚡ в начале следующего хода
                     if (s.nextEnergy) v += 1.1;
                     // «Эксперименты» (wt271, W79): метка к мин/макс — ценнее,
