@@ -697,6 +697,7 @@
                 if (!open.length) return false; // все стихии уже наполнены
                 for (const e of open) c[e] = 1;
                 heroAbilUse(side, "elemCounters");
+                if (A.refreshHud) A.refreshHud(); // W285: ряд счётчиков в HUD
                 const names = open.map((e) => GAME_LOC.t("elem." + e)).join(", ");
                 floatText(960, side === "p" ? 660 : 380,
                     `✦ ${names} → 1`, 0xd8b0ff);

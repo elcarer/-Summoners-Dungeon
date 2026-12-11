@@ -127,6 +127,7 @@
             "arena.basePlayer": "base",
             "arena.energy": "energy",
             "arena.hero": "Hero",
+            "arena.elemCounters": "Element counters",
             "arena.manaCards": "cards: {n}",
             "arena.victory": "VICTORY!",
             "arena.defeat": "DEFEAT",

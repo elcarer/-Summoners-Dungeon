@@ -131,6 +131,7 @@
             "arena.basePlayer": "база",
             "arena.energy": "энергия",
             "arena.hero": "Герой",
+            "arena.elemCounters": "Счётчики стихий",
             "arena.manaCards": "карт: {n}",
             "arena.victory": "ПОБЕДА!",
             "arena.defeat": "ПОРАЖЕНИЕ",

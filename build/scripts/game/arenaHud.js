@@ -4,6 +4,16 @@
 (function () {
     globalThis.GAME_ARENA.installHud = function installHud(A) {
         with (A) {
+            // ── W285 (юзер): HUD шести счётчиков стихий (Таннар) ──────────────
+            // Ряд логотипов стихий у карты героя: пустая ячейка тусклая,
+            // наполненная — яркая с ободом цвета стихии; над рядом
+            // «Счётчики стихий N/6». Только герою со способностью
+            // elemCounters (arenaCards). Порядок — как в спеке юзера W284.
+            const EH_ELEMS = ["strength", "growth", "wisdom", "time", "honor", "decay"];
+            const EH_COL = { strength: 0xff7a4e, growth: 0x8fe06a, wisdom: 0x5cc8ff,
+                time: 0xc98bff, honor: 0xffd06a, decay: 0x9dff7a };
+            const EH_CELL = 46, EH_GAP = 6;
+            const EH_W = EH_ELEMS.length * EH_CELL + (EH_ELEMS.length - 1) * EH_GAP;
             // ── HUD боя ────────────────────────────────────────────────────────
             A.buildHud = function buildHud() {
                 const c = new PIXI.Container();
@@ -345,6 +355,51 @@
                 });
                 c.addChild(belt);
 
+                // W285: ряд счётчиков стихий — у карты героя своего места на
+                // экране (верх — враг/верхний герой Арены, низ — игрок).
+                // В бою Арены кресла меняются, поэтому row помнит МЕСТО
+                // («top»/«low»), а сторону элемент-счётчиков находит
+                // refreshElemHud по креслам.
+                const elemHuds = [];
+                const mkElemHud = (half, hero) => {
+                    if (!hero || hero.ability !== "elemCounters") return;
+                    const top = half === "top";
+                    const wrap = new PIXI.Container();
+                    wrap.position.set(top ? 1884 - EH_W : 25, top ? 536 : 486);
+                    const cells = EH_ELEMS.map((e, i) => {
+                        const cell = new PIXI.Container();
+                        cell.position.set(i * (EH_CELL + EH_GAP), 0);
+                        const ring = new PIXI.Graphics();
+                        const frame = new PIXI.Sprite(uiTex("equip/slot.png"));
+                        frame.width = frame.height = EH_CELL;
+                        frame.eventMode = "none";
+                        const logo = new PIXI.Sprite(uiTex(globalThis.GAME_DATA.ELEM_LOGO[e]));
+                        logo.anchor.set(0.5);
+                        logo.width = logo.height = EH_CELL - 12;
+                        logo.position.set(EH_CELL / 2, EH_CELL / 2);
+                        logo.eventMode = "none";
+                        cell.addChild(ring, frame, logo);
+                        wrap.addChild(cell);
+                        return { e, ring, frame, logo, on: null };
+                    });
+                    const title = T("", 20, 0xffe2a8,
+                        { stroke: { color: 0x1c1207, width: 5 } });
+                    title.anchor.set(top ? 1 : 0, 1);
+                    title.position.set(top ? EH_W : 0, -5);
+                    title.eventMode = "none";
+                    wrap.addChild(title);
+                    wrap.eventMode = "none";
+                    c.addChild(wrap);
+                    elemHuds.push({ half, cells, title });
+                };
+                const topHero = B.watch ? HEROES[B.watch.top]
+                    : (ENCOUNTERS[B.encId] && ENCOUNTERS[B.encId].hero
+                        ? HEROES[ENCOUNTERS[B.encId].hero] : null);
+                const lowHero = B.watch ? HEROES[B.watch.low]
+                    : (HEROES[G.heroId] || HEROES.gorbag);
+                mkElemHud("top", topHero);
+                mkElemHud("low", lowHero);
+
                 const targetHint = T("", 24, 0xef9f8c, { stroke: { color: 0x1c1207, width: 6 } });
                 targetHint.anchor.set(0.5);
                 targetHint.position.set(960, 849);
@@ -366,6 +421,7 @@
                     eDiscardFace, eLastDiscard: undefined,
                     endBtn, endLabel, banner, targetHint, equipBtn,
                     belt, beltIcon, beltCnt, beltTip, beltId: undefined,
+                    elemHuds,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb },
                     gear, logBtn, logLabel };
                 // W256: бой Арены (зритель) — без управления игрока; имена
@@ -675,6 +731,56 @@
                 g.stroke({ width: 2, color: 0x6b5c40 });
             };
 
+            // W285: состояние ряда счётчиков. Сторона — по МЕСТУ героя:
+            // обычный бой — верх «e», низ «p»; бой Арены — место ищется в
+            // креслах (карты мест «top»/«low» не меняются)
+            A.refreshElemHud = function refreshElemHud(list) {
+                if (!B || !list || !list.length) return;
+                for (const w of list) {
+                    const id = B.watch
+                        ? (w.half === "top" ? B.watch.top : B.watch.low)
+                        : (w.half === "top"
+                            ? (ENCOUNTERS[B.encId] && ENCOUNTERS[B.encId].hero)
+                            : G.heroId);
+                    const side = B.watch
+                        ? (B.watch.seats.p === id ? "p" : "e")
+                        : (w.half === "top" ? "e" : "p");
+                    const c = (B.elemCounters && B.elemCounters[side]) || null;
+                    let n = 0;
+                    for (const cell of w.cells) {
+                        const on = !!(c && c[cell.e]);
+                        if (on) n++;
+                        if (cell.on === on) continue;
+                        cell.on = on;
+                        cell.frame.alpha = on ? 1 : 0.78;
+                        cell.frame.tint = on ? 0xffffff : 0xa8a8a8;
+                        cell.logo.alpha = on ? 1 : 0.45;
+                        cell.logo.tint = on ? 0xffffff : 0x9a9a9a;
+                        cell.ring.clear();
+                        if (on) {
+                            const col = EH_COL[cell.e] || 0xffe2a8;
+                            // ореол-обод ВОКРУГ ячейки: круг шире рамки на 2 px
+                            // (углы рамки прозрачные — цвет виден и там)
+                            cell.ring.circle(EH_CELL / 2, EH_CELL / 2, EH_CELL / 2 + 2)
+                                .fill({ color: col, alpha: 0.16 });
+                            cell.ring.circle(EH_CELL / 2, EH_CELL / 2, EH_CELL / 2 + 2)
+                                .stroke({ width: 2, color: col, alpha: 0.95 });
+                        }
+                    }
+                    const txt = t("arena.elemCounters") + " " + n + "/6";
+                    if (w.title.text !== txt) w.title.text = txt;
+                }
+            };
+
+            // W285: тест-хук — что видит игрок в рядах счётчиков
+            A.elemHudInfo = function elemHudInfo() {
+                if (!root || !root.hud || !root.hud.userData.elemHuds) return null;
+                return root.hud.userData.elemHuds.map((w) => ({
+                    half: w.half, title: w.title.text,
+                    filled: w.cells.filter((c) => c.on).map((c) => c.e),
+                }));
+            };
+
             A.refreshHud = function refreshHud() {
                 if (!root || !B) return;
                 const ud = root.hud.userData;
@@ -740,6 +846,7 @@
                 ud.endLabel.alpha = on ? 1 : 0.45;
                 ud.targetHint.text = B.spellTarget ? t("arena.pickTarget") : "";
                 refreshBelt();
+                refreshElemHud(ud.elemHuds);
                 refreshSlider();
             };
 
