@@ -649,6 +649,26 @@
                         punch(best.node);
                         return;
                     }
+                    // «Крах великана» (dec327): убить сильнейшее существо
+                    // ИГРОКА с силой (уроном) больше 3, заплатив 1♥ базы
+                    if (s.crushGiant) {
+                        const foes = spellTargets(B.units.filter((v) => v.side === "p"
+                            && v.def.type === "unit" && v.curAtk > 3));
+                        let best = foes.slice()
+                            .sort((a, b) => aiThreat(b) - aiThreat(a)
+                                || a.row - b.row)[0];
+                        if (focus && foes.includes(focus)) best = focus;
+                        if (!best) return;
+                        best = reflectAim("p", best); // «Отражение» (wis120) игрока
+                        aimOff(best);
+                        punch(best.node);
+                        killUnit(best, null);
+                        floatText(960, 240, "−1♥", 0xef9f8c);
+                        loseLife("e", 1); // «вы теряете 1 жизнь» — потеря, не урон
+                        sfx("chpoc");
+                        checkEnd();
+                        return;
+                    }
                     // «Разложение» (dec145): уничтожить существо игрока —
                     // крупнейшая угроза; затем ИИ сбрасывает карту с руки
                     // (наименее ценную; сама dec145 ещё в руке — не её)
@@ -1329,11 +1349,31 @@
                     // W144: запас базы стал ключом holdMoonKeep
                     const n = Math.min(s.bloodMoon || 3, B.enemyBase - AI_W.holdMoonKeep);
                     if (n >= 1) {
-                        B.enemyBase -= n; // «потратьте» — не урон
+                        loseLife("e", n); // «потратьте» — потеря жизней, не урон (dec160);
+                        // заодно флаг dec329 и +1/+1 «Голодным духам» (dec328)
                         B.eEnergy += n;
                         floatText(960, 240, `−${n}♥ +${n}⚡`, 0xef9f8c);
                         punch(root.hud);
                         sfx("chpoc");
+                    }
+                }
+                if (s.abyssDeal) { // «Сделка с бездной» (dec329): ИИ берёт
+                    // максимум карт, но базу ниже запаса не роняет (как
+                    // «Кровавая луна», holdMoonKeep); скидка «жизни в этот
+                    // ход уже терялись» уменьшает цену, а не добор
+                    const disc = B.lifeLost && B.lifeLost.e ? 1 : 0;
+                    const room = B.enemyBase - AI_W.holdMoonKeep + disc;
+                    const n = Math.max(0, Math.min(s.abyssDeal || 3, room));
+                    if (n >= 1) {
+                        drawEnemy(n); // сначала карты
+                        const cost = Math.max(0, n - disc);
+                        if (cost > 0) {
+                            loseLife("e", cost); // «потеряйте столько же жизней»
+                            floatText(960, 240, `−${cost}♥`, 0xef9f8c);
+                        }
+                        floatText(960, 190, `+${n} ⤴`, 0xc9a0ef);
+                        sfx("chpoc");
+                        refreshHud();
                     }
                 }
                 if (s.mindControl) { // «Тёмный контроль» (dec134): забираем

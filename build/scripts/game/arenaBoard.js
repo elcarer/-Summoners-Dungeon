@@ -296,9 +296,13 @@
                         root.board.userData.baseZone.eventMode = "none";
                         for (const u of B.units) {
                             if (!spellAimable(u)) continue; // ward-цель не подсвечиваем
-                            const ok = effCreature(u)
+                            const ok = (effCreature(u)
                                 || (tg === "anyUnitDmg" && u.def.type === "building"
-                                    && !def.spell.noBuildings);
+                                    && !def.spell.noBuildings))
+                                // «Крах великана» (dec327): подсвечиваем только
+                                // существ с уроном 4+
+                                && (!def.spell.crushGiant
+                                    || (u.def.type === "unit" && u.curAtk > 3));
                             if (!ok) continue;
                             cell(u.col, u.row);
                             hi.fill({ color: u.side === "p" ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });

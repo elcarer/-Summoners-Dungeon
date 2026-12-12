@@ -80,6 +80,7 @@
                 if (monolithPanel) closeMonolithPanel();
                 if (excavatePanel) closeExcavatePanel();
                 if (moonPanel) closeMoonPanel();
+                if (dealPanel) closeDealPanel(); // dec329: сделка не переживает снимок
                 if (portalPanel) closePortalPanel();
                 if (dropPanel) closeDropPanel();
                 tokenPanelClose(); tagPanelClose(); projPanelClose();

@@ -720,7 +720,10 @@
                     || tg === "ownUnit" || tg === "ownBuilding"
                     || tg === "anyObj";
                 const effectOk = (!sdef.spell.iceStrike || !!iceStrikeVictim(u))
-                    && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"));
+                    && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"))
+                    // «Крах великана» (dec327): только существо с уроном 4+
+                    && (!sdef.spell.crushGiant
+                        || (!!u && u.def.type === "unit" && u.curAtk > 3));
                 return !!u && typeOk && sideOk && known && effectOk;
             };
             // Подсказка «−X» у шкалы энергии (просил юзер): курсор на карте

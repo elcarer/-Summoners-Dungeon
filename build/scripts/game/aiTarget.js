@@ -761,6 +761,23 @@
                     && v.def.type === "unit"
                     && ((v.curAtk || 0) + (v.hp || 0) >= 6
                         || (v.token && (v.curAtk || 0) + (v.hp || 0) >= 4)))) return false;
+                // «Крах великана» (dec327) — есть существо игрока с уроном 4+
+                // (слабее не цель: карта не разыгрывается) и жизни базы
+                // хватает на плату 1♥ (при 1♥ ИИ не самоликвидируется)
+                if (s.crushGiant && !(B.enemyBase >= 2
+                    && spellTargets(B.units.filter((v) => v.side === "p"
+                        && v.def.type === "unit" && v.curAtk > 3)).length))
+                    return false;
+                // «Сделка с бездной» (dec329): добор есть из чего брать, рука
+                // не переполнена, базу ниже запаса (holdMoonKeep) не роняем;
+                // скидка «жизни в этот ход уже терялись» даёт ещё одну карту
+                if (s.abyssDeal) {
+                    const disc = B.lifeLost && B.lifeLost.e ? 1 : 0;
+                    if (B.eHand.length >= handMax("e")
+                        || (!B.eDeck.length && !B.eDiscard.length)
+                        || B.enemyBase - AI_W.holdMoonKeep + disc < 1)
+                        return false;
+                }
                 // «Тёмный контроль» (dec134) — есть чьё-то опасное существо
                 // (угроза 4+): тряпку забирать не окупается даже со скидкой
                 // W144: порог стал ключом holdMindThreat
@@ -1059,7 +1076,7 @@
                 // «Разложение» целятся в ИГРОКА — этот гейт их не касается
                 if (s.target === "anyUnit" && !s.bounce && !s.debuffAtk && !s.iceStrike
                     && !s.hydroPunch && !s.poison && !s.destroy && !s.rot
-                    && !s.transformPack && !s.stealEffect
+                    && !s.transformPack && !s.stealEffect && !s.crushGiant
                     && !spellTargets(B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"
                         && (!s.enchantFire || !v.enchantFire))).length) return false;
@@ -1213,6 +1230,10 @@
                     || s.drainAll || s.fireflies || s.growthHand
                     || s.wolfVolley || s.nova || s.baseHit || s.iceStrike
                     || s.iceSwarm || s.wallVolley || s.ancestorWrath
+                    // dec327: повтор осмыслен, только пока на поле есть
+                    // существо игрока с уроном 4+ (иначе эффект вхолостую)
+                    || (s.crushGiant && B && B.units.some((u) => u.side === "p"
+                        && u.def.type === "unit" && u.curAtk > 3))
                     || (s.dmg || 0) + altarBonus("e") >= AI_W.panelReplayMinDmg);
             };
             // Есть ли смысл повторять последнее заклинание («Горящие руны»):

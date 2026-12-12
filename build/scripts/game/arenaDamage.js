@@ -1228,6 +1228,47 @@
                 punch(root.hud);
             };
 
+            // ── «Потеря жизней» (dec327–dec329, W297) ───────────────────────
+            // Один триггер за событие: «Голодный дух» (dec328) получает
+            // +1/+1 каждый раз, когда ВЛАДЕЛЕЦ теряет жизни. Порядок —
+            // как у nec287 («Нулевой образец»): урон жизни реально
+            // уменьшил, значит событие состоялось. side — чья база
+            A.hungryGhostTick = function hungryGhostTick(side) {
+                if (!B) return;
+                for (const v of B.units.slice()) {
+                    if (v.side !== side || v.def.type !== "unit"
+                        || !v.def.hungryGhost || !B.units.includes(v)) continue;
+                    v.bonusAtk = (v.bonusAtk || 0) + 1;
+                    v.hp += 1;
+                    recalcAuras();
+                    const an = v.node.getChildByName("atk");
+                    if (an) an.text = String(v.curAtk);
+                    const hn = v.node.getChildByName("hp");
+                    if (hn) hn.text = String(v.hp);
+                    const p = cellXY(v.col, v.row);
+                    floatText(p.x, p.y - 39, "+1⚔ +1♥", 0xc79af0);
+                    fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
+                    punch(v.node);
+                    sfx("chpoc");
+                    onBuff(v, 1, 1); // «Корона леса» повторяет и это усиление
+                }
+            };
+            // Потеря жизни базой — НЕ урон (как плата «Кровавой луны»,
+            // dec160): мимо редиректов «Домов на деревьях», брони базы и
+            // геройских усилителей урона. Зато это «потеря жизней в этот
+            // ход» (dec329) и событие для «Голодного духа» (dec328).
+            // checkEnd зовёт вызывающий — как у прочих оплат жизнями
+            A.loseLife = function loseLife(side, n) {
+                if (!B || !(n > 0)) return;
+                if (!B.lifeLost) B.lifeLost = { p: false, e: false };
+                if (side === "p") B.playerBase -= n;
+                else B.enemyBase -= n;
+                B.lifeLost[side] = true;
+                hungryGhostTick(side);
+                punch(root.hud);
+                refreshHud();
+            };
+
             // Урон базе стороны — единая точка для всех источников. «Дома на
             // деревьях» (grw38): пока такая постройка на поле, урон базе
             // ЦЕЛИКОМ уходит в неё (без остатка базе; несколько — первая).
@@ -1271,6 +1312,11 @@
                 // этого хода отфильтрованы гейтом в начале функции
                 if (B.traps) absGuardCheck();
                 if (side === "p") B.playerBase -= amount; else B.enemyBase -= amount;
+                // W297: урон базе — тоже «потеря жизней»: флаг для dec329
+                // («в этот ход уже теряли») и +1/+1 «Голодным духам» (dec328)
+                if (!B.lifeLost) B.lifeLost = { p: false, e: false };
+                B.lifeLost[side] = true;
+                hungryGhostTick(side);
                 if (where) floatText(where.x, where.y, `−${amount}`, where.fill);
                 fxEvent("base", {
                     x: where ? where.x : 960,

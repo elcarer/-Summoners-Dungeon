@@ -76,6 +76,7 @@
                 B.dmgHalt = { p: false, e: false }; // новый ход — урон снова наносится (hw267)
                 B.turnSummons = { p: 0, e: 0 }; // новый ход — счётчик «шестерён» с нуля (wtGears)
                 B.returnCount = { p: 0, e: 0 }; // новый ход — счётчик возвратов в руку с нуля (W241 «Учитель времени»)
+                B.lifeLost = { p: false, e: false }; // новый ход — «в этот ход жизни ещё не теряли» (dec329, W297)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
                 B.heroFlags.lastCard = { p: false, e: false }; // «Предвратие» (W95): раз за ход снова
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97): счётчик сбросов за ход — с нуля
@@ -1219,7 +1220,10 @@
                     // «Ледяной удар»: у цели должен быть хотя бы один сосед-
                     // существо, иначе заклинание не разыгрывается
                     const effectOk = (!sdef.spell.iceStrike || !!iceStrikeVictim(u))
-                        && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"));
+                        && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"))
+                        // «Крах великана» (dec327): только существо с уроном 4+
+                        && (!sdef.spell.crushGiant
+                            || (!!u && u.def.type === "unit" && u.curAtk > 3));
                     if (u && typeOk && sideOk && known && effectOk) castSpell(B.selected, { col, row });
                     else deselect(); // мимо цели — снять выбор
                     return;

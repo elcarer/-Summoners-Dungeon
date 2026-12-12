@@ -341,5 +341,34 @@
                   kind: "buff", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "decay",
                   color: 0x63424e, img: "decay/320" },
+        // ── Тлен, новая партия (спека юзера): 327–329 ────────────────────
+        // «Крах великана» (dec327): убейте ЛЮБОЕ существо с силой (уроном)
+        // больше 3; вы теряете 1 жизнь базы. Потеря — не урон: идёт мимо
+        // редиректов/усилений базы (loseLife, arenaDamage), но считается
+        // «потерей жизней в этот ход» (dec329) и будит dec328
+        dec327: { type: "spell", cost: 1,
+                  spell: { target: "anyUnit", crushGiant: true },
+                  kind: "destroy", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "common", elem: "decay",
+                  color: 0x63424e, img: "decay/327" },
+        // «Голодный дух» (dec328): Призрак 1/1. Каждый раз, когда ВЛАДЕЛЕЦ
+        // теряет жизни (урон базе или плата жизнями), существо получает
+        // +1/+1 (hungryGhost — hungryGhostTick в arenaDamage, зовётся из
+        // damageBase и loseLife; один триггер за событие, как у nec287)
+        dec328: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                  creature: "goblin", // плейсхолдер листа поля боя, как у жетона ghost
+                  subtype: "ghost", // подтип — по спеке юзера (Призрак)
+                  hungryGhost: true,
+                  rarity: "rare", elem: "decay",
+                  color: 0x504048, img: "decay/328" },
+        // «Сделка с бездной» (dec329): возьмите от 1 до 3 карт и потеряйте
+        // столько же жизней; если в этот ход жизни уже терялись — на 1
+        // меньше. Выбор количества — панель (openDealPanel, arenaPanels;
+        // abyssDeal = максимум карт)
+        dec329: { type: "spell", cost: 0,
+                  spell: { target: "none", abyssDeal: 3 },
+                  kind: "draw", // тип эффекта — по спеке юзера (Добор карт)
+                  rarity: "epic", elem: "decay",
+                  color: 0x63424e, img: "decay/329" },
     };
 })();

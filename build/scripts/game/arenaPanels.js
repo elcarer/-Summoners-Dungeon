@@ -1756,10 +1756,77 @@
                 closeMoonPanel();
                 const k = Math.min(n, moonMax, B.playerBase);
                 if (k < 1) return;
-                B.playerBase -= k; // «потратьте» — не урон: напрямую, без fxEvent урона
+                loseLife("p", k); // «потратьте» — потеря жизней, не урон (dec160);
+                // заодно флаг dec329 и +1/+1 «Голодным духам» (dec328)
                 B.energy += k;
                 floatText(960, 840, `−${k}♥ +${k}⚡`, 0xef9f8c);
                 punch(root.hud);
+                refreshHud();
+                checkEnd();
+            };
+
+            // «Сделка с бездной» (dec329, W297 — спека юзера): возьмите от 1
+            // до 3 карт и потеряйте столько же жизней; если в этот ход жизни
+            // уже терялись (B.lifeLost.p) — на 1 меньше. Кнопка на каждое
+            // количество; цена подписана с учётом скидки. База не ниже нуля:
+            // кнопок больше, чем жизней, не бывает (как у «Кровавой луны»)
+            A.dealPanel = null;
+            A.dealMax = 3;
+            A.closeDealPanel = function closeDealPanel() {
+                if (!dealPanel) return;
+                dealPanel.destroy({ children: true });
+                dealPanel = null;
+                if (B) B.picking = false;
+            };
+            A.openDealPanel = function openDealPanel(maxN) {
+                closeDealPanel();
+                const cap = Math.min(maxN, B.playerBase | 0);
+                if (cap < 1) return; // брать нечего — эффект вхолостую
+                dealMax = cap;
+                B.picking = true;
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                node.addChild(stumpFrame());
+                const title = T(t("deal.title"), 39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 297);
+                title.eventMode = "none";
+                node.addChild(title);
+                const hint = T(t("deal.hint"), 25, 0xd8c79d);
+                hint.anchor.set(0.5, 0);
+                hint.position.set(960, 354);
+                hint.eventMode = "none";
+                node.addChild(hint);
+                const disc = B.lifeLost && B.lifeLost.p ? 1 : 0;
+                for (let k = 1; k <= cap; k++) {
+                    const x = cap === 1 ? 960 : 710 + (k - 1) * (500 / Math.max(1, cap - 1));
+                    node.addChild(globalThis.GAME_UI.button(ctx, {
+                        tex: "button_menu.png",
+                        label: t("deal.pay", { n: k, hp: Math.max(0, k - disc) }),
+                        x, y: 560, scale: 1,
+                        onTap: () => pickDeal(k),
+                    }));
+                }
+                root.addChild(node);
+                dealPanel = node;
+            };
+            A.pickDeal = function pickDeal(n) {
+                if (!B || !B.picking || !dealPanel) return;
+                closeDealPanel();
+                const k = Math.min(n, dealMax);
+                if (k < 1) return;
+                const disc = B.lifeLost && B.lifeLost.p ? 1 : 0;
+                drawCards(k); // сначала карты (спека: «возьмите … и потеряйте»)
+                const cost = Math.max(0, k - disc);
+                if (cost > 0) loseLife("p", cost); // «потеряйте столько же жизней»
+                floatText(960, 840,
+                    `+${k} ⤴${cost > 0 ? ` −${cost}♥` : ""}`, cost > 0 ? 0xef9f8c : 0xc9a0ef);
+                layoutHand();
                 refreshHud();
                 checkEnd();
             };

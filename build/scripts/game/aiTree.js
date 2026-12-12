@@ -197,6 +197,28 @@
                 if (v) m.units.splice(m.units.indexOf(v), 1);
                 modeled = !!v;
             }
+            if (s.crushGiant) { // «Крах великана» (dec327): существо с уроном
+                // 4+ умирает, своя база платит 1♥ (потеря, не урон)
+                const v = m.units.filter((u) => u.side === "p"
+                    && u.def.type === "unit" && u.curAtk > 3)
+                    .sort((a, b) => b.curAtk - a.curAtk)[0];
+                if (v) {
+                    m.units.splice(m.units.indexOf(v), 1);
+                    if (m.eBase > 0) m.eBase -= 1;
+                }
+                modeled = modeled || !!v;
+            }
+            if (s.abyssDeal) { // «Сделка с бездной» (dec329): добор N карт,
+                // плата — N жизней минус скидка «в этот ход уже теряли»
+                const disc = B && B.lifeLost && B.lifeLost.e ? 1 : 0;
+                const take = Math.max(0, Math.min(s.abyssDeal || 3,
+                    m.eBase - 2 + disc));
+                if (take > 0) {
+                    acc.drew += take;
+                    m.eBase -= Math.max(0, take - disc);
+                }
+                modeled = true;
+            }
             if (s.mindControl) {
                 const v = bestFoe(m);
                 if (v) { v.side = "e"; m.eBase -= s.mindControl; }

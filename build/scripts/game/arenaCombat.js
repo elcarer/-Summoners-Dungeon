@@ -1945,8 +1945,11 @@
                 if (!focus || !B.units.includes(focus) || !spellAimable(focus))
                     return autoTargetFor(cardId);
                 // «Гидроудар» целится и в существ ВРАГА — руна может навести его
-                // на атакующего юнита (обычное anyUnit — только на своих)
-                const anyUnitOk = s.hydroPunch ? focus.def.type === "unit"
+                // на атакующего юнита (обычное anyUnit — только на своих);
+                // «Крах великана» (dec327) — любое существо с уроном 4+
+                const anyUnitOk = (s.hydroPunch || s.crushGiant)
+                    ? focus.def.type === "unit"
+                        && (!s.crushGiant || focus.curAtk > 3)
                     : focus.side === "p" && focus.def.type === "unit";
                 const ok = s.target === "anyUnit" ? anyUnitOk
                     : s.target === "ownUnit" ? focus.side === "p"

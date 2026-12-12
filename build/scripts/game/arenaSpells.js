@@ -764,6 +764,19 @@
                         sfx("chpoc");
                         return true;
                     }
+                    // «Крах великана» (dec327): убить ЛЮБОЕ существо с силой
+                    // (уроном) больше 3; вы теряете 1 жизнь базы (потеря —
+                    // loseLife, не урон: редиректы/усиления базы не работают)
+                    if (def.spell.crushGiant) {
+                        if (u.def.type !== "unit" || u.curAtk <= 3) return false;
+                        punch(u.node);
+                        killUnit(u, null);
+                        floatText(960, 840, "−1♥", 0xef9f8c);
+                        loseLife("p", 1);
+                        sfx("chpoc");
+                        checkEnd();
+                        return true;
+                    }
                     // «Разложение» (dec145): уничтожьте существо, затем
                     // сбросьте карту с руки (авто, наименее ценная; сама
                     // dec145 ещё в руке — себя не сбрасывает)
@@ -997,6 +1010,11 @@
                 }
                 if (def.spell.bloodMoon) { // «Кровавая луна» (dec160): жизни базы — в энергию (выбор 1..N)
                     openMoonPanel(def.spell.bloodMoon);
+                }
+                if (def.spell.abyssDeal) { // «Сделка с бездной» (dec329):
+                    // взять 1..N карт и потерять столько же жизней (в этот
+                    // ход уже теряли — на 1 меньше) — панель выбора
+                    openDealPanel(def.spell.abyssDeal);
                 }
                 if (def.spell.target === "ownBuilding" && def.spell.excavate) { // «Раскопки»
                     if (!target || target.col === undefined) return false;
@@ -1322,6 +1340,14 @@
             A.autoTargetFor = function autoTargetFor(cardId) {
                 const def = CARDS[cardId];
                 const tg = def.spell.target;
+                if (tg === "anyUnit" && def.spell.crushGiant) { // «Крах великана» (dec327):
+                    // самое сильное существо ПРОТИВНИКА с уроном 4+
+                    const foes = spellTargets(B.units.filter((u) => u.side !== "p"
+                        && u.def.type === "unit" && u.curAtk > 3));
+                    const best = foes.slice().sort((a, b) =>
+                        (b.curAtk - a.curAtk) || (a.row - b.row))[0];
+                    return best ? { col: best.col, row: best.row } : null;
+                }
                 if (tg === "anyUnit" && def.spell.hydroPunch) { // «Гидроудар»
                     const foes = spellTargets(B.units.filter((u) => u.side !== "p"
                         && u.def.type === "unit"));
