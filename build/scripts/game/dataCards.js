@@ -590,6 +590,15 @@
         // elem "star" — не стихия: пулы/драфт его не читают (объектов нет)
         star: { elem: "star", maxFloor: 3, boss: "tannar", final: true, deck: 42 },
     };
+    // СЕКРЕТНЫЕ ГЕРОИ (W299, спека юзера): подземелье → id энкаунтера
+    // героя. Такого героя НЕТ в MOB_TABLES/CAVES.boss (обычным врагом он не
+    // спавнится): когда на этаже убиты ВСЕ враги (включая босса), он
+    // появляется в СЛУЧАЙНОЙ комнате этажа — dungeonGen.ensureSecret. Один
+    // раз на подземелье за забег (отметка secretSpawned в состоянии этажа и
+    // в архиве dungeonStates). Сейчас — «Спектр» в «Землях мёртвых» (dec).
+    // В лигу/турниры герой попадает этим же реестром (arenaCup.pool,
+    // for_work/sim_fast.mjs), в HERO_FOE_ORDER — для вкладки «Герои».
+    const SECRET_HEROES = { dec: "spectre" };
     // Колода врага: ядро архетипа; весь добор — только боссу (просил
     // юзер): с глубиной (floor ≥ 1) +2 карты из grow за этаж и 3..8 карт
     // общего добора, в котором шанс эпических растёт от 0% (этаж 1) до
@@ -791,6 +800,7 @@
         FLOOR_MOBS_GROWTH, FLOOR_MOBS_WISDOM, FLOOR_MOBS_DECAY,
         FLOOR_MOBS_HONOR, FLOOR_MOBS_TIME,
         MOB_TABLES, ENEMY_FILL, ENEMY_FILLS, CAVES, WORLD_BOSSES,
+        SECRET_HEROES,
         STARTER_DECKS, STARTER_COLLECTIONS, HEROES, HERO_ORDER, HERO_FOE_ORDER,
         caveDeckFor,
         enemyDeck, mobForFloor, ELEM_LOGO, MULTI_LOGO, SHOP_BUY, SHOP_SELL, rollLootCard,

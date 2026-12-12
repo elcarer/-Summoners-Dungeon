@@ -49,6 +49,10 @@
             if (d.CAVES[cv] && d.CAVES[cv].boss) add(d.CAVES[cv].boss);
         }
         for (const id of d.WORLD_BOSSES || []) add(id);
+        // W299: СЕКРЕТНЫЕ герои подземелий (GAME_DATA.SECRET_HEROES) —
+        // обычные участники лиги и турниров: колода — ядро их энкаунтера
+        // (deckOf ниже), способность работает как у всех
+        for (const cv in d.SECRET_HEROES || {}) add(d.SECRET_HEROES[cv]);
         return (poolCache = out);
     }
     // боевая колода героя — ядро его энкаунтера (как в лиге), иначе стартер

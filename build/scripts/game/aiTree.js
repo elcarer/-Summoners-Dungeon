@@ -209,8 +209,12 @@
                 modeled = modeled || !!v;
             }
             if (s.abyssDeal) { // «Сделка с бездной» (dec329): добор N карт,
-                // плата — N жизней минус скидка «в этот ход уже теряли»
-                const disc = B && B.lifeLost && B.lifeLost.e ? 1 : 0;
+                // плата — N жизней минус скидка «в этот ход уже теряли».
+                // W299: B в модели дерева НЕ виден (applyCard — чистая
+                // функция модели); флаг берём из снимка полухода. Раньше
+                // здесь был прямой B — ветка падала ReferenceError у любого
+                // героя с dec329 в колоде (Спектр, добор боссов)
+                const disc = snap && snap.lifeLostE ? 1 : 0;
                 const take = Math.max(0, Math.min(s.abyssDeal || 3,
                     m.eBase - 2 + disc));
                 if (take > 0) {
@@ -560,6 +564,9 @@
                     eDiscard: B.eDiscard.slice(),
                     costs: {},
                     altarB: altarBonus("e"),
+                    // W299: «в этот ход сторона уже теряла жизни» (dec329,
+                    // «Сделка с бездной») — снимок для модели дерева
+                    lifeLostE: !!(B.lifeLost && B.lifeLost.e),
                     rows: deployRows("e"),
                     handMax: handMax("e"), // W263 (cSlot): лимит руки и
                     spheres: spheresTotal(), // сферы шкалы конца хода

@@ -198,6 +198,10 @@
                 // нет своих существ на поле — случайное существо из колоды
                 // в случайную пустую клетку поля (первым — «начало хода»)
                 heroEmptyFieldSummon(side);
+                // W299 «Спектр» (crowdDrain): у противника на поле больше
+                // 10 существ и построек — он теряет 1 жизнь, владелец
+                // получает 1. Сразу после «начала хода» героя
+                heroCrowdDrain(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -702,6 +706,34 @@
                 floatText(p.x, p.y - 66, "⇑ " + GAME_LOC.t(`card.${id}.name`), 0xef9f8c);
                 sfx("chpoc");
                 refreshHud();
+                return true;
+            };
+
+            // «Спектр» (W299, спека юзера; СЕКРЕТНЫЙ герой «Земель мёртвых»):
+            // crowdDrain — в начале хода владельца, если у ПРОТИВНИКА
+            // суммарно больше 10 существ и построек (токены и постройки
+            // считаются), противник теряет 1 жизнь, а владелец получает 1.
+            // Потеря жизни — штатный loseLife (не урон: мимо редиректов и
+            // брони, событие «Голодного духа»), лечение — healBase (без
+            // потолка, как всё лечение базы). checkEnd — база врага могла
+            // дойти до нуля. Работает у ОБЕИХ сторон (захваченная карта —
+            // у игрока, враг-энкаунтер — у ИИ), как все способности героев
+            A.heroCrowdDrain = function heroCrowdDrain(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "crowdDrain") return false;
+                const foe = side === "p" ? "e" : "p";
+                const n = B.units.filter((u) => u.side === foe
+                    && (u.def.type === "unit" || u.def.type === "building")).length;
+                if (n <= 10) return false;
+                const drain = hd.abilityVal || 1;
+                heroAbilUse(side, "crowdDrain");
+                floatText(960, side === "p" ? 300 : 700, `−${drain}♥`, 0xef9f8c);
+                loseLife(foe, drain);
+                healBase(side, drain);
+                sfx("chpoc");
+                punch(root.hud);
+                checkEnd();
                 return true;
             };
 

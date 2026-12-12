@@ -34,6 +34,8 @@
             "dungeon.hp": "HP {hp}/{max}",
             "dungeon.exitLabel": "DESCEND",
             "dungeon.exitSealed": "The exit is sealed: defeat the chief!",
+            // W299: a secret hero has appeared on the cleared floor
+            "dungeon.secretAppeared": "Dungeon secret: {name} has appeared in one of this floor's rooms",
             // W238: «Star Path» — trials, sealed stairs, hero gate
             "dungeon.starTrials": "Element trials: {n}/{total}. Teachers only fight a simple hero without abilities",
             "dungeon.trialSimple": "A Teacher will only fight a simple hero without abilities. Switch your hero in the deck (Heroes tab)",
@@ -1623,6 +1625,9 @@
             "hero.starDec.ability": "When your creature dies, it deals 1 damage to a random enemy",
             "enc.tannar.title": "Tannar",
             "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
+            // ── Spectre (W299, user spec): secret hero of the Deadlands
+            "enc.spectre.title": "Spectre",
+            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 10 creatures and buildings in total, the opponent loses 1 life and you gain 1 life",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

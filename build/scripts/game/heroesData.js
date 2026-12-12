@@ -708,6 +708,21 @@
                           "honor", "decay"],
                   starter: "tannar", img: "98", ability: "elemCounters",
                   deckMin: 60 },
+        // ── СПЕКТР (W299, спека юзера): СЕКРЕТНЫЙ герой подземелья Тлена
+        // («Земли мёртвых»). Карта heroes/99.png, 20♥, редкая, стихия Тлен.
+        // Способность crowdDrain: в начале своего хода, если у противника
+        // суммарно больше 10 существ и построек, противник теряет 1 жизнь,
+        // а владелец получает 1 жизнь (upkeep — arenaUpkeep.js). В обычные
+        // таблицы врагов (MOB_TABLES/CAVES) НЕ входит: спавнится только
+        // секретным событием (dungeonGen.ensureSecret, реестр
+        // GAME_DATA.SECRET_HEROES), в лигу/турниры попадает отдельным
+        // списком (arenaCup.pool / sim_fast). Ядро колоды — 18 карт спеки
+        // (ENCOUNTERS.spectre.core и STARTER_DECKS.spectre). Вкладка
+        // «Герои» и картотека — HERO_FOE_ORDER. deckMin нет: 18 карт — не
+        // минимум, а ядро противника.
+        spectre: { id: "spectre", rarity: "rare", baseHp: 20,
+                   elems: ["decay"], starter: "spectre",
+                   img: "99", ability: "crowdDrain", abilityVal: 1 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -769,7 +784,11 @@
         // Учителя испытаний «Пути звезды», 2-й этаж (W238, спека юзера)
         "starStr", "starGrw", "starWis", "starTim", "starHon", "starDec",
         // Таннар — последний босс «Пути звезды», 3-й этаж (W284)
-        "tannar"];
+        "tannar",
+        // Спектр — СЕКРЕТНЫЙ герой «Земель мёртвых» (W299, спека юзера):
+        // появляется после зачистки этажа, во вкладке «Герои» — после
+        // победы над ним (captured)
+        "spectre"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

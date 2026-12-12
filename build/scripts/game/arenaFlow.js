@@ -896,6 +896,14 @@
                                 if (live) G.activeEnemy = live;
                             }
                             G.activeEnemy.alive = false;
+                            // W299: последний враг этажа убит — в СЛУЧАЙНОЙ
+                            // комнате появляется секретный герой подземелья
+                            // (реестр GAME_DATA.SECRET_HEROES; один раз на
+                            // подземелье за забег — отметка в состоянии этажа)
+                            if (!G.activeEnemy.wander && G.dungeon
+                                && Array.isArray(G.dungeon.enemies)
+                                && globalThis.GAME_DUNGEON_GEN)
+                                globalThis.GAME_DUNGEON_GEN.ensureSecret(G, G.dungeon);
                             // бродячий отряд открытого мира: побеждён —
                             // снят с карты навсегда (состояние — в сейве)
                             if (G.activeEnemy.wander && G.world.wander

@@ -389,8 +389,36 @@
             return c;
         }
 
+        // W299: СЕКРЕТНЫЙ герой этажа (Спектр в «Землях мёртвых») — не
+        // обычный жетон-иконка: на золотом кольце стоит его КАРТА героя
+        // (heroes/<img>.png), без подписи — имя игрок узнает в бою/на
+        // подсказке наведения. Появляется из dungeonGen.ensureSecret.
+        function makeSecretToken(enemy) {
+            const D = globalThis.GAME_DATA;
+            const enc = D.ENCOUNTERS[enemy.enc] || {};
+            const hd = enc.hero && D.HEROES[enc.hero];
+            const c = new PIXI.Container();
+            const shadow = new PIXI.Graphics();
+            shadow.circle(0, 0, 24);
+            shadow.fill({ color: 0x120d09, alpha: 0.6 });
+            c.addChild(shadow);
+            c.addChild(tokenRing(26));
+            if (hd && hd.img) {
+                const sp = new PIXI.Sprite(uiTex(`heroes/${hd.img}.png`));
+                sp.anchor.set(0.5);
+                sp.scale.set(0.19); // 230×338 → ~44×64
+                sp.position.set(0, -12);
+                c.addChild(sp);
+            }
+            c.pivot.set(0, 12);
+            c.position.set(enemy.x, enemy.y + 6);
+            c.zIndex = enemy.y + 1;
+            return c;
+        }
+
         function makeToken(enemy) {
             if (enemy.trial) return makeTrialToken(enemy); // W238
+            if (enemy.secret) return makeSecretToken(enemy); // W299
             // иконки юзера (просил юзер): обычные — глаза с кинжалами,
             // босс — огненный череп с золотым ободком (как «здание» магазина)
             const c = new PIXI.Container();
@@ -892,7 +920,7 @@
             for (const e of G.dungeon.enemies) {
                 if (!e.alive) continue;
                 const d = Math.hypot(e.x - p.x, e.y - p.y);
-                if (d < (e.boss || e.trial ? 34 : 26) && d < bd) { best = e; bd = d; }
+                if (d < (e.boss || e.trial || e.secret ? 34 : 26) && d < bd) { best = e; bd = d; }
             }
             if (best) showTip(best); else hideTip();
         }
@@ -1530,6 +1558,10 @@
                 if (st.ladder && !st.city) layer.addChild(makeLadder(st));
                 // W238: Глом «предбанника» «Пути звезды» стоит на виду
                 if (!st.city && st.glom) spawnGlom(st.glom);
+                // W299: СЕКРЕТНЫЙ герой (если этаж уже зачищен — например,
+                // вернулись с экрана награды или поднялись с нижнего этажа)
+                if (!st.city && globalThis.GAME_DUNGEON_GEN)
+                    globalThis.GAME_DUNGEON_GEN.ensureSecret(G, st);
                 tokens = [];
                 for (const e of st.enemies) if (e.alive) {
                     const tok = makeToken(e);
@@ -1591,6 +1623,15 @@
                 camera.centerOn(st.heroPos.x, st.heroPos.y);
                 uiHud = buildHud();
                 ctx.ui.addChild(uiHud);
+                // W299: весть о секретном герое — один раз, когда игрок
+                // возвращается на этаж, где тот появился (после зачистки)
+                if (!st.city && st.secretNew && st.secretSpawned) {
+                    st.secretNew = false;
+                    showToast(GAME_LOC.t("dungeon.secretAppeared", {
+                        name: GAME_LOC.t("enc." + st.secretSpawned + ".title"),
+                    }));
+                    st.toastT = 4.5; // длинный текст — дольше
+                }
                 // W60 (юзер): «прожиг» экрана (transitions/burn-away)
                 // запускает сам ПЕРЕХОД — спуск из открытого мира
                 // (world.enterCave) и переходы между этажами по лестнице

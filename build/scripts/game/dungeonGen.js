@@ -363,6 +363,83 @@
         return st;
     }
 
+    // ── СЕКРЕТНЫЕ ГЕРОИ (W299, спека юзера) ─────────────────────────────
+    // Герой (реестр GAME_DATA.SECRET_HEROES: подземелье → id энкаунтера)
+    // появляется в СЛУЧАЙНОЙ комнате этажа, когда на нём убиты ВСЕ враги
+    // (включая босса). Один раз на подземелье за забег: отметка
+    // st.secretSpawned живёт в состоянии этажа и в архиве G.dungeonStates
+    // («данж:этаж»), поэтому и «Продолжить», и спуск/подъём её помнят.
+    // Место — рядом с центром комнаты с лутом (стартовая и боссовая комнаты
+    // в lootCenters не входят), но не на объекте, не на враге и не вплотную
+    // к герою. Вызывают arenaFlow (после победы над последним врагом) и
+    // dungeon.enter (страховка при возврате на уже зачищенный этаж).
+    function secretUsed(G, cave) {
+        if (G.dungeon && G.dungeon.cave === cave && G.dungeon.secretSpawned)
+            return true;
+        const arch = G.dungeonStates || {};
+        for (const k in arch) {
+            const s = arch[k];
+            if (s && s.cave === cave && s.secretSpawned) return true;
+        }
+        return false;
+    }
+    function freeSecretCell(st) {
+        const rows = st.rows || [];
+        const h = rows.length, w = h ? rows[0].length : 0;
+        const hx = st.heroPos ? st.heroPos.x : null;
+        const hy = st.heroPos ? st.heroPos.y : null;
+        const centers = (st.lootCenters && st.lootCenters.length)
+            ? st.lootCenters : (st.roomCenters || []).slice(1);
+        const cand = [];
+        for (const [cc, cr] of centers) {
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+                if (!dx && !dy) continue; // центр комнаты занят объектом
+                const col = cc + dx, row = cr + dy;
+                if (col < 0 || row < 0 || col >= w || row >= h) continue;
+                if (rows[row][col] !== ".") continue;
+                if ((st.objects || []).some((o) => o.col === col && o.row === row))
+                    continue;
+                if ((st.enemies || []).some((e) =>
+                    Math.floor(e.x / TS) === col && Math.floor(e.y / TS) === row))
+                    continue;
+                if (st.exit && Math.floor(st.exit.x / TS) === col
+                    && Math.floor(st.exit.y / TS) === row) continue;
+                if (st.ladder && Math.floor(st.ladder.x / TS) === col
+                    && Math.floor(st.ladder.y / TS) === row) continue;
+                if (hx !== null && Math.hypot(col * TS + TS / 2 - hx,
+                    row * TS + TS / 2 - hy) < TS * 1.6) continue;
+                cand.push([col, row]);
+            }
+        }
+        return cand.length ? cand[(Math.random() * cand.length) | 0] : null;
+    }
+    function ensureSecret(G, st) {
+        const D = globalThis.GAME_DATA;
+        const reg = D && D.SECRET_HEROES;
+        if (!st || st.city || !reg) return false;
+        const hero = reg[st.cave];
+        const enc = hero && D.ENCOUNTERS[hero];
+        if (!enc) return false;
+        if (st.secretSpawned || secretUsed(G, st.cave)) return false;
+        // уже завоёван в этом забеге (captured — id ГЕРОЯ, не энкаунтера) —
+        // второй раз не появляется
+        const heroId = enc.hero || hero;
+        if (G.captured && G.captured.indexOf(heroId) >= 0) return false;
+        const enemies = st.enemies || [];
+        if (!enemies.length || enemies.some((e) => e.alive)) return false;
+        const cell = freeSecretCell(st);
+        if (!cell) return false;
+        const col = cell[0], row = cell[1];
+        st.enemies.push({
+            x: col * TS + TS / 2, y: row * TS + TS / 2,
+            enc: hero, deck: D.enemyDeck(hero, st.floor),
+            alive: true, boss: false, secret: true,
+        });
+        st.secretSpawned = hero;
+        st.secretNew = true; // dungeon.enter покажет весть один раз
+        return true;
+    }
+
     function newDungeonState(cave, floor) {
         if (cave === "star") return newStarState(floor); // W238: «Путь звезды»
         const caveId = globalThis.GAME_DATA.CAVES[cave] ? cave : "gob";
@@ -410,6 +487,7 @@
         TS, ROWS, DW, DH, CAVES, caveOf, TILE_SETS, tileSetOf,
         stKey, stateFor, ROOM_CENTERS, genObjects, deckNeed,
         mulberry32, genMap, newDungeonState,
+        ensureSecret, secretUsed, // W299: секретные герои подземелий
         STAR_TRIALS, genStarMap, // W238: «Путь звезды»
     };
 })();
