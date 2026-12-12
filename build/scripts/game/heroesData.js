@@ -715,8 +715,9 @@
         // а владелец получает 1 жизнь (upkeep — arenaUpkeep.js). В обычные
         // таблицы врагов (MOB_TABLES/CAVES) НЕ входит: спавнится только
         // секретным событием (dungeonGen.ensureSecret, реестр
-        // GAME_DATA.SECRET_HEROES), в лигу/турниры попадает отдельным
-        // списком (arenaCup.pool / sim_fast). Ядро колоды — 18 карт спеки
+        // GAME_DATA.SECRET_HEROES) после зачистки всех этажей подземелья,
+        // в лигу/турниры попадает отдельным списком (arenaCup.pool /
+        // sim_fast). Ядро колоды — 18 карт спеки
         // (ENCOUNTERS.spectre.core и STARTER_DECKS.spectre). Вкладка
         // «Герои» и картотека — HERO_FOE_ORDER. deckMin нет: 18 карт — не
         // минимум, а ядро противника.

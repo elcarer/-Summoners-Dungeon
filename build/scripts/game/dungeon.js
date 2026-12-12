@@ -1558,8 +1558,9 @@
                 if (st.ladder && !st.city) layer.addChild(makeLadder(st));
                 // W238: Глом «предбанника» «Пути звезды» стоит на виду
                 if (!st.city && st.glom) spawnGlom(st.glom);
-                // W299: СЕКРЕТНЫЙ герой (если этаж уже зачищен — например,
-                // вернулись с экрана награды или поднялись с нижнего этажа)
+                // W299: СЕКРЕТНЫЙ герой (если весь данж уже зачищен —
+                // например, вернулись с экрана награды или поднялись с
+                // нижнего этажа)
                 if (!st.city && globalThis.GAME_DUNGEON_GEN)
                     globalThis.GAME_DUNGEON_GEN.ensureSecret(G, st);
                 tokens = [];

@@ -896,10 +896,10 @@
                                 if (live) G.activeEnemy = live;
                             }
                             G.activeEnemy.alive = false;
-                            // W299: последний враг этажа убит — в СЛУЧАЙНОЙ
-                            // комнате появляется секретный герой подземелья
-                            // (реестр GAME_DATA.SECRET_HEROES; один раз на
-                            // подземелье за забег — отметка в состоянии этажа)
+                            // W299: убит последний враг подземелья (все этажи
+                            // чисты) — в СЛУЧАЙНОЙ комнате появляется секретный
+                            // герой (реестр GAME_DATA.SECRET_HEROES; один раз на
+                            // подземелье за забег — отметка в этаже)
                             if (!G.activeEnemy.wander && G.dungeon
                                 && Array.isArray(G.dungeon.enemies)
                                 && globalThis.GAME_DUNGEON_GEN)

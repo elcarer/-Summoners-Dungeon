@@ -365,14 +365,15 @@
 
     // ── СЕКРЕТНЫЕ ГЕРОИ (W299, спека юзера) ─────────────────────────────
     // Герой (реестр GAME_DATA.SECRET_HEROES: подземелье → id энкаунтера)
-    // появляется в СЛУЧАЙНОЙ комнате этажа, когда на нём убиты ВСЕ враги
-    // (включая босса). Один раз на подземелье за забег: отметка
+    // появляется в СЛУЧАЙНОЙ комнате этажа, когда в подземелье убиты ВСЕ
+    // враги ВСЕХ этажей (включая боссов) — каждый этаж 1..maxFloor уже
+    // посещён и зачищен. Один раз на подземелье за забег: отметка
     // st.secretSpawned живёт в состоянии этажа и в архиве G.dungeonStates
     // («данж:этаж»), поэтому и «Продолжить», и спуск/подъём её помнят.
     // Место — рядом с центром комнаты с лутом (стартовая и боссовая комнаты
     // в lootCenters не входят), но не на объекте, не на враге и не вплотную
     // к герою. Вызывают arenaFlow (после победы над последним врагом) и
-    // dungeon.enter (страховка при возврате на уже зачищенный этаж).
+    // dungeon.enter (страховка при возврате на зачищенный этаж).
     function secretUsed(G, cave) {
         if (G.dungeon && G.dungeon.cave === cave && G.dungeon.secretSpawned)
             return true;
@@ -382,6 +383,19 @@
             if (s && s.cave === cave && s.secretSpawned) return true;
         }
         return false;
+    }
+    // Зачищен ли ВЕСЬ данж: каждый этаж 1..maxFloor уже сгенерирован (то есть
+    // посещён) и живых врагов на нём нет. Текущий этаж берём из st, остальные
+    // — из архива G.dungeonStates. Непосещённый этаж — не зачищен.
+    function dungeonCleared(G, st) {
+        const max = caveOf(st.cave).maxFloor;
+        const arch = G.dungeonStates || {};
+        for (let f = 1; f <= max; f++) {
+            const s = (f === st.floor) ? st : arch[stKey(st.cave, f)];
+            if (!s) return false;
+            if ((s.enemies || []).some((e) => e.alive)) return false;
+        }
+        return true;
     }
     function freeSecretCell(st) {
         const rows = st.rows || [];
@@ -427,6 +441,7 @@
         if (G.captured && G.captured.indexOf(heroId) >= 0) return false;
         const enemies = st.enemies || [];
         if (!enemies.length || enemies.some((e) => e.alive)) return false;
+        if (!dungeonCleared(G, st)) return false; // все этажи данжа — чисто
         const cell = freeSecretCell(st);
         if (!cell) return false;
         const col = cell[0], row = cell[1];
