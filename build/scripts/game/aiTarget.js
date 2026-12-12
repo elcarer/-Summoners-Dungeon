@@ -221,7 +221,26 @@
             // бьёт только насмерть, иначе карту держим
             A.aiCtlRider = function aiCtlRider(s) {
                 return !!(s && (s.freeze || s.hydroPunch || s.iceStrike
-                    || s.bounce || s.entangle || s.confuse || s.ret));
+                    || s.bounce || s.entangle || s.confuse || s.ret
+                    // W288b: контроль/защита с уроном 0 — «Извлечение духа»
+                    // (purge) и «Защитный кокон» (cocoon) тоже не «пинг»
+                    || s.purge || s.cocoon));
+            };
+            // W288b (юзер): «добьёт ли рука» — есть ли в руке ИИ ДРУГОЙ
+            // эффект, который после нелетального удара убьёт цель. Своя
+            // разыгрываемая карта исключается ОДНОЙ копией (вторая копия —
+            // законный добивающий эффект).
+            A.aiHandFinisher = function aiHandFinisher(v, left, def) {
+                const self = cardIdOf(def);
+                let skipped = false;
+                for (const id of (B.eHand || [])) {
+                    if (id === self && !skipped) { skipped = true; continue; }
+                    const d = CARDS[id];
+                    if (!d || !d.spell || d.spell.target !== "anyUnitDmg") continue;
+                    if (d.spell.purge || d.spell.cocoon || d.spell.riddles) continue;
+                    if (aiDmgFor(d, v, false, false) >= left) return true;
+                }
+                return false;
             };
             // Выбор цели урона. W104 (юзер): приоритеты заклинаний —
             // 1) сразу УБИТЬ опасное существо/постройку противника,
@@ -237,8 +256,15 @@
             // приоритетнее (best), а нет добивания — берём самую опасную
             // цель по угрозе/близости. Без nl поведение прежнее: null →
             // вызывающий держит карту (гейт) или бьёт базу
+            // W288b (юзер): policy=true — ГИБКОЕ правило вместо строгого
+            // «без добивания — держи»: чистый урон бьёт нелетально, если счёт
+            // (урон × nlDmgDmgK + угроза × nlDmgThreatK + бонус nlDmgSetupK,
+            // когда рука добьёт цель после удара) дотянул до nlDmgHoldK.
+            // nlDmgOn=0 — строгое поведение W288 бит-в-бит (политика молчит).
             A.aiDmgTargetPick = function aiDmgTargetPick(def, targets,
-                free = false, baseOk = true, nl = false) {
+                free = false, baseOk = true, nl = false, policy = false) {
+                const rider = aiCtlRider(def && def.spell);
+                const policyOn = policy && AI_W.nlDmgOn > 0 && !rider;
                 let best = null, bestScore = -Infinity;
                 let nlBest = null, nlScore = -Infinity;
                 for (const v of targets) {
@@ -251,10 +277,19 @@
                         score = AI_W.tgtKillBase + aiThreat(v) * AI_W.tgtKillThreatK
                             + pos + dg * AI_W.tgtDangerBldK
                             - Math.max(0, dmg - v.hp) * AI_W.tgtOverKillK;
-                    } else if (nl && v.def.type === "unit") {
-                        // нелетально, но с контролем: цель по угрозе и
-                        // близости; идёт в запас — убийство приоритетнее
-                        score = aiThreat(v) * AI_W.tgtKillThreatK + pos;
+                    } else if ((nl || policyOn) && v.def.type === "unit") {
+                        // нелетально: контроль (nl) — как раньше по угрозе;
+                        // политика — урон + снятая угроза + подготовка
+                        // добивания другим эффектом руки
+                        if (nl) {
+                            score = aiThreat(v) * AI_W.tgtKillThreatK + pos;
+                        } else {
+                            score = dmg * AI_W.nlDmgDmgK
+                                + aiThreat(v) * AI_W.nlDmgThreatK;
+                            if (v.hp - dmg > 0
+                                && aiHandFinisher(v, v.hp - dmg, def))
+                                score += AI_W.nlDmgSetupK;
+                        }
                         // W144 (statOn): купол (tim234) режет любой урон по
                         // цели до 1 — нелетальная заморозка купольной цели
                         // всё ещё полезна, но урон не окупается
@@ -271,6 +306,9 @@
                     if (AI_W.statOn && v.dome) score -= AI_W.tDomeK * 5;
                     if (score > bestScore) { bestScore = score; best = v; }
                 }
+                // политика: нелетальный удар — только если счёт дотянул до
+                // порога; иначе карту держим (строгое правило)
+                if (nlBest && policyOn && nlScore < AI_W.nlDmgHoldK) nlBest = null;
                 return best || nlBest;
             };
             // Оценка клетки ловушки: на пути самого опасного существа игрока;
@@ -1055,12 +1093,15 @@
                 // уходила в пустоту: гейт пускал, а aiDmgTargetPick возвращал
                 // null и эффект молчал); карте с контролем/сдвигом (заморозка
                 // «Ядра кометы») хватает любой цели — нелетальный удар она
-                // отыгрывает (nl в aiDmgTargetPick)
+                // отыгрывает (nl в aiDmgTargetPick). W288b: «строгое» правило
+                // заменено гибкой политикой — нелетальный удар проходит, если
+                // его выгода дотянула до nlDmgHoldK (policy=true)
                 if (s.target === "anyUnitDmg") {
                     const tg = aiDmgTargets(def);
                     if (!tg.length) return false;
                     if (!aiCtlRider(s)
-                        && !aiDmgTargetPick(def, tg, false, false)) return false;
+                        && !aiDmgTargetPick(def, tg, false, false, false, true))
+                        return false;
                 }
                 // «Лавовое цунами» (str311, W234): без своих существ урона
                 // нет; если бить некого (нет вражеских объектов и база не

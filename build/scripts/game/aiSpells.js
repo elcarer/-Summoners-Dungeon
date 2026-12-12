@@ -839,9 +839,12 @@
                         // флага «первого уронного» (consume=false).
                         // W288 (юзер): карта с контролем/сдвигом бьёт и
                         // нелетально («Заморозен»/сдвиг окупают урон) —
-                        // гейт aiSpellPlayable проверяет то же правило
+                        // гейт aiSpellPlayable проверяет то же правило.
+                        // W288b: чистому урону нелетальный удар разрешает
+                        // гибкая политика (policy=true), если её счёт
+                        // дотянул до nlDmgHoldK
                         let best = aiDmgTargetPick(def, targets, free, false,
-                            aiCtlRider(s));
+                            aiCtlRider(s), true);
                         if (focus && targets.includes(focus)) best = focus; // руна
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока

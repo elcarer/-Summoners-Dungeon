@@ -644,9 +644,10 @@
                 _aiDmgPick: (id, free = false) => {
                     if (!B || !CARDS[id] || !CARDS[id].spell) return null;
                     // W288: nl — как в эффекте (урон с контролем/сдвигом
-                    // бьёт и нелетально), иначе хук расходился с ИИ
+                    // бьёт и нелетально), иначе хук расходился с ИИ.
+                    // W288b: policy=true — гибкое правило нелетального урона
                     const u = aiDmgTargetPick(CARDS[id], aiDmgTargets(CARDS[id]),
-                        !!free, true, aiCtlRider(CARDS[id].spell));
+                        !!free, true, aiCtlRider(CARDS[id].spell), true);
                     return u ? { col: u.col, row: u.row, id: cardIdOf(u.def) } : null;
                 },
                 _aiBuffPick: (id) => {
