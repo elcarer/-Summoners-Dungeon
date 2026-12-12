@@ -1607,7 +1607,7 @@
             "enc.starWis.title": "Teacher of Wisdom",
             "hero.starWis.ability": "Your maximum hand size at the end of your turn is increased by 2 cards",
             "enc.starTim.title": "Teacher of Time",
-            "hero.starTim.ability": "When your second creature this turn returns to your hand from the battlefield, gain 1 energy",
+            "hero.starTim.ability": "When your first creature this turn returns to your hand from the battlefield, gain 1 energy",
             "enc.starHon.title": "Teacher of Honor",
             "hero.starHon.ability": "When your building dies, a random building of yours gets 0/+1",
             "enc.starDec.title": "Teacher of Decay",
