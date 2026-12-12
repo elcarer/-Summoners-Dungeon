@@ -1627,7 +1627,7 @@
             "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
             // ── Spectre (W299, user spec): secret hero of the Deadlands
             "enc.spectre.title": "Spectre",
-            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 10 creatures and buildings in total, the opponent loses 1 life and you gain 1 life",
+            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 8 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
