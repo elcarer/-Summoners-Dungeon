@@ -12,6 +12,16 @@
 - `evalJs` дольше ~30с убивается CDP; `node -e` с кавычками молча ломается —
   пробы писать файлами. Бут страницы ждать по `__GAME && __GAME.ready`
   (без цикла reload — страница не успевает подняться).
+- **`bash` в PowerShell НЕ в PATH (W318, повторялось):** запуск
+  `bash for_work/<script>.sh` из инструментальной PowerShell падает с
+  «Имя "bash" не распознано», а фоновый job при этом выглядит «запущенным»
+  и мгновенно умирает — лога нет, node-воркеров нет. Git Bash лежит рядом с
+  git: `(Get-Command git).Source` → `<...>\Git\cmd\git.exe`, значит bash —
+  `E:\Program Files\Git\bin\bash.exe`. Правильный запуск:
+  `& 'E:\Program Files\Git\bin\bash.exe' -lc 'cd /d/ZCode/project3 && bash for_work/<script>.sh > for_work/<log>.log 2>&1'`.
+  `node`/`python` в PATH есть, `bash` — нет. Признак провала: job вернул
+  exit 1, а лог и воркеры не появились — не перезапускать вслепую, а
+  проверить путь к bash.
 - Заставка (W202) в HeadlessChrome выключена (признак — userAgent;
   `navigator.webdriver` там false) — пробы её не видят. `?intro=1` —
   показать в пробе, `?intro=0` — выключить в видимом браузере; состояние —
