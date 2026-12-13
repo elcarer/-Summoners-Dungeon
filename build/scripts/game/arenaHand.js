@@ -61,6 +61,9 @@
                 // «Посох-реликвия» (wis304): повтор действий существа
                 staffMark: { name: "status.staffRelic.name",
                     desc: "status.staffRelic.desc", val: () => 0 },
+                // «Контрудар» (hon335): атакующий получает свою атаку + защиту
+                counterMark: { name: "status.counter.name",
+                    desc: "status.counter.desc", val: () => 0 },
             };
             A.effectTip = null; // { key, node }
             A.effectTipHide = function effectTipHide() {

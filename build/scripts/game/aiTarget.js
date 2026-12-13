@@ -120,7 +120,8 @@
                 const s = def.spell;
                 const own = spellTargets(B.units.filter((v) => v.side === "e"
                     && v.def.type === "unit"
-                    && (!s.enchantFire || !v.enchantFire)));
+                    && (!s.enchantFire || !v.enchantFire)
+                    && (!s.counterStrike || !v.counterStrike)));
                 if (!own.length) return null;
                 let best = null, bestScore = -Infinity;
                 for (const v of own) {
@@ -155,6 +156,10 @@
                         if (v.def.speed > 1) score += 1;
                         if (v.berserk) score += 1;
                         if (v.venom) score += 0.5; // яд складывается
+                    } else if (s.counterStrike) { // «Наделение контрударом»
+                        // (hon335): метка срабатывает от чужой атаки — ценнее
+                        // живучее существо у базы игрока (её будут бить)
+                        score = v.hp * 0.9 + v.curAtk * 0.5 + rowBonus;
                     } else if (s.axeAmp) { // «Лабрис основателя» (wt279, W81):
                         // метка атакующему — ценнее сильное и быстрое
                         // (атакует чаще — чаще бьёт случайного врага)
@@ -909,6 +914,11 @@
                 if (s.ritualTrade && !B.eDiscard.some((id) => CARDS[id]
                     && CARDS[id].type === "unit" && !bubbleBlocked("e", id)))
                     return false;
+                // «Наделение контрударом» (hon335) — нужно своё существо
+                // без этой метки, иначе карта уйдёт впустую
+                if (s.counterStrike && !spellTargets(B.units.filter((v) =>
+                    v.side === "e" && v.def.type === "unit"
+                    && !v.counterStrike)).length) return false;
                 // «Аура света» (hon199) — своё существо с соседом-врагом,
                 // иначе свету некого жечь
                 if (s.lightAura && !B.units.some((v) => v.side === "e"

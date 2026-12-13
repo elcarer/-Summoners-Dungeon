@@ -987,6 +987,12 @@
                     const p = cellXY(u.col, u.row);
                     floatText(p.x, p.y - 60, "☀", 0xffe9b0);
                 }
+                if (def.spell.target === "ownUnit" && def.spell.counterStrike) { // «Наделение контрударом» (hon335): метка «Контрудар»
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "unit") return false;
+                    addCounterStrike(u);
+                }
                 if (def.spell.target === "ownUnit" && def.spell.darkExtract) { // «Извлечение тьмы» (dec153): своё гибнет — энергия = сумма ⚔+♥
                     if (!target || target.col === undefined) return false;
                     const u = unitAt(target.col, target.row);

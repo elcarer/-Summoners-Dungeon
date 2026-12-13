@@ -249,6 +249,7 @@
                     pool.push({ uKey: "bonusAtk", val: u.bonusAtk });
                 if (u.crushGrant) pool.push({ uKey: "crushGrant", val: true });
                 if (u.staffRelic) pool.push({ uKey: "staffRelic", val: true });
+                if (u.counterStrike) pool.push({ uKey: "counterStrike", val: true });
                 if (u.tagOver && u.tagOver.counterSpike != null)
                     pool.push({ tagKey: "counterSpike",
                         val: u.tagOver.counterSpike });
@@ -280,6 +281,10 @@
                     if (st.uKey === "staffRelic") {
                         u.staffRelic = false;
                         removeStaffMark(u);
+                    }
+                    if (st.uKey === "counterStrike") {
+                        u.counterStrike = false;
+                        removeCounterMark(u);
                     }
                     if (st.uKey === "bonusAtk") {
                         recalcAuras();
@@ -321,12 +326,14 @@
                         v.staffRelic = true;
                         addStaffMark(v);
                     }
+                    if (st.uKey === "counterStrike") addCounterStrike(v);
                     if (st.tagKey !== undefined) {
                         if (!v.tagOver) v.tagOver = {};
                         v.tagOver[st.tagKey] = tagVal(v, st.tagKey) + st.val;
                     }
-                    // addBerserk уже триггерит внутри; остальные — здесь
-                    if (st.uKey !== "berserk") onEffectGain(v);
+                    // addBerserk/addCounterStrike уже триггерят внутри
+                    if (st.uKey !== "berserk" && st.uKey !== "counterStrike")
+                        onEffectGain(v);
                 }
             };
 
@@ -354,6 +361,32 @@
                 punch(u.node);
                 sfx("chpoc");
                 A.onEffectGain(u); // «Изменённый» (W84): полученная «Защита»
+            };
+
+            // «Контрудар» (hon335): метка на существе — атакующий получает
+            // урон, равный своей атаке, плюс «Защита» носителя (damageUnit).
+            // Своего арта у эффекта нет: значок ауры усиления с янтарным
+            // оттенком; повторное наложение метку не дублирует
+            A.addCounterStrike = function addCounterStrike(u) {
+                if (!u || !B.units.includes(u)) return false;
+                u.counterStrike = true;
+                if (!u.node.getChildByName("counterMark")) {
+                    const mark = markNode("counterMark", "aura", 18, -54);
+                    mark.getChildAt(0).tint = 0xffc46a;
+                    u.node.addChild(mark);
+                }
+                const p = cellXY(u.col, u.row);
+                floatText(p.x, p.y - 60,
+                    "⟳ " + GAME_LOC.t("status.counter.name"), 0xffd08c);
+                fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.72 });
+                punch(u.node);
+                sfx("chpoc");
+                A.onEffectGain(u); // «Изменённый» (W84): полученный эффект
+                return true;
+            };
+            A.removeCounterMark = function removeCounterMark(u) {
+                const mark = u.node && u.node.getChildByName("counterMark");
+                if (mark) mark.destroy({ children: true });
             };
 
             // «Ядовитость N» (grw29): метка на существе — его атаки вешают на

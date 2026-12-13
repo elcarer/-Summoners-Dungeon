@@ -1419,6 +1419,21 @@
                         sfx("chpoc");
                     }
                 }
+                if (s.counterStrike) { // «Наделение контрударом» (hon335):
+                    // метка своему существу без неё — лучшему по угрозе и
+                    // запасу жизней (атакующий получит свою атаку плюс защиту)
+                    const own = spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit" && !v.counterStrike));
+                    let best = own.slice().sort((a, b) =>
+                        ((aiThreat(b) + b.hp * 0.5)
+                            - (aiThreat(a) + a.hp * 0.5))
+                        || a.row - b.row)[0];
+                    if (focus && own.includes(focus)) best = focus;
+                    if (best) {
+                        aimOff(best);
+                        addCounterStrike(best);
+                    }
+                }
                 if (s.baseHit) { // «Бросок валуна»: своё сильнейшее бьёт базу героя — это его атака
                     const own = spellTargets(B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"))

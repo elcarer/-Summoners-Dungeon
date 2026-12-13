@@ -701,6 +701,7 @@
                 if (u.spellWard) n++;
                 if (u.exhuming) n++;
                 if (u.staffRelic) n++;
+                if (u.counterStrike) n++; // «Контрудар» (hon335)
                 return n;
             };
             // Снять ВСЕ свойства/эффекты цели; возвращает, сколько снято, —
@@ -726,6 +727,8 @@
                 if (u.atkZero) { u.atkZero = false; n++; } // «Ловушка-пузырь» (wis119)
                 if (u.tarMark) { u.tarMark = false; n++; } // «Смоляная статуя» (dec155): метка-аура снята
                 if (u.lightAura) { u.lightAura = false; n++; } // «Аура света» (hon199): свет снят
+                if (u.counterStrike) { u.counterStrike = false; n++; } // «Контрудар» (hon335)
+                if (A.removeCounterMark) A.removeCounterMark(u);
                 if (u.entangle) { u.entangle = 0; n++; }
                 if (u.frozen) { u.frozen = 0; n++; }
                 if (u.spellWard) { u.spellWard = false; n++; removeWardMark(u); }
@@ -734,7 +737,8 @@
                 // «Иллюзия» (wis108): без способности связь с источником
                 // больше не действует — смерть источника её не убивает
                 if (u.illusionOf) u.illusionOf = null;
-                for (const m of ["sporeMark", "enchMark", "auraMark", "protectMark", "berserkMark",
+                for (const m of ["sporeMark", "enchMark", "auraMark", "counterMark",
+                    "protectMark", "berserkMark",
                     "confuseMark", "venomMark", "poisonMark", "entangleMark", "frozenMark",
                     "exhumingMark", "staffMark"]) {
                     const node = u.node.getChildByName(m);
@@ -759,9 +763,11 @@
                 // (атака/способность), иначе верх стека A.dmgSrcStack
                 // (заклинание/ловушка/тик постройки). Считаем ДО всех гейтов
                 // поглощения: усиленный урон и «пробивает» те же проверки.
+                // W322: тот же источник нужен ниже «Храмовнику баланса»
+                // (hon333) — его «Защита» равна числу стихий карты-источника
+                const dmgSrc = killer && killer.def ? killer : A.curDmgSrc();
                 if (amount > 0) {
-                    const src = killer && killer.def ? killer : A.curDmgSrc();
-                    amount = A.srcAmp(amount, src);
+                    amount = A.srcAmp(amount, dmgSrc);
                 }
                 // «Абсолютная защита» (hw267, W78 — спека юзера): гейт стоит
                 // ПЕРВЫМ — ход, «оглохший» после срабатывания ловушки, вообще
@@ -866,7 +872,10 @@
                     undyingGuard = true;
                     amt = target.hp - 1;
                 }
-                const protect = A.unitProtectTotal(target);
+                // «Храмовник баланса» (hon333): к обычной «Защите» примешивается
+                // защита от стихий ИСТОЧНИКА этого удара (elemProtectOf)
+                const protect = A.unitProtectTotal(target)
+                    + A.elemProtectOf(target, dmgSrc);
                 if (protect && amt > 0) {
                     blocked = Math.min(protect, amt);
                     amt -= blocked;
@@ -1034,6 +1043,21 @@
                     && killer.def.type === "unit" && acolyteCast(target.side, 99)) {
                     const rp = cellXY(target.col, target.row);
                     floatText(rp.x, rp.y - 96, "✦", 0x9a8ce8);
+                }
+                // «Контрудар» (hon335): когда носителя метки АТАКУЕТ существо,
+                // атакующий получает урон, равный своей атаке, плюс значение
+                // «Защиты» атакуемого (спека юзера). Считаем ДО «Ответа»:
+                // урон контрудара может добить атакующего, и шипы тогда не
+                // срабатывают (атакующего уже нет на поле). Защита берётся
+                // текущая — включая «Храмовника баланса» против этого удара
+                if (target.counterStrike && killer && killer.def
+                    && killer.def.type === "unit" && killer.side !== target.side
+                    && B.units.includes(killer)) {
+                    const cp = cellXY(killer.col, killer.row);
+                    const cd = (killer.curAtk || 0) + A.unitProtectTotal(target)
+                        + A.elemProtectOf(target, killer);
+                    floatText(cp.x, cp.y - 66, `⟳ ${cd}⚔`, 0xffd08c);
+                    if (cd > 0) damageUnit(killer, cd, null, "dam");
                 }
                 // «Строй» (hon165) + «Вымпел империи» (hon177): «Ответ» —
                 // после атаки существа на объект атакующее существо получает

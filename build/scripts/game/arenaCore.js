@@ -87,7 +87,7 @@
         "starTower", "stormer", "berserkSummon", "portalLeap", "protect",
         "targetDiscount", "thicket", "trapGrow", "trapOnMove", "undying",
         "vampHeal", "waterMage", "wolfSummon", "medicHeal", "pillarEnergy",
-        "deckLookGrow"];
+        "deckLookGrow", "elemProtect", "siegeDouble"];
 
     NS.createContext = function createContext(ctx) {
         const { scenes, G, uiTex, scheduler } = ctx;

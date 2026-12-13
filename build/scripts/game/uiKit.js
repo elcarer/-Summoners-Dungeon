@@ -919,6 +919,14 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             rows.push([GAME_LOC.t("abil.counter.name", { n: def.counterSpike }),
                 // W249: в описании тоже {n} — без переменной висел шаблон
                 GAME_LOC.t("abil.counter.desc", { n: def.counterSpike })]);
+        // W322: «Храмовник баланса» — защита от стихий источника урона
+        if (def.elemProtect)
+            rows.push([GAME_LOC.t("abil.elemProt.name"),
+                GAME_LOC.t("abil.elemProt.desc")]);
+        // W322: «Осадная тележка» — двойной урон постройкам и базе
+        if (def.siegeDouble)
+            rows.push([GAME_LOC.t("abil.siege.name"),
+                GAME_LOC.t("abil.siege.desc")]);
         if (def.crush)
             rows.push([GAME_LOC.t("abil.crush.name"), GAME_LOC.t("abil.crush.desc")]);
         if (def.exhuming)

@@ -340,6 +340,32 @@
                   kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "honor",
                   color: 0xd8d3c8, img: "honor/317" },
+        // ── Честь, партия 333–335 (спека юзера) ───────────────────────────
+        // «Храмовник баланса»: Человек 3/3 — «Защита» от любого источника
+        // урона, равная числу стихий его карты (elemProtect — damageUnit):
+        // «Огненный дротик» бьёт на 1 меньше, шестицветный — на 6
+        hon333: { type: "unit", cost: 3, atk: 3, hp: 3, speed: 1,
+                  creature: "human", sheet: "knight", elemProtect: 1,
+                  subtype: "human", // подтип — по спеке юзера (Человек)
+                  rarity: "common", elem: "honor",
+                  color: 0xcfc7b0, img: "honor/333" },
+        // «Осадная тележка»: Человек 3/2 — «Защита 1» и двойной урон
+        // постройкам и базе противника (protect + siegeDouble — damageUnit/
+        // baseHit; тот же siegeDouble, что у «Тараномобиля» tim212)
+        hon334: { type: "unit", cost: 3, atk: 3, hp: 2, speed: 1,
+                  creature: "human", sheet: "knight",
+                  protect: 1, siegeDouble: 1,
+                  subtype: "human", // подтип — по спеке юзера (Человек)
+                  rarity: "rare", elem: "honor",
+                  color: 0xcfc7b0, img: "honor/334" },
+        // «Наделение контрударом»: заклинание 0⚡ по СВОЕМУ существу —
+        // метка «Контрудар» (u.counterStrike): атакующий получает урон,
+        // равный своей атаке, плюс «Защита» атакуемого (damageUnit)
+        hon335: { type: "spell", cost: 0,
+                  spell: { target: "ownUnit", counterStrike: 1 },
+                  kind: ["buff", "damage"], // «Усиление, Нанесение урона»
+                  rarity: "epic", elem: "honor",
+                  color: 0xd8d3c8, img: "honor/335" },
         // Элементаль из «Ожившей стены» (hon316) — служебная карта без
         // лица, как sgrElem/icePixie: спавнится только заклинанием. Статы
         // (= жизням погибшей постройки) ставит livingWall поверх базы
