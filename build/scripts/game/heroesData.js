@@ -351,11 +351,12 @@
                   elems: ["wisdom"], starter: "wisdom",
                   img: "23", ability: "firstMageDouble", abilityVal: 1 },
         // ── «Земли мёртвых»: карта персонажа врага (просил юзер).
-        // 1-й этаж (арт heroes/25.png): Тлен, 10♥, начиная бой берёт
-        // дополнительную случайную карту Скелета из колоды.
+        // 1-й этаж (арт heroes/25.png): Тлен, 10♥, начиная бой разыгрывает
+        // случайного Скелета из колоды на случайную клетку поля боя
+        // (без траты энергии) — startPlaySkeleton, см. arenaFlow.
         decBones: { id: "decBones", rarity: "common", baseHp: 10,
                     elems: ["decay"], starter: "decay",
-                    img: "25", ability: "startDrawSkeleton" },
+                    img: "25", ability: "startPlaySkeleton" },
         // 2-й этаж (арт heroes/26.png): Тлен, 11♥, начиная бой берёт
         // дополнительное случайное заклинание стихии Тлен из колоды
         decBlack: { id: "decBlack", rarity: "common", baseHp: 11,

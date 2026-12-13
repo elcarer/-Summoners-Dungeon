@@ -958,7 +958,7 @@
                     && def.type === "building") s += AI_W.synBld;
                 if ((ab === "startDrawAnimal" || ab === "packFrenzy")
                     && def.creature === "animal") s += AI_W.synAnimal;
-                if ((ab === "startDrawSkeleton" || ab === "firstSkeletonDig"
+                if ((ab === "startPlaySkeleton" || ab === "firstSkeletonDig"
                     || ab === "firstSkeletonStrike") && def.subtype === "skeleton")
                     s += AI_W.synSkel;
                 return s;

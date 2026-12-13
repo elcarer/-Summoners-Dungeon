@@ -1205,7 +1205,7 @@
             "hero.wisMaster.ability": "Your Wisdom spells that cost 4 cost 1 less energy",
             "hero.wisCity.ability": "The first building you play in a battle costs 2 less energy",
             "hero.wisMad.ability": "The first ability of your Mage to trigger in a battle triggers twice",
-            "hero.decBones.ability": "Draws an extra random Skeleton card from the deck when the battle begins",
+            "hero.decBones.ability": "When the battle begins, plays a random Skeleton card from the deck onto a random battlefield cell (no energy spent)",
             "hero.decBlack.ability": "Draws an extra random Decay spell card from the deck when the battle begins",
             "hero.decUnder.ability": "The first time your «Exhuming» triggers in a battle, draws 1 card and gains 1 energy",
             "hero.decMind.ability": "When your first card of the battle discards cards with its effect, it returns to your hand after being played",

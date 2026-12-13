@@ -210,9 +210,8 @@
             // ── Способность героя «начиная бой берёт дополнительную случайную
             // карту … из колоды» (просил юзер): «Банда гоблинов» — карту
             // гоблина, «Лесные звери» — карту животного, «Буйная
-            // растительность» — карту растения, «Живые кости» — карту
-            // Скелета (подтип skeleton), «Укрепления» — карту постройки,
-            // «Святость» — заклинание стихии Честь.
+            // растительность» — карту растения, «Укрепления» — карту
+            // постройки, «Святость» — заклинание стихии Честь.
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
@@ -221,7 +220,6 @@
                 const want = hd.ability === "startDrawGoblin" ? "goblin"
                     : hd.ability === "startDrawAnimal" ? "animal"
                     : hd.ability === "startDrawPlant" ? "plant"
-                    : hd.ability === "startDrawSkeleton" ? "skeleton"
                     : hd.ability === "startDrawDecaySpell" ? "decaySpell"
                     : hd.ability === "startDrawBuilding" ? "building"
                     : hd.ability === "startDrawHonorSpell" ? "honorSpell"
@@ -234,8 +232,6 @@
                     .filter((x) => want === "goblin" ? isGoblin(x.def)
                         : want === "animal"
                             ? x.def.type === "unit" && x.def.creature === "animal"
-                        : want === "skeleton"
-                            ? x.def.type === "unit" && x.def.subtype === "skeleton"
                         : want === "decaySpell"
                             ? x.def.type === "spell" && x.def.elem === "decay"
                         : want === "honorSpell"
@@ -312,6 +308,39 @@
                 noteDiscard(1, side, [pick.id]);
                 addUnit(side, pick.id, spot[0], spot[1]);
                 const p = cellXY(spot[0], spot[1]);
+                floatText(p.x, p.y - 108,
+                    GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                sfx("chpoc");
+            };
+
+            // ── «Живые кости» (decBones, правка юзера W3xx): в начале боя
+            // сторона РАЗЫГРЫВАЕТ случайного Скелета (существо с подтипом
+            // skeleton) из колоды на случайную свободную клетку поля боя —
+            // без траты энергии. Розыгрыш полноценный: addUnit (призывные
+            // эффекты, «Выкапливание», аура «Короля скелетов»), карта уходит
+            // из колоды в сброс. Зовётся из enter() перед «Засадой гоблинов»
+            // (ловушки потом обходят занятые клетки).
+            A.startPlaySkeleton = function startPlaySkeleton(side) {
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startPlaySkeleton") return;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                heroAbilUse(side, "startPlaySkeleton"); // W124: лог способностей
+                const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                    .filter((x) => x.def && x.def.type === "unit"
+                        && x.def.subtype === "skeleton");
+                const free = [];
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) free.push([c, r]);
+                if (!pool.length || !free.length) return;
+                const pick = pool[(Math.random() * pool.length) | 0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                deck.splice(deck.indexOf(pick.id), 1);
+                discard.push(pick.id);
+                noteDiscard(1, side, [pick.id]);
+                addUnit(side, pick.id, col, row);
+                const p = cellXY(col, row);
                 floatText(p.x, p.y - 108,
                     GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
                 sfx("chpoc");
