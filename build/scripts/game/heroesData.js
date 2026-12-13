@@ -730,6 +730,21 @@
         spectre: { id: "spectre", rarity: "rare", baseHp: 20,
                    elems: ["decay"], starter: "spectre",
                    img: "99", ability: "crowdDrain", abilityVal: 1 },
+        // ── МИЦЕЛИЙ (W310, спека юзера): СЕКРЕТНЫЙ герой «Рощи Роста»
+        // (growth). Карта heroes/100.png, 20♥, редкая, стихия Рост.
+        // Способность effectHarvest: в начале своего хода за КАЖДЫЙ эффект
+        // (метку-состояние) на существах и постройках противника случайное
+        // СВОЁ существо получает +1/+1; выбор случайного существа — заново
+        // для каждого эффекта (heroEffectHarvest — arenaUpkeep). В обычные
+        // таблицы врагов (MOB_TABLES/CAVES) НЕ входит: спавнится только
+        // секретным событием (dungeonGen.ensureSecret, реестр
+        // GAME_DATA.SECRET_HEROES) после зачистки всех этажей «Рощи Роста»,
+        // в лигу/турниры попадает тем же реестром (arenaCup.pool /
+        // sim_fast). Ядро колоды — 18 карт спеки
+        // (ENCOUNTERS.mycGrowth.core и STARTER_DECKS.mycGrowth).
+        mycGrowth: { id: "mycGrowth", rarity: "rare", baseHp: 20,
+                     elems: ["growth"], starter: "growth",
+                     img: "100", ability: "effectHarvest" },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -795,7 +810,10 @@
         // Спектр — СЕКРЕТНЫЙ герой «Земель мёртвых» (W299, спека юзера):
         // появляется после зачистки этажа, во вкладке «Герои» — после
         // победы над ним (captured)
-        "spectre"];
+        "spectre",
+        // Мицелий — СЕКРЕТНЫЙ герой «Рощи Роста» (W310, спека юзера):
+        // тот же порядок появления и захвата
+        "mycGrowth"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

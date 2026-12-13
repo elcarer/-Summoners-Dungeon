@@ -208,6 +208,11 @@
                 // 1 жизнь, владелец получает 1 за каждое превышение. Сразу
                 // после «начала хода» героя
                 heroCrowdDrain(side);
+                // W310 «Мицелий» (effectHarvest; СЕКРЕТНЫЙ герой «Рощи
+                // Роста»): за каждый эффект на существах/постройках
+                // противника случайное СВОЁ существо получает +1/+1 —
+                // сразу после «начала хода» героя
+                heroEffectHarvest(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -758,6 +763,81 @@
                 sfx("chpoc");
                 punch(root.hud);
                 checkEnd();
+                return true;
+            };
+
+            // «Мицелий» (W310, спека юзера; СЕКРЕТНЫЙ герой «Рощи Роста»):
+            // effectHarvest — в начале хода владельца считается КАЖДЫЙ
+            // эффект (метка/состояние) на существах и постройках
+            // ПРОТИВНИКА; за каждый эффект случайное СВОЁ существо получает
+            // +1 к урону и +1 к жизням. Случайное существо выбирается
+            // заново для каждого эффекта (один и тот же жетон может
+            // получить несколько прибавок). «Эффект» — видимые состояния
+            // поля: яд, опутывание, споры, ядовитость, заморозка, берсерк,
+            // замешательство, защита, купол, метка «Смоляной статуи»,
+            // «Аура света», «Ловушка-пузырь», некро-наросты, призыв N,
+            // возврат N, выкапывание N, отмена заклинания, огонь-чары,
+            // посох-реликвия, гнев стихий, выстрел от колчанов. Врождённые
+            // способности карт и баффы СТАТОВ — не эффекты (то же правило,
+            // что у «Изменённого» W84). Работает у ОБЕИХ сторон.
+            const HARVEST_EFFECTS = [
+                (u) => u.poison > 0,
+                (u) => u.entangle > 0,
+                (u) => !!u.spores,
+                (u) => u.venom > 0,
+                (u) => u.frozen > 0,
+                (u) => u.berserk > 0,
+                (u) => u.confused > 0,
+                (u) => u.protect > 0,
+                (u) => !!u.dome,
+                (u) => !!u.tarMark,
+                (u) => !!u.lightAura,
+                (u) => !!u.atkZero,
+                (u) => u.necroGrow > 0,
+                (u) => u.summonN !== undefined && u.summonN !== null,
+                (u) => u.ret > 0,
+                (u) => u.exhuming > 0,
+                (u) => !!u.spellWard,
+                (u) => !!u.enchantFire,
+                (u) => !!u.staffRelic,
+                (u) => !!u.elemWrath,
+                (u) => u.quiverBonus > 0,
+            ];
+            A.heroEffectHarvest = function heroEffectHarvest(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "effectHarvest") return false;
+                const foe = side === "p" ? "e" : "p";
+                let n = 0;
+                for (const u of B.units) {
+                    if (u.side !== foe) continue;
+                    if (u.def.type !== "unit" && u.def.type !== "building") continue;
+                    for (const has of HARVEST_EFFECTS) if (has(u)) n++;
+                }
+                if (!n) return false;
+                if (!B.units.some((u) => u.side === side && u.def.type === "unit"))
+                    return false; // своих существ нет — усиливать некого
+                heroAbilUse(side, "effectHarvest");
+                for (let i = 0; i < n; i++) {
+                    const own = B.units.filter((u) => u.side === side
+                        && u.def.type === "unit" && B.units.includes(u));
+                    if (!own.length) break;
+                    const u = own[(Math.random() * own.length) | 0];
+                    u.bonusAtk = (u.bonusAtk || 0) + 1;
+                    u.hp += 1;
+                    recalcAuras();
+                    const an = u.node.getChildByName("atk");
+                    if (an) an.text = String(u.curAtk);
+                    const hn = u.node.getChildByName("hp");
+                    if (hn) hn.text = String(u.hp);
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 39, "+1⚔ +1♥", 0x9fd489);
+                    fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
+                    punch(u.node);
+                    sfx("chpoc");
+                    onBuff(u, 1, 1); // «Корона леса» и другие хуки усиления
+                }
+                refreshHud();
                 return true;
             };
 
