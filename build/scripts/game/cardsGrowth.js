@@ -288,7 +288,7 @@
                   color: 0x3f6d3a, img: "growth/330" },
         // «Боевой древоброд»: Растение 1/9 — урон по своей базе принимает
         // на себя; получив урон, бьёт случайного соседнего врага
-        grw331: { type: "unit", cost: 5, atk: 1, hp: 9, speed: 1,
+        grw331: { type: "unit", cost: 6, atk: 1, hp: 9, speed: 1,
                   creature: "goblin", sheet: "ent", plant: true,
                   battleEnt: true,
                   subtype: "plant", // подтип — по спеке юзера
