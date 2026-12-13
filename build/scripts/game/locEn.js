@@ -812,9 +812,9 @@
             "card.wt275.name": "Technorunes",
             "card.wt275.desc": "Whenever a creature deals damage to this building, cast a random spell from your discard pile",
             "card.servitor.name": "Servitor",
-            "card.servitor.desc": "Technomancy's token: Mechanism 1/1. Summoned whenever she casts a spell, onto a random empty cell among those closest to her base",
+            "card.servitor.desc": "Technomancy's token: Mechanism 1/1. Summoned whenever she casts her first spell of a turn, onto a random empty cell among those closest to her base",
             "enc.wtMagic.title": "Technomancy",
-            "hero.wtMagic.ability": "Whenever you cast a spell, summon a 1/1 Servitor (Mechanism) onto a random cell of the battlefield, among the cells closest to your base",
+            "hero.wtMagic.ability": "When you cast your first spell of a turn, summon a 1/1 Servitor (Mechanism) onto a random cell of the battlefield, among the cells closest to your base",
             // W81: cards 276–280, floor-3 enemy and boss
             "card.wt276.name": "Reality Breach",
             "card.wt276.desc": "Trap for an empty cell. When a creature moves or is summoned onto that cell, kill it and remove its card from the game until the end of the battle",
@@ -1627,7 +1627,7 @@
             "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
             // ── Spectre (W299, user spec): secret hero of the Deadlands
             "enc.spectre.title": "Spectre",
-            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 8 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
+            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 6 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
