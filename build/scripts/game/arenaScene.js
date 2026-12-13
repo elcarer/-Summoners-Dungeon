@@ -486,8 +486,8 @@
                 // случайную постройку С РУКИ бесплатно (просил юзер)
                 if (eHeroDef && eHeroDef.ability === "startBuildingPlay") { heroAbilUse("e", "startBuildingPlay"); startBuildingPlay("e"); } // W124
                 if (heroDef && heroDef.ability === "startBuildingPlay") { heroAbilUse("p", "startBuildingPlay"); startBuildingPlay("p"); } // W124
-                // «Засада гоблинов» (startPlayTraps, W305 — правка юзера):
-                // в начале боя разыгрывает 2 случайные ловушки из колоды на
+                // «Засада гоблинов» (startPlayTraps, W307 — правка юзера):
+                // в начале боя разыгрывает 3 случайные ловушки из колоды на
                 // случайные клетки поля боя без траты энергии
                 if (eHeroDef && eHeroDef.ability === "startPlayTraps") startPlayTraps("e");
                 if (heroDef && heroDef.ability === "startPlayTraps") startPlayTraps("p");

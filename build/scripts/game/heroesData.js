@@ -56,12 +56,12 @@
         gobBig: { id: "gobBig", rarity: "common", baseHp: 11,
                   elems: ["strength"], starter: "strength",
                   img: "3", ability: "firstSpellDmg", abilityVal: 1 },
-        // «Засада гоблинов» (W305, правка юзера): в начале боя разыгрывает
-        // 2 случайные карты ловушек из колоды на случайные клетки поля боя
+        // «Засада гоблинов» (W307, правка юзера): в начале боя разыгрывает
+        // 3 случайные карты ловушек из колоды на случайные клетки поля боя
         // (без траты энергии) — startPlayTraps, см. arenaFlow.
         gobTrap: { id: "gobTrap", rarity: "common", baseHp: 12,
                    elems: ["strength"], starter: "strength",
-                   img: "4", ability: "startPlayTraps", abilityVal: 2 },
+                   img: "4", ability: "startPlayTraps", abilityVal: 3 },
         gobFire: { id: "gobFire", rarity: "rare", baseHp: 13,
                    elems: ["strength"], starter: "strength",
                    img: "5", ability: "strengthSpellDmg", abilityVal: 1 },
@@ -313,8 +313,8 @@
         // 1-й этаж (арт heroes/17.png): Мудрость, 10♥, первое заклинание
         // боя даёт владельцу 1 энергию (firstSpellEnergy);
         // 2-й этаж (арт heroes/18.png): Мудрость, 11♥, первое срабатывание
-        // своей ловушки в бою даёт владельцу 2 энергии (firstTrapEnergy;
-        // W305 — правка юзера, было 1);
+        // своей ловушки в бою даёт владельцу 3 энергии (firstTrapEnergy;
+        // W307 — правка юзера, было 2);
         // 3-й этаж (арт heroes/19.png): Мудрость, 12♥, первое срабатывание
         // способности своего элементаля в бою — добор карты
         // (firstElementalDraw).
@@ -330,7 +330,7 @@
                      img: "17", ability: "firstSpellEnergy", abilityVal: 1 },
         wisWater: { id: "wisWater", rarity: "common", baseHp: 11,
                     elems: ["wisdom"], starter: "wisdom",
-                    img: "18", ability: "firstTrapEnergy", abilityVal: 2 },
+                    img: "18", ability: "firstTrapEnergy", abilityVal: 3 },
         wisSpirits: { id: "wisSpirits", rarity: "common", baseHp: 12,
                       elems: ["wisdom"], starter: "wisdom",
                       img: "19", ability: "firstElementalDraw", abilityVal: 1 },
@@ -716,9 +716,9 @@
         // ── СПЕКТР (W299, спека юзера): СЕКРЕТНЫЙ герой подземелья Тлена
         // («Земли мёртвых»). Карта heroes/99.png, 20♥, редкая, стихия Тлен.
         // Способность crowdDrain: в начале своего хода, если у противника
-        // суммарно больше 4 существ и построек, противник теряет 1 жизнь,
+        // суммарно больше 3 существ и построек, противник теряет 1 жизнь,
         // а владелец получает 1 жизнь за каждое превышение (upkeep —
-        // arenaUpkeep.js; порог 4 — правка юзера W305, было 6). В обычные
+        // arenaUpkeep.js; порог 3 — правка юзера W307, было 4). В обычные
         // таблицы врагов (MOB_TABLES/CAVES) НЕ входит: спавнится только
         // секретным событием (dungeonGen.ensureSecret, реестр
         // GAME_DATA.SECRET_HEROES) после зачистки всех этажей подземелья,

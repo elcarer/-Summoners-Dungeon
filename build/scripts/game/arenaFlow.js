@@ -317,8 +317,8 @@
                 sfx("chpoc");
             };
 
-            // ── «Засада гоблинов» (startPlayTraps, W305 — правка юзера):
-            // в начале боя сторона разыгрывает abilityVal (2) случайные
+            // ── «Засада гоблинов» (startPlayTraps, W307 — правка юзера):
+            // в начале боя сторона разыгрывает abilityVal (3) случайные
             // КЛЕТОЧНЫЕ карты ловушек из КОЛОДЫ на случайные свободные клетки
             // поля боя, без траты энергии. Руны и засады «на объект»
             // (castRandom/ambushRise) не годятся: им нужна цель-существо/
@@ -330,7 +330,7 @@
                 if (!hd || hd.ability !== "startPlayTraps") return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 heroAbilUse(side, "startPlayTraps"); // W124: лог способностей
-                const n = hd.abilityVal || 2;
+                const n = hd.abilityVal || 3;
                 for (let k = 0; k < n; k++) {
                     const pool = deck.map((id) => ({ id, def: CARDS[id] }))
                         .filter((x) => x.def && x.def.type === "trap"
