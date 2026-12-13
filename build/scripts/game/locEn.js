@@ -1636,7 +1636,7 @@
             "hero.spectre.ability": "At the start of your turn, if the opponent has more than 3 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
             // W310: Mycelium — secret hero of the Growth Grove
             "enc.mycGrowth.title": "Mycelium",
-            "hero.mycGrowth.ability": "At the start of your turn, for each different effect on enemy creatures and buildings, a random creature of yours gets +1 attack and +1 health (the random creature is chosen separately for each effect)",
+            "hero.mycGrowth.ability": "At the start of your turn, for each different effect on enemy creatures and buildings, a random creature of yours gets either +1 attack or +1 health at random (the random creature is chosen separately for each effect)",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
