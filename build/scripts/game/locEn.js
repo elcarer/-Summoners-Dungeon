@@ -1649,6 +1649,9 @@
             // W310: Mycelium — secret hero of the Growth Grove
             "enc.mycGrowth.title": "Mycelium",
             "hero.mycGrowth.ability": "At the start of your turn, for each different effect on enemy creatures and buildings, a random creature of yours gets either +1 attack or +1 health at random (the random creature is chosen separately for each effect)",
+            // W323: the Undefeated — secret hero of the Halls of Honor
+            "enc.honPure.title": "The Undefeated",
+            "hero.honPure.ability": "At the start of your turn, a random creature of yours gains \"Protection 1\"; if it already has \"Protection\", that Protection increases by 1",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

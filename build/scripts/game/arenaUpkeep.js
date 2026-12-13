@@ -213,6 +213,11 @@
                 // противника случайное СВОЁ существо получает +1/+1 —
                 // сразу после «начала хода» героя
                 heroEffectHarvest(side);
+                // W323 «Непобеждённый» (startTurnProtect; СЕКРЕТНЫЙ герой
+                // «Залов Чести»): случайное СВОЁ существо получает
+                // «Защиту 1» (уже имеющаяся «Защита» растёт на 1) — сразу
+                // после «начала хода» героя
+                heroStartTurnProtect(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -845,6 +850,39 @@
                     sfx("chpoc");
                     onBuff(u, atkUp ? 1 : 0, atkUp ? 0 : 1); // «Корона леса» и другие хуки усиления
                 }
+                refreshHud();
+                return true;
+            };
+
+            // «Непобеждённый» (W323, спека юзера; СЕКРЕТНЫЙ герой «Залов
+            // Чести»): startTurnProtect — в начале хода владельца случайное
+            // СВОЁ существо получает «Защита 1»; если «Защита» у него уже
+            // есть, она увеличивается на 1 (складывается, как у «Защитного
+            // кокона»: сумма — unitProtectTotal, бейдж protectMark). Урон
+            // режется в damageUnit (любой источник), «Извлечение духа»
+            // снимает защиту целиком. Постройки не выбираются («существо» —
+            // только unit), токены — тоже существа. Выдача — «эффект» для
+            // «Изменённого» (onEffectGain). Работает у ОБЕИХ сторон, как все
+            // способности героев
+            A.heroStartTurnProtect = function heroStartTurnProtect(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startTurnProtect") return false;
+                const own = B.units.filter((u) => u.side === side
+                    && u.def.type === "unit");
+                if (!own.length) return false; // своих существ нет — некого
+                const u = own[(Math.random() * own.length) | 0];
+                const add = hd.abilityVal || 1;
+                u.protect = (u.protect || 0) + add;
+                refreshProtectMark(u);
+                heroAbilUse(side, "startTurnProtect");
+                const p = cellXY(u.col, u.row);
+                floatText(p.x, p.y - 60,
+                    GAME_LOC.t("status.protect.name") + " +" + add, 0x8cd0ef);
+                fxEvent("ward", { x: p.x, y: p.y - 14, scale: 0.7 });
+                punch(u.node);
+                sfx("chpoc");
+                onEffectGain(u); // «Изменённый» (W84): полученная «Защита»
                 refreshHud();
                 return true;
             };

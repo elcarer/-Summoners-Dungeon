@@ -748,6 +748,21 @@
         mycGrowth: { id: "mycGrowth", rarity: "rare", baseHp: 20,
                      elems: ["growth"], starter: "growth",
                      img: "100", ability: "effectHarvest" },
+        // ── НЕПОБЕЖДЁННЫЙ (W323, спека юзера): СЕКРЕТНЫЙ герой «Залов
+        // Чести» (honor). Карта heroes/101.png, 20♥, редкая, стихия Честь.
+        // Способность startTurnProtect: в начале своего хода случайное СВОЁ
+        // существо получает «Защиту 1»; если «Защита» у него уже есть —
+        // она увеличивается на 1 (складывается, бейдж показывает сумму;
+        // heroStartTurnProtect — arenaUpkeep). В обычные таблицы врагов
+        // (MOB_TABLES/CAVES) НЕ входит: спавнится только секретным
+        // событием (dungeonGen.ensureSecret, реестр
+        // GAME_DATA.SECRET_HEROES) после зачистки всех 6 этажей «Залов
+        // Чести», в лигу/турниры попадает тем же реестром (arenaCup.pool /
+        // sim_fast). Ядро колоды — 18 карт спеки
+        // (ENCOUNTERS.honPure.core и STARTER_DECKS.honPure).
+        honPure: { id: "honPure", rarity: "rare", baseHp: 20,
+                   elems: ["honor"], starter: "honor",
+                   img: "101", ability: "startTurnProtect", abilityVal: 1 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -816,7 +831,10 @@
         "spectre",
         // Мицелий — СЕКРЕТНЫЙ герой «Рощи Роста» (W310, спека юзера):
         // тот же порядок появления и захвата
-        "mycGrowth"];
+        "mycGrowth",
+        // Непобеждённый — СЕКРЕТНЫЙ герой «Залов Чести» (W323, спека
+        // юзера): тот же порядок появления и захвата
+        "honPure"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.
