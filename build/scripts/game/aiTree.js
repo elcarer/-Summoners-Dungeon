@@ -489,7 +489,8 @@
             const maxLen = Math.max(1, Math.min(W.treeLen | 0, cands.length));
             const costs = cands.map((c) => ({ c, cost: snap.costs[c.id] }));
             const TAIL = W.treeTailOn | 0;
-            const dfs = (m, seq, acc) => {
+            // W321: общая фиксация кандидата в лучший план (DFS и BFS)
+            const consider = (m, seq, acc) => {
                 const sc = evalModel(snap, m, acc) + comboBonus(seq);
                 if (sc > best.score) {
                     best.score = sc; best.seq = seq.slice();
@@ -504,6 +505,9 @@
                         best.score = t.score; best.seq = t.seq; best.m = null;
                     }
                 }
+            };
+            const dfs = (m, seq, acc) => {
+                consider(m, seq, acc);
                 if (seq.length >= maxLen || budget.left <= 0 || m.stop) return;
                 for (const { c, cost } of costs) {
                     if (seq.indexOf(c.id) >= 0) continue;
@@ -520,7 +524,39 @@
                     dfs(m2, seq.concat([c.id]), acc2);
                 }
             };
-            dfs(mkModel(snap), [], { static: 0, drew: 0 });
+            if (W.treeBeamOn) {
+                // W321: обход в ширину — все первые карты получают долю
+                // бюджета до углубления (DFS тратил его на первую ветку)
+                const root = { m: mkModel(snap), seq: [], acc: { static: 0, drew: 0 } };
+                consider(root.m, root.seq, root.acc);
+                let frontier = [root];
+                for (let depth = 0; depth < maxLen && frontier.length
+                    && budget.left > 0; depth++) {
+                    const next = [];
+                    for (const node of frontier) {
+                        if (node.m.stop) continue;
+                        for (const { c, cost } of costs) {
+                            if (budget.left <= 0) break;
+                            if (node.seq.indexOf(c.id) >= 0 || cost > node.m.energy) continue;
+                            budget.left--;
+                            const m2 = {
+                                units: node.m.units.map(cloneU), pBase: node.m.pBase,
+                                eBase: node.m.eBase, energy: node.m.energy - cost,
+                                hand: node.m.hand - 1, back: node.m.back,
+                                altarB: node.m.altarB,
+                            };
+                            const acc2 = { static: node.acc.static, drew: node.acc.drew };
+                            applyCard(m2, c, acc2, st, snap.altarB, snap);
+                            const seq2 = node.seq.concat([c.id]);
+                            consider(m2, seq2, acc2);
+                            next.push({ m: m2, seq: seq2, acc: acc2 });
+                        }
+                    }
+                    frontier = next;
+                }
+            } else {
+                dfs(mkModel(snap), [], { static: 0, drew: 0 });
+            }
             // W263 (treeTailOn 1): лучший план во всю длину перебора — карты,
             // не влезшие в длину, доигрываются жадным хвостом, если он не
             // хуже (иначе удержание осознанное — как прежде)
@@ -540,6 +576,8 @@
                 return null;
             const hold = cands.filter((c) => best.seq.indexOf(c.id) < 0)
                 .map((c) => c.id);
+            // W321: план не придерживает больше N карт (0 = без лимита)
+            if (W.treeHoldMax > 0 && hold.length > W.treeHoldMax) return null;
             return { order: best.seq, hold, base: greedy.score, score: best.score };
         };
         return { planFrom };
