@@ -416,8 +416,9 @@
             };
             // «Путь воды» (firstTrapEnergy): первое срабатывание ЛЮБОЙ своей
             // ловушки в бою (клеточная, отмена, приманка, руна, «при гибели»)
-            // даёт владельцу +1⚡. Зовётся из trapTriggered вместе с «Зимними
-            // духами» — один раз за бой, флаг тратится на первом срабатывании.
+            // даёт владельцу +abilityVal⚡ (W305 — 2, было 1). Зовётся из
+            // trapTriggered вместе с «Зимними духами» — один раз за бой, флаг
+            // тратится на первом срабатывании.
             A.heroFirstTrapEnergy = function heroFirstTrapEnergy(side) {
                 if (!B || B.heroFlags.trapEnergy[side]) return;
                 const hd = heroDefOf(side);

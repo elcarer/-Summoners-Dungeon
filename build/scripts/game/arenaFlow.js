@@ -209,17 +209,16 @@
 
             // ── Способность героя «начиная бой берёт дополнительную случайную
             // карту … из колоды» (просил юзер): «Банда гоблинов» — карту
-            // гоблина, «Засада гоблинов» — карту ловушки, «Лесные звери» —
-            // карту животного, «Буйная растительность» — карту растения,
-            // «Живые кости» — карту Скелета (подтип skeleton), «Укрепления» —
-            // карту постройки, «Святость» — заклинание стихии Честь.
+            // гоблина, «Лесные звери» — карту животного, «Буйная
+            // растительность» — карту растения, «Живые кости» — карту
+            // Скелета (подтип skeleton), «Укрепления» — карту постройки,
+            // «Святость» — заклинание стихии Честь.
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
                 const hd = heroDefOf(side);
                 if (!hd) return;
                 const want = hd.ability === "startDrawGoblin" ? "goblin"
-                    : hd.ability === "startDrawTrap" ? "trap"
                     : hd.ability === "startDrawAnimal" ? "animal"
                     : hd.ability === "startDrawPlant" ? "plant"
                     : hd.ability === "startDrawSkeleton" ? "skeleton"
@@ -233,7 +232,6 @@
                 const hand = side === "p" ? B.hand : B.eHand;
                 const pool = deck.map((id, i) => ({ id, i, def: CARDS[id] }))
                     .filter((x) => want === "goblin" ? isGoblin(x.def)
-                        : want === "trap" ? x.def.type === "trap"
                         : want === "animal"
                             ? x.def.type === "unit" && x.def.creature === "animal"
                         : want === "skeleton"
@@ -317,6 +315,44 @@
                 floatText(p.x, p.y - 108,
                     GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
                 sfx("chpoc");
+            };
+
+            // ── «Засада гоблинов» (startPlayTraps, W305 — правка юзера):
+            // в начале боя сторона разыгрывает abilityVal (2) случайные
+            // КЛЕТОЧНЫЕ карты ловушек из КОЛОДЫ на случайные свободные клетки
+            // поля боя, без траты энергии. Руны и засады «на объект»
+            // (castRandom/ambushRise) не годятся: им нужна цель-существо/
+            // постройка, а не клетка — в пул не берутся. Карта уходит из
+            // колоды на поле (как сыгранная ловушка), в сброс не кладётся.
+            // Зовётся из enter() после сборки root (всплывающий текст).
+            A.startPlayTraps = function startPlayTraps(side) {
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startPlayTraps") return;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                heroAbilUse(side, "startPlayTraps"); // W124: лог способностей
+                const n = hd.abilityVal || 2;
+                for (let k = 0; k < n; k++) {
+                    const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                        .filter((x) => x.def && x.def.type === "trap"
+                            && x.def.trap
+                            && x.def.trap.effect !== "castRandom"
+                            && x.def.trap.effect !== "ambushRise");
+                    const free = [];
+                    for (let r = 0; r < GRID; r++)
+                        for (let c = 0; c < GRID; c++)
+                            if (!unitAt(c, r) && !B.traps[side].some((t) =>
+                                !t.unit && t.col === c && t.row === r))
+                                free.push([c, r]);
+                    if (!pool.length || !free.length) break;
+                    const pick = pool[(Math.random() * pool.length) | 0];
+                    const [col, row] = free[(Math.random() * free.length) | 0];
+                    deck.splice(deck.indexOf(pick.id), 1);
+                    armTrap(side, pick.id, col, row);
+                    const p = cellXY(col, row);
+                    floatText(p.x, p.y - 108,
+                        GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                    sfx("chpoc");
+                }
             };
 
             // ── «Запутанность N» (ловушка «Путь грибов», просил юзер) ─────────

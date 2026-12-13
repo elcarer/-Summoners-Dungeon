@@ -941,7 +941,7 @@
                 if ((ab === "firstSpellDmg" || ab === "strengthSpellDmg"
                     || ab === "growthSpellDmg" || ab === "firstSpellEnergy")
                     && def.type === "spell") s += AI_W.synSpell;
-                if ((ab === "trapEcho" || ab === "startDrawTrap"
+                if ((ab === "trapEcho" || ab === "startPlayTraps"
                     || ab === "firstTrapEnergy" || ab === "trapReplay")
                     && def.type === "trap") s += AI_W.synTrap;
                 if ((ab === "goblinChainSummon" || ab === "startDrawGoblin")

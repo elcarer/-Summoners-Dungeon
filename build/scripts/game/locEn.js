@@ -1180,7 +1180,7 @@
             "hero.abilityLabel": "Ability: {text}",
             "hero.gob.ability": "Draws an extra random goblin card from the deck when the battle begins",
             "hero.gobBig.ability": "The first damaging spell each battle deals 1 more damage",
-            "hero.gobTrap.ability": "Draws an extra random trap card from the deck when the battle begins",
+            "hero.gobTrap.ability": "When the battle begins, plays 2 random trap cards from the deck onto random battlefield cells (no energy spent)",
             "hero.gobFire.ability": "Strength spells deal 1 more damage to creatures",
             "hero.gobElite.ability": "When a goblin summons another goblin from the deck, the summoned goblin gets +1 attack",
             "hero.gobMaster.ability": "The first Strength spell you play in a battle returns to your hand",
@@ -1193,7 +1193,7 @@
             "hero.grwControl.ability": "On the first turn of the battle, the opponent gets 1 less energy",
             "hero.grwBoss.ability": "The first time your building dies in a battle, its card returns to your hand and is then instantly replayed on the same cell for free",
             "hero.wisBreeze.ability": "The first spell you play in a battle gives 1 energy",
-            "hero.wisWater.ability": "The first trap of yours that triggers in a battle gives you 1 energy",
+            "hero.wisWater.ability": "The first trap of yours that triggers in a battle gives you 2 energy",
             "hero.wisSpirits.ability": "The first time an ability of your Elemental triggers in a battle, draw a card",
             "hero.wisFlurry.ability": "The first time you apply Frozen in a battle, it is applied 2 additional times",
             "hero.wisMaster.ability": "Your Wisdom spells that cost 4 cost 1 less energy",
@@ -1627,7 +1627,7 @@
             "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
             // ── Spectre (W299, user spec): secret hero of the Deadlands
             "enc.spectre.title": "Spectre",
-            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 6 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
+            "hero.spectre.ability": "At the start of your turn, if the opponent has more than 4 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
