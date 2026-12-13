@@ -1200,7 +1200,7 @@
             "hero.grwBoss.ability": "The first time your building dies in a battle, its card returns to your hand and is then instantly replayed on the same cell for free",
             "hero.wisBreeze.ability": "The first spell you play in a battle gives 1 energy",
             "hero.wisWater.ability": "The first trap of yours that triggers in a battle gives you 3 energy",
-            "hero.wisSpirits.ability": "The first time an ability of your Elemental triggers in a battle, draw a card",
+            "hero.wisSpirits.ability": "The first time an ability of your Elemental triggers in a battle, draw 3 cards",
             "hero.wisFlurry.ability": "The first time you apply Frozen in a battle, it is applied 2 additional times",
             "hero.wisMaster.ability": "Your Wisdom spells that cost 4 cost 1 less energy",
             "hero.wisCity.ability": "The first building you play in a battle costs 2 less energy",

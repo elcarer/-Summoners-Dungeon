@@ -432,7 +432,8 @@
                 refreshHud();
             };
             // «Сонм духов» (firstElementalDraw): ПЕРВОЕ срабатывание
-            // способности СВОЕГО элементаля в бою даёт владельцу карту.
+            // способности СВОЕГО элементаля в бою даёт владельцу
+            // abilityVal карты (W317: 3, было 1).
             // Зовётся из точек, где реально срабатывает способность:
             // «Зимние духи» (trapGrow), «Снежный элементаль» (frostAttack),
             // «Ледяной элементаль» (crush), «Старший ледовик» (frostNeighbors),
@@ -448,10 +449,12 @@
                 heroAbilUse(side, "firstElementalDraw"); // W124: лог способностей
                 const n = hd.abilityVal || 1;
                 const hand = side === "p" ? B.hand : B.eHand;
+                const before = hand.length;
                 if (side === "p") drawCards(n); else drawEnemy(n);
-                const drawn = hand[hand.length - 1];
+                const drawn = hand.slice(before);
+                const names = drawn.map((id) => GAME_LOC.t(`card.${id}.name`));
                 floatText(960, side === "p" ? 640 : 300,
-                    `+ ${drawn ? GAME_LOC.t(`card.${drawn}.name`) : "…"}`, 0x8cd0ef);
+                    `+ ${names.length ? names.join(", ") : "…"}`, 0x8cd0ef);
                 sfx("chpoc");
                 refreshHud();
             };

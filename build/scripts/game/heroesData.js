@@ -333,7 +333,7 @@
                     img: "18", ability: "firstTrapEnergy", abilityVal: 3 },
         wisSpirits: { id: "wisSpirits", rarity: "common", baseHp: 12,
                       elems: ["wisdom"], starter: "wisdom",
-                      img: "19", ability: "firstElementalDraw", abilityVal: 1 },
+                      img: "19", ability: "firstElementalDraw", abilityVal: 3 },
         wisFlurry: { id: "wisFlurry", rarity: "common", baseHp: 13,
                      elems: ["wisdom"], starter: "wisdom",
                      img: "20", ability: "firstFrozenExtra", abilityVal: 2 },

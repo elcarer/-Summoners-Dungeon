@@ -294,9 +294,10 @@
                   subtype: "plant", // подтип — по спеке юзера
                   rarity: "rare", elem: "growth",
                   color: 0x3f6d3a, img: "growth/331" },
-        // «Анчар»: постройка 2♥ — атакующее её существо получает «Яд 1»;
-        // пока Анчар на поле, эффект яда в игре срабатывает дважды
-        grw332: { type: "building", cost: 1, atk: 0, hp: 2, anthar: true,
+        // «Анчар»: постройка 2♥ за 2⚡ (W317: было 1⚡) — атакующее её
+        // существо получает «Яд 1»; пока Анчар на поле, эффект яда в игре
+        // срабатывает дважды
+        grw332: { type: "building", cost: 2, atk: 0, hp: 2, anthar: true,
                   rarity: "epic", elem: "growth",
                   color: 0x2e5a3e, img: "growth/332" },
     };
