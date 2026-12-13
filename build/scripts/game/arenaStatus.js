@@ -393,20 +393,28 @@
                 sfx("chpoc");
             };
             // Начало хода стороны, ДО марша: каждое отравленное её существо
-            // теряет жизни по мощности яда (штатный урон — яд может убить).
+            // (и отравленная постройка — «Яд» от «Короедов» grw330) теряет
+            // жизни по мощности яда (штатный урон — яд может убить).
             // Правило «Яда» (спека dec144): при срабатывании мощность яда
             // на выжившем +1 — яд растёт с каждым тиком (действует на весь
-            // эффект «Яд», включая «Ядовитость» grw29)
+            // эффект «Яд», включая «Ядовитость» grw29 и яд на постройках).
+            // «Анчар» (grw332): пока постройка на поле, эффект яда в игре
+            // срабатывает дважды — тик повторяется (урон и рост мощности)
             A.poisonTick = function poisonTick(side) {
                 for (const u of B.units.slice()) {
-                    if (u.side !== side || u.def.type !== "unit" || !(u.poison > 0)) continue;
-                    const p = cellXY(u.col, u.row);
-                    floatText(p.x, p.y - 60, `☠ −${u.poison}`, 0xb7d178);
-                    damageUnit(u, u.poison, null, "poison");
-                    if (B.units.includes(u)) { // умерло от тика — маркер не трогаем
-                        u.poison += 1;
-                        const mark = u.node.getChildByName("poisonMark");
-                        if (mark) mark.getChildAt(1).text = String(u.poison);
+                    if (u.side !== side || !(u.poison > 0)) continue;
+                    const reps = B.units.some((b) => b.def && b.def.anthar
+                        && B.units.includes(b)) ? 2 : 1;
+                    for (let k = 0; k < reps; k++) {
+                        if (!B.units.includes(u) || !(u.poison > 0)) break;
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 60, `☠ −${u.poison}`, 0xb7d178);
+                        damageUnit(u, u.poison, null, "poison");
+                        if (B.units.includes(u)) { // умерло от тика — маркер не трогаем
+                            u.poison += 1;
+                            const mark = u.node.getChildByName("poisonMark");
+                            if (mark) mark.getChildAt(1).text = String(u.poison);
+                        }
                     }
                 }
                 refreshHud();

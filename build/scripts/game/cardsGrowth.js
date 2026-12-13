@@ -277,5 +277,27 @@
                   kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "growth",
                   color: 0x2e5a2e, img: "growth/314" },
+        // ── Рост, одиннадцатая партия (спека юзера): 330–332 ───────────────
+        // «Короеды»: Животное 1/1 — в начале хода владельца, если у врага
+        // есть постройка, случайная постройка врага получает «Яд 1»; яд на
+        // постройке тикает в начале хода её владельца (poisonTick) и растёт
+        grw330: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                  creature: "animal", sheet: "goblin_spider", barkBeetle: true,
+                  subtype: "animal", // подтип — по спеке юзера
+                  rarity: "common", elem: "growth",
+                  color: 0x3f6d3a, img: "growth/330" },
+        // «Боевой древоброд»: Растение 1/9 — урон по своей базе принимает
+        // на себя; получив урон, бьёт случайного соседнего врага
+        grw331: { type: "unit", cost: 5, atk: 1, hp: 9, speed: 1,
+                  creature: "goblin", sheet: "ent", plant: true,
+                  battleEnt: true,
+                  subtype: "plant", // подтип — по спеке юзера
+                  rarity: "rare", elem: "growth",
+                  color: 0x3f6d3a, img: "growth/331" },
+        // «Анчар»: постройка 2♥ — атакующее её существо получает «Яд 1»;
+        // пока Анчар на поле, эффект яда в игре срабатывает дважды
+        grw332: { type: "building", cost: 1, atk: 0, hp: 2, anthar: true,
+                  rarity: "epic", elem: "growth",
+                  color: 0x2e5a3e, img: "growth/332" },
     };
 })();

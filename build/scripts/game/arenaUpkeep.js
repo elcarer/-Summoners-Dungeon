@@ -441,6 +441,20 @@
                         || !B.units.includes(u)) continue;
                     staffRelicAct(u, () => honorRelayAct(u, () => medicHealTick(u)));
                 }
+                // «Короеды» (grw330, спека юзера): в начале хода владельца,
+                // если у противника есть постройка, случайная постройка
+                // противника получает «Яд 1». Яд на постройке тикает в начале
+                // хода ЕЁ владельца — до марша, как у существ (poisonTick);
+                // при срабатывании мощность растёт на 1 (общее правило «Яда»)
+                for (const u of B.units.slice()) {
+                    if (u.side !== side || !u.def.barkBeetle
+                        || !B.units.includes(u)) continue;
+                    const blds = B.units.filter((v) => v.side !== side
+                        && v.def.type === "building" && B.units.includes(v));
+                    if (!blds.length) continue;
+                    addPoison(blds[(Math.random() * blds.length) | 0], 1);
+                    sfx("chpoc");
+                }
                 refreshHud();
             };
 

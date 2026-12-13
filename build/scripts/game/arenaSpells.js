@@ -33,6 +33,7 @@
                 "animalCost", "monolith", "altarSword", "campfire",
                 "campAura", "groveAura", "starTower", "cloudSpire",
                 "pillarEnergy", "aura",
+                "barkBeetle", "battleEnt", "anthar", // W309: карты 330–332
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;

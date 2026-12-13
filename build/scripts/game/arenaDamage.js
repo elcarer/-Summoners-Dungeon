@@ -1135,6 +1135,14 @@
                     && B.units.includes(killer)) {
                     bounceUnit(killer);
                 }
+                // «Анчар» (grw332, спека юзера): существо, атакующее эту
+                // постройку, получает «Яд 1» — даже если удар её убил (атака
+                // состоялась). Заклинания и ловушки бьют без killer-существа
+                if (amt > 0 && target.def.anthar && killer && killer.def
+                    && killer.def.type === "unit" && killer.side !== target.side
+                    && snd === "sword") {
+                    addPoison(killer, 1);
+                }
                 if (target.hp <= 0) { killUnit(target, killer); return; }
                 // «Гоблин-асассин»: существо, оставшееся после его урона
                 // с 1 жизнью, добивается; страж «Снизошедшего» добивания не
@@ -1156,6 +1164,12 @@
                 // «Друид глубокой чащи» (grw24): пережив ФАКТИЧЕСКИЙ урон
                 // (защита, съевшая всё, уроном не считается), призывает Волка
                 summonDruidWolf(target, amt);
+                // «Боевой древоброд» (grw331): пережив урон, проводит атаку
+                // по случайному соседнему врагу (вложенные контратаки не
+                // размножаются — battleEntDeep в arenaCombat)
+                if (amt > 0 && target.def.battleEnt && B.units.includes(target)) {
+                    battleEntStrike(target);
+                }
             };
 
             // «Учитель чести» (W238, поправки W241/W243): когда СВОЯ
@@ -1299,6 +1313,18 @@
                 if (hr && hr.ability === "baseRage") {
                     heroAbilUse(side === "p" ? "e" : "p", "baseRage"); // W124
                     amount += hr.abilityVal || 1;
+                }
+                // «Боевой древоброд» (grw331, спека юзера): урон, который
+                // должна получить база, целиком принимает на себя существо
+                // (без остатка базе — как «Дома на деревьях»); пережив удар,
+                // существо контратакует соседнего врага (хук в damageUnit)
+                const ent = B.units.find((v) => v.side === side
+                    && v.def.type === "unit" && v.def.battleEnt
+                    && B.units.includes(v));
+                if (ent) {
+                    damageUnit(ent, amount, null, "crash");
+                    punch(root.hud);
+                    return; // урон ушёл в «Боевого древоброда» — база не тронута
                 }
                 const house = B.units.find((v) => v.side === side
                     && v.def.type === "building" && v.def.treeHomes);

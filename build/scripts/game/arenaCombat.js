@@ -483,6 +483,40 @@
                 }
             };
 
+            // «Боевой древоброд» (grw331, спека юзера): получив урон, существо
+            // проводит атаку по случайному соседнему (верт/гориз) врагу —
+            // существу или постройке. Набор хуков — как у принудительной
+            // атаки (урон атакующего, «Сокрушение», «Ядовитость», лёд, руна,
+            // вампиризм, посох), без шага-отката и толчка. Вложенные
+            // контратаки не размножаются (battleEntDeep): два древоброда
+            // рядом иначе бьют друг друга бесконечно
+            A.battleEntStrike = function battleEntStrike(u) {
+                if (!u || !u.def || !B.units.includes(u) || A.battleEntDeep > 0) return;
+                const foes = B.units.filter((v) => v.side !== u.side
+                    && B.units.includes(v)
+                    && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1);
+                if (!foes.length) return;
+                const victim = foes[(Math.random() * foes.length) | 0];
+                A.battleEntDeep = 1;
+                try {
+                    const hpBefore = victim.hp;
+                    logPlay(u.side, cardIdOf(u.def), // W195: журнал — атака
+                        { u: victim }, "attack");
+                    damageUnit(victim, u.curAtk, u, "sword");
+                    crushHit(u, u.curAtk, hpBefore); // «Сокрушение»
+                    thicketSplash(u, victim); // «Древоброд глухой чащи»: всплеск
+                    venomApply(u, victim); // «Ядовитость»
+                    frostAttack(u, victim); // «Снежный элементаль»
+                    vampireHeal(u); // «Вампир»
+                    axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                    staffAttackEcho(u, victim); // «Посох-реликвия»
+                } finally {
+                    A.battleEntDeep = 0;
+                }
+                refreshHud();
+                checkEnd();
+            };
+
             // «Шаман гоблинов»: после призыва бесплатно разыгрывает случайного
             // Гоблина (цена ≤ 2) из колоды своей стороны на пустую соседнюю
             // (верт/гориз) клетку — карта уходит из колоды прямо на поле.
