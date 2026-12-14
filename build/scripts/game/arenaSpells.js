@@ -407,6 +407,11 @@
                 // «Воскрешение» (hon200): в своём сбросе нет карты призыва —
                 // воскрешать нечего (как у «Поднятия мёртвых»)
                 if (def.spell.resurrect && !unitsInDiscard("p").length) return false;
+                // «Горящая рукопись» (str337, W326): в руке нет другого
+                // заклинания — сжигать и разыгрывать нечего (карта и энергия
+                // целы, как у «Двойной магии» без кандидатов)
+                if (def.spell.burnScript
+                    && !burnScriptCands("p", cardId).length) return false;
                 // «Обряд перемен» (tim307): в сбросе должна быть карта
                 // существа — иначе призывать после возврата/сброса некого
                 // (как у «Воскрешения»; карта и энергия целы)
@@ -1131,6 +1136,17 @@
                     const n = iceSwarmSpawn("p", def.spell.iceSwarm);
                     if (n) sfx("aqua");
                 }
+                if (def.spell.fireSpirits) { // «Огнедухи» (str336, W326):
+                    // два Элементаля 1/1 (жетон strElem) на две случайные
+                    // пустые клетки поля боя; пустых меньше — сколько влезло
+                    const n = iceSwarmSpawn("p", def.spell.fireSpirits, "strElem");
+                    if (n) sfx("aqua");
+                }
+                if (def.spell.burnScript) { // «Горящая рукопись» (str337, W326):
+                    // случайное заклинание руки — с «Сожжением» и бесплатно
+                    if (!burnScriptAct("p", cardId)) return false;
+                    return true;
+                }
                 if (def.spell.laySummon) { // «Молебен»: Человек 2/2 на случайную пустую клетку
                     if (laySummonSpawn("p")) sfx("aqua");
                 }
@@ -1519,17 +1535,19 @@
                     || def.spell.crushEnergy || def.spell.highPower)
                     B.energy = 0; // огнешар/гроза/«Древомощь»/«Высокая мощность» и в повторе сжигают энергию
                 const hi = B.hand.indexOf(cardId);
-                if (hi >= 0) B.hand.splice(hi, 1);
+                let burned = false; // реально ли сгорела копия (её может уже не быть)
+                if (hi >= 0) { B.hand.splice(hi, 1); burned = true; }
                 else {
                     const di = B.deck.indexOf(cardId);
-                    if (di >= 0) B.deck.splice(di, 1);
+                    if (di >= 0) { B.deck.splice(di, 1); burned = true; }
                     else {
                         const si = B.discard.indexOf(cardId);
-                        if (si >= 0) B.discard.splice(si, 1);
+                        if (si >= 0) { B.discard.splice(si, 1); burned = true; }
                     }
                 }
                 A.recalcAuras(); // «Каток» (tim236): сброс мог стать короче
                 floatText(960, 640, `🔥 ${GAME_LOC.t(`card.${cardId}.name`)}`, 0xffb26e);
+                if (burned) burnNotify("p", 1); // «Пиромант» (str338): карта сожжена
                 if (B.ritual) ritualAfterCast(); // «Обряд перемен» в повторе
             };
 
@@ -1631,7 +1649,7 @@
                 // самой карты. Своей цели у них нет; если эффект не состоялся
                 // (applySpellP вернул false) — запись снимаем
                 const preLog = (def.spell.highPower || def.spell.hwSpellPlay
-                    || def.spell.riddles) ? logPlay("p", cardId, null) : null;
+                    || def.spell.riddles || def.spell.burnScript) ? logPlay("p", cardId, null) : null;
                 // «Растущая доблесть» (Белая пуща, W62): ДО эффекта —
                 // случайное существо из стоящих на поле (призванное этой
                 // картой в пул не попадает); отменённое «Отменой

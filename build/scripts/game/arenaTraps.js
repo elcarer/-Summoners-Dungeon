@@ -189,11 +189,13 @@
                         const discard = s === "p" ? B.discard : B.eDiscard;
                         const scorch = B.scorch[s];
                         const dropped = [];
+                        let burned = 0;
                         for (const id of hand.splice(0)) {
-                            if (scorch && scorch.has(id)) scorch.delete(id);
+                            if (scorch && scorch.has(id)) { scorch.delete(id); burned++; }
                             else { discard.push(id); dropped.push(id); }
                         }
                         if (dropped.length) noteDiscard(dropped.length, s, dropped);
+                        if (burned) burnNotify(s, burned); // «Пиромант» (str338)
                         if (s === "p") B.energy = 0; else B.eEnergy = 0;
                     }
                     floatText(960, 520,

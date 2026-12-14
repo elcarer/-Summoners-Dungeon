@@ -1213,6 +1213,17 @@
                     iceSwarmSpawn("e", s.iceSwarm);
                     sfx("aqua");
                 }
+                if (s.fireSpirits) { // «Огнедухи» (str336, W326): два
+                    // Элементаля 1/1 (жетон strElem) на случайные пустые клетки
+                    iceSwarmSpawn("e", s.fireSpirits, "strElem");
+                    sfx("aqua");
+                }
+                if (s.burnScript) { // «Горящая рукопись» (str337, W326):
+                    // случайное заклинание руки — с «Сожжением» и бесплатно
+                    // (гейт «есть другое заклинание» — в aiSpellPlayable)
+                    burnScriptAct("e", cardIdOf(def));
+                    return;
+                }
                 if (s.laySummon) { // «Молебен» (hon166): Человек 2/2 на случайную пустую клетку
                     if (laySummonSpawn("e")) sfx("aqua");
                 }

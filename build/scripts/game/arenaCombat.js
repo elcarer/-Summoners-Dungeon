@@ -794,6 +794,7 @@
                     scorch.delete(id);
                     floatText(960, side === "p" ? 840 : 240,
                         `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                    burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
                 } else {
                     discard.push(id);
                     noteDiscard(1, side, [id]);
@@ -1170,6 +1171,84 @@
                         return { col: free[(Math.random() * free.length) | 0], row };
                 }
                 return null;
+            };
+            // «Горящая рукопись» (str337, W326 — спека юзера): случайное
+            // заклинание ИЗ РУКИ владельца получает «Сожжение» и сразу
+            // разыгрывается без траты энергии; после розыгрыша карта
+            // сгорает — из боя удаляется (в сброс не попадает). Кандидаты —
+            // заклинания руки, кроме самой «рукописи» (по id — и вторая
+            // копия тоже: иначе бесконечная цепочка рукописей) и «Горящих
+            // рун» (в движке бесплатного каста ветки повтора нет). Порядок
+            // случайный, берём первое применимое (автоцели, как у
+            // «Послушника»); нечего разыграть — false (карта и энергия целы).
+            A.burnScriptCands = function burnScriptCands(side, selfId) {
+                const hand = side === "p" ? B.hand : B.eHand;
+                return hand.filter((id) => id !== selfId && CARDS[id]
+                    && CARDS[id].type === "spell"
+                    && !CARDS[id].spell.copyLast
+                    && !CARDS[id].spell.burnScript);
+            };
+            A.burnScriptAct = function burnScriptAct(side, selfId) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hand = side === "p" ? B.hand : B.eHand;
+                const scorch = B.scorch[side];
+                const cands = burnScriptCands(side, selfId);
+                if (!cands.length) return false;
+                for (let i = cands.length - 1; i > 0; i--) { // случайный порядок
+                    const j = (Math.random() * (i + 1)) | 0;
+                    [cands[i], cands[j]] = [cands[j], cands[i]];
+                }
+                for (const id of cands) {
+                    if (!hand.includes(id)) continue; // эффект соседа унёс её
+                    scorch.add(id); // «Сожжение»: после розыгрыша — из боя
+                    let aim = null; // W194: журнал — цель разыгранной карты
+                    if (side === "p") {
+                        const t = acolyteTargetFor(id);
+                        if (t === null && CARDS[id].spell.target !== "none") {
+                            scorch.delete(id); // цели нет — карта не тронута
+                            continue;
+                        }
+                        const tu = t && t.col !== undefined
+                            ? unitAt(t.col, t.row) : null; // до эффекта
+                        if (!applySpellP(id, t, true)) {
+                            scorch.delete(id);
+                            continue;
+                        }
+                        fxSpellCast(id, t, "p");
+                        aim = tu ? { u: tu }
+                            : t && t.col !== undefined ? { cell: true } : null;
+                    } else {
+                        if (!aiSpellPlayable(CARDS[id])) {
+                            scorch.delete(id);
+                            continue;
+                        }
+                        enemyCastSpellEffect(CARDS[id], true); // авто-цели ИИ
+                        if (A.__aiAim) aim = { u: A.__aiAim }; // W194
+                    }
+                    // сжигатели энергии гасят её и в бесплатном касте
+                    if (CARDS[id].spell.drainAll || CARDS[id].spell.stormAll
+                        || CARDS[id].spell.crushEnergy
+                        || CARDS[id].spell.highPower) {
+                        if (side === "p") B.energy = 0; else B.eEnergy = 0;
+                    }
+                    if (side === "p") B.lastSpell.p = id; else B.lastSpell.e = id;
+                    // карта сгорает: из боя удалена (эффект мог снять её сам)
+                    scorch.delete(id);
+                    const hi = hand.indexOf(id);
+                    if (hi >= 0) hand.splice(hi, 1);
+                    logPlay(side, id, aim); // W194: журнал разыгранных карт
+                    recalcAuras(); // «Каток» (tim236): рука стала короче
+                    afterSpellPlayed(side); // «Заклинатель клинков», Сервитор
+                    floatText(960, side === "p" ? 640 : 300,
+                        `🔥 ${GAME_LOC.t("burn.gone")}: `
+                            + GAME_LOC.t(`card.${id}.name`), 0xff8f6e);
+                    sfx("chpoc");
+                    burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
+                    if (side === "p") layoutHand();
+                    refreshHud();
+                    return true;
+                }
+                return false;
             };
             // «Взрыв твари» (dec150): своё существо погибает, затем 1 урона
             // столько раз, какова была сумма его ⚔+♥; каждый удар — случайному
@@ -1839,6 +1918,7 @@
                     else { discard.push(id); dropped++; droppedIds.push(id); }
                 }
                 if (dropped) noteDiscard(dropped, side, droppedIds);
+                if (burned) burnNotify(side, burned); // «Пиромант» (str338)
                 floatText(960, side === "p" ? 640 : 300,
                     `✧ −${dropped + burned}`, 0x8cd0ef);
                 sfx("chpoc");
@@ -1946,7 +2026,8 @@
                     // W288: карты-«касты другой карты» (высокая мощность/
                     // двойная магия) пишутся в журнал ДО эффекта — иначе
                     // вложенный каст ложился раньше самой карты
-                    const selfFirst = !!(def.spell.highPower || def.spell.hwSpellPlay);
+                    const selfFirst = !!(def.spell.highPower || def.spell.hwSpellPlay
+                        || def.spell.burnScript); // W326: «Горящая рукопись»
                     if (selfFirst) logPlay("e", pick.id, null);
                     enemyCastSpellEffect(def, true, focus);
                     // W194: журнал — цель собрал aimOff (см. aiSpells)
@@ -1959,6 +2040,7 @@
                 if (def.burn) { // «Сожжение» (tim229): свободный каст тоже сжигает
                     floatText(fp.x, fp.y + 60, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                     sfx("chpoc");
+                    burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
                 } else {
                     noteDiscard(1, side, [pick.id]);
                     discard.push(pick.id);

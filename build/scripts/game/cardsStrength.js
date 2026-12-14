@@ -212,5 +212,30 @@
                   kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "strength",
                   color: 0xb0402e, img: "strength/311" },
+        // W326 (спека юзера): карты Силы 336–338
+        // «Огнедухи»: два Элементаля 1/1 на две случайные пустые клетки
+        // поля боя; сама карта сгорает после розыгрыша (как tim229)
+        str336: { type: "spell", cost: 0,
+                  spell: { target: "none", fireSpirits: 2 },
+                  burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "common", elem: "strength",
+                  color: 0xb0402e, img: "strength/336" },
+        // «Горящая рукопись»: случайное заклинание руки получает
+        // «Сожжение» и разыгрывается без траты энергии (burnScript —
+        // arenaCombat; сама карта уходит в сброс как обычное заклинание)
+        str337: { type: "spell", cost: 1,
+                  spell: { target: "none", burnScript: true },
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "epic", elem: "strength",
+                  color: 0xb0402e, img: "strength/337" },
+        // «Пиромант»: когда владелец сжигает карту — 1 урон случайному
+        // врагу (существо/постройка/база противника; burnZap в arenaCards)
+        str338: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                  creature: "goblin", burnZap: 1,
+                  subtype: "mage", // подтип — по спеке юзера (cards.txt)
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "strength",
+                  color: 0x9c4a3a, img: "strength/338" },
     };
 })();

@@ -578,6 +578,15 @@
                 _poisonTick(side) { poisonTick(side); return true; },
                 // тест-хук: единый сброс-хук (проба «Сброса разума» decMind)
                 _noteDiscard(n, side, ids) { noteDiscard(n, side, ids); return true; },
+                // W326: «Сожжение» и «Пиромант» — метки, сбросы и прямой
+                // вызов хука сожжения (проба троицы 336–338)
+                burnState: () => ({
+                    scorchP: B ? [...B.scorch.p] : [],
+                    scorchE: B ? [...B.scorch.e] : [],
+                    discardP: B ? [...B.discard] : [],
+                    discardE: B ? [...B.eDiscard] : [],
+                }),
+                _burnNotify(side, n) { burnNotify(side, n); return true; },
                 // тест-хуки волны «Тлен 144–146»: текущая сцена поля и лист
                 // существ по стихии карты (фолбэк sheetOf)
                 _scene() { return { curScene }; },

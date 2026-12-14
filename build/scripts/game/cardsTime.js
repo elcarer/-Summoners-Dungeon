@@ -432,6 +432,14 @@
                     subtype: "elemental", // подтип — по спеке юзера (cards.txt)
                     rarity: "common", elem: "wisdom",
                     color: 0x3a6ea8 },
+        // Элементаль из «Огнедухов» (str336, W326) — служебная карта без
+        // лица, как icePixie: Элементаль 1/1 без способностей, спавнится
+        // только заклинанием (лист воздуха — общего огненного нет).
+        strElem: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                   creature: "goblin", sheet: "air_el",
+                   subtype: "elemental", // подтип — по спеке юзера (Элементаль)
+                   rarity: "common", elem: "strength",
+                   color: 0xb0402e },
         // Скелет из «Толпы скелетов» (dec140) и «Поля костей» (dec141) —
         // служебная карта без лица, как gobA/icePixie: спавнится только ими.
         skel: { type: "unit", cost: 1, atk: 1, hp: 2, speed: 1,

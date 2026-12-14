@@ -1229,7 +1229,8 @@
                             // через __aiAim. Своей цели у этих карт нет
                             const selfFirst = !!(def.spell.highPower
                                 || def.spell.hwSpellPlay || def.spell.riddles
-                                || def.spell.copyLast);
+                                || def.spell.copyLast
+                                || def.spell.burnScript); // W326: «Горящая рукопись»
                             if (selfFirst) logPlay("e", cardId, null);
                             // «Ярость природы» (Рыжий лес, W60): зеркала
                             // spendCard игрока у ИИ НЕ БЫЛО — мультицветные
@@ -1294,6 +1295,7 @@
                                 B.scorch.e.delete(cardId);
                                 floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                                 sfx("chpoc");
+                                burnNotify("e", 1); // «Пиромант» (str338)
                             } else { B.eDiscard.push(cardId); noteDiscard(1, "e", [cardId]); }
                             cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                             heroStrReplay("e", cardId, def); // «Мастера огня»

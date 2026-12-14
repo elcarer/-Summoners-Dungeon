@@ -1563,6 +1563,8 @@
                         || s.ghostGear) return 4; // wt279 «Лабрис», nec286 «Некроз», nec288–290 (W84) — как усиления
                     if (s.baseHit || s.wolfVolley) return 4.5; // бьёт СВОИМ существом
                     if (s.iceSwarm || s.skeletonCrowd) return 3; // тела — как обычный призыв
+                    if (s.fireSpirits) return 3; // str336: два тела 1/1 за 0⚡
+                    if (s.burnScript) return 3; // str337: бесплатный каст из руки
                     if (s.laySummon) return 3; // «Молебен»: тело 2/2 — как призыв
                     if (s.livingWall) return 3; // hon316: тело по жизням постройки
                     if (s.summonPoints) return 4; // sg249/250: крупное Животное с распределением
@@ -2447,6 +2449,13 @@
                     if (s.iceStrike) v += 2.0;
                     if (s.hydroPunch) v += 1.2; // урон 1 + полезный сдвиг назад
                     if (s.iceSwarm) v += Math.min(5, s.iceSwarm) * 0.55; // 5 тел 1/1
+                    if (s.fireSpirits) v += Math.min(3, s.fireSpirits) * 0.55; // str336: 2 тела 1/1
+                    // str337: бесплатный каст случайного заклинания руки —
+                    // ценнее с бОльшей рукой заклинаний (гейт — aiSpellPlayable)
+                    if (s.burnScript) v += 0.7 + Math.min(3, B.eHand.filter((id) =>
+                        CARDS[id] && CARDS[id].type === "spell"
+                        && !CARDS[id].spell.copyLast
+                        && !CARDS[id].spell.burnScript).length) * 0.25;
                     if (s.skeletonCrowd) v += 3 * 0.65; // dec140: три Скелета 1/2
                     if (s.laySummon) v += 1.2; // hon166: тело 2/2 за 1⚡
                     if (s.summonPoints) v += 1.5; // sg249/250: Животное 4/4–5/4

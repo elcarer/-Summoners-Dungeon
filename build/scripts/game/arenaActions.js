@@ -179,6 +179,9 @@
                     noteDiscard(1, "p", [cardId]);
                 }
                 B.hand.splice(handIdx, 1);
+                // «Пиромант» (str338): карта сожжена (ПОСЛЕ снятия с руки —
+                // урон может дописать карту эффектами смерти)
+                if (burn) burnNotify("p", 1);
                 B.selected = null;
                 B.spellTarget = false;
                 // рука игрока изменилась (карта разыграна) — аура «Голодного
@@ -1432,8 +1435,10 @@
             // (не только своей зоны призыва) появляются Элементали 1/1
             // с «Полётом» (служебная карта icePixie). Клетки выбираются без
             // повторов; если пустых меньше N — призываются сколько влезло.
+            // tokenId — жетон (W326: та же раскладка для «Огнедухов» str336,
+            // жетон strElem — Элементаль 1/1 без «Полёта»).
             // Возвращает число призванных.
-            A.iceSwarmSpawn = function iceSwarmSpawn(side, count) {
+            A.iceSwarmSpawn = function iceSwarmSpawn(side, count, tokenId = "icePixie") {
                 const empty = [];
                 for (let row = 0; row < GRID; row++)
                     for (let col = 0; col < GRID; col++)
@@ -1441,7 +1446,7 @@
                 const n = Math.min(Math.max(0, count | 0), empty.length);
                 for (let i = 0; i < n; i++) {
                     const [col, row] = empty.splice((Math.random() * empty.length) | 0, 1)[0];
-                    addUnit(side, "icePixie", col, row, { token: true });
+                    addUnit(side, tokenId, col, row, { token: true });
                 }
                 return n;
             };
