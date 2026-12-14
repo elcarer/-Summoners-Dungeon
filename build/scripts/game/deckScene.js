@@ -19,7 +19,7 @@
     function createDeckScene(ctx) {
         const { scenes, G, ui, uiTex } = ctx;
         const { CARDS, DECK_MAX, DECK_MIN, DECK_COPIES, ELEM_LOGO, MULTI_LOGO,
-            HEROES, HERO_ORDER, HERO_FOE_ORDER } = globalThis.GAME_DATA;
+            HEROES, HERO_ORDER, HERO_FOE_ORDER, deckCopiesCap } = globalThis.GAME_DATA;
         const { T, fit, button, chip, cardFace, dimBg, scrollPane } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
         // минимум колоды: открытый мир и ГОРОД живут по DECK_MIN = 12
@@ -245,7 +245,7 @@
                 const col = i % 5, rowI = (i / 5) | 0;
                 const owned = G.collection[id] || 0;
                 const inDeck = countIn(id);
-                const capped = inDeck >= DECK_COPIES; // лимит одинаковых карт
+                const capped = inDeck >= deckCopiesCap(id); // лимит одинаковых (deckAny — без предела)
                 const elemOk = heroElemOk(id);
                 const canAdd = owned > inDeck && !capped && G.deck.length < DECK_MAX && elemOk;
                 // W116 (юзер): та же центровка, что у колоды — центр средней (3-й)
@@ -710,7 +710,7 @@
                 if (G.deck.length >= DECK_MAX) return false;
                 if (!heroElemOk(id)) return false; // стихия не из героя
                 if (countIn(id) >= (G.collection[id] || 0)) return false;
-                if (countIn(id) >= DECK_COPIES) return false; // не более 3 одинаковых
+                if (countIn(id) >= deckCopiesCap(id)) return false; // не более 3 (deckAny — без предела)
                 // источник перелёта — карточка в коллекции (до пересборки)
                 const src = paneCards.right.find((e) => e.id === id);
                 G.deck.push(id);

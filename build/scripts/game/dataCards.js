@@ -5,7 +5,7 @@
 // файла): сюда они приходят готовым каталогом GAME_ENCOUNTERS.
 (function () {
     const { CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS,
-            DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS,
+            DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap,
             ELEM_LOGO, MULTI_LOGO, HEROES, HERO_ORDER, HERO_FOE_ORDER } =
         globalThis.GAME_CARD_DATA;
 
@@ -443,7 +443,12 @@
                // 308 эпическая ×1
                "tim306", "tim306", "tim306",
                "tim307", "tim307",
-               "tim308"],
+               "tim308",
+               // W340 (спека юзера): 339 обычная ×3, 340 редкая ×2,
+               // 341 эпическая ×1
+               "tim339", "tim339", "tim339",
+               "tim340", "tim340",
+               "tim341"],
     };
     // W75 (спека юзера): сундуки/магазин «Небесного дворца» — смесь
     // Чести, Мудрости и мультицветных (встречаются только в этом данже).
@@ -829,7 +834,7 @@
     globalThis.GAME_DATA = {
         CARDS, RARITY_COLORS, DEFAULT_DECK, DEFAULT_COLLECTION, DECK_MAX, DECK_MIN,
         deckMinFor, TRAP_SLOTS,
-        DECK_COPIES, REWARD_POOL, REWARD_POOLS, ENCOUNTERS, FLOOR_MOBS,
+        DECK_COPIES, deckCopiesCap, REWARD_POOL, REWARD_POOLS, ENCOUNTERS, FLOOR_MOBS,
         FLOOR_MOBS_GROWTH, FLOOR_MOBS_WISDOM, FLOOR_MOBS_DECAY,
         FLOOR_MOBS_HONOR, FLOOR_MOBS_TIME,
         MOB_TABLES, ENEMY_FILL, ENEMY_FILLS, CAVES, WORLD_BOSSES,

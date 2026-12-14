@@ -428,8 +428,9 @@
             return arr;
         };
         const inDeck = (id) => G.deck.filter((x) => x === id).length;
+        const capOf = CD.deckCopiesCap || (() => D.DECK_COPIES || 3);
         const addable = shuffle(commons.filter((c) =>
-            inDeck(c) < (D.DECK_COPIES || 3)));
+            inDeck(c) < capOf(c)));
         const rest = shuffle(commons.filter((c) => addable.indexOf(c) < 0));
         const out = addable.slice(0, n);
         while (out.length < n && rest.length) out.push(rest.shift());

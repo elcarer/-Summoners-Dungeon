@@ -885,6 +885,27 @@
                         sfx("chpoc");
                     }
                 }
+                // «Игрушка» (tim339, W340 — спека юзера): когда приходит в
+                // игру, получает +1/+1 за КАЖДЫЙ ДРУГОЙ Механизм на поле боя
+                // (обе стороны; постройки и она сама не считаются). Бонус
+                // перманентный — bonusAtk + жизни, как у «Всецветного духа»
+                if (def.type === "unit" && def.mechArrive
+                    && B.units.includes(u)) {
+                    const n = fieldMechCount(u);
+                    if (n) {
+                        u.bonusAtk += n;
+                        u.hp += n;
+                        recalcAuras();
+                        const an = u.node.getChildByName("atk");
+                        if (an) an.text = String(u.curAtk);
+                        const hn = u.node.getChildByName("hp");
+                        if (hn) hn.text = String(u.hp);
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 75, `+${n}⚔ +${n}♥`, 0xb7d0ef);
+                        sfx("chpoc");
+                        onBuff(u, n, n); // «Корона леса»/echo-баффы
+                    }
+                }
                 // «Монстр стихий» (all326, W283 — спека юзера): когда
                 // существо приходит на поле боя, оно наносит 1 урон КАЖДОМУ
                 // вражескому существу (постройки — не существа; W73: под
@@ -1289,6 +1310,32 @@
                         }
                         fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
                         sfx("chpoc");
+                    }
+                    // «Экзоброня» (tim341, W340 — спека юзера): существо,
+                    // пришедшее в соседнюю (верт/гориз) клетку с этой
+                    // постройкой, получает +1/+1 и ДОПОЛНИТЕЛЬНЫЙ тип
+                    // существа «Механизм» (u.extraSub — isMech/hasSub).
+                    // Тип даётся один раз и навсегда; постройка не
+                    // «существо» и сама не усиливается
+                    if (effCreature(u)) for (const o of B.units.slice()) {
+                        if (o === u || o.side !== side || o.def.type !== "building"
+                            || !o.def.exoArmor || !B.units.includes(o)
+                            || Math.abs(o.col - col) + Math.abs(o.row - row) !== 1) continue;
+                        u.bonusAtk = (u.bonusAtk || 0) + 1;
+                        u.hp += 1;
+                        u.extraSub = "mech";
+                        recalcAuras();
+                        const an = u.node.getChildByName("atk");
+                        if (an) an.text = String(u.curAtk);
+                        const hn = u.node.getChildByName("hp");
+                        if (hn) hn.text = String(u.hp);
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 96,
+                            `+1⚔ +1♥ · ${GAME_LOC.t("sub.mech")}`, 0xb7d0ef);
+                        fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
+                        punch(u.node);
+                        sfx("chpoc");
+                        onBuff(u, 1, 1);
                     }
                     // «Болото рождения» (dec151): призванное рядом (верт/гориз)
                     // СВОЁ существо получает +2⚔/+2♥, постройка при этом

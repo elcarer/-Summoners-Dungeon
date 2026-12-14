@@ -302,6 +302,27 @@
             A.nearBaseRows = function nearBaseRows(side) {
                 return side === "p" ? [GRID - 2, GRID - 1] : [0, 1];
             };
+            // W340: подтипы существа на поле боя. def.subtype — врождённый,
+            // u.extraSub — ДОБАВЛЕННЫЙ эффектом («Экзоброня» tim341 даёт
+            // «Механизм» любому пришедшему рядом существу). Читать подтип
+            // юнита — только через hasSub (одна точка на будущее)
+            A.hasSub = function hasSub(u, sub) {
+                if (!u || !u.def || !sub) return false;
+                return u.def.subtype === sub || u.extraSub === sub;
+            };
+            A.isMech = function isMech(u) {
+                return A.hasSub(u, "mech");
+            };
+            // Другие Механизмы на поле боя (обе стороны; постройки не
+            // существа) — способность «Игрушки» (tim339) при приходе
+            A.fieldMechCount = function fieldMechCount(except) {
+                let n = 0;
+                for (const u of B.units) {
+                    if (u === except || u.def.type !== "unit") continue;
+                    if (A.isMech(u)) n++;
+                }
+                return n;
+            };
             // Бонус урона заклинаний от способности героя стороны:
             // «Гоблины-мародёры» (firstSpellDmg) — ПЕРВОЕ уронное заклинание
             // боя бьёт на 1 сильнее (флаг на бой, тратится при реальном уроне);

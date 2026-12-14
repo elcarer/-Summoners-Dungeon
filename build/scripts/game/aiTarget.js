@@ -467,6 +467,19 @@
                         && CARDS[id].type === "unit"
                         && !bubbleBlocked("e", id))) return null;
                 }
+                // W340: «Устранение аварии» (tim340) — эффект ищет в колоде
+                // копии умершего существа по названию. Нет в колоде пары
+                // «то же имя» (и такого существа нет на поле) — карту держим:
+                // срабатывание было бы пустым, клетка роли не играет
+                if (def.trap.effect === "accidentFix") {
+                    const cnt = {};
+                    for (const id of B.eDeck) if (CARDS[id]
+                        && CARDS[id].type === "unit")
+                        cnt[id] = (cnt[id] || 0) + 1;
+                    const okDeck = Object.keys(cnt).some((id) => cnt[id] >= 2
+                        || B.units.some((v) => v.side === "e" && v.def === CARDS[id]));
+                    if (!okDeck) return null;
+                }
                 // W133 (юзер, причинный анализ логов): «Гоблинская засада»
                 // без жертвы перед клеткой — ловушка в чистом поле:
                 // постановки vic=0 дают −2.9 остаточной медианы Δadv

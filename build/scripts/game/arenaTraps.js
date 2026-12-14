@@ -1321,12 +1321,88 @@
                 }
                 return true;
             };
-            A.triggerTraps = function triggerTraps(side, killer) {
+            // «Устранение аварии» (tim340, W340 — спека юзера): ловушка на
+            // пустую клетку — когда умирает СВОЁ существо, в колоде владельца
+            // ищутся до 2 карт существ с ТЕМ ЖЕ НАЗВАНИЕМ (id карты, а при
+            // разных id с одним именем — по локализованному названию) и
+            // разыгрываются БЕЗ траты энергии в пустые случайные клетки
+            // ОКОЛО ЕГО БАЗЫ (два ряда, ближайших к базе — nearBaseRows,
+            // общее правило W107). Карта уходит из колоды прямо на поле (как
+            // «Шаман гоблинов»). «Роща лоз» повторяет эффект — ещё до 2 карт.
+            // Колода кончилась/копий нет — эффект пуст, ловушка всё равно
+            // снимается (условие срабатывания — гибель, а не поиск)
+            A.accidentFixAct = function accidentFixAct(side, trap, dead) {
+                if (!B || !B.traps) return;
+                trapTriggered(side); // «Зимние духи»/«Путь воды»: сработала ловушка
+                const p = cellXY(trap.col, trap.row);
+                floatText(p.x, p.y - 60, "?!", 0xe08cd0);
+                fxEvent("trap", { x: p.x, y: p.y - 8, scale: 0.9 });
+                sfx("mine");
+                logPlay(side, cardIdOf(trap.def), null, "trap"); // W195: журнал
+                const echo = trapEchoOnce(side); // «Роща лоз»: флаг первого срабатывания
+                const deadId = dead && dead.def ? cardIdOf(dead.def) : null;
+                const deadName = deadId ? GAME_LOC.t(`card.${deadId}.name`) : null;
+                const sameCard = (id) => {
+                    const d = CARDS[id];
+                    if (!d || d.type !== "unit") return false;
+                    if (deadId && id === deadId) return true;
+                    return !!deadName
+                        && GAME_LOC.t(`card.${id}.name`) === deadName;
+                };
+                const revive = () => {
+                    const deck = side === "p" ? B.deck : B.eDeck;
+                    // пустые клетки в двух рядах, БЛИЖАЙШИХ к базе
+                    // (nearBaseRows — общее правило «около базы», W107)
+                    const free = [];
+                    for (const r of nearBaseRows(side)) {
+                        for (let c = 0; c < GRID; c++) {
+                            if (!unitAt(c, r)) free.push({ c, r });
+                        }
+                    }
+                    if (!free.length) return;
+                    for (let n = 0; n < 2; n++) {
+                        // карта ищется по имени КАЖДЫЙ раз: призыв мог
+                        // перемешать колоду («Шаман»/добор)
+                        const i = deck.findIndex((id) => sameCard(id));
+                        if (i < 0) break;
+                        const id = deck[i];
+                        deck.splice(i, 1);
+                        const pick = free[(Math.random() * free.length) | 0];
+                        free.splice(free.indexOf(pick), 1);
+                        addUnit(side, id, pick.c, pick.r);
+                        const up = cellXY(pick.c, pick.r);
+                        floatText(up.x, up.y - 108,
+                            GAME_LOC.t(`card.${id}.name`), 0x9fd489);
+                        sfx("chpoc");
+                        if (!free.length) break;
+                    }
+                    refreshHud();
+                    checkEnd();
+                };
+                revive();
+                if (echo) revive(); // «Роща лоз»
+            };
+            A.triggerTraps = function triggerTraps(side, killer, dead) {
+                // «Устранение аварии» (tim340, W340): ЛЮБАЯ гибель своего
+                // существа (killer — атакующий, может быть null: заклинание,
+                // ловушка, своя же карта)
+                if (B && B.traps && dead && dead.def
+                    && dead.def.type === "unit") {
+                    const ai = B.traps[side].findIndex((t) => t.def.trap
+                        && t.def.trap.effect === "accidentFix");
+                    if (ai >= 0) {
+                        const trap = B.traps[side].splice(ai, 1)[0];
+                        redrawTraps();
+                        accidentFixAct(side, trap, dead);
+                    }
+                }
                 // «при гибели своего существа» — это ловушка-«ряд» (rowDmg);
                 // в каталоге её пока нет (задел на будущее). Раньше здесь
                 // безусловно снималась ПЕРВАЯ ловушка списка — гибель своего
                 // существа молча съедала мину/отмену/руну и давала «Зимним
-                // духам» фантомное +1 (баг юзера). Расходуем только rowDmg.
+                // духам» фантомное +1 (баг юзера). Расходуем только rowDmg;
+                // ей нужен ряд УБИЙЦЫ — без существа-убийцы ждём
+                if (!killer || !killer.def || killer.def.type !== "unit") return;
                 const ti = B.traps[side].findIndex((t) => t.def.trap
                     && t.def.trap.effect === "rowDmg");
                 if (ti < 0) return;

@@ -1001,9 +1001,11 @@
                 const list = potionDeckList();
                 if (!B || !list || !B.hand.length) return null;
                 const cap = globalThis.GAME_DATA.DECK_COPIES || 3;
+                const capOf = globalThis.GAME_CARD_DATA.deckCopiesCap
+                    || (() => cap);
                 const cnt = {};
                 for (const id of list) cnt[id] = (cnt[id] || 0) + 1;
-                const ys = Object.keys(cnt).filter((id) => CARDS[id] && cnt[id] < cap);
+                const ys = Object.keys(cnt).filter((id) => CARDS[id] && cnt[id] < capOf(id));
                 const out = [];
                 B.hand.forEach((id, i) => {
                     if (!cnt[id] || id === B.cryptTaken || id === B.freePlayP
@@ -1064,7 +1066,10 @@
                     const elemOk = c.multi ? c.multi.some((e) => he.includes(e))
                         : he.includes(c.elem);
                     const n = G.deck.filter((x) => x === id).length;
-                    toDeck = elemOk && n < D.DECK_COPIES && G.deck.length < D.DECK_MAX;
+                    const capId = globalThis.GAME_CARD_DATA.deckCopiesCap
+                        ? globalThis.GAME_CARD_DATA.deckCopiesCap(id)
+                        : D.DECK_COPIES;
+                    toDeck = elemOk && n < capId && G.deck.length < D.DECK_MAX;
                     G.collection[id] = (G.collection[id] || 0) + 1;
                     if (toDeck) G.deck.push(id);
                     if (G.persistMeta) G.persistMeta();

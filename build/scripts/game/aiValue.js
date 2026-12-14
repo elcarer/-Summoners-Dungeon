@@ -1686,6 +1686,13 @@
                         if (b.def.monolith && B.eDeck.some((x) => CARDS[x]
                             && CARDS[x].type === "unit" && CARDS[x].cost === (def.cost || 0) + 1))
                             score += 3.2;
+                        // tim341 «Экзоброня» (W340): +1/+1 и тип «Механизм»
+                        // пришедшему рядом существу — встаём к ней охотно,
+                        // особенно механизмам (будущая пачка «Игрушек»)
+                        if (b.def.exoArmor) {
+                            score += 1.6 + 0.1 * Math.min(6, atk)
+                                + (def.subtype === "mech" ? 0.4 : 0);
+                        }
                     } else if (b.def.spellBuffAura) {
                         score += 2.2 + 0.45 * Math.min(3, spells);
                     }
@@ -2320,6 +2327,12 @@
                     if (d.returnN) s += 0.3; // tim215/218/219/220: карта переигрывается
                     if (d.healArrive) s += 0.4; // tim219: лечение соседа при появлении
                     if (d.axeArrive) s += 0.3; // tim220: урон соседу врага при появлении
+                    // tim339 «Игрушка» (W340): +1/+1 за каждый другой
+                    // Механизм на поле боя — ценнее, когда мехов уже много
+                    if (d.mechArrive) s += 0.2 + 0.35 * (B
+                        ? B.units.filter((v) => v.def.type === "unit"
+                            && (v.def.subtype === "mech"
+                                || v.extraSub === "mech")).length : 0);
                     // «Сдвиг» (Время): тело придёт позже — сейчас стоит дешевле
                     if (d.delay) s -= 0.5 * d.delay;
                     return s + syn;
@@ -2356,7 +2369,8 @@
                         + (d.timeMachine ? 1.5 : 0) // ускоряет всех своих на ход
                         + (d.clockwork ? 1.4 : 0) // рывок каждому пришедшему «Сдвигом»
                         + (d.timeCave ? 1.5 : 0) // бесплатный призыв «Сдвигом» каждый ход
-                        + (d.retShield ? 1.4 : 0); // tim216: блокирует тик «Возврата»
+                        + (d.retShield ? 1.4 : 0) // tim216: блокирует тик «Возврата»
+                        + (d.exoArmor ? 1.6 : 0); // tim341: +1/+1 и «Механизм» пришедшим рядом
                 }
                 if (d.type === "spell") {
                     const s = d.spell || {};
@@ -2572,6 +2586,7 @@
                     if (d.trap.effect === "grandParley") v += 0.6; // hon192: размен рук — ценен при пустой руке ИИ
                     if (d.trap.effect === "garrisonRise") v += 1.6; // hon194: до 10 Прихожан 2/2 за удар по базе
                     if (d.trap.effect === "ambushRise") v += 1.4; // hon196: Прихожанин + карта в руку за смерть постройки
+                    if (d.trap.effect === "accidentFix") v += 1.2; // tim340: копии погибшего из колоды на поле
                     if (d.trap.effect === "timeTrap") v += 1.3; // tim207: существо из игры на 2 хода
                     if (d.trap.effect === "fateThorns") v += 0.5; // W235: эффект ловушки из топ-6
                     if (d.trap.effect === "natureSecrets") v += 0.9; // W235: бесплатный призыв из топ-6

@@ -344,6 +344,14 @@
     // с Infinity они всегда пропускают. TRAP_SLOTS = 2 больше не действует.
     const DECK_MAX = 60, DECK_MIN = 12, TRAP_SLOTS = Infinity;
     const DECK_COPIES = 3; // максимум одинаковых карт в колоде
+    // W340: у карты может стоять deckAny — копий ЛЮБОЕ число («Игрушка»,
+    // tim339: «у вас в колоде может быть любое количество карт»). Все места
+    // лимита одинаковых карт (редактор колоды, трансмутация/копирование
+    // зелий, щедрые награды, картотека) читают предел через этот хелпер
+    const deckCopiesCap = (id) => {
+        const d = CARDS[id];
+        return d && d.deckAny ? Infinity : DECK_COPIES;
+    };
 
     const { HEROES, HERO_ORDER, HERO_FOE_ORDER, ELEM_LOGO, MULTI_LOGO } =
         globalThis.GAME_HEROES_DATA;
@@ -351,7 +359,7 @@
     // Единая точка данных для инструментов: каталог без логики.
     globalThis.GAME_CARD_DATA = {
         CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS,
-        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS,
+        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap,
         HEROES, HERO_ORDER, HERO_FOE_ORDER, ELEM_LOGO, MULTI_LOGO,
     };
 })();
