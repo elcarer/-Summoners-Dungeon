@@ -223,16 +223,19 @@
                   color: 0xb0402e, img: "strength/336" },
         // «Горящая рукопись»: случайное заклинание руки получает
         // «Сожжение» и разыгрывается без траты энергии (burnScript —
-        // arenaCombat; сама карта уходит в сброс как обычное заклинание)
+        // arenaCombat); сама карта тоже сгорает после розыгрыша (W329)
         str337: { type: "spell", cost: 1,
                   spell: { target: "none", burnScript: true },
+                  burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "strength",
                   color: 0xb0402e, img: "strength/337" },
         // «Пиромант»: когда владелец сжигает карту — 1 урон случайному
-        // врагу (существо/постройка/база противника; burnZap в arenaCards)
+        // врагу (существо/постройка/база противника; burnZap в arenaCards);
+        // сам сгорает после розыгрыша (W329)
         str338: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
                   creature: "goblin", burnZap: 1,
+                  burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
                   subtype: "mage", // подтип — по спеке юзера (cards.txt)
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "strength",

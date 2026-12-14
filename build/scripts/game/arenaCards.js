@@ -264,18 +264,14 @@
                 floatText(960, side === "p" ? 700 : 380, `+${n}⚡`, 0x9fd489);
                 return n;
             };
-            // «Учитель времени» (returnEnergy, поправка W291): ПЕРВОЕ за ход
-            // СВОЁ существо вернулось с поля боя в руку (bounceUnit — карта
-            // реально в руке; побег «Трусливого гоблина») — +abilityVal⚡
-            // владельцу. Счётчик стороны сбрасывается в начале каждого хода
-            // (playerTurnStart/enemyTurn), дальнейшие возвраты — без энергии
+            // «Учитель времени» (returnEnergy, поправка W329): КАЖДОЕ СВОЁ
+            // существо, вернувшееся с поля боя в руку (bounceUnit — карта
+            // реально в руке; побег «Трусливого гоблина»), даёт +abilityVal⚡
+            // владельцу — без ограничения «первое за ход»
             A.heroReturnEnergy = function heroReturnEnergy(side) {
                 if (!B) return 0;
                 const hd = heroDefOf(side);
                 if (!hd || hd.ability !== "returnEnergy") return 0;
-                const rc = B.returnCount || (B.returnCount = { p: 0, e: 0 });
-                rc[side] = (rc[side] || 0) + 1;
-                if (rc[side] !== 1) return 0;
                 const n = hd.abilityVal || 1;
                 if (side === "p") B.energy += n; else B.eEnergy += n;
                 heroAbilUse(side, "returnEnergy");

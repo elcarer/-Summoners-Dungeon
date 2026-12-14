@@ -241,7 +241,7 @@
                     swap();
                     // счётчики ТЕКУЩЕГО хода: зеркало рассадки их не трогает
                     // (между полуходами они сбрасываются), посреди хода — меняем
-                    for (const k of ["dmgHalt", "turnSummons", "returnCount", "lifeLost"])
+                    for (const k of ["dmgHalt", "turnSummons", "lifeLost"])
                         if (B[k]) sw(B[k]);
                 };
                 flip();

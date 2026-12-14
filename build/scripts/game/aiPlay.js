@@ -14,7 +14,6 @@
                 B.islandPick = false; // прицел «Летучего острова» не переживает смену хода
                 B.dmgHalt = { p: false, e: false }; // новый ход — урон снова наносится (hw267)
                 B.turnSummons = { p: 0, e: 0 }; // новый ход — счётчик «шестерён» с нуля (wtGears)
-                B.returnCount = { p: 0, e: 0 }; // новый ход — счётчик возвратов в руку с нуля (W241 «Учитель времени»)
                 B.lifeLost = { p: false, e: false }; // новый ход — «в этот ход жизни ещё не теряли» (dec329, W297)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97): счётчик сбросов за ход — с нуля
@@ -996,9 +995,17 @@
                                 notePlay("e"); // «Конвейер» (tim225)
                                 logPlay("e", cardId, { cell: true }); // W194: цель — клетка призыва
                                 consumeEpicDiscount(cardId, "e"); // «Архилич»
-                                B.eDiscard.push(cardId);
+                                if (B.scorch.e.has(cardId) || def.burn) { // «Сожжение» (W329)
+                                    B.scorch.e.delete(cardId);
+                                    floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                                    sfx("chpoc");
+                                    noteBurned("e", cardId);
+                                    burnNotify("e", 1);
+                                } else {
+                                    B.eDiscard.push(cardId);
+                                    noteDiscard(1, "e", [cardId]);
+                                }
                                 cryptSettle("e", cardId); // «Склеп»
-                                noteDiscard(1, "e", [cardId]);
                                 floatText(960, 500,
                                     "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                                 hideEnemyCard();
@@ -1038,9 +1045,21 @@
                             // появлении сбрасывает карту; свой выход карты в
                             // сброс ниже вернёт её в руку, если помечена
                             B.playCtx = { side: "e", cardId };
+                            // «Сожжение» (W329): карта сгорает ДО призыва —
+                            // как у игрока (spendCard): свой Пиромант себя не бьёт
+                            const burnCard = B.scorch.e.has(cardId) || def.burn;
+                            if (burnCard) {
+                                B.scorch.e.delete(cardId);
+                                floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                                sfx("chpoc");
+                                noteBurned("e", cardId); // W327 «Поджигатель»
+                                burnNotify("e", 1); // «Пиромант» (str338)
+                            }
                             addUnit("e", cardId, col, row);
-                            B.eDiscard.push(cardId); // как у игрока: карта в сброс (иначе цикл «Трусливого гоблина» не работает)
-                            noteDiscard(1, "e", [cardId]);
+                            if (!burnCard) {
+                                B.eDiscard.push(cardId); // как у игрока: карта в сброс (иначе цикл «Трусливого гоблина» не работает)
+                                noteDiscard(1, "e", [cardId]);
+                            }
                             cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                             B.playCtx = null;
                             hideEnemyCard();
