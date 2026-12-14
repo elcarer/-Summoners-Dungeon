@@ -1069,6 +1069,14 @@
                 if (def.spell.target === "none" && def.spell.baseDmg) { // землетрясение
                     damageBase("e", def.spell.baseDmg + heroSpellBonus(def, "p", false, true),
                         { x: 960, y: 60, fill: 0xff8f6e });
+                    // W333 (юзер): и своя база получает 2 — обычный урон базе
+                    // (редиректы, ловушки-«щиты», «потеря жизней» работают),
+                    // но БЕЗ бонуса «Поджигателя»: способность усиливает
+                    // урон по врагу, не по себе. Если вражеская база уже
+                    // пала — бой кончился, саморозыгрыш не начисляем
+                    if (def.spell.selfBaseDmg && B.phase !== "over" && !B.stopped)
+                        damageBase("p", def.spell.selfBaseDmg,
+                            { x: 960, y: 840, fill: 0xff5f4e });
                     sfx("chpoc");
                 }
                 if (def.spell.target === "none" && def.spell.stealEnergy) { // «Похищение энергии»: 2⚡

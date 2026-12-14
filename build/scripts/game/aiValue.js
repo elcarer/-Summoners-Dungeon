@@ -2362,6 +2362,8 @@
                     const s = d.spell || {};
                     let v = 1.5 + (d.cost || 0) * 0.15;
                     if (s.baseDmg) v += s.baseDmg * 1.2;
+                    // W333: саморозыгрыш по своей базе — скидка оценки
+                    if (s.selfBaseDmg) v -= s.selfBaseDmg * 1.2;
                     if (s.aoeDmg) v += s.aoeDmg * 1.4;
                     // «Лавовое цунами» (str311, W234): урон = числу своих
                     // существ, но они погибают — оценка умеренная

@@ -183,6 +183,11 @@
             if (def.type === "trap") { acc.static += st(c.id); return true; }
             // ── заклинания: семейства с полями def.spell ──
             if (s.baseDmg) { m.pBase -= s.baseDmg + (altarB || 0); modeled = true; }
+            // W333 («Землетрясение»): и своя база платит 2 — в модель
+            // саморозыгрыша (без зажима «> 0»: самоликвидацию видит
+            // анти-летал cSelfLethal на m.eBase <= 0), иначе план считал
+            // 4 урона за «бесплатный»
+            if (s.selfBaseDmg) m.eBase -= s.selfBaseDmg;
             if (s.aoeDmg) {
                 for (const u of m.units.filter((v) => v.side === "p").slice())
                     hurtU(m, u, s.aoeDmg + (altarB || 0));

@@ -40,7 +40,9 @@
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "common", elem: "strength",
                 color: 0xb0402e, img: "strength/9" },
-        str10: { type: "spell", cost: 5, spell: { target: "none", baseDmg: 5 },
+        str10: { type: "spell", cost: 5,
+                spell: { target: "none", baseDmg: 4, selfBaseDmg: 2 },
+                // W333 (юзер): вражеская база 4 урона, своя — 2.
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "epic", elem: "strength",
                 color: 0xb0402e, img: "strength/10" },

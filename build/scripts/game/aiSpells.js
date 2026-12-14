@@ -1017,6 +1017,10 @@
                 if (s.target === "none" && s.baseDmg) { // землетрясение
                     damageBase("p", s.baseDmg + heroSpellBonus(def, "e", false, true),
                         { x: 960, y: 840, fill: 0xff5f4e });
+                    // W333 (юзер): и своя база получает 2 (без бонуса героя)
+                    if (s.selfBaseDmg && B.phase !== "over" && !B.stopped)
+                        damageBase("e", s.selfBaseDmg,
+                            { x: 960, y: 240, fill: 0xff8f6e });
                     sfx("chpoc");
                 }
                 if (s.raiseDead) { // «Поднятие мёртвых»: лучшее существо сброса — в руку
