@@ -40,9 +40,9 @@
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "common", elem: "strength",
                 color: 0xb0402e, img: "strength/9" },
-        str10: { type: "spell", cost: 5,
-                spell: { target: "none", baseDmg: 4, selfBaseDmg: 2 },
-                // W333 (юзер): вражеская база 4 урона, своя — 2.
+        str10: { type: "spell", cost: 4,
+                spell: { target: "none", baseDmg: 3, selfBaseDmg: 1 },
+                // W334 (юзер): вражеская база 3 урона, своя — 1.
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "epic", elem: "strength",
                 color: 0xb0402e, img: "strength/10" },
@@ -223,7 +223,7 @@
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "common", elem: "strength",
                   color: 0xb0402e, img: "strength/336" },
-        // «Горящая рукопись»: случайное заклинание руки ЦЕНОЙ 5 ИЛИ МЕНЬШЕ
+        // «Горящая рукопись»: случайное заклинание руки ЦЕНОЙ 4 ИЛИ МЕНЬШЕ
         // получает «Сожжение» и разыгрывается без траты энергии (burnScript —
         // arenaCombat); сама карта тоже сгорает после розыгрыша (W329)
         str337: { type: "spell", cost: 1,

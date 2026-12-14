@@ -2453,11 +2453,11 @@
                     if (s.iceSwarm) v += Math.min(5, s.iceSwarm) * 0.55; // 5 тел 1/1
                     if (s.fireSpirits) v += Math.min(3, s.fireSpirits) * 0.55; // str336: 2 тела 1/1
                     // str337: бесплатный каст случайного заклинания руки ценой
-                    // 5 или меньше (W331) — ценнее с бОльшей рукой заклинаний
+                    // 4 или меньше (W334) — ценнее с бОльшей рукой заклинаний
                     // (гейт — aiSpellPlayable)
                     if (s.burnScript) v += 0.7 + Math.min(3, B.eHand.filter((id) =>
                         CARDS[id] && CARDS[id].type === "spell"
-                        && (CARDS[id].cost || 0) <= 5
+                        && (CARDS[id].cost || 0) <= 4
                         && !CARDS[id].spell.copyLast
                         && !CARDS[id].spell.burnScript).length) * 0.25;
                     if (s.skeletonCrowd) v += 3 * 0.65; // dec140: три Скелета 1/2
