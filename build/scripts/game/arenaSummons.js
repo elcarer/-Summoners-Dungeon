@@ -66,7 +66,7 @@
                 const cells = near.filter(([c2, r2]) => cellOk(pick.def, c2, r2));
                 const [col, row] = cells[(Math.random() * cells.length) | 0];
                 if (pick.def.type === "trap") armTrap(u.side, pick.id, col, row);
-                else addUnit(u.side, pick.id, col, row);
+                else addUnit(u.side, pick.id, col, row, { viaGoblin: u });
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 69, GAME_LOC.t(`card.${pick.id}.name`), 0x9fd489);
             };

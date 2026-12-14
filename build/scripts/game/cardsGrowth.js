@@ -69,7 +69,7 @@
                  subtype: "elf", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "growth",
                  color: 0x3f6d3a, img: "growth/54" },
-        grw15: { type: "trap", cost: 2,
+        grw15: { type: "trap", cost: 3,
                  // W60 (юзер): ловушка на ПУСТОЙ КЛЕТКЕ — существо врага,
                  // вступившее на неё перемещением/призывом, получает
                  // проклятие спор (sporeCurse: его урон бьёт и его базу)

@@ -1586,9 +1586,11 @@
                         }
                     }
                     // «Свита вождя» (goblinChainSummon, просил юзер): гоблин
-                    // призвал ДРУГОГО гоблина ИЗ КОЛОДЫ (opts.viaGoblin ставит
-                    // «Шаман гоблинов») — призванный получает +1 к урону
-                    if (opts.viaGoblin && !opts.testSummon) {
+                    // призвал ДРУГОГО гоблина ИЗ КОЛОДЫ или ИЗ СБРОСА
+                    // (opts.viaGoblin ставят «Шаман гоблинов» и «Призыватель
+                    // духов») — призванный получает +1/0
+                    if (opts.viaGoblin && !opts.testSummon
+                        && isGoblin(opts.viaGoblin.def)) {
                         const hd = heroDefOf(side);
                         if (hd && hd.ability === "goblinChainSummon" && isGoblin(def)
                             && def.type === "unit") {

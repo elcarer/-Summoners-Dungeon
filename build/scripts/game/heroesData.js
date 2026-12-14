@@ -19,7 +19,8 @@
     // гоблин призвал гоблина из колоды → +1⚔ призванному; goblinDeathReplay
     // — первый погибший гоблин (не токен) возвращается картой в руку и
     // сразу разыгрывается на место; firstSpellEnergy — первое заклинание
-    // боя даёт владельцу +1⚡; firstBuildingDiscount — первая постройка
+    // боя (в тексте — «в игре») даёт владельцу +abilityVal⚡;
+    // firstBuildingDiscount — первая постройка
     // боя стоит на abilityVal дешевле (герои «Подземных ключей» и игрок).
     const HEROES = {
         gorbag: {
@@ -311,7 +312,7 @@
                       img: "89", ability: "discardSummonMinus" },
         // ── «Подземные ключи»: карты персонажей врагов (просил юзер).
         // 1-й этаж (арт heroes/17.png): Мудрость, 10♥, первое заклинание
-        // боя даёт владельцу 1 энергию (firstSpellEnergy);
+        // боя даёт владельцу 2 энергии (firstSpellEnergy);
         // 2-й этаж (арт heroes/18.png): Мудрость, 11♥, первое срабатывание
         // своей ловушки в бою даёт владельцу 3 энергии (firstTrapEnergy;
         // W307 — правка юзера, было 2);
@@ -327,7 +328,7 @@
         // Способности работают у обеих сторон.
         wisBreeze: { id: "wisBreeze", rarity: "common", baseHp: 10,
                      elems: ["wisdom"], starter: "wisdom",
-                     img: "17", ability: "firstSpellEnergy", abilityVal: 1 },
+                     img: "17", ability: "firstSpellEnergy", abilityVal: 2 },
         wisWater: { id: "wisWater", rarity: "common", baseHp: 11,
                     elems: ["wisdom"], starter: "wisdom",
                     img: "18", ability: "firstTrapEnergy", abilityVal: 3 },

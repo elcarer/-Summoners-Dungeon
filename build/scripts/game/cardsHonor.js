@@ -332,10 +332,10 @@
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "honor",
                   color: 0xd8d3c8, img: "honor/316" },
-        // «Гнев предков»: заклинание 2⚡ без цели — каждая СВОЯ постройка
+        // «Гнев предков»: заклинание 3⚡ без цели — каждая СВОЯ постройка
         // получает 0/+2 и наносит 2 урона случайному врагу в соседней
         // клетке (ancestorWrath — arenaActions)
-        hon317: { type: "spell", cost: 2,
+        hon317: { type: "spell", cost: 3,
                   spell: { target: "none", ancestorWrath: true },
                   kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "honor",
