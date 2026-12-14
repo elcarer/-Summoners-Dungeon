@@ -45,6 +45,11 @@
 
 ## Запуск и тесты
 
+- **`bash` в PATH НЕТ** (PowerShell): любой `for_work/*.sh` запускать ТОЛЬКО
+  `& 'E:\Program Files\Git\bin\bash.exe' -lc 'cd /d/ZCode/project3 && bash for_work/<script>.sh > for_work/<log>.log 2>&1'`.
+  Голый `bash ...` в фоне «запускается» и мгновенно умирает без лога и
+  воркеров (docs/traps.md, «Харнесс — кратко», повторялось). `node`/`python`
+  в PATH есть.
 - Игра: `python build/dev_server.py 8147` → http://127.0.0.1:8147/index.html
   (`/tools/cards.html` — картотека). Сервер строго ThreadingHTTPServer:
   однопоточный ронял параллельные `<script>` («… is not defined»).
