@@ -1486,20 +1486,21 @@
                     if (ids.includes("dstr295"))
                         for (let k = 0; k < ids.filter((x) => x === "dstr295").length; k++)
                             gargoyleSelfPlay(side);
-                    // «Корм для портала» (dstr293): за каждую сброшенную
-                    // карту владельца случайное СУЩЕСТВО владельца БЕЗ
-                    // «Призыва» получает «Призыв 3» (повтор вешания
-                    // заменяет счётчик — спека; «без Призыва» — u.summonN;
-                    // постройки не существа — как у «Из портала», W95)
+                    // «Корм для портала» (dstr293, W337 — новая спека
+                    // юзера): за каждую сброшенную карту владельца САМА
+                    // постройка получает 0/+1. Пассив «−2 вместо −1 к
+                    // счётчику Призыва» живёт в summonDec (arenaSpells)
                     for (const v of B.units.slice()) {
                         if (!v.def.portalFeed || v.side !== side
                             || !B.units.includes(v)) continue;
-                        for (let k = 0; k < ids.length; k++) {
-                            const own = B.units.filter((u2) => u2.side === side
-                                && u2.def.type === "unit" && !u2.summonN);
-                            if (!own.length) break; // все уже с «Призывом»
-                            summonTarget(own[(Math.random() * own.length) | 0], 3);
-                        }
+                        v.hp += ids.length;
+                        const hn = v.node.getChildByName("hp");
+                        if (hn) hn.text = String(v.hp);
+                        const cp = cellXY(v.col, v.row);
+                        floatText(cp.x, cp.y - 39,
+                            `+0/+${ids.length}`, 0x9fd489);
+                        onBuff(v, 0, ids.length); // «Белая пуща» (W61)
+                        punch(v.node);
                     }
                     // «Голодный цербер» (dstr294):
                     // карту владельца цербер получает +1/+1 (постоянно);
@@ -1559,7 +1560,8 @@
                     }
                     // «Хозяин той стороны» (dstrMaster, W100 — спека юзера):
                     // когда владелец скидывает карту, у него уменьшается на 1
-                    // случайный счётчик эффекта «Призыв» (summonN) — обнуленный
+                    // случайный счётчик эффекта «Призыв» (summonN, W337: при
+                    // «Корме для портала» — на 2, summonDec) — обнуленный
                     // призовёт в начале его хода штатным summonTick. За каждую
                     // сброшенную карту — свой тик
                     const hdM = heroDefOf(side);
@@ -1571,7 +1573,7 @@
                                 && B.units.includes(u));
                             if (!own.length) break; // счётчиков нет — нечего тикать
                             const t = own[(Math.random() * own.length) | 0];
-                            t.summonN -= 1;
+                            t.summonN = Math.max(0, t.summonN - summonDec(side));
                             summonMarkDraw(t);
                             const tp = cellXY(t.col, t.row);
                             floatText(tp.x, tp.y - 96,

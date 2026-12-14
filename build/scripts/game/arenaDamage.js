@@ -969,7 +969,8 @@
                 // «Узилище» (dstrPit, W100 — спека юзера): когда существо
                 // владельца способности получает урон (жизни реально
                 // уменьшились — броня/купол, съевшие весь урон, уроном не
-                // считаются), его счётчик «Призыва» тает на 1. Обнуленный
+                // считаются), его счётчик «Призыва» тает на 1 (W337: при
+                // «Корме для портала» — на 2, summonDec). Обнуленный
                 // призовёт в начале хода владельца штатным summonTick —
                 // как при естественном тике (счётчик 0 не уходит в минус)
                 if (amt > 0 && target.def.type === "unit"
@@ -977,7 +978,8 @@
                     const hdU = heroDefOf(target.side);
                     if (hdU && hdU.ability === "hurtSummonMinus") {
                         heroAbilUse(target.side, "hurtSummonMinus"); // W124
-                        target.summonN -= 1;
+                        target.summonN = Math.max(0,
+                            target.summonN - summonDec(target.side));
                         summonMarkDraw(target);
                         const up = cellXY(target.col, target.row);
                         floatText(up.x, up.y - 96,

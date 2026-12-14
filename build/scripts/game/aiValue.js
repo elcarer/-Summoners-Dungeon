@@ -2817,9 +2817,9 @@
                 // «Обитаемый могильник»: Призрак 2/1 за карту владельца
                 r += us.filter((v) => v.side === side && v.def.graveGhost
                     && us.includes(v)).length * (2 * AI_W.vAtk + AI_W.vHp) * 0.8;
-                // «Корм для портала»: «Призыв 3» случайному своему без «Призыва»
+                // «Корм для портала» (W337): +0/+1 постройке за карту
                 r += us.filter((v) => v.side === side && v.def.portalFeed
-                    && us.includes(v)).length * 0.6;
+                    && us.includes(v)).length * AI_W.vHp;
                 // «Каток» (discardAtk): урон = длина сброса — карта в сброс
                 // это его будущая атака
                 r += us.filter((v) => v.side === side && v.def.discardAtk

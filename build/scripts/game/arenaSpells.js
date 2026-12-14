@@ -127,6 +127,15 @@
                 sfx("chpoc");
                 A.onEffectGain(u); // «Изменённый» (W84): полученный «Призыв»
             };
+            // «Корм для портала» (dstr293, W337 — спека юзера): пока на поле
+            // есть постройка владельца, ЛЮБОЕ уменьшение его счётчика
+            // «Призыва» идёт на 2 вместо 1 (замена, не стак — несколько
+            // построек не складываются). Счётчик не уходит ниже 0
+            A.summonDec = function summonDec(side) {
+                const feed = B.units.some((v) => v.side === side
+                    && v.def.portalFeed && B.units.includes(v));
+                return feed ? 2 : 1;
+            };
 
             // «Ремонт» (tim239, просил юзер): метка «при смерти — в руку
             // владельца» на существо/постройку. Общая для игрока
@@ -1011,7 +1020,7 @@
                     punch(root.hud);
                     sfx("chpoc");
                 }
-                if (def.spell.target === "ownUnit" && def.spell.summonMark) { // «Гоблинская тату» (dstr296, W100 — спека юзера): своё существо получает «Призыв 3» (summonTarget — замена, не стак, W95)
+                if (def.spell.target === "ownUnit" && def.spell.summonMark) { // «Гоблинская тату» (dstr296, W100 — спека юзера): своё существо получает «Призыв N» (W337: N=2; summonTarget — замена, не стак, W95)
                     if (!target || target.col === undefined) return false;
                     const u = unitAt(target.col, target.row);
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
