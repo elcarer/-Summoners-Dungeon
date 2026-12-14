@@ -784,13 +784,17 @@
                     && spellTargets(B.units.filter((v) => v.side === "p"
                         && v.def.type === "unit" && v.curAtk > 3)).length))
                     return false;
-                // «Землетрясение» (str10, W334): саморозыгрыш 1♥ по своей базе
-                // — не бьём, если своих жизней ровно на саморозыгрыш или
-                // меньше и это НЕ добивание игрока (тогда бой кончается
-                // раньше саморозыгрыша, урон по своей базе не идёт)
-                if (s.selfBaseDmg && B.enemyBase <= s.selfBaseDmg
-                    && B.playerBase > s.baseDmg + heroSpellBonus(def, "e", false))
-                    return false;
+                // «Землетрясение» (str10, W334/W335): саморозыгрыш по своей
+                // базе (1 + бонус героя, W335) — не бьём, если своих жизней
+                // ровно на саморозыгрыш или меньше и это НЕ добивание игрока
+                // (тогда бой кончается раньше саморозыгрыша, урон по своей
+                // базе не идёт)
+                if (s.selfBaseDmg) {
+                    const selfDmg = s.selfBaseDmg + heroSpellBonus(def, "e", false);
+                    if (B.enemyBase <= selfDmg
+                        && B.playerBase > s.baseDmg + heroSpellBonus(def, "e", false))
+                        return false;
+                }
                 // «Сделка с бездной» (dec329): добор есть из чего брать, рука
                 // не переполнена, базу ниже запаса (holdMoonKeep) не роняем;
                 // скидка «жизни в этот ход уже терялись» даёт ещё одну карту
