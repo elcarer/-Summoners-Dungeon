@@ -707,16 +707,13 @@
                 // «Огнедухи» (str336, W326): поле забито — призывать некуда
                 if (s.fireSpirits && B.units.length >= 25) return false;
                 // «Горящая рукопись» (str337, W326): в руке ИИ нет другого
-                // применимого заклинания — карту переводить зря (кандидаты
-                // те же, что у burnScriptAct: без «Горящих рун» и копий
-                // самой рукописи)
+                // применимого заклинания ценой 5 или меньше — карту
+                // переводить зря (кандидаты те же, что у burnScriptAct:
+                // без «Горящих рун» и копий самой рукописи)
                 if (s.burnScript) {
                     const selfId = cardIdOf(def);
-                    if (!B.eHand.some((id) => id !== selfId && CARDS[id]
-                        && CARDS[id].type === "spell"
-                        && !CARDS[id].spell.copyLast
-                        && !CARDS[id].spell.burnScript
-                        && aiSpellPlayable(CARDS[id]))) return false;
+                    if (!burnScriptCands("e", selfId)
+                        .some((id) => aiSpellPlayable(CARDS[id]))) return false;
                 }
                 // «Древомощь» (sg243): есть своё существо и запас ≥2⚡ —
                 // иначе карта зря (эффект = потраченная энергия)

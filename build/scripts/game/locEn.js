@@ -248,7 +248,7 @@
             "card.str336.name": "Fire Spirits",
             "card.str336.desc": "Summon two 1/1 Elementals onto two random empty battlefield cells. Burn: this spell is removed from the battle after being played",
             "card.str337.name": "Burning Manuscript",
-            "card.str337.desc": "A random spell from your hand gains Burn, play that spell (without spending energy). Burn: this card is removed from the battle after being played",
+            "card.str337.desc": "A random spell costing 5 or less from your hand gains Burn, play that spell (without spending energy). Burn: this card is removed from the battle after being played",
             "card.str338.name": "Pyromancer",
             "card.str338.desc": "Mage 1/1. Whenever you burn a card, this creature deals 1 damage to a random enemy (a creature, a building or the enemy base). Burn: this card is removed from the battle after being played",
             "card.strElem.name": "Elemental",
