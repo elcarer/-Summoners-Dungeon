@@ -33,6 +33,22 @@
                 eBaseT.position.set(962, 47);
                 eBaseT.eventMode = "none";
                 c.addChild(eBaseT);
+                // W342 «Клейтроник» (baseArmor): значок «Броня N» у полосы
+                // базы, пока действует способность героя (первые 3 хода)
+                const eArmor = new PIXI.Container();
+                const eArmorIcon = new PIXI.Sprite(uiTex("status/protect.png"));
+                eArmorIcon.anchor.set(0.5);
+                eArmorIcon.scale.set(0.5);
+                eArmorIcon.position.set(764, 47);
+                eArmorIcon.eventMode = "none";
+                const eArmorT = T("", 20, 0x8cd0ef,
+                    { stroke: { color: 0x1c1207, width: 5 } });
+                eArmorT.anchor.set(0, 0.5);
+                eArmorT.position.set(784, 47);
+                eArmorT.eventMode = "none";
+                eArmor.addChild(eArmorIcon, eArmorT);
+                eArmor.visible = false;
+                c.addChild(eArmor);
                 const digitStyle = { stroke: { color: 0x16283a, width: 6 } };
                 const eEnergyIcon = new PIXI.Sprite(uiTex("UI_energy.png"));
                 eEnergyIcon.position.set(682, 10); // +3px вправо (просил юзер)
@@ -125,6 +141,21 @@
                 pBaseT.position.set(239, 778);
                 pBaseT.eventMode = "none";
                 c.addChild(pBaseT);
+                // W342 «Клейтроник»: значок «Броня N» у полосы базы игрока
+                const pArmor = new PIXI.Container();
+                const pArmorIcon = new PIXI.Sprite(uiTex("status/protect.png"));
+                pArmorIcon.anchor.set(0.5);
+                pArmorIcon.scale.set(0.5);
+                pArmorIcon.position.set(47, 778);
+                pArmorIcon.eventMode = "none";
+                const pArmorT = T("", 20, 0x8cd0ef,
+                    { stroke: { color: 0x1c1207, width: 5 } });
+                pArmorT.anchor.set(0, 0.5);
+                pArmorT.position.set(67, 778);
+                pArmorT.eventMode = "none";
+                pArmor.addChild(pArmorIcon, pArmorT);
+                pArmor.visible = false;
+                c.addChild(pArmor);
                 const pEnergyIcon = new PIXI.Sprite(uiTex("UI_energy.png"));
                 pEnergyIcon.position.set(1425, 588); // +3px вправо (просил юзер)
                 pEnergyIcon.eventMode = "none";
@@ -415,6 +446,7 @@
 
                 c.addChild(beltTip); // подсказка пояса — поверх HUD
                 c.userData = { eBar, eBaseT, eEnergyT, eCardsT, pBar, pBaseT, pEnergyT,
+                    eArmor, eArmorT, pArmor, pArmorT,
                     pEnergyGainT, pEnergyCostT, pCardsT, eDeckCnt, eDiscardCnt, pDeckCnt, discardCnt,
                     eEnergyIcon, pEnergyIcon, pDeckPile, eDeckPile,
                     discardFace, lastDiscard: undefined,
@@ -793,6 +825,14 @@
                 // полоса базы врага — верх экрана по центру (742..1182)
                 drawBar(ud.eBar, 742, 31, 440, 33, eBase / eMax, 0xc0503c);
                 ud.eBaseT.text = `${Math.max(0, eBase)}/${eMax}`;
+                // W342 «Клейтроник»: «Броня N» на базе стороны, пока
+                // действует baseArmor (F — зеркало Арены: база сверху — F?p:e)
+                const armTop = A.baseArmorOf(F ? "p" : "e");
+                const armLow = A.baseArmorOf(F ? "e" : "p");
+                ud.eArmor.visible = armTop > 0;
+                if (armTop > 0) ud.eArmorT.text = t("arena.baseArmor", { n: armTop });
+                ud.pArmor.visible = armLow > 0;
+                if (armLow > 0) ud.pArmorT.text = t("arena.baseArmor", { n: armLow });
                 // энергия и карты врага — числа на иконках по краям его полосы
                 ud.eEnergyT.text = String(F ? B.energy : B.eEnergy);
                 ud.eCardsT.text = String((F ? B.hand : B.eHand).length);

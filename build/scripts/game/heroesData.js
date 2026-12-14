@@ -781,6 +781,23 @@
         strFire: { id: "strFire", rarity: "rare", baseHp: 20,
                    elems: ["strength"], starter: "strFire",
                    img: "102", ability: "burnReturn" },
+        // ── КЛЕЙТРОНИК (W342, спека юзера): СЕКРЕТНЫЙ герой подземелья
+        // Времени («Логово Времени», cave tim). Карта heroes/103.png, 20♥,
+        // редкая, стихия Время. Способность baseArmor: первые abilityTurns
+        // (3) хода база стороны имеет «Броню» abilityVal (1) — входящий
+        // урон базе уменьшается на 1 (damageBase, A.baseArmorOf в
+        // arenaCards; потеря жизней loseLife — не урон, броня её не
+        // режет). Работает у обеих сторон. В обычные таблицы врагов
+        // (MOB_TABLES/CAVES) НЕ входит: спавнится только секретным
+        // событием (dungeonGen.ensureSecret, реестр
+        // GAME_DATA.SECRET_HEROES) после зачистки всех 6 этажей «Логова
+        // Времени», в лигу/турниры попадает тем же реестром
+        // (arenaCup.pool / sim_fast). Ядро колоды — 18 карт спеки
+        // (ENCOUNTERS.claytronic.core и STARTER_DECKS.claytronic).
+        claytronic: { id: "claytronic", rarity: "rare", baseHp: 20,
+                      elems: ["time"], starter: "claytronic",
+                      img: "103", ability: "baseArmor",
+                      abilityVal: 1, abilityTurns: 3 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -855,7 +872,10 @@
         "honPure",
         // Поджигатель — СЕКРЕТНЫЙ герой подземелья Силы (W327, спека
         // юзера): тот же порядок появления и захвата
-        "strFire"];
+        "strFire",
+        // Клейтроник — СЕКРЕТНЫЙ герой подземелья Времени (W342, спека
+        // юзера): тот же порядок появления и захвата
+        "claytronic"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

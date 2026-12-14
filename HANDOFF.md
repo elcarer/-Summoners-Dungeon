@@ -42,6 +42,29 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-15)
 
+- **W342** — СЕКРЕТНЫЙ герой Времени **«Клейтроник»** (спека юзера):
+  `HEROES.claytronic` (Время, 20♥, rare, `img: "103"`, `ability: "baseArmor"`,
+  `abilityVal: 1`, `abilityTurns: 3`, `starter: "claytronic"`),
+  `ENCOUNTERS.claytronic` (scene 6, 20♥, time, ядро ровно 18 карт:
+  Экзоброня tim341×3, Устранение аварии tim340×3, Силовой купол tim234×3,
+  Конвейер tim225×1, Игрушка tim339×8), `STARTER_DECKS.claytronic` = ядро,
+  `SECRET_HEROES.tim = "claytronic"` («Логово Времени», 6 этажей),
+  `HERO_FOE_ORDER`; локализация RU/EN (`enc.claytronic.title`,
+  `hero.claytronic.ability`, `arena.baseArmor`); арт `heroes/103.png` —
+  отдельным арт-коммитом. Способность `baseArmor`: первые 3 хода боя
+  (`B.turnNo <= 3`) база стороны имеет «Броню 1» — `A.baseArmorOf(side)`
+  (`arenaCards`) + вычет в `damageBase` (`arenaDamage`) после редиректов/
+  «Абсолютной защиты»: урон по базе −1 до нуля; полностью погашенный удар
+  не считается уроном базе (нет `lifeLost`/триггеров); `loseLife` броню не
+  режет; работает у обеих сторон, зеркалу рассадки менять нечего. HUD:
+  значок `status/protect.png` + «Броня N» у полосы базы (`arenaHud`,
+  `hudTexts()` — `pArmor/eArmor/pArmorVis/eArmorVis`). Лига/турниры/ИИ:
+  пул **80** (RR 6320), колода — ядро 18 карт; карты ядра уже поддержаны
+  ИИ (W340 и раньше), новых веток ИИ не нужно; в `for_work/sim_fast.mjs`
+  обновлены отпечатки `UI_FP_OK` (`refreshHud`, `transmutePlan`).
+  Проба `for_work/probe_w342_claytronic.mjs` — **43/0**; сим-смоук
+  (claytronic, strFire, honPure, darklord; 30 боёв) — 0 ошибок. Полный
+  смоук не гонялся.
 - **W341** — правки юзера. **«Лесные звери»** (`grwBeasts`): способность
   `startDrawAnimal` → **`startPlayAnimal`** — в начале боя РАЗЫГРЫВАЕТ
   случайную карту Животного (`type: "unit" && creature: "animal"`) из колоды
