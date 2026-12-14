@@ -496,6 +496,11 @@
                 // поля боя без траты энергии
                 if (eHeroDef && eHeroDef.ability === "startPlaySkeleton") startPlaySkeleton("e");
                 if (heroDef && heroDef.ability === "startPlaySkeleton") startPlaySkeleton("p");
+                // «Лесные звери» (startPlayAnimal, правка юзера): в начале боя
+                // разыгрывает случайную карту Животного из колоды на случайную
+                // клетку поля боя без траты энергии
+                if (eHeroDef && eHeroDef.ability === "startPlayAnimal") startPlayAnimal("e");
+                if (heroDef && heroDef.ability === "startPlayAnimal") startPlayAnimal("p");
                 // «Засада гоблинов» (startPlayTraps, W307 — правка юзера):
                 // в начале боя разыгрывает 3 случайные ловушки из колоды на
                 // случайные клетки поля боя без траты энергии

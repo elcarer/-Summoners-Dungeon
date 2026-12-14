@@ -962,7 +962,8 @@
                 if ((ab === "startDrawBuilding" || ab === "firstBuildingGuard"
                     || ab === "bldUnits" || ab === "startBuildingPlay")
                     && def.type === "building") s += AI_W.synBld;
-                if ((ab === "startDrawAnimal" || ab === "packFrenzy")
+                if ((ab === "startDrawAnimal" || ab === "packFrenzy"
+                    || ab === "startPlayAnimal")
                     && def.creature === "animal") s += AI_W.synAnimal;
                 if ((ab === "startPlaySkeleton" || ab === "firstSkeletonDig"
                     || ab === "firstSkeletonStrike") && def.subtype === "skeleton")

@@ -79,7 +79,7 @@
         // ── «Роща Роста»: карты персонажей её врагов (просил юзер) ────────
         grwBeasts: { id: "grwBeasts", rarity: "common", baseHp: 10,
                      elems: ["growth"], starter: "growth",
-                     img: "9", ability: "startDrawAnimal" },
+                     img: "9", ability: "startPlayAnimal" },
         grwGrove: { id: "grwGrove", rarity: "common", baseHp: 11,
                     elems: ["growth"], starter: "growth",
                     img: "10", ability: "trapEcho" },

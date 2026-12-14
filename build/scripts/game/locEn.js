@@ -1218,7 +1218,7 @@
             "hero.gobElite.ability": "When your goblin summons another goblin from the deck or discard, the summoned goblin gets +1/0",
             "hero.gobMaster.ability": "The first Strength spell you play in a battle returns to your hand",
             "hero.boss.ability": "The first goblin (not a token, summoned by a card) that dies returns: its card goes back to hand and is instantly replayed on the same cell for free",
-            "hero.grwBeasts.ability": "At the start of the battle, draws an additional random Animal card from the deck",
+            "hero.grwBeasts.ability": "At the start of the battle, plays a random Animal card from the deck onto a random battlefield cell",
             "hero.grwGrove.ability": "The first trap of yours that triggers in a battle applies its effect an additional time",
             "hero.grwWild.ability": "At the start of the battle, draws an additional random Plant card from the deck",
             "hero.grwMagic.ability": "Growth spells deal 1 more damage to creatures",
