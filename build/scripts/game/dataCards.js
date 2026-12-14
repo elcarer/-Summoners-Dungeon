@@ -628,7 +628,9 @@
     // «Непобеждённый» в «Залах Чести» (hon, W323).
     // В лигу/турниры герой попадает этим же реестром (arenaCup.pool,
     // for_work/sim_fast.mjs), в HERO_FOE_ORDER — для вкладки «Герои».
-    const SECRET_HEROES = { dec: "spectre", grw: "mycGrowth",
+    // W327: «Поджигатель» — секретный герой подземелья СИЛЫ (gob,
+    // «Гоблинские пещеры»).
+    const SECRET_HEROES = { gob: "strFire", dec: "spectre", grw: "mycGrowth",
         hon: "honPure" };
     // Колода врага: ядро архетипа; весь добор — только боссу (просил
     // юзер): с глубиной (floor ≥ 1) +2 карты из grow за этаж и 3..8 карт

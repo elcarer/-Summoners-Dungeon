@@ -792,6 +792,7 @@
                 const id = hand.splice(wi, 1)[0];
                 if (scorch && scorch.has(id)) {
                     scorch.delete(id);
+                    noteBurned(side, id); // W327 «Поджигатель»: журнал сожжённых
                     floatText(960, side === "p" ? 840 : 240,
                         `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                     burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
@@ -1243,6 +1244,7 @@
                         `🔥 ${GAME_LOC.t("burn.gone")}: `
                             + GAME_LOC.t(`card.${id}.name`), 0xff8f6e);
                     sfx("chpoc");
+                    noteBurned(side, id); // W327 «Поджигатель»: журнал сожжённых
                     burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
                     if (side === "p") layoutHand();
                     refreshHud();
@@ -1909,14 +1911,18 @@
                 const scorch = B.scorch[side];
                 let dropped = 0, burned = 0;
                 const droppedIds = [];
+                const burnedIds = [];
                 const takenIds = []; // все снятые с руки (и сгоревшие) — для «Пробоя савана»
                 A.lastRandomDiscard = takenIds;
                 for (let k = 0; k < n && hand.length; k++) {
                     const id = hand.splice((Math.random() * hand.length) | 0, 1)[0];
                     takenIds.push(id);
-                    if (scorch && scorch.has(id)) { scorch.delete(id); burned++; }
+                    if (scorch && scorch.has(id)) {
+                        scorch.delete(id); burned++; burnedIds.push(id);
+                    }
                     else { discard.push(id); dropped++; droppedIds.push(id); }
                 }
+                if (burnedIds.length) noteBurned(side, burnedIds); // W327
                 if (dropped) noteDiscard(dropped, side, droppedIds);
                 if (burned) burnNotify(side, burned); // «Пиромант» (str338)
                 floatText(960, side === "p" ? 640 : 300,
@@ -2040,6 +2046,7 @@
                 if (def.burn) { // «Сожжение» (tim229): свободный каст тоже сжигает
                     floatText(fp.x, fp.y + 60, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                     sfx("chpoc");
+                    noteBurned(side, pick.id); // W327 «Поджигатель»: журнал сожжённых
                     burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
                 } else {
                     noteDiscard(1, side, [pick.id]);

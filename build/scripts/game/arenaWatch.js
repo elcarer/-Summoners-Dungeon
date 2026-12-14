@@ -180,8 +180,8 @@
                 // ходящего (всегда «e»), effCost сверяет turnNo и способность
                 // героя стороны; при обмене метка с общим turnNo раунда дала
                 // бы скидку Акралона и в полуходе соперника
-                for (const k of ["scorch", "lastSpell", "forge", "convey",
-                    "nextTurnEnergy", "portalSeen", "extraTurn"])
+                for (const k of ["scorch", "burnedCards", "lastSpell", "forge",
+                    "convey", "nextTurnEnergy", "portalSeen", "extraTurn"])
                     if (B[k]) sw(B[k], "p", "e");
                 for (const k of Object.keys(B.heroFlags)) sw(B.heroFlags[k], "p", "e");
                 sw(B, "heroFirstSummon", "eFirstSummon");

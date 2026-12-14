@@ -764,6 +764,22 @@
         honPure: { id: "honPure", rarity: "rare", baseHp: 20,
                    elems: ["honor"], starter: "honor",
                    img: "101", ability: "startTurnProtect", abilityVal: 1 },
+        // ── ПОДЖИГАТЕЛЬ (W327, спека юзера): СЕКРЕТНЫЙ герой подземелья
+        // Силы («Гоблинские пещеры», cave gob). Карта heroes/102.png, 20♥,
+        // редкая, стихия Сила. Способность burnReturn: в начале своего
+        // хода ОДНА случайная карта, сожжённая в этом бою, возвращается
+        // в колоду (на случайное место; журнал сожжённых —
+        // B.burnedCards, пишет noteBurned из всех точек «Сожжения»;
+        // heroBurnReturn — arenaUpkeep). В обычные таблицы врагов
+        // (MOB_TABLES/CAVES) НЕ входит: спавнится только секретным
+        // событием (dungeonGen.ensureSecret, реестр
+        // GAME_DATA.SECRET_HEROES) после зачистки всех 6 этажей
+        // «Гоблинских пещер», в лигу/турниры попадает тем же реестром
+        // (arenaCup.pool / sim_fast). Ядро колоды — 18 карт спеки
+        // (ENCOUNTERS.strFire.core и STARTER_DECKS.strFire).
+        strFire: { id: "strFire", rarity: "rare", baseHp: 20,
+                   elems: ["strength"], starter: "strFire",
+                   img: "102", ability: "burnReturn" },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -835,7 +851,10 @@
         "mycGrowth",
         // Непобеждённый — СЕКРЕТНЫЙ герой «Залов Чести» (W323, спека
         // юзера): тот же порядок появления и захвата
-        "honPure"];
+        "honPure",
+        // Поджигатель — СЕКРЕТНЫЙ герой подземелья Силы (W327, спека
+        // юзера): тот же порядок появления и захвата
+        "strFire"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.

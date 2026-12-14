@@ -1295,6 +1295,7 @@
                                 B.scorch.e.delete(cardId);
                                 floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                                 sfx("chpoc");
+                                noteBurned("e", cardId); // W327 «Поджигатель»: журнал сожжённых
                                 burnNotify("e", 1); // «Пиромант» (str338)
                             } else { B.eDiscard.push(cardId); noteDiscard(1, "e", [cardId]); }
                             cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду

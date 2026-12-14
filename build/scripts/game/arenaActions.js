@@ -181,7 +181,10 @@
                 B.hand.splice(handIdx, 1);
                 // «Пиромант» (str338): карта сожжена (ПОСЛЕ снятия с руки —
                 // урон может дописать карту эффектами смерти)
-                if (burn) burnNotify("p", 1);
+                if (burn) {
+                    noteBurned("p", cardId); // W327 «Поджигатель»: журнал сожжённых
+                    burnNotify("p", 1);
+                }
                 B.selected = null;
                 B.spellTarget = false;
                 // рука игрока изменилась (карта разыграна) — аура «Голодного

@@ -218,6 +218,10 @@
                 // «Защиту 1» (уже имеющаяся «Защита» растёт на 1) — сразу
                 // после «начала хода» героя
                 heroStartTurnProtect(side);
+                // W327 «Поджигатель» (burnReturn; СЕКРЕТНЫЙ герой подземелья
+                // Силы): одна случайная сожжённая в этом бою карта
+                // возвращается в колоду — сразу после «начала хода» героя
+                heroBurnReturn(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -362,6 +366,7 @@
                             const bp = cellXY(b.col, b.row);
                             if (scorch && scorch.has(id)) {
                                 scorch.delete(id); // сгорела — сбросом не считается
+                                noteBurned(side, id); // W327 «Поджигатель»: журнал
                                 floatText(bp.x, bp.y - 66,
                                     `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
                             } else {
@@ -528,7 +533,10 @@
                             if (pv < ws) { ws = pv; wi = i; }
                         }
                         const id = hand.splice(wi, 1)[0];
-                        if (B.scorch.e.has(id)) B.scorch.e.delete(id);
+                        if (B.scorch.e.has(id)) {
+                            B.scorch.e.delete(id);
+                            noteBurned("e", id); // W327 «Поджигатель»: журнал
+                        }
                         else { B.eDiscard.push(id); noteDiscard(1, "e", [id]); }
                         floatText(960, 300, "⤓ " + GAME_LOC.t(`card.${id}.name`), 0xc9b98c);
                     }
@@ -883,6 +891,34 @@
                 punch(u.node);
                 sfx("chpoc");
                 onEffectGain(u); // «Изменённый» (W84): полученная «Защита»
+                refreshHud();
+                return true;
+            };
+
+            // «Поджигатель» (W327, спека юзера; СЕКРЕТНЫЙ герой подземелья
+            // СИЛЫ): burnReturn — в начале хода владельца ОДНА случайная
+            // карта из сожжённых за этот бой (журнал B.burnedCards, пишет
+            // noteBurned) возвращается в КОЛОДУ на случайное место — как
+            // «Медальон древних»: в руку не идёт, сброс не трогается,
+            // метка «Сожжения» не восстанавливается (вернулась чистой).
+            // Сожжённых нет — способность молчит, журнал не тратится.
+            // Порядок жеребьёвки — как во всех способностях «в начале хода»
+            // (после «Мицелия» и «Непобеждённого»). Работает у ОБЕИХ
+            // сторон, зеркало рассадки сима/Арены (swap) меняет журнал
+            // местами вместе с креслами
+            A.heroBurnReturn = function heroBurnReturn(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "burnReturn") return false;
+                const log = B.burnedCards && B.burnedCards[side];
+                if (!log || !log.length) return false;
+                const id = log.splice((Math.random() * log.length) | 0, 1)[0];
+                const deck = side === "p" ? B.deck : B.eDeck;
+                deck.splice((Math.random() * (deck.length + 1)) | 0, 0, id);
+                heroAbilUse(side, "burnReturn");
+                floatText(960, side === "p" ? 840 : 240,
+                    "↩ " + GAME_LOC.t(`card.${id}.name`), 0xb7d0ef);
+                sfx("chpoc");
                 refreshHud();
                 return true;
             };

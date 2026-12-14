@@ -1547,7 +1547,10 @@
                 }
                 A.recalcAuras(); // «Каток» (tim236): сброс мог стать короче
                 floatText(960, 640, `🔥 ${GAME_LOC.t(`card.${cardId}.name`)}`, 0xffb26e);
-                if (burned) burnNotify("p", 1); // «Пиромант» (str338): карта сожжена
+                if (burned) {
+                    noteBurned("p", cardId); // W327 «Поджигатель»: журнал сожжённых
+                    burnNotify("p", 1); // «Пиромант» (str338): карта сожжена
+                }
                 if (B.ritual) ritualAfterCast(); // «Обряд перемен» в повторе
             };
 

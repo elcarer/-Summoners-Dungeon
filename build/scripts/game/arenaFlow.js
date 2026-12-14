@@ -192,6 +192,7 @@
                     floatText(960, side === "p" ? 640 : 300,
                         `🔥 ${GAME_LOC.t("burn.gone")} ×${burned}`, 0xff8f6e);
                     sfx("chpoc");
+                    noteBurned(side, burnedIds); // W327 «Поджигатель»: журнал сожжённых
                     burnNotify(side, burned); // «Пиромант» (str338): карты сожжены
                 }
                 floatText(960, side === "p" ? 640 : 300, `✧ ${n}`, 0x8cd0ef);

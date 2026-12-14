@@ -580,11 +580,15 @@
                 _noteDiscard(n, side, ids) { noteDiscard(n, side, ids); return true; },
                 // W326: «Сожжение» и «Пиромант» — метки, сбросы и прямой
                 // вызов хука сожжения (проба троицы 336–338)
+                // W327: burnedP/burnedE — журнал сожжённых за бой карт
+                // («Поджигатель», способность burnReturn)
                 burnState: () => ({
                     scorchP: B ? [...B.scorch.p] : [],
                     scorchE: B ? [...B.scorch.e] : [],
                     discardP: B ? [...B.discard] : [],
                     discardE: B ? [...B.eDiscard] : [],
+                    burnedP: B && B.burnedCards ? [...B.burnedCards.p] : [],
+                    burnedE: B && B.burnedCards ? [...B.burnedCards.e] : [],
                 }),
                 _burnNotify(side, n) { burnNotify(side, n); return true; },
                 // тест-хуки волны «Тлен 144–146»: текущая сцена поля и лист

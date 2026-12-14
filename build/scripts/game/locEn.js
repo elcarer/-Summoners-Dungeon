@@ -1660,6 +1660,9 @@
             // W323: the Undefeated — secret hero of the Halls of Honor
             "enc.honPure.title": "The Undefeated",
             "hero.honPure.ability": "At the start of your turn, a random creature of yours gains \"Protection 1\"; if it already has \"Protection\", that Protection increases by 1",
+            // W327: Firestarter — secret hero of the Strength dungeon
+            "enc.strFire.title": "Firestarter",
+            "hero.strFire.ability": "At the start of your turn, a random card of yours that was burned this battle returns to your deck",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
