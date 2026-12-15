@@ -11,7 +11,7 @@
 // Три части:
 //   createBrain()   — «мозг»: ТЕНЕВАЯ арена (второй контекст A на тех же
 //                     модулях боя, без показа и таймеров) и поиск хода;
-//   brainLink       — связь: в браузере мозг живёт в отдельном потоке
+//   brainLink       — связь: в браузере мозг живёт в отдельных потоках
 //                     (aiWorker.js) и картинку не тормозит; симулятор
 //                     (for_work/sim_fast.mjs) держит его в своём процессе;
 //   installAiBrain  — розыгрыш полухода по ответам мозга (brainTurn из
@@ -68,6 +68,45 @@
     // бой на глазах игрока: думать вглубь до ms на решение — столько же
     // длится показ одной карты врага. Промотка Арены — без глубины
     NS.BRAIN_LIVE = { top: 8, n: 16, ms: 800 };
+
+    const better = (v, than, eps) => v > than + eps * 4 * than * (1 - than) + 1e-7;
+    // Выбор из линий просчёта вглубь { c, v — мелкая оценка, s — сумма
+    // глубоких, n — сколько их }: m — средняя цена, мелкая оценка — с весом
+    // prior «проб». Линии, отсеянные на полпути, не в счёт. c: null — «ничего
+    // не играть»
+    function pick(all, o) {
+        let most = 0, pass = null, top = null;
+        for (const l of all) {
+            l.m = (l.s + l.v * o.prior) / (l.n + o.prior);
+            most = Math.max(most, l.n);
+            if (!l.c) pass = l;
+        }
+        for (const l of all)
+            if (l.c && l.n >= most * 0.6 && (!top || l.m > top.m)) top = l;
+        return top && better(top.m, pass.m, o.eps) ? top : pass;
+    }
+    // Ответы нескольких потоков на один вопрос — в один: каждый считал на
+    // своих раскладах скрытого, суммы складываются
+    NS.brainMerge = function brainMerge(rs) {
+        const deep = rs.filter((r) => r.root);
+        if (deep.length < 2 || !rs[0].root) return rs[0];
+        const by = new Map();
+        for (const r of deep) for (const l of r.root) {
+            const k = JSON.stringify(l.c);
+            let x = by.get(k);
+            if (!x) by.set(k, x = { c: l.c, v: 0, s: 0, n: 0, w: 0 });
+            x.v += l.v;
+            x.s += l.s;
+            x.n += l.n;
+            x.w++;
+        }
+        const all = [...by.values()];
+        for (const x of all) x.v /= x.w;
+        const best = pick(all, NS.BRAIN_OPT);
+        if (best.c) return { ...best.c, v: best.m, n: best.n };
+        const d = deep.find((r) => r.stop && r.draw !== null);
+        return { stop: true, v: best.m, n: best.n, draw: d ? d.draw : null };
+    };
 
     // ══ МОЗГ ═══════════════════════════════════════════════════════════════
     NS.createBrain = function createBrain(cfg = {}) {
@@ -472,7 +511,6 @@
                 if (T === "anyUnitOrFoe") out.push({ id, tg: [-1, -1] }); // база
             } else out.push({ id });
         }
-        const better = (v, than, eps) => v > than + eps * 4 * than * (1 - than) + 1e-7;
         const sameCell = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
         // можно ли добавить вариант c к линии: карт хватает, клетка не занята
         function fits(line, c) {
@@ -523,7 +561,12 @@
                 lines.sort((a, b) => b.v - a.v);
             }
             let best = lines.length && better(lines[0].v, pass.v, o.eps) ? lines[0] : pass;
-            if (o.top && lines.length && !win) best = await deeper(lines, pass, ev, o, seeds, rand, t0);
+            let root = null;
+            if (o.top && lines.length && !win) {
+                root = await deeper(lines, pass, ev, o, seeds, rand, t0);
+                best = pick(root, o);
+                best.v = best.m;
+            }
             // добор: решается на остановке — последним действием хода
             let draw = null;
             if (o.draw && best === pass) {
@@ -534,10 +577,13 @@
             const res = best.c ? { ...best.c, v: best.v, v0 }
                 : { stop: true, v: best.v, v0, draw };
             if (o.line) res.line = best.line;
-            // все оценённые варианты — для обучения и разбора ходов
+            if (root) res.n = best.n; // раскладов вглубь у выбранного
+            // цены линий — чтобы сложить ответы потоков (brainMerge)
+            if (o.ms && root) res.root = root.map((l) => ({ c: l.c, v: l.v0, s: l.s, n: l.n }));
+            // все оценённые варианты — для разбора ходов (for_work/ai_smart)
             if (o.list) {
                 res.list = ev.map((e) => ({ ...e.c, v: e.v }));
-                res.deep = o.deep;
+                res.deep = root;
             }
             return res;
         }
@@ -545,22 +591,17 @@
         // ── вглубь: доигранный ход → лучший ответ соперника → оценка ───────
         // Сравниваются лучшие линии с РАЗНОЙ первой картой (и «ничего не
         // играть»), все — на одних и тех же раскладах скрытого; после
-        // каждого расклада слабые отсеиваются
+        // каждого расклада слабые отсеиваются. Выбирает из них pick
         async function deeper(lines, pass, ev, o, seeds, rand, t0) {
-            const seen = new Set(), live = [];
+            const seen = new Set(), all = [];
             for (const l of lines) {
                 if (seen.has(l.c)) continue;
                 seen.add(l.c);
-                live.push({ c: l.c, v: l.v, line: l.line });
-                if (live.length >= o.top) break;
-            }
-            // для обучения: ещё несколько ходов наугад, по одному на карту
-            for (let i = 0; i < (o.wild || 0) && ev.length; i++) {
-                const e = ev[(rnd() * ev.length) | 0], l = ev.find((x) => x.c.id === e.c.id && !seen.has(x.c));
-                if (l) { seen.add(l.c); live.push({ c: l.c, v: l.v, line: l.line }); }
+                all.push({ c: l.c, v: l.v, line: l.line });
+                if (all.length >= o.top) break;
             }
             // доиграть ход: добавлять по лучшей карте, пока оценка растёт
-            for (const l of live) for (let i = 0; i < o.ext && l.line.length > 1; i++) {
+            for (const l of all) for (let i = 0; i < o.ext && l.line.length > 1; i++) {
                 const got = {};
                 let add = null;
                 for (const e of ev) {
@@ -571,31 +612,33 @@
                 if (!add) break;
                 l.line = l.line.concat(add);
             }
-            let all = live.concat(pass);
-            for (const l of all) { l.s = l.v * o.prior; l.n = o.prior; l.m = l.v; }
-            const late = () => o.ms && performance.now() - t0 > o.ms;
-            for (let i = 0; i < o.n && all.length > 1 && !late(); i++) {
+            // время вышло посреди первого расклада — «ничего не играть» уже
+            // посчитано: стоит вторым
+            all.splice(1, 0, pass);
+            for (const l of all) { l.v0 = l.m = l.v; l.s = l.n = 0; }
+            o.late = () => o.ms > 0 && performance.now() - t0 > o.ms;
+            let live = all.slice();
+            for (let i = 0; i < o.n && live.length > 1 && !o.late(); i++) {
                 const seed = rand(), sub = rand();
-                for (const l of all) {
+                for (const l of live) {
                     const v = await deepLine(l.line, seed, lcg(sub), o);
-                    if (v === null) continue;
-                    l.s += v;
-                    l.n++;
-                    l.m = l.s / l.n;
-                    if (late()) break;
+                    if (v !== null) {
+                        l.s += v;
+                        l.n++;
+                        l.m = (l.s + l.v * o.prior) / (l.n + o.prior);
+                    }
+                    if (o.late()) break;
                 }
-                all.sort((a, b) => b.m - a.m);
+                live.sort((a, b) => b.m - a.m);
                 if (o.full) continue; // эталон для замеров: без отсева
                 // явный лидер после двух раскладов — дальше не считать
-                if (i > 0 && all[0].m - all[1].m > 0.2) break;
-                all = all.slice(0, Math.max(2, Math.ceil(all.length * 0.7)));
+                if (i > 0 && live[0].m - live[1].m > 0.2) break;
+                live = live.slice(0, Math.max(2, Math.ceil(live.length * 0.7)));
             }
-            if (o.list) o.deep = live.concat(pass).map((l) => ({ c: l.c, m: l.m, n: l.n, v: l.v }));
-            const top = all[0];
-            pass.v = pass.m;
-            if (top === pass || (all.includes(pass) && !better(top.m, pass.m, o.eps))) return pass;
-            top.v = top.m;
-            return top;
+            // не успели посчитать и «ничего не играть» — сравнить не с чем:
+            // решают мелкие оценки
+            if (!pass.n) for (const l of all) l.s = l.n = 0;
+            return all;
         }
         // одна линия на одном раскладе: шанс ходящего после ответа соперника
         async function deepLine(line, seed, rand, o) {
@@ -611,13 +654,11 @@
                 h = held;
             } catch (e) { fail(e); return null; } finally { handOver = false; held = null; }
             if (!h) return v; // бой кончился раньше
-            const note = o.tap && o.tap(h, line); // обучение: положение и его цена
             const w = await turnOf(h, o, rand);
-            if (note && w !== null) note(w);
             return w === null ? null : h.mine ? w : 1 - w;
         }
         // ход ходящего положения h — его собственным поиском (одна глубина),
-        // затем оценка; ответ — шанс этого ходящего, null — сбой
+        // затем оценка; ответ — шанс этого ходящего, null — сбой или время
         async function turnOf(h, o, rand) {
             const keep = [ROOT, SECOND, objs, kinds, refO, refK, refT];
             const enter = (x) => {
@@ -632,6 +673,7 @@
                 enter(h);
                 let r = null;
                 for (let i = 0; i < 12; i++) {
+                    if (o.late()) return null; // время вышло
                     r = await search(p, rand);
                     if (!r) return null;
                     // сыграть по-настоящему: расклад этой пробы уже задан.
@@ -694,67 +736,103 @@
     };
 
     // ══ СВЯЗЬ ══════════════════════════════════════════════════════════════
-    // Браузер: мозг — в отдельном потоке. Список его скриптов берётся из
+    // Браузер: мозг — в отдельных потоках. Список их скриптов берётся из
     // index.html (модули карт, боя и ИИ) — новый модуль боя попадает в поток
-    // сам. Не открылся обычный поток (особый протокол сборки) — второй заход:
-    // те же исходники одним куском через Blob. Не вышло и так — мозг «мёртв»,
-    // ходит прежний ИИ.
+    // сам. Первый поток поднимается при входе в бой, потом — помощники (по
+    // числу ядер): в бою на глазах игрока все думают над одним вопросом,
+    // каждый на своих раскладах скрытого; промотку считает один.
+    // Не открылся обычный поток (особый протокол сборки) — второй заход: те же
+    // исходники через Blob. Не вышло и так — мозг «мёртв», ходит прежний ИИ.
     const SRC = typeof document !== "undefined" && document.currentScript
         ? document.currentScript.src : "";
     const NEED = /\/(cards\w*|heroesData|data(Encounters|Cards)|arena\w*|ai[A-Z]\w*)\.js(\?.*)?$/;
-    const SKIP = /\/(arenaCup|aiWorker)\.js/;
-    const BOOT_MS = 15000;  // столько ждём подъёма потока
+    const SKIP = /\/arenaCup\.js/;
+    const BOOT_MS = 15000;  // столько ждём подъёма первого потока
     const WAIT_MS = 6000;   // …и ответа на одно решение
+    const THREADS = 4;      // потоков самое большее; два ядра — самой игре
     const link = NS.brainLink = {
         state: "off", // off → boot → on | dead
         why: null,    // почему мёртв (диагностика)
         mode: null,   // "worker" | "blob"
+        threads: 0,   // потоков в работе
         asks: 0, fails: 0, redo: 0, ms: 0, maxMs: 0,
+        deep: 0,      // сыграно раскладов вглубь за выбранный ход (сумма)
         enabled: true, // выключатель для проверок (false — ходит прежний ИИ)
         busy: 0,       // вопросов без ответа (промотка ждёт их, arenaWatch)
     };
-    let worker = null, waiters = [], idle = [], seq = 0;
-    const pending = new Map();
+    const opened = new Set(); // все потоки, и ещё не поднявшиеся
+    let team = [], waiters = [], idle = [], seq = 0, hot = null;
     // обещание «мозг ответил» — для промотки: кадры вхолостую не крутить
     link.free = () => (link.busy ? new Promise((res) => idle.push(res)) : Promise.resolve());
     const settle = (ok) => { const q = waiters; waiters = []; for (const f of q) f(ok); };
-    function listen(w, onDead) {
-        w.onmessage = (ev) => {
-            const m = ev.data;
-            if (m.ready) { link.state = "on"; settle(true); return; }
-            if (m.dead) { onDead(m.dead); return; }
-            const f = pending.get(m.n);
-            pending.delete(m.n);
-            if (f) f(m.r);
-        };
-        w.onerror = (e) => onDead("worker: " + (e.message || "не загрузился"));
-    }
+    const url = (f) => new URL(f, SRC).href;
     const sources = () => [...document.scripts].map((s) => s.src)
         .filter((u) => NEED.test(u) && !SKIP.test(u));
+    // поток: make — как открыть, boot — что загрузить; onDead — один раз
+    function open(make, boot, onReady, onDead) {
+        const t = { w: make(), pending: new Map() };
+        const dead = (why) => { if (opened.has(t)) { drop(t); onDead(why); } };
+        opened.add(t);
+        t.w.onmessage = (ev) => {
+            const m = ev.data;
+            if (m.ready) { team.push(t); link.threads = team.length; onReady(m); return; }
+            if (m.dead) { dead(m.dead); return; }
+            const f = t.pending.get(m.n);
+            t.pending.delete(m.n);
+            if (f) f(m.r);
+        };
+        t.w.onerror = (e) => dead("worker: " + (e.message || "не загрузился"));
+        t.w.postMessage(boot);
+        return t;
+    }
+    function drop(t) {
+        opened.delete(t);
+        t.w.terminate();
+        team = team.filter((x) => x !== t);
+        link.threads = team.length;
+        for (const f of t.pending.values()) f(null);
+        t.pending.clear();
+    }
     function kill(why) {
         link.state = "dead";
         link.why = why;
-        if (worker) { try { worker.terminate(); } catch (e) { /* уже закрыт */ } }
-        worker = null;
-        for (const f of pending.values()) f(null);
-        pending.clear();
+        for (const t of [...opened]) drop(t);
         settle(false);
         console.warn("Мозг ИИ не работает (" + why + ") — ходит прежний ИИ");
     }
+    function start(mode, make, boot, onFail) {
+        link.mode = mode;
+        try {
+            open(make, boot, (m) => {
+                if (link.state !== "boot") return;
+                link.state = "on";
+                settle(true);
+                helpers(make, m.src);
+            }, (why) => (link.state === "boot" ? onFail(why) : team.length ? 0 : kill(why)));
+        } catch (e) { onFail((e && e.message) || String(e)); }
+    }
+    // помощники: код модулей уже готов — его прислал первый поток
+    function helpers(make, src) {
+        const n = Math.min(THREADS, (navigator.hardwareConcurrency || 4) - 2);
+        for (let i = 1; i < n; i++) {
+            try {
+                const t = open(make, { boot: 1, src, done: 1 },
+                    () => { if (hot) send(t, hot); }, () => {});
+            } catch (e) { return; } // обойдёмся без них
+        }
+    }
     async function bootBlob(why) {
         try {
-            if (worker) worker.terminate();
-            const urls = [SRC, new URL("aiWorker.js", SRC).href,
-                ...sources().filter((u) => u !== SRC)];
-            const texts = await Promise.all(urls.map((u) => fetch(u).then((r) => {
+            const read = (u) => fetch(u).then((r) => {
                 if (!r.ok) throw new Error(u + " " + r.status);
                 return r.text();
-            })));
-            const blob = new Blob(texts.map((t) => t + "\n;\n"), { type: "text/javascript" });
-            link.mode = "blob";
-            worker = new Worker(URL.createObjectURL(blob));
-            listen(worker, (w2) => kill(why + " | " + w2));
-            worker.postMessage({ boot: 1 });
+            });
+            const own = await Promise.all([SRC, url("aiUnwith.js"),
+                url("../../dll/acorn.js"), url("aiWorker.js")].map(read));
+            const src = await Promise.all(sources().map(async (u) => [u, await read(u)]));
+            const blob = URL.createObjectURL(new Blob(own.map((t) => t + "\n;\n"),
+                { type: "text/javascript" }));
+            start("blob", () => new Worker(blob), { boot: 1, src }, (w2) => kill(why + " | " + w2));
         } catch (e) { kill(why + " | " + ((e && e.message) || e)); }
     }
     // поднять поток заранее (вход в бой): к первому ходу врага он готов
@@ -762,19 +840,18 @@
         if (link.state !== "off") return;
         if (typeof Worker === "undefined" || !SRC) { kill("нет Worker"); return; }
         link.state = "boot";
-        link.mode = "worker";
-        try {
-            worker = new Worker(new URL("aiWorker.js", SRC).href);
-            let failed = false;
-            listen(worker, (why) => {
-                if (failed) return;
-                failed = true;
-                if (link.state === "boot") bootBlob(why); else kill(why);
-            });
-            worker.postMessage({ boot: 1, urls: sources() });
-        } catch (e) { bootBlob((e && e.message) || String(e)); }
+        start("worker", () => new Worker(url("aiWorker.js")), { boot: 1, urls: sources() }, bootBlob);
         setTimeout(() => { if (link.state === "boot") kill("не поднялся за " + BOOT_MS + " мс"); }, BOOT_MS);
     };
+    // вопрос одному потоку: ответ, null — сбой, "late" — молчит
+    function send(t, req) {
+        const n = ++seq;
+        return new Promise((res) => {
+            t.pending.set(n, res);
+            t.w.postMessage({ n, req });
+            setTimeout(() => { if (t.pending.delete(n)) res("late"); }, WAIT_MS);
+        });
+    }
     // решение мозга по снимку боя; null — ответа нет
     link.ask = async function ask(req) {
         link.busy++;
@@ -784,19 +861,25 @@
     };
     async function answer(req) {
         link.warm();
+        if (!hot) hot = req; // на нём разогреются помощники
         if (link.state === "boot") await new Promise((res) => waiters.push(res));
         if (link.state !== "on") return null;
-        const n = ++seq, t0 = performance.now();
+        const t0 = performance.now();
         link.asks++;
-        const r = await new Promise((res) => {
-            pending.set(n, res);
-            worker.postMessage({ n, req });
-            setTimeout(() => { if (pending.delete(n)) res("late"); }, WAIT_MS);
-        });
+        const who = req.opt && req.opt.ms ? team.slice() : team.slice(0, 1);
+        const got = await Promise.all(who.map((t, i) => send(t, i ? { ...req, salt: i } : req)));
+        // один из потоков замолчал — дальше без него
+        got.forEach((r, i) => { if (r === "late" && team.length > 1) drop(who[i]); });
+        const rs = got.filter((r) => r && r !== "late");
         const ms = performance.now() - t0;
         link.ms += ms;
         link.maxMs = Math.max(link.maxMs, ms);
-        if (r && r !== "late") { link.fails = 0; return r; }
+        if (rs.length) {
+            link.fails = 0;
+            const r = NS.brainMerge(rs);
+            link.deep += r.n || 0;
+            return r;
+        }
         // сбой или таймаут: этот ход доиграет прежний ИИ; три подряд — мозг
         // выключается до перезапуска игры
         link.fails++;

@@ -2,8 +2,11 @@
 // ставит заглушки браузерных объектов, загружает модули карт, боя и ИИ
 // (список присылает страница — из index.html), поднимает теневую арену и
 // отвечает на вопросы «что сыграть». В index.html не подключается.
-// Второй способ загрузки — Blob: aiBrain.js, этот файл и модули одним куском
-// (тогда сообщение boot приходит без urls).
+// Модули боя переписываются без with (aiUnwith.js) — просчёт вдвое быстрее.
+// Делает это первый поток и отдаёт готовые тексты странице: помощники
+// получают их в сообщении boot.
+// Второй способ загрузки — Blob: этот файл и всё нужное ему одним куском,
+// тексты модулей присылает страница.
 (function () {
     const g = self;
     if (!g.GAME_ARENA) importScripts("aiBrain.js");
@@ -21,14 +24,34 @@
     // просчёте это рядовое дело — консоль игры не засоряем
     const warn = console.warn.bind(console);
     console.warn = () => {};
+    const BATTLE = /\/(arena|ai[A-Z])\w*\.js/, MODEL = /\/aiBrainModel\.js/;
+    // m.urls — адреса модулей (тексты берём сами) или m.src — готовые
+    // [[адрес, текст], …]; m.done — они уже без with
+    async function load(m) {
+        const src = m.src || await Promise.all(m.urls.map(async (u) => {
+            const r = await fetch(u);
+            if (!r.ok) throw new Error(u + " " + r.status);
+            return [u, await r.text()];
+        }));
+        if (!m.done) try {
+            if (!g.GAME_UNWITH) importScripts("aiUnwith.js", "../../dll/acorn.js");
+            const own = src.filter(([u]) => BATTLE.test(u) && !MODEL.test(u));
+            const out = g.GAME_UNWITH(g.acorn.parse, own.map((x) => x[1]));
+            own.forEach((x, i) => { x[1] = out[i]; });
+        } catch (e) { // исходники как есть: медленнее, но верно
+            warn("Мозг ИИ: ускоритель не разобрал модули —", (e && e.message) || e);
+        }
+        for (const [u, t] of src) (0, eval)(t + "\n//# sourceURL=" + u);
+        return src;
+    }
     let brain = null;
     g.onmessage = async (ev) => {
         const m = ev.data;
         if (m.boot) {
             try {
-                if (m.urls) importScripts(...m.urls.filter((u) => !/\/aiBrain\.js/.test(u)));
+                const src = await load(m);
                 brain = g.GAME_ARENA.createBrain();
-                g.postMessage({ ready: 1 });
+                g.postMessage({ ready: 1, src: m.done ? null : src });
             } catch (e) {
                 g.postMessage({ dead: String((e && e.stack) || e).slice(0, 800) });
             }
