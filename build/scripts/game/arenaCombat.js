@@ -920,7 +920,8 @@
             A.riddlesAct = function riddlesAct(side, selfId) {
                 const hand = side === "p" ? B.hand : B.eHand;
                 const cands = hand.filter((id) => id !== selfId
-                    && CARDS[id] && CARDS[id].type === "spell");
+                    && CARDS[id] && CARDS[id].type === "spell"
+                    && !costBanned(id));
                 if (!cands.length) return false;
                 for (let i = cands.length - 1; i > 0; i--) { // случайный порядок
                     const j = (Math.random() * (i + 1)) | 0;
@@ -1087,7 +1088,8 @@
                 const cands = hand.filter((id) => {
                     if (id === "hw265") return false;
                     const d = CARDS[id];
-                    return d && (d.type === "spell" || d.type === "trap");
+                    return d && (d.type === "spell" || d.type === "trap")
+                        && !costBanned(id); // W347: запрещённую стоимость не играем
                 });
                 if (!cands.length) return 0;
                 for (let i = cands.length - 1; i > 0; i--) { // случайный порядок
@@ -1189,7 +1191,8 @@
                     && CARDS[id].type === "spell"
                     && (CARDS[id].cost || 0) <= 4
                     && !CARDS[id].spell.copyLast
-                    && !CARDS[id].spell.burnScript);
+                    && !CARDS[id].spell.burnScript
+                    && !costBanned(id)); // W347: запрещённую стоимость не играем
             };
             A.burnScriptAct = function burnScriptAct(side, selfId) {
                 if (!B || B.stopped || B.phase === "over") return false;

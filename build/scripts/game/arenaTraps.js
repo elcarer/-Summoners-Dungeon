@@ -28,7 +28,8 @@
                         && !traps.some((tr) => !tr.unit && tr.col === c2 && tr.row === r2));
                 if (!cells.length) return;
                 const i = hand.findIndex((id) => CARDS[id] && CARDS[id].type === "trap"
-                    && CARDS[id].trap.effect !== "castRandom");
+                    && CARDS[id].trap.effect !== "castRandom"
+                    && !costBanned(id)); // W347: запрещённую стоимость не играем
                 if (i < 0) return;
                 const cardId = hand.splice(i, 1)[0];
                 const [col, row] = cells[0];
@@ -872,7 +873,8 @@
                     const hand = side === "p" ? B.hand : B.eHand;
                     const discard = side === "p" ? B.discard : B.eDiscard;
                     const i = hand.findIndex((id) =>
-                        CARDS[id] && CARDS[id].type === "unit");
+                        CARDS[id] && CARDS[id].type === "unit"
+                        && !costBanned(id)); // W347: запрещённую стоимость не играем
                     if (i >= 0 && !unitAt(u.col, u.row)
                         && !bubbleBlocked(side, hand[i])) {
                         const cardId = hand.splice(i, 1)[0];

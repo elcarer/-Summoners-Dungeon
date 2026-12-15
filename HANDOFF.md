@@ -43,6 +43,36 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-15)
 
+- **W347** — СЕКРЕТНЫЙ герой Мудрости **«Счетовод»** (спека юзера +
+  поправка: запрет стоимости действует полный ход — свой полуход и
+  полуход противника, до начала своего следующего хода):
+  `HEROES.accountant` (Мудрость, 20♥, rare, `img: "104"`,
+  `ability: "costBan"`, `starter: "accountant"`),
+  `ENCOUNTERS.accountant` (scene 3, 20♥, wisdom, ядро ровно 18 карт:
+  Массовый психоз wis342×3, Магическая губка wis343×3, Заслуженный урок
+  wis344×3, Озёрная дева wis111×3, Смерч wis100×3, Песчаный дух wis109×3),
+  `STARTER_DECKS.accountant` = ядро, `SECRET_HEROES.wis = "accountant"`
+  («Подземные ключи», 6 этажей), `HERO_FOE_ORDER`; локализация RU/EN
+  (`enc.accountant.title`, `hero.accountant.ability`,
+  `arena.costBanHud/Float/Deny`, `costban.title/hint`). Способность
+  `costBan`: в начале своего хода владелец выбирает число 0..9 (игрок —
+  панель `arenaPanels.openCostBanPanel` после марша из
+  `playerTurnStart` → `openTurnStartPanels`, выбор обязателен, Escape не
+  закрывает; ИИ — `aiPickCostBan`), карты с этой `def.cost` нельзя
+  разыгрывать НИ ОДНОЙ стороне до начала следующего хода владельца.
+  Запреты сторон — `B.costBans {p,e}` (сброс в `upkeep` своей стороны до
+  нового выбора; `costBanPick` — ожидание выбора игрока), гейт
+  `costBanned(id)` в розыгрышах игрока (`onCardTap`/`castSpell`/
+  `onCellTap`/`canDropAt`/`cryptAutoPlay`/`chaosPFree`/`burnScriptCands`/
+  `trapOnMoveAct`/`doubleCastAct`/`darkOffering`/`elementalCircleTick`/
+  `timeCaveTick`/`portalMasterTick`) и ИИ (`aiPlay` фильтры и гейт,
+  `aiTree`, `chaosFreePlay`, гейт `hwSpellPlay`, `aiSpellPlayable`);
+  HUD-строка `refreshCostBanHud` («Запрет стоимости: N⚡»); снапшот боя
+  (`arenaSave`) и зеркало рассадки (`watchSwap` + `swap()` сима,
+  `WATCHSWAP_FP` = `f1053b8`). Лига/турниры: пул 80 → **81** (RR 6480),
+  колода — ядро 18 карт; карты ядра уже поддержаны ИИ (W346 и раньше).
+  Проба `for_work/probe_w347_accountant.mjs` — **52/0**; сим-смоук
+  (accountant vs accountant, 1 бой) — 0 ошибок; полный смоук не гонялся.
 - **W346** — новые карты Мудрости **342–344** (спека юзера, лица отрисованы):
   **«Массовый психоз»** (`wis342`, заклинание 5⚡, эпическое, Контроль, без
   цели): все существа и постройки противника теряют все способности и

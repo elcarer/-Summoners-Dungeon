@@ -178,6 +178,66 @@
                 }
                 return Math.max(0, def.cost - d);
             };
+            // ── W347 «Счетовод» (costBan, спека юзера; СЕКРЕТНЫЙ герой
+            // подземелья Мудрости): в начале своего хода владелец выбирает
+            // число 0..9; карты с этой стоимостью (def.cost) нельзя
+            // разыгрывать НИ ОДНОЙ стороне до начала следующего хода
+            // владельца — то есть весь его полуход И полуход противника.
+            // B.costBans[side] — номер, выбранный стороной-владельцем (null —
+            // запрета нет); старый запрет сбрасывается в upkeep этой
+            // стороны перед новым выбором. Работает у обеих сторон; зеркало
+            // рассадки меняет costBans вместе с креслами.
+            A.costBanned = function costBanned(cardId) {
+                if (!B || !B.costBans) return false;
+                const def = CARDS[cardId];
+                if (!def) return false;
+                const c = def.cost || 0;
+                const bans = B.costBans;
+                return (bans.p !== null && bans.p !== undefined && bans.p === c)
+                    || (bans.e !== null && bans.e !== undefined && bans.e === c);
+            };
+            A.costBanNumbers = function costBanNumbers() {
+                const out = [];
+                if (!B || !B.costBans) return out;
+                for (const s of ["p", "e"]) {
+                    const v = B.costBans[s];
+                    if (v !== null && v !== undefined && !out.includes(v))
+                        out.push(v);
+                }
+                return out;
+            };
+            // Выбор ИИ (W347): число, которое сильнее бьёт по руке противника
+            // и слабее — по своей. Свои карты в руке, которые прямо сейчас по
+            // карману, — большой минус (нельзя разыграть в этот ход);
+            // недоступные по энергии — маленький; карты противника в руке —
+            // плюс за каждую. При равенстве берётся меньший номер.
+            A.aiPickCostBan = function aiPickCostBan(side) {
+                const ownHand = side === "p" ? B.hand : B.eHand;
+                const foeHand = side === "p" ? B.eHand : B.hand;
+                const ownEnergy = side === "p" ? B.energy : B.eEnergy;
+                const own = {}, foe = {};
+                for (const id of ownHand) {
+                    const d = CARDS[id];
+                    if (!d) continue;
+                    const c = d.cost || 0;
+                    if (c < 0 || c > 9) continue;
+                    own[c] = (own[c] || 0)
+                        + (effCost(id, side) <= ownEnergy ? 1 : 0.35);
+                }
+                for (const id of foeHand) {
+                    const d = CARDS[id];
+                    if (!d) continue;
+                    const c = d.cost || 0;
+                    if (c < 0 || c > 9) continue;
+                    foe[c] = (foe[c] || 0) + 1;
+                }
+                let best = 0, bestScore = -Infinity;
+                for (let c = 0; c <= 9; c++) {
+                    const score = (foe[c] || 0) - (own[c] || 0) * 1.6;
+                    if (score > bestScore) { bestScore = score; best = c; }
+                }
+                return best;
+            };
             // «Архилич» (decLich): трата флага первой Эпической карты —
             // зовётся из точек РЕАЛЬНОЙ оплаты карты (игрок: castSpell/
             // playCardAt; ИИ: aiPlay). Бесплатные касты (руна, повторы

@@ -659,7 +659,8 @@
                 if (s.hwSpellPlay && !B.eHand.some((id) => {
                     if (id === "hw265") return false;
                     const d = CARDS[id];
-                    return d && (d.type === "spell" || d.type === "trap");
+                    return d && (d.type === "spell" || d.type === "trap")
+                        && !costBanned(id); // W347: запрещённую стоимость не играем
                 })) return false;
                 // «Общие загадки» (wt273, W80): в руке нет другого
                 // заклинания — применить эффект нечего, карту переводить зря

@@ -664,6 +664,7 @@
                 if (!def || def.type !== "trap") return false; // не ловушка — молча смотрим
                 B.portalSeen[side] = B.turnNo;
                 if (!trapPlayableNow(side, def)) return false; // разыграть не выйдет
+                if (costBanned(id)) return false; // W347: стоимость запрещена
                 if (side === "p") {
                     openPortalPanel(id);
                     return true;
@@ -1646,6 +1647,79 @@
                 closeTorturePanel();
                 if (tortureShroud) shroudBreakCast("p", side);
                 else randomDiscard(side, tortureCount);
+            };
+
+            // ── «Счетовод» (W347, спека юзера; СЕКРЕТНЫЙ герой подземелья
+            // Мудрости): панель выбора числа 0..9 в начале хода игрока.
+            // Карты этой стоимости нельзя разыгрывать до начала его
+            // следующего хода (обе стороны, включая ход противника).
+            // Открывается после марша (playerTurnStart → openTurnStartPanels);
+            // выбор обязателен — Escape панель не закрывает. ИИ выбирает сам
+            // (aiPickCostBan).
+            A.costBanPanel = null;
+            A.closeCostBanPanel = function closeCostBanPanel() {
+                if (!costBanPanel) return;
+                costBanPanel.destroy({ children: true });
+                costBanPanel = null;
+                if (B) B.picking = false;
+            };
+            A.openCostBanPanel = function openCostBanPanel() {
+                if (!B || !root || B.phase === "over" || B.stopped) return false;
+                if (!B.costBanPick) return false;
+                closeCostBanPanel();
+                B.picking = true;
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.6 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                node.addChild(stumpFrame());
+                const title = T(t("costban.title"), 39, 0xf0c96a,
+                    { stroke: { color: 0x241505, width: 7.5 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 297);
+                title.eventMode = "none";
+                node.addChild(title);
+                const hint = T(t("costban.hint"), 24, 0xd8c79d,
+                    { wordWrap: true, wordWrapWidth: 1260, align: "center",
+                      lineHeight: 30 });
+                hint.anchor.set(0.5, 0);
+                hint.position.set(960, 354);
+                hint.eventMode = "none";
+                node.addChild(hint);
+                for (let n = 0; n <= 9; n++) {
+                    const col = n % 5, row = (n / 5) | 0;
+                    node.addChild(globalThis.GAME_UI.button(ctx, {
+                        tex: "button_menu.png", label: String(n),
+                        x: 480 + col * 240, y: 515 + row * 120,
+                        scale: 0.78, fontSize: 40,
+                        onTap: () => pickCostBan(n),
+                    }));
+                }
+                root.addChild(node);
+                costBanPanel = node;
+                return true;
+            };
+            A.pickCostBan = function pickCostBan(n) {
+                if (!B || !costBanPanel) return false;
+                const num = n | 0;
+                if (num < 0 || num > 9) return false;
+                B.costBanPick = false;
+                closeCostBanPanel();
+                B.costBans = B.costBans || { p: null, e: null };
+                B.costBans.p = num;
+                heroAbilUse("p", "costBan");
+                floatText(960, 840,
+                    GAME_LOC.t("arena.costBanFloat", { n: num }), 0x8cd0ef);
+                sfx("chpoc");
+                layoutHand();
+                redrawHighlight();
+                refreshHud();
+                if (A.refreshCostBanHud) refreshCostBanHud();
+                openTurnStartPanels(); // остальные панели начала хода
+                return true;
             };
 
             // «Запретные знания» (dec130, просил юзер): панель «кто берёт

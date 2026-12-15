@@ -72,6 +72,7 @@
                 if (captivatePanel) closeCaptivatePanel();
                 if (resurrectPanel) closeResurrectPanel();
                 if (ritualPanel) closeRitualPanel();
+                if (costBanPanel) closeCostBanPanel(); // W347: выбор числа переживёт снимок (costBanPick)
                 B.ritual = null; // «Обряд перемен»: недоделанный выбор отменён
                 if (seekPanel) finishSeek();
                 if (grimPanel) closeGrimPanel();
@@ -196,6 +197,7 @@
                 layoutHand();
                 redrawHighlight();
                 refreshHud();
+                if (A.refreshCostBanHud) refreshCostBanHud(); // W347: строка запрета
                 // 7) возобновление полухода: чей был — тот и доигрывается.
                 // W266: бой Арены — прерванный полуход заново, с его начала
                 // (шторка/промотка — как были, без заставки VS)
@@ -217,12 +219,15 @@
                         layoutHand();
                         redrawHighlight();
                         refreshHud();
+                        if (A.refreshCostBanHud) refreshCostBanHud();
                         banner(t("arena.yourTurn"));
-                        A.medalOpen(); // W264: недобранный выбор Медальона
+                        if (B.costBanPick) openCostBanPanel();
+                        else A.medalOpen(); // W264: недобранный выбор Медальона
                     })();
                 } else {
                     banner(t("arena.yourTurn"));
-                    A.medalOpen(); // W264: выход пришёлся на выбор Медальона
+                    if (B.costBanPick) openCostBanPanel();
+                    else A.medalOpen(); // W264: выход пришёлся на выбор Медальона
                 }
             };
 

@@ -676,7 +676,8 @@
             };
             A.canDropAt = function canDropAt(handIdx, col, row) {
                 const def = CARDS[B.hand[handIdx]];
-                if (!def || effCost(B.hand[handIdx]) > B.energy) return false;
+                if (!def || costBanned(B.hand[handIdx])
+                    || effCost(B.hand[handIdx]) > B.energy) return false;
                 if (def.type === "unit" || def.type === "building")
                     return deployRows("p").includes(row) && !unitAt(col, row);
                 if (def.type === "trap") {

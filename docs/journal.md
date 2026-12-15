@@ -1,6 +1,6 @@
 # Журнал волн — project3
 
-Журнал: строка на волну + детальные записи последних волн (W273–W346).
+Журнал: строка на волну + детальные записи последних волн (W273–W347).
 Сжатия до однострочников: 2026-11-04 (до W40), 2026-11-10 (W41–W71),
 2026-11-12 (W72–W81), 2026-11-18 (W82–W141), 2026-11-25 (W142–W180),
 2026-12-07 (W159–W237; полные записи — `git show d73fd20:docs/journal.md`),
@@ -733,7 +733,76 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W273–W346, новые сверху)
+## Детали последних волн (W273–W347, новые сверху)
+
+## W347 (2026-12-15) — СЕКРЕТНЫЙ герой Мудрости «Счетовод» (costBan): выбор числа 0..9, карты этой стоимости нельзя разыгрывать до начала своего следующего хода
+
+**Задача юзера** (спека в чате + поправка): секретные герои появляются в
+случайной комнате подземелья после убийства всех врагов в этом подземелье.
+Герой Мудрости «Счетовод» (`heroes/104.png`): Мудрость, 20♥, редкая;
+способность — в начале вашего хода выбрать число 0..9, карты с этой
+стоимостью нельзя разыгрывать в этот ход. Поправка юзера: имеется в виду
+ПОЛНЫЙ ход — ваш полуход и полуход противника, то есть до начала вашего
+следующего хода. Ядро колоды — 18 карт: Массовый психоз ×3, Магическая
+губка ×3, Заслуженный урок ×3, Озёрная дева ×3, Смерч ×3, Песчаный дух ×3.
+Внедрить в лиги, турниры и ИИ.
+
+**Правки.** `heroesData.js` — `HEROES.accountant` (`rare`, 20♥, wisdom,
+`img: "104"`, `ability: "costBan"`, `starter: "accountant"`), добавлен в
+`HERO_FOE_ORDER`; `dataEncounters.js` — `ENCOUNTERS.accountant` (scene 3,
+20♥, wisdom, ядро ровно 18 карт: wis342×3, wis343×3, wis344×3, wis111×3,
+wis100×3, wis109×3); `cardsData.js` — `STARTER_DECKS.accountant` = ядро;
+`dataCards.js` — `SECRET_HEROES.wis = "accountant"` (подземелье wis
+«Подземные ключи», 6 этажей); `locRu/locEn` — `enc.accountant.title`,
+`hero.accountant.ability` (запрет до начала следующего хода, обе стороны),
+`arena.costBanHud/Float/Deny`, `costban.title/hint`.
+`arenaCards.js` — `A.costBanned(id)` (по `def.cost`, проверяет оба
+`B.costBans`), `A.costBanNumbers()`, `A.aiPickCostBan(side)` (свои
+доступные карты в руке — минус 1.6, недоступные — 0.35, карты противника в
+руке — плюс 1; при равенстве меньший номер). `arenaUpkeep.js` — в начале
+`upkeep(side)` старый запрет стороны сбрасывается (истекает до нового
+выбора), `B.costBanPick = false`; `heroCostBan(side)` после
+`heroBurnReturn`: игроку ставит `costBanPick = true` (панель после марша),
+ИИ сразу выбирает `aiPickCostBan`, ставит `B.costBans[side]`, логирует
+`heroAbil.costBan`, всплывашка, обновляет HUD. `arenaPanels.js` —
+`costBanPanel/openCostBanPanel/closeCostBanPanel/pickCostBan`: панель 10
+кнопок 0..9, обязательный выбор (Escape не закрывает), после выбора
+`B.costBans.p = num`, `heroAbilUse("p","costBan")`, HUD, `layoutHand`,
+`openTurnStartPanels()`. `arenaActions.js` — `openTurnStartPanels()`
+(вынесен хвост `playerTurnStart`: выбор «Счетовода» первым, затем
+«Торговец»/«Пень обряда»/«Мастер порталов»); `onCardTap`/`onCellTap`/
+`cryptAutoPlay`/`chaosPFree` — отказ для запрещённой стоимости.
+`arenaSpells.js` — `castSpell` возвращает false для запрещённой карты.
+`arenaHand.js` — `canDropAt` false. `arenaCombat.js` — `burnScriptCands`,
+`riddlesAct`, `doubleCastAct` исключают запрещённые; `arenaTraps.js` —
+`trapOnMoveAct`, `darkOffering`; `arenaUpkeep.js` — `elementalCircleTick`,
+`timeCaveTick`; `arenaPanels.js` — `portalMasterTick`. `aiPlay.js` —
+фильтры `rawAff`/`preAff0`/плана/легального пакета/`altBat`/`crypt`,
+`chaosFreePlay`, гейт `costBan` в цикле; `aiTree.js` — skip в
+`aiPlanTurn`; `aiTarget.js` — гейт `hwSpellPlay` с учётом `costBanned`.
+`arenaHud.js` — `banT` в HUD и `refreshCostBanHud()` (отдельная функция,
+исходники UI-заглушек сима не менялись); `arenaApi.js` — `costBans`/
+`costBanPick` в `state()`, `costBanState/costBanPick/_costBanned/
+_aiPickCostBan`, поля `hudTexts()`. `arenaScene.js` — поля `B.costBans/
+costBanPick`, Escape не закрывает панель, старт-страховка после заставки;
+`arenaSave.js` — закрытие панели в снапшоте (флаг выбора переживает
+снимок), переоткрытие при восстановлении, `refreshCostBanHud`.
+`arenaWatch.js` + `for_work/sim_fast.mjs` — `costBans` в зеркале рассадки
+(`WATCHSWAP_FP` `f1053b8`).
+
+**Проверка.** `for_work/probe_w347_accountant.mjs` (мини-харнесс
+8174/9344, mute-audio): **52/0** — данные/локализация/пул (80→81, колода
+18), захват, спавн в wis после зачистки 6 этажей (один раз, не раньше,
+другие подземелья целы), гейт `costBanned` по обоим сторонам, панель 0..9
+и обязательный выбор, отказ игроку в существе/заклинании/перетаскивании
+4⚡ (карта и энергия целы), карта 0⚡ играется, длительность полный ход
+(действует в ходу врага, снимается в начале следующего хода владельца,
+чужой запрет не трогает), реальный цикл ходов с автооткрытием панели,
+эвристика ИИ (выбирает 5 при двух 5⚡ у игрока и одной своей, не банит 0
+при двух своих 0-картах), upkeep ИИ-Счетовода, ИИ не играет 4⚡ под
+запретом и играет после снятия, смена запрета на следующем ходу ИИ;
+консоль без ошибок. Сим-смоук `accountant vs accountant` (1 бой) —
+0 ошибок. Полный смоук не гонялся.
 
 ## W346 (2026-12-15) — карты Мудрости 342–344: «Массовый психоз», «Магическая губка», «Заслуженный урок»
 

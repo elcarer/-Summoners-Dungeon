@@ -19,7 +19,8 @@
                 const picks = [];
                 for (let i = 0; i < hand.length; i++) {
                     const d = CARDS[hand[i]];
-                    if (d && d.type === "unit" && d.subtype === "elemental") picks.push(i);
+                    if (d && d.type === "unit" && d.subtype === "elemental"
+                        && !costBanned(hand[i])) picks.push(i);
                 }
                 if (!picks.length) return;
                 const near = [];
@@ -72,7 +73,8 @@
                 const picks = [];
                 for (let i = 0; i < hand.length; i++) {
                     const d = CARDS[hand[i]];
-                    if (d && d.type === "unit" && d.delay) picks.push(i);
+                    if (d && d.type === "unit" && d.delay
+                        && !costBanned(hand[i])) picks.push(i);
                 }
                 const free = [];
                 for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++)
@@ -185,6 +187,14 @@
                 B.heroFlags.summonBlastTurn = B.heroFlags.summonBlastTurn
                     || { p: false, e: false };
                 B.heroFlags.summonBlastTurn[side] = false;
+                // W347 «Счетовод» (costBan): запрет стороны истекает в
+                // начале её следующего хода — до нового выбора числа
+                if (!B.costBans) B.costBans = { p: null, e: null };
+                if (B.costBans[side] !== null && B.costBans[side] !== undefined) {
+                    B.costBans[side] = null;
+                    if (A.refreshCostBanHud) A.refreshCostBanHud();
+                }
+                B.costBanPick = false;
                 // «Акралон» (мировой босс, W136 — спека юзера): в начале
                 // КАЖДОГО своего хода случайно выбирается одна из стихий
                 // его способности — карты этой стихии (включая мультицветные
@@ -226,6 +236,11 @@
                 // Силы): одна случайная сожжённая в этом бою карта
                 // возвращается в колоду — сразу после «начала хода» героя
                 heroBurnReturn(side);
+                // W347 «Счетовод» (costBan; СЕКРЕТНЫЙ герой подземелья
+                // Мудрости): в начале своего хода выбрать число 0..9 —
+                // карты этой стоимости нельзя разыгрывать до начала своего
+                // следующего хода (обе стороны, включая полуход противника)
+                heroCostBan(side);
                 // «Переговоры» (hon192): в начале хода владельца ловушка
                 // снимает ВСЕ руки обеих сторон и ВСЮ энергию (до тиков
                 // построек — «начало вашего хода», спека юзера)
@@ -925,6 +940,34 @@
                     "↩ " + GAME_LOC.t(`card.${id}.name`), 0xb7d0ef);
                 sfx("chpoc");
                 refreshHud();
+                return true;
+            };
+
+            // «Счетовод» (W347, спека юзера; СЕКРЕТНЫЙ герой подземелья
+            // Мудрости): costBan — в начале хода владельца выбрать число
+            // 0..9; карты с этой стоимостью нельзя разыгрывать до начала его
+            // следующего хода (обе стороны; включая полуход противника).
+            // Старый запрет стороны сброшен выше, в начале upkeep. Игрок
+            // выбирает число в панели (openCostBanPanel после марша в
+            // playerTurnStart), ИИ — сразу эвристикой aiPickCostBan.
+            // Работает у ОБЕИХ сторон.
+            A.heroCostBan = function heroCostBan(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "costBan") return false;
+                // игрок выбирает число в панели после марша (как «Торговец»)
+                if (side === "p" && !(A.pIsAI && A.pIsAI())) {
+                    B.costBanPick = true;
+                    return true;
+                }
+                const n = A.aiPickCostBan(side);
+                if (!B.costBans) B.costBans = { p: null, e: null };
+                B.costBans[side] = n;
+                heroAbilUse(side, "costBan");
+                floatText(960, side === "p" ? 840 : 240,
+                    GAME_LOC.t("arena.costBanFloat", { n }), 0x8cd0ef);
+                sfx("chpoc");
+                if (A.refreshCostBanHud) A.refreshCostBanHud();
                 return true;
             };
 

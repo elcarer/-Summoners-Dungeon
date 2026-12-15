@@ -216,6 +216,7 @@
                     if (hi < 0) continue; // ушла из руки эффектом соседа
                     const d = CARDS[id];
                     if (!d) continue;
+                    if (costBanned(id)) continue; // W347: стоимость запрещена
                     if (d.type === "unit" || d.type === "building") {
                         if (d.type === "unit" && bubbleBlocked(side, id)) continue;
                         if (counterTrapConsume(foe,
@@ -375,10 +376,11 @@
                     if (crypt) {
                         const id = B.eDiscard[B.eDiscard.length - 1];
                         const d = CARDS[id];
-                        const playable = d && (d.type === "unit" || d.type === "building"
-                            ? !bubbleBlocked("e", id)
-                                && freeCells(deployRows("e")).length > 0
-                            : true);
+                        const playable = d && !costBanned(id)
+                            && (d.type === "unit" || d.type === "building"
+                                ? !bubbleBlocked("e", id)
+                                    && freeCells(deployRows("e")).length > 0
+                                : true);
                         if (playable && effCost(id, "e") <= B.eEnergy) {
                             B.eDiscard.pop();
                             B.eHand.push(id);
@@ -469,12 +471,11 @@
                 // как цена карты (8⚡). ИИ пользуется, когда энергии на
                 // обычную уплату не хватает, а точный поднабор в руке есть
                 // (решение — один раз за ход, ДО розыгрышей)
-                const altBat = B.eHand.some((id) => CARDS[id]
-                    && CARDS[id].flyAltCost)
-                    && altCostSubset(B.eHand,
-                        B.eHand.find((id) => CARDS[id] && CARDS[id].flyAltCost),
-                        CARDS[B.eHand.find((id) => CARDS[id]
-                            && CARDS[id].flyAltCost)].cost || 0);
+                const altBatId = B.eHand.find((id) => CARDS[id]
+                    && CARDS[id].flyAltCost && !costBanned(id));
+                const altBat = !!altBatId
+                    && altCostSubset(B.eHand, altBatId,
+                        CARDS[altBatId].cost || 0);
                 // W103 (юзер): «Три монолита» — комбо готово (в руке юнит
                 // ценой X и в колоде юнит ценой X+1)? Тогда постройка
                 // играется ВЫСОКИМ приоритетом (группа 0.5 — раньше движков),
@@ -496,7 +497,7 @@
                     const pack = B.eHand
                         .map((id) => ({ id, s: CARDS[id] && CARDS[id].spell }))
                         .filter((x) => x.s && CARDS[x.id].type === "spell"
-                            && x.s.baseDmg > 0)
+                            && x.s.baseDmg > 0 && !costBanned(x.id))
                         .filter((x) => effCost(x.id, "e") <= B.eEnergy)
                         .sort((a, b) => effCost(a.id, "e") - effCost(b.id, "e"));
                     let pot = 0, paid = 0;
@@ -580,7 +581,8 @@
                     && (!handFull || AI_W.treeFullOn > 0)) {
                     const preAff0 = B.eHand
                         .map((c) => ({ id: c, def: CARDS[c] }))
-                        .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy);
+                        .filter((x) => x.def && !costBanned(x.id)
+                            && effCost(x.id, "e") <= B.eEnergy);
                     // W132: придержанные половинки пар — не кандидаты плана
                     const preAff = comboHoldFilter(preAff0);
                     if (preAff.length >= AI_W.treeMinCards) {
@@ -625,7 +627,8 @@
                         if ((fresh || changed) && (!full || AI_W.treeFullOn > 0)) {
                             const aff = comboHoldFilter(B.eHand
                                 .map((c) => ({ id: c, def: CARDS[c] }))
-                                .filter((x) => x.def && effCost(x.id, "e") <= B.eEnergy));
+                                .filter((x) => x.def && !costBanned(x.id)
+                                    && effCost(x.id, "e") <= B.eEnergy));
                             const np = aff.length >= AI_W.treeMinCards
                                 ? aiPlanTurn(aff, { monolithCombo,
                                     noHold: full && AI_W.treeFullOn === 1 })
@@ -640,9 +643,10 @@
                     }
                     const rawAff = B.eHand
                         .map((c, i) => ({ i, id: c, def: CARDS[c] }))
-                        .filter((x) => effCost(x.id, "e") <= B.eEnergy
-                            // нетопырь по альт-стоимости — тоже играбелен
-                            || (x.def.flyAltCost && altBat));
+                        .filter((x) => !costBanned(x.id) // W347: стоимость запрещена
+                            && (effCost(x.id, "e") <= B.eEnergy
+                                // нетопырь по альт-стоимости — тоже играбелен
+                                || (x.def.flyAltCost && altBat)));
                     skipLog.length = 0; // гейты этой итерации — заново
                     // W176/W221: пока отмена ещё в запасе — платим по
                     // минимуму (сортировка ниже ставит дешёвые первыми).
@@ -862,6 +866,7 @@
                         // карту, покинувшую руку, пропускаем
                         pick.i = B.eHand.indexOf(pick.id);
                         if (pick.i < 0) { gateSkip(pick.id, "handGone"); continue; }
+                        if (costBanned(pick.id)) { gateSkip(pick.id, "costBan"); continue; }
                         const def = pick.def;
                         // ── «Искусственный маг» (chaosPlay, W241 — баг юзера):
                         // ПЕРВАЯ карта полухода играется с ОТМЕНЁННЫМ эффектом,

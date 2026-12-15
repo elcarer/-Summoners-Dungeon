@@ -245,6 +245,27 @@
   базе первые 3 хода), HUD-значок «Броня N», `A.baseArmorOf`, ключ
   `arena.baseArmor` и поля `hudTexts()` удалены. Проба —
   `for_work/probe_w345.mjs`.
+- **«Счетовод» (accountant, W347 — секретный герой Мудрости)**:
+  `costBan` в `upkeep` владельца — выбор числа 0..9 (игрок: панель
+  `openCostBanPanel` после марша в `playerTurnStart`/`openTurnStartPanels`,
+  выбор обязателен; ИИ: `aiPickCostBan`). Карты с `def.cost === число`
+  нельзя РАЗЫГРЫВАТЬ НИ ОДНОЙ стороне до начала следующего хода владельца
+  — то есть весь его полуход И полуход противника (поправка юзера W347).
+  Запрет стороны — `B.costBans[side]` (сбрасывается в `upkeep` этой
+  стороны до нового выбора); гейт `A.costBanned(id)` (проверяет оба
+  числа) стоит в `onCardTap`/`castSpell`/`onCellTap`/`canDropAt`/
+  `cryptAutoPlay`, `chaosPFree`/`chaosFreePlay`, `burnScriptCands`,
+  `trapOnMoveAct`, `doubleCastAct`, `darkOffering`,
+  `elementalCircleTick`/`timeCaveTick`, `portalMasterTick`; у ИИ —
+  фильтры `rawAff`/плана/легального пакета и гейт в `aiPlay`. HUD: строка
+  `refreshCostBanHud` («Запрет стоимости: N⚡»). `costBans` переживает
+  снапшот боя (`arenaSave`) и зеркало рассадки (`watchSwap` / `swap()`
+  сима, отпечаток `WATCHSWAP_FP` обновлён). Ядро — 18 карт: Массовый
+  психоз ×3 (wis342), Магическая губка ×3 (wis343), Заслуженный урок ×3
+  (wis344), Озёрная дева ×3 (wis111), Смерч ×3 (wis100), Песчаный дух ×3
+  (wis109). Работает у обеих сторон; тест-хуки `costBanState()/
+  costBanPick(n)/_costBanned(id)/_aiPickCostBan(side)`. Проба —
+  `for_work/probe_w347_accountant.mjs` (52/0).
 - **Карты Чести 333–335 (W322)**: «Храмовник баланса» (hon333) — в
   `damageUnit` к обычной «Защите» цели прибавляется `A.elemProtectOf(target,
   dmgSrc)`: число стихий карты-источника (`defElems`; 1 у одноцветной, 2–3 у

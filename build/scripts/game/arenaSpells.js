@@ -1613,6 +1613,7 @@
                 if (B.phase !== "player" || B.discarding || B.picking) return false;
                 const cardId = B.hand[handIdx];
                 const def = CARDS[cardId];
+                if (costBanned(cardId)) return false; // W347: стоимость запрещена
                 // W221: карта, вытянутая бесплатным розыгрышем «Искусственного
                 // мага» (B.freePlayP), играется без оплаты энергии
                 const freeP = B.freePlayP === cardId;

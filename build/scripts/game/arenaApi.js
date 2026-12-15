@@ -154,6 +154,8 @@
                         discardMode: B.discardMode || "overflow",
                         pendingDiscard: B.pendingDiscard || 0,
                         picking: !!B.picking,
+                        costBans: B.costBans ? { p: B.costBans.p, e: B.costBans.e } : null,
+                        costBanPick: !!B.costBanPick,
                         lastSpell: B.lastSpell.p,
                         journeySummon: B.journeySummon,
                         ritual: B.ritual
@@ -182,6 +184,18 @@
                 // «Поиск рун» (тесты): состав панели и выбор карты
                 runesState: () => ({ picking: !!B.picking, top: [...runesTop], want: runesWant }),
                 runesPick(idx) { pickRune(idx); },
+                // W347 «Счетовод» (costBan): состояние/выбор числа/гейт
+                costBanState: () => ({
+                    p: B && B.costBans ? B.costBans.p : null,
+                    e: B && B.costBans ? B.costBans.e : null,
+                    numbers: costBanNumbers(),
+                    pending: !!(B && B.costBanPick),
+                    open: !!costBanPanel,
+                    picking: !!(B && B.picking),
+                }),
+                costBanPick(n) { return pickCostBan(n); },
+                _costBanned: (id) => costBanned(id),
+                _aiPickCostBan: (side = "e") => aiPickCostBan(side),
                 // «Поиск знаний» (wis94, тесты): верхние карты, что взято, сколько осталось
                 seekState: () => ({ open: !!seekPanel, picking: !!(B && B.picking),
                     top: [...seekTop], taken: [...seekTaken], left: seekPicks }),
@@ -321,7 +335,9 @@
                         pEnergyCostVisible: !!root.hud.userData.pEnergyCostT.visible,
                         pCards: root.hud.userData.pCardsT.text,
                         eEnergy: root.hud.userData.eEnergyT.text,
-                        eCards: root.hud.userData.eCardsT.text }
+                        eCards: root.hud.userData.eCardsT.text,
+                        ban: root.hud.userData.banT.text,
+                        banVis: !!root.hud.userData.banT.visible }
                     : null),
                 // узел карты руки (тесты: подсказка «−X» у энергии)
                 handCardNode: (idx) => handNode(idx),

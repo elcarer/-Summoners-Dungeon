@@ -115,10 +115,20 @@
                 layoutHand();
                 redrawHighlight();
                 refreshHud();
-                // «Торговец» (hon183): добрал в начале хода — теперь выбор
-                // карты для сброса (панель поверх; несколько Торговцев —
-                // несколько очередей). Открытие ПОСЛЕ марша: панель
-                // заморозила бы анимации боя
+                // W347: панели начала хода игрока (выбор «Счетовода» —
+                // первым и обязательным, затем «Торговец», «Пень обряда»,
+                // «Мастер порталов»). Открытие ПОСЛЕ марша: панели
+                // заморозили бы анимации боя
+                openTurnStartPanels();
+            };
+
+            // W347: панели начала хода игрока. Если герой — «Счетовод»,
+            // сначала обязательный выбор числа (openCostBanPanel; после
+            // выбора pickCostBan зовёт эту функцию снова). Затем — очередь
+            // «Торговца» (hon183), «Пень обряда» и «Мастер порталов» (tim231).
+            A.openTurnStartPanels = function openTurnStartPanels() {
+                if (!B || B.stopped || B.phase === "over" || B.watch) return false;
+                if (B.costBanPick) return openCostBanPanel();
                 if (B.pendingDiscard > 0) {
                     if (B.hand.length) buildDiscardPanel("trade");
                     else B.pendingDiscard = 0; // скидывать нечего — очередь в никуда
@@ -130,6 +140,7 @@
                 // колоды-ловушка может быть разыграна бесплатно (панель
                 // после марша, как у «Пня обряда»)
                 portalMasterTick("p");
+                return false;
             };
 
             // ── Действия игрока ────────────────────────────────────────────────
@@ -258,6 +269,7 @@
                     const def = CARDS[id];
                     const idx = B.hand.indexOf(id);
                     if (!def || idx < 0) continue;
+                    if (costBanned(id)) continue; // W347: стоимость запрещена
                     if (def.type === "unit" || def.type === "building"
                         || def.type === "trap") {
                         const spot = chaosPSpot(id, def);
@@ -370,7 +382,8 @@
                         "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8a7c5e);
                     return false;
                 };
-                if (!def || effCost(cardId, "p") > B.energy) return deny();
+                if (!def || costBanned(cardId)
+                    || effCost(cardId, "p") > B.energy) return deny();
                 const rows = deployRows("p");
                 const free = freeCells(rows);
                 const spotIn = (wantRow) => { // ряд занят целиком — любой свободный
@@ -997,6 +1010,12 @@
                 swapPickClear(); // «Перемена мест»: сменена карта — цели заново (W65)
                 const def = CARDS[B.hand[idx]];
                 if (!def) return;
+                if (costBanned(B.hand[idx])) { // W347: стоимость запрещена
+                    floatText(960, 640,
+                        t("arena.costBanDeny", { n: def.cost || 0 }), 0xff8f6e);
+                    sfx("mine");
+                    return;
+                }
                 if (ctx.sfx) ctx.sfx();
                 // «Возжённый нетопырь» (dstr299, W100 — спека юзера): вместо
                 // уплаты цены можно СКИНУТЬ с руки карты общей ценой ровно
@@ -1056,6 +1075,17 @@
 
             A.onCellTap = function onCellTap(col, row) {
                 if (B.phase !== "player" || B.discarding || B.picking) return;
+                // W347: выбранная карта с запрещённой стоимостью не играется
+                if (B.selected !== null && B.hand[B.selected] !== undefined
+                    && costBanned(B.hand[B.selected])) {
+                    const bd = CARDS[B.hand[B.selected]];
+                    floatText(960, 640,
+                        t("arena.costBanDeny", { n: bd ? (bd.cost || 0) : 0 }),
+                        0xff8f6e);
+                    sfx("mine");
+                    deselect();
+                    return;
+                }
                 if (B.journeySummon || B.resurrectSummon) { // бесплатный призыв:
                     // «Глубокое путешествие» (карта из колоды) и «Воскрешение»
                     // hon200 (карта, выбранная в панели из СВОЕГО сброса — она

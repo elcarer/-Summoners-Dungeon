@@ -695,7 +695,7 @@
                 const cands = [];
                 for (const x of affordable0) {
                     const id = x.id, def = x.def;
-                    if (!def || !CARDS[id]) continue;
+                    if (!def || !CARDS[id] || costBanned(id)) continue;
                     snap.costs[id] = effCost(id, "e");
                     // гейты играбельности — те же, что проверяет цикл aiPlay
                     if (def.type === "unit") {

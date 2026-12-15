@@ -406,6 +406,15 @@
                 targetHint.eventMode = "none";
                 c.addChild(targetHint);
 
+                // W347: строка активного запрета стоимости («Счетовод»,
+                // costBan) — какие числа 0..9 сейчас запрещены (обе стороны)
+                const banT = T("", 24, 0x8cd0ef, { stroke: { color: 0x1c1207, width: 6 } });
+                banT.anchor.set(0.5);
+                banT.position.set(960, 94);
+                banT.eventMode = "none";
+                banT.visible = false;
+                c.addChild(banT);
+
                 const banner = T("", 81, 0xffe2a8, { stroke: { color: 0x1c1207, width: 12 } });
                 banner.anchor.set(0.5);
                 banner.position.set(960, 450);
@@ -419,7 +428,7 @@
                     eEnergyIcon, pEnergyIcon, pDeckPile, eDeckPile,
                     discardFace, lastDiscard: undefined,
                     eDiscardFace, eLastDiscard: undefined,
-                    endBtn, endLabel, banner, targetHint, equipBtn,
+                    endBtn, endLabel, banner, targetHint, banT, equipBtn,
                     belt, beltIcon, beltCnt, beltTip, beltId: undefined,
                     elemHuds,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb },
@@ -848,6 +857,20 @@
                 refreshBelt();
                 refreshElemHud(ud.elemHuds);
                 refreshSlider();
+            };
+
+            // W347 «Счетовод» (costBan): строка активных запретов стоимости
+            // в HUD. Отдельная функция (refreshHud не меняем — отпечатки
+            // UI-заглушек сима целы); зовут upkeep/heroCostBan/pickCostBan
+            // и восстановление боя.
+            A.refreshCostBanHud = function refreshCostBanHud() {
+                if (!root || !root.hud || !B) return;
+                const bt = root.hud.userData.banT;
+                if (!bt || bt.destroyed) return;
+                const nums = costBanNumbers();
+                bt.text = nums.length
+                    ? t("arena.costBanHud", { n: nums.join(", ") }) : "";
+                bt.visible = nums.length > 0;
             };
 
             // ── W253 (юзер): зелье с пояса ─────────────────────────────────

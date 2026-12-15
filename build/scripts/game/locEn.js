@@ -1681,6 +1681,14 @@
             // W342/W343: Claytronic — secret hero of the Time dungeon
             "enc.claytronic.title": "Claytronic",
             "hero.claytronic.ability": "When your first creature of the turn enters the battlefield, it deals 1 damage to a random enemy for each creature and building on the battlefield matching the type of the entering creature (a new target for 1 damage is chosen for each creature or building matching by type)",
+            // W347: Accountant — secret hero of the Wisdom dungeon
+            "enc.accountant.title": "Accountant",
+            "hero.accountant.ability": "At the start of your turn, choose a number from 0 to 9: cards with that cost cannot be played until the start of your next turn (by either player)",
+            "arena.costBanHud": "Cost ban: {n}⚡",
+            "arena.costBanFloat": "Cost ban: {n}⚡",
+            "arena.costBanDeny": "Cost {n} is banned",
+            "costban.title": "Cost Ban",
+            "costban.hint": "Choose a number from 0 to 9 — cards with that cost cannot be played until the start of your next turn (including the opponent's turn)",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

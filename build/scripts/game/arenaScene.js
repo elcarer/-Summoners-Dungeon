@@ -171,6 +171,12 @@
                     // W264: Медальон древних — сколько карт ещё замешать с
                     // руки в колоду (панель сброса «medal» после заставки)
                     medalPick: 0,
+                    // W347 «Счетовод» (costBan): активные запреты стоимости —
+                    // номер 0..9 по стороне-владельцу способности (null — нет);
+                    // costBanPick — игроку нужно выбрать число в начале хода
+                    // (панель откроется после марша в playerTurnStart)
+                    costBans: { p: null, e: null },
+                    costBanPick: false,
                     // способность героя «первое призванное существо…» — ещё
                     // не сработала в этом бою
                     heroFirstSummon: !fsAbility(heroDef),
@@ -526,7 +532,8 @@
                 if (W) watchEnter(heroDef, eHeroDef, eBase);
                 else startVsIntro(heroDef, eHeroDef, eBase, () => {
                     banner(t("arena.yourTurn"));
-                    A.medalOpen(); // W264: выбор карты Медальона — после заставки
+                    if (B.costBanPick) openCostBanPanel();
+                    else A.medalOpen(); // W264: выбор карты Медальона — после заставки
                 });
             };
 
@@ -560,6 +567,7 @@
                 deckPickTitle = null; deckPickHint = null;
                 deckPickOnPick = null; deckPickOnSkip = null;
                 closeStumpPanel();
+                closeCostBanPanel(); // W347: узел умрёт с root, флаг выбора цел
                 closeJourneyPanel(); // узел умрёт вместе с root — снимаем ссылки
                 ogrePanel = null; // «Огр-людоед»: узел умер вместе с root
                 ogreChoices.length = 0;
@@ -744,6 +752,7 @@
                 if (B.phase === "player" && !B.discarding && !overlay
                     && ctx.input.wasPressed("Space")) api.endTurn();
                 if (B.picking && ctx.input.wasPressed("Escape")) {
+                    if (costBanPanel) return; // W347: выбор числа обязателен
                     if (deckPickPanel) closeDeckPickPanel(true); // W235: остаток — в колоду
                     else if (journeyPanel) finishJourney(null); // «Глубокое путешествие» — без призыва
                     else if (stumpPanel) closeStumpPanel(); // «Пень обряда» — оставить как было
