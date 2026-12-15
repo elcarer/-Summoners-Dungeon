@@ -64,6 +64,9 @@
                 // «Контрудар» (hon335): атакующий получает свою атаку + защиту
                 counterMark: { name: "status.counter.name",
                     desc: "status.counter.desc", val: () => 0 },
+                // «Прозрение» (wis344, W346): урон по носителю — +1⚡ и карта
+                insightMark: { name: "status.insight.name",
+                    desc: "status.insight.desc", val: () => 0 },
             };
             A.effectTip = null; // { key, node }
             A.effectTipHide = function effectTipHide() {

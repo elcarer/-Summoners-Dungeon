@@ -309,5 +309,27 @@
                   subtype: "elemental", // подтип — по спеке юзера
                   rarity: "epic", elem: "wisdom",
                   color: 0x3a6ea8, img: "wisdom/305" },
+        // «Массовый психоз» (wis342): все существа и постройки противника
+        // теряют все способности и эффекты; за каждое потерянное — +1⚡
+        // (massPurge; arenaSpells/aiSpells через purgeUnit).
+        wis342: { type: "spell", cost: 5,
+                  spell: { target: "none", massPurge: true },
+                  kind: "control", rarity: "epic", elem: "wisdom",
+                  color: 0x4a7ac0, img: "wisdom/342" },
+        // «Магическая губка» (wis343): Элементаль 0/2 за 0⚡ — когда ваша
+        // база, постройка или существо должны получить урон, весь урон
+        // получает губка (sponge: редирект в damageUnit/damageBase).
+        wis343: { type: "unit", cost: 0, atk: 0, hp: 2, speed: 1,
+                  creature: "goblin", sheet: "water_el", sponge: true,
+                  subtype: "elemental", // подтип — по спеке юзера
+                  rarity: "common", elem: "wisdom",
+                  color: 0x3a6ea8, img: "wisdom/343" },
+        // «Заслуженный урок» (wis344): выбранное своё существо получает
+        // «Прозрение» (u.insight): когда оно получает урон — владелец
+        // берёт 1⚡ и 1 карту (addInsight/триггер в damageUnit).
+        wis344: { type: "spell", cost: 0,
+                  spell: { target: "ownUnit", insight: true },
+                  kind: ["resource", "draw"], rarity: "rare", elem: "wisdom",
+                  color: 0x4a7ac0, img: "wisdom/344" },
     };
 })();

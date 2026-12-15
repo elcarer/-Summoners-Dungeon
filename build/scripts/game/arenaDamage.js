@@ -693,7 +693,10 @@
             // снимают проклятие вместе с ним (в слоты ловушек не попадает).
 
             A.countProps = function countProps(u) {
-                let n = PURGE_DEF_KEYS.filter((k) => u.def[k] !== undefined).length;
+                if (!u || !u.def) return 0;
+                let n = 0;
+                for (const k of PURGE_DEF_KEYS)
+                    if (u.def[k] !== undefined) n++;
                 if (u.bonusAtk) n++; // перманентные бонусы (лагерь, «Природная мощь»)
                 if (u.spores) n++;
                 if (u.enchantFire) n++;
@@ -705,21 +708,52 @@
                 if (u.entangle) n++;
                 if (u.frozen) n++;
                 if (u.spellWard) n++;
-                if (u.exhuming) n++;
+                // «Выкапывание» прирождённое — уже посчитано в def.exhuming
+                if (u.exhuming && u.def.exhuming === undefined) n++;
                 if (u.staffRelic) n++;
                 if (u.counterStrike) n++; // «Контрудар» (hon335)
+                if (u.atkZero) n++; // «Ловушка-пузырь» (wis119)
+                if (u.tarMark) n++; // «Смоляная статуя» (dec155)
+                if (u.lightAura) n++; // «Аура света» (hon199)
+                if (u.dome) n++; // «Силовой купол» (tim234)
+                if (u.repair) n++; // «Ремонт» (tim239)
+                if (u.necroGrow) n++; // «Некро-наросты» (nec288)
+                if (u.summonN !== undefined && u.summonN !== null) n++; // «Призыв N»
+                // «Возврат N» прирождённый — уже посчитан в def.returnN
+                if (u.ret > 0 && u.def.returnN === undefined) n++;
+                if (u.elemWrath) n++; // «Гнев стихий» (all325)
+                if (u.quiverBonus) n++; // «Выстрел» от колчанов
+                if (u.crushGrant) n++; // «Сокрушение» от «Древомощи»/«Трансформы»
+                if (u.airShield) n++; // «Воздушный щит» (hw263)
+                if (u.rot) n++; // «Некроз» (nec286)
+                if (u.insight) n++; // «Прозрение» (wis344)
+                if (u.guardG) n++; // «Страж» (sth302)
+                if (u.growOnHitG) n++; // «Вырастание» (gwd301)
+                if (u.genMoveG) n++; // «Генерация» (gwd301)
+                if (u.vampHpG) n++; // «Вампиризм» (gwd301)
+                if (u.flameG) n++; // «Пламень» (sth302)
+                if (u.recoilG) n++; // «Откат» (sth302)
+                if (u.axeGrant) n++; // «Лабрис основателя» (wt279)
+                if (u.tagOver) n += Object.keys(u.tagOver).length; // «Эксперименты»
                 return n;
             };
             // Снять ВСЕ свойства/эффекты цели; возвращает, сколько снято, —
-            // база кастовавшего лечится за каждое. Метка plant и базовые статы
-            // остаются (это тип существа, а не эффект).
-            // Снять ВСЕ свойства/эффекты цели; возвращает, сколько снято, —
-            // база кастовавшего лечится за каждое. Метка plant и базовые статы
-            // остаются (это тип существа, а не эффект).
-            A.purgeUnit = function purgeUnit(u) {
+            // база кастовавшего лечится за каждое («Извлечение духа»), а
+            // «Массовый психоз» (wis342) получает за каждое 1⚡. Метка plant
+            // и базовые статы остаются (это тип существа, а не эффект).
+            // opts: { labelKey, color, silentEmpty } — надпись и молчание
+            // на цели, у которой снимать нечего (массовое снятие).
+            A.purgeUnit = function purgeUnit(u, opts = null) {
+                if (!u || !u.def) return 0;
+                const defExhuming = u.def.exhuming !== undefined;
+                const defReturn = u.def.returnN !== undefined;
                 const def = Object.assign({}, u.def);
                 let n = 0;
-                for (const k of PURGE_DEF_KEYS) if (def[k] !== undefined) { delete def[k]; n++; }
+                for (const k of PURGE_DEF_KEYS)
+                    if (def[k] !== undefined) { delete def[k]; n++; }
+                // параметры снятых способностей — не отдельные эффекты
+                for (const k of ["abilityVal", "shotDmg", "dashN", "delay"])
+                    delete def[k];
                 def.__base = u.def.__base || u.def; // cardIdOf должен узнавать карту
                 u.def = def;
                 if (u.bonusAtk) { u.bonusAtk = 0; n++; }
@@ -734,28 +768,63 @@
                 if (u.tarMark) { u.tarMark = false; n++; } // «Смоляная статуя» (dec155): метка-аура снята
                 if (u.lightAura) { u.lightAura = false; n++; } // «Аура света» (hon199): свет снят
                 if (u.counterStrike) { u.counterStrike = false; n++; } // «Контрудар» (hon335)
-                if (A.removeCounterMark) A.removeCounterMark(u);
                 if (u.entangle) { u.entangle = 0; n++; }
                 if (u.frozen) { u.frozen = 0; n++; }
-                if (u.spellWard) { u.spellWard = false; n++; removeWardMark(u); }
-                if (u.staffRelic) { u.staffRelic = false; n++; removeStaffMark(u); }
-                if (u.exhuming) { u.exhuming = 0; n++; updateExhumingMark(u); }
+                if (u.spellWard) { u.spellWard = false; n++; }
+                if (u.staffRelic) { u.staffRelic = false; n++; }
+                if (u.exhuming) {
+                    u.exhuming = 0;
+                    if (!defExhuming) n++;
+                }
+                if (u.dome) { u.dome = false; n++; }
+                if (u.repair) { u.repair = false; n++; }
+                if (u.necroGrow) { u.necroGrow = 0; u.necroGrowSide = null; n++; }
+                if (u.summonN !== undefined && u.summonN !== null) {
+                    u.summonN = null; n++;
+                }
+                if (u.ret > 0) {
+                    u.ret = 0;
+                    if (!defReturn) n++;
+                }
+                if (u.elemWrath) { u.elemWrath = false; n++; }
+                if (u.quiverBonus) { u.quiverBonus = 0; n++; }
+                if (u.crushGrant) { u.crushGrant = false; n++; }
+                if (u.airShield) { u.airShield = false; n++; }
+                if (u.rot) { u.rot = false; n++; }
+                if (u.insight) { u.insight = false; n++; }
+                if (u.guardG) { u.guardG = 0; n++; }
+                if (u.growOnHitG) { u.growOnHitG = 0; n++; }
+                if (u.genMoveG) { u.genMoveG = 0; n++; }
+                if (u.vampHpG) { u.vampHpG = 0; n++; }
+                if (u.flameG) { u.flameG = 0; n++; }
+                if (u.recoilG) { u.recoilG = 0; n++; }
+                if (u.axeGrant) { u.axeGrant = false; n++; }
+                if (u.tagOver) {
+                    n += Object.keys(u.tagOver).length;
+                    u.tagOver = null;
+                }
                 // «Иллюзия» (wis108): без способности связь с источником
                 // больше не действует — смерть источника её не убивает
                 if (u.illusionOf) u.illusionOf = null;
                 for (const m of ["sporeMark", "enchMark", "auraMark", "counterMark",
                     "protectMark", "berserkMark",
                     "confuseMark", "venomMark", "poisonMark", "entangleMark", "frozenMark",
-                    "exhumingMark", "staffMark"]) {
+                    "exhumingMark", "staffMark", "rotMark", "domeMark", "repairMark",
+                    "necroGrowMark", "summonMark", "returnMark", "elemWrathMark",
+                    "insightMark"]) {
                     const node = u.node.getChildByName(m);
                     if (node) node.destroy({ children: true });
                 }
                 recalcAuras(); // снесённая аура больше не действует соседям
-                const p = cellXY(u.col, u.row);
-                floatText(p.x, p.y - 60, GAME_LOC.t("card.grw17.name"), 0xd0b0ef);
-                fxEvent("debuff", { x: p.x, y: p.y - 12, scale: 0.85 });
-                punch(u.node);
-                sfx("chpoc");
+                if (!opts || !opts.silentEmpty || n > 0) {
+                    const p = cellXY(u.col, u.row);
+                    floatText(p.x, p.y - 60,
+                        GAME_LOC.t((opts && opts.labelKey) || "card.grw17.name"),
+                        (opts && opts.color) || 0xd0b0ef);
+                    fxEvent("debuff", { x: p.x, y: p.y - 12, scale: 0.85 });
+                    punch(u.node);
+                    sfx("chpoc");
+                }
                 return n;
             };
 
@@ -810,6 +879,21 @@
                     fxEvent("ward", { x: ap.x, y: ap.y - 14, scale: 0.72 });
                     sfx("chpoc");
                     return;
+                }
+                // (W346) «Магическая губка» (wis343): урон, который должна
+                // получить постройка/существо стороны, целиком принимает
+                // на себя живая губка (первая на поле). Урон по самой
+                // губке не перенаправляется (защиты губки режут штатно);
+                // полное поглощение цели (ward/airShield) выше — урона нет.
+                if (amount > 0 && target.def && !target.def.sponge) {
+                    const sp = B.units.find((v) => v.side === target.side
+                        && v.def.sponge && v !== target && B.units.includes(v));
+                    if (sp) {
+                        const spx = cellXY(sp.col, sp.row);
+                        floatText(spx.x, spx.y - 78, "↪", 0x8cd0ef);
+                        damageUnit(sp, amount, killer, snd);
+                        return;
+                    }
                 }
                 // «Страж N» (sth302 «Дары Матузорга», W137 — спека юзера):
                 // урон С соседнего (верт/гориз) ДРУЖЕСТВЕННОГО существа
@@ -902,6 +986,22 @@
                     floatText(dp.x, dp.y - 78, "◈", 0x8cd0ef);
                 }
                 target.hp -= amt;
+                // «Прозрение» (wis344): когда носитель получает ФАКТИЧЕСКИЙ
+                // урон (защита/купол, съевшие всё, уроном не считаются —
+                // amt 0), владелец получает 1⚡ и берёт 1 карту. Срабатывает
+                // и на смертельном ударе (существо успело получить урон).
+                if (amt > 0 && target.insight && target.def.type === "unit") {
+                    const iside = target.side;
+                    if (iside === "p") B.energy += 1; else B.eEnergy += 1;
+                    floatText(960, iside === "p" ? 840 : 60, "+1⚡", 0xffd98c);
+                    if (iside === "p") drawCards(1); else drawEnemy(1);
+                    const ip = cellXY(target.col, target.row);
+                    floatText(ip.x, ip.y - 78,
+                        "✦ " + GAME_LOC.t("status.insight.name"), 0x8cd0ef);
+                    punch(root.hud);
+                    sfx("chpoc");
+                    refreshHud();
+                }
                 // «Вырастание N» (gwd301 «Дары Акралона», W136 — спека
                 // юзера): существо получает +N к урону за каждый
                 // ФАКТИЧЕСКИ полученный урон (погашенный бронёй/куполом
@@ -1345,6 +1445,15 @@
                 if (hr && hr.ability === "baseRage") {
                     heroAbilUse(side === "p" ? "e" : "p", "baseRage"); // W124
                     amount += hr.abilityVal || 1;
+                }
+                // «Магическая губка» (wis343): урон, который должна получить
+                // база стороны, целиком принимает живая губка (первая).
+                const sponge = B.units.find((v) => v.side === side
+                    && v.def.sponge && B.units.includes(v));
+                if (sponge) {
+                    damageUnit(sponge, amount, null, "crash");
+                    punch(root.hud);
+                    return; // урон ушёл в «Магическую губку» — база не тронута
                 }
                 // «Боевой древоброд» (grw331, спека юзера): урон, который
                 // должна получить база, целиком принимает на себя существо

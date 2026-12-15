@@ -823,6 +823,7 @@
                 (u) => !!u.staffRelic,
                 (u) => !!u.elemWrath,
                 (u) => u.quiverBonus > 0,
+                (u) => !!u.insight, // W346: «Прозрение» (wis344)
             ];
             A.heroEffectHarvest = function heroEffectHarvest(side) {
                 if (!B || B.stopped || B.phase === "over") return false;

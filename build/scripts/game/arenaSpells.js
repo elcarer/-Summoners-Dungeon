@@ -1007,6 +1007,15 @@
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     addCounterStrike(u);
                 }
+                if (def.spell.target === "ownUnit" && def.spell.insight) {
+                    // «Заслуженный урок» (wis344, W346): выбранное своё
+                    // существо получает «Прозрение» (addInsight; повтор
+                    // на уже отмеченном ничего не добавляет)
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "unit") return false;
+                    addInsight(u);
+                }
                 if (def.spell.target === "ownUnit" && def.spell.darkExtract) { // «Извлечение тьмы» (dec153): своё гибнет — энергия = сумма ⚔+♥
                     if (!target || target.col === undefined) return false;
                     const u = unitAt(target.col, target.row);
@@ -1152,6 +1161,23 @@
                         fxEvent("debuff", { x: p.x, y: p.y - 12, scale: 0.62 });
                     }
                     recalcAuras();
+                    sfx("chpoc");
+                }
+                if (def.spell.target === "none" && def.spell.massPurge) {
+                    // «Массовый психоз» (wis342, W346): все существа и
+                    // постройки противника теряют все способности и эффекты
+                    // (purgeUnit по полному PURGE_DEF_KEYS + активные метки);
+                    // за каждое потерянное — 1⚡. Пустые цели молчат.
+                    let got = 0;
+                    for (const v of B.units.slice()) {
+                        if (v.side !== "e" || !B.units.includes(v)) continue;
+                        if (v.def.type !== "unit" && v.def.type !== "building") continue;
+                        got += purgeUnit(v, { labelKey: "card.wis342.name",
+                            color: 0x8cd0ef, silentEmpty: true });
+                    }
+                    B.energy += got;
+                    floatText(960, 840, `+${got}⚡`, 0xffd98c);
+                    if (got) punch(root.hud);
                     sfx("chpoc");
                 }
                 if (def.spell.iceSwarm) { // «Рой ледо-пикси»: Элементали 1/1 на случайные пустые клетки
@@ -1463,6 +1489,13 @@
                     }
                     return bestN > 0 && best
                         ? { col: best.col, row: best.row } : null;
+                }
+                if (tg === "ownUnit" && def.spell.insight) { // «Заслуженный урок»: своё без «Прозрения»
+                    const own = spellTargets(B.units.filter((u) => u.side === "p"
+                        && u.def.type === "unit" && !u.insight));
+                    const best = own.slice().sort((a, b) =>
+                        ((b.curAtk || 0) + (b.hp || 0)) - ((a.curAtk || 0) + (a.hp || 0)))[0];
+                    return best ? { col: best.col, row: best.row } : null;
                 }
                 if (tg === "anyUnit" || tg === "ownUnit") {
                     const own = spellTargets(B.units.filter((u) => u.side === "p"

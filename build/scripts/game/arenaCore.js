@@ -77,8 +77,12 @@
     // Лимит руки — 7 карт, проверяется ТОЛЬКО в конце хода (после добора со
     // шкалы): лишнее игрок сбрасывает по своему выбору (панель сброса).
     const HAND_MAX = 7;
-    // «Извлечение духа» (grw17): снимаемые свойства КАРТЫ (способности, ауры,
-    // особости построек); активные состояния считаются отдельно (см. countProps).
+    // «Извлечение духа» (grw17) и «Массовый психоз» (wis342): снимаемые
+    // свойства КАРТЫ (способности, ауры, особости построек); активные
+    // состояния считаются отдельно (см. countProps/purgeUnit). W346 —
+    // список расширен на ВСЕ способности карт (раньше новые карты
+    // теряли способности не все); параметры ability (abilityVal/shotDmg/
+    // dashN) и delay — не отдельные способности, их снимает purgeUnit.
     const PURGE_DEF_KEYS = ["ability", "animalCost", "aura", "altarSword",
         "campAura", "campfire", "cloudSpire", "crush", "energyToStats",
         "frostAttack", "frostNeighbors", "groveAura", "illusion", "keeperScale",
@@ -87,7 +91,28 @@
         "starTower", "stormer", "berserkSummon", "portalLeap", "protect",
         "targetDiscount", "thicket", "trapGrow", "trapOnMove", "undying",
         "vampHeal", "waterMage", "wolfSummon", "medicHeal", "pillarEnergy",
-        "deckLookGrow", "elemProtect", "siegeDouble"];
+        "deckLookGrow", "elemProtect", "siegeDouble",
+        // W346: полный перечень способностей карт (состав из cards*.js)
+        "acolyteCast", "anthar", "axeArrive", "banner", "barkBeetle",
+        "battleEnt", "birthSwamp", "boneField", "bonePile", "boomRet",
+        "bounceGain", "buffEcho", "burnZap", "castZap", "cerbHand", "clockwork",
+        "conveyor", "copyNeighbor", "counterSpike", "crane", "cryptPlay",
+        "curseObelisk", "darkAltar", "deathKnight", "defect", "discardAtk",
+        "dyingDiscard", "edgeStone", "elemArrive", "elemAura", "elemSplash",
+        "elementalCircle", "epochAura", "evilBrew", "exhuming", "exoArmor",
+        "fatBelly", "fireSnipe", "fireSplash", "flyAltCost", "fortress",
+        "gargoyle", "ghostPortal", "graveGhost", "growOnAttack", "healArrive",
+        "hird", "hungryCerb", "hungryGhost", "islandAct", "kingGhost", "lab",
+        "labyrinth", "mechArrive", "miniPortal", "moat", "nearSpeed",
+        "ogreChoice", "painGrow", "portalBounce", "portalFeed", "portalMaster",
+        "relicVault", "relicsBuff", "retLock", "retShield", "returnN",
+        "roadPush", "rootGrab", "runeBurn", "runeMonolith", "runeReshuffle",
+        "seekGoblin", "selfSummonMark", "shotRetreat", "siegeFollow",
+        "siegeShot", "skelKing", "slimeGain", "spellAura", "spellGrow",
+        "sponge", "steamShot", "sulfurBurst", "summonDiscard", "sunsetMill",
+        "techRunes", "timeCave", "timeMachine", "tome", "tradeDraw",
+        "trapCancel", "trebuchet", "treeHomes", "village", "visualizer",
+        "wolfPack"];
 
     NS.createContext = function createContext(ctx) {
         const { scenes, G, uiTex, scheduler } = ctx;

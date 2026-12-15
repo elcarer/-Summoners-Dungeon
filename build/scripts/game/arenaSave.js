@@ -265,6 +265,12 @@
                 if (u.spellWard) badge("wardMark", "ward", 36, -54);
                 if (u.staffRelic) badge("staffMark", "staff", 0, -54);
                 if (u.enchantFire) badge("enchMark", "ench", 18, -54);
+                // W346: «Прозрение» (wis344) — синий значок «aura»
+                if (u.insight) {
+                    const im = badge("insightMark", "aura", 0, -66);
+                    const isp = im && im.getChildAt(0);
+                    if (isp) isp.tint = 0x8cd0ef;
+                }
                 // W283: «Гнев стихий» (all325) — метка на существе
                 if (u.elemWrath) badge("elemWrathMark", "aura", 36, -66);
                 // значениями из юнита — штатные рисовалки (без побочек)

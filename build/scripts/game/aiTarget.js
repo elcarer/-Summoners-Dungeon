@@ -891,6 +891,18 @@
                 // «Посох-реликвия» (wis304): нужно своё существо без посоха
                 if (s.staffRelic && !B.units.some((v) => v.side === "e"
                     && v.def.type === "unit" && !v.staffRelic)) return false;
+                // «Заслуженный урок» (wis344, W346): нужно своё существо
+                // без «Прозрения», иначе карта уйдёт впустую
+                if (s.insight && !spellTargets(B.units.filter((v) => v.side === "e"
+                    && v.def.type === "unit" && !v.insight)).length) return false;
+                // «Массовый психоз» (wis342, W346): играем, когда у противника
+                // есть что снимать (иначе 5⚡ за +0); порог — 3 свойства/эффекта
+                if (s.massPurge) {
+                    const total = B.units.filter((v) => v.side === "p"
+                        && (v.def.type === "unit" || v.def.type === "building"))
+                        .reduce((a, v) => a + countProps(v), 0);
+                    if (total < 3) return false;
+                }
                 // «Поток маны» — без своих ловушек энергии не даёт
                 if (s.energyPerTrap && !B.traps.e.length) return false;
                 // «Нехватка воздуха» — нужен хоть один урон у существ игрока
@@ -1275,6 +1287,7 @@
                     || s.drainAll || s.fireflies || s.growthHand
                     || s.wolfVolley || s.nova || s.baseHit || s.iceStrike
                     || s.iceSwarm || s.wallVolley || s.ancestorWrath
+                    || s.massPurge
                     // dec327: повтор осмыслен, только пока на поле есть
                     // существо игрока с уроном 4+ (иначе эффект вхолостую)
                     || (s.crushGiant && B && B.units.some((u) => u.side === "p"

@@ -1215,6 +1215,23 @@
                     recalcAuras();
                     sfx("chpoc");
                 }
+                if (s.massPurge) { // «Массовый психоз» (wis342, W346): все
+                    // существа и постройки игрока теряют все способности и
+                    // эффекты; за каждое потерянное — 1⚡ ИИ
+                    let got = 0;
+                    for (const v of B.units.slice()) {
+                        if (v.side !== "p" || !B.units.includes(v)) continue;
+                        if (v.def.type !== "unit" && v.def.type !== "building") continue;
+                        got += purgeUnit(v, { labelKey: "card.wis342.name",
+                            color: 0x8cd0ef, silentEmpty: true });
+                    }
+                    if (got > 0) {
+                        B.eEnergy += got;
+                        floatText(960, 60, `+${got}⚡`, 0xffd98c);
+                        punch(root.hud);
+                    }
+                    sfx("chpoc");
+                }
                 if (s.iceSwarm) { // «Рой ледо-пикси»: Элементали 1/1 на случайные пустые клетки
                     iceSwarmSpawn("e", s.iceSwarm);
                     sfx("aqua");
@@ -1449,6 +1466,23 @@
                     if (best) {
                         aimOff(best);
                         addCounterStrike(best);
+                    }
+                }
+                if (s.insight) { // «Заслуженный урок» (wis344, W346): «Прозрение»
+                    // своему существу без метки — тому, кто скорее получит урон
+                    // (ближе к базе игрока = больше row, крепче и опаснее)
+                    const own = spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit" && !v.insight && B.units.includes(v)));
+                    const best = own.slice().sort((a, b) =>
+                        ((aiThreat(b) + (b.hp || 0) * 0.4 + (b.row || 0) * 0.2)
+                            - (aiThreat(a) + (a.hp || 0) * 0.4 + (a.row || 0) * 0.2))
+                        || b.row - a.row)[0];
+                    if (focus && own.includes(focus)) {
+                        aimOff(focus);
+                        addInsight(focus);
+                    } else if (best) {
+                        aimOff(best);
+                        addInsight(best);
                     }
                 }
                 if (s.baseHit) { // «Бросок валуна»: своё сильнейшее бьёт базу героя — это его атака

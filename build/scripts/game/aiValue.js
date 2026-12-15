@@ -2272,6 +2272,7 @@
                 if (d.type === "unit") {
                     let s = (d.atk || 0) * 1.25 + (d.hp || 0) + (d.cost || 0) * 0.15;
                     if (d.crush) s += 1.0;
+                    if (d.sponge) s += 1.7; // wis343 (W346): принимает урон базы/постройки/существ
                     if (d.thicket) s += 1.2;
                     if (d.leaderAura || d.plantEcho || d.druidEnergy
                         || d.sisterDraw || d.spellBuffAura) s += 0.9;
@@ -2404,6 +2405,16 @@
                     if (s.nova) v += 0.8;
                     if (s.cocoon) v += 0.6;
                     if (s.purge) v += 1.1;
+                    // «Массовый психоз» (wis342, W346): ценнее, чем больше у
+                    // противника способностей и эффектов (и +⚡ за каждое)
+                    if (s.massPurge) {
+                        const n = B ? B.units.filter((u) => u.side === "p"
+                            && (u.def.type === "unit" || u.def.type === "building"))
+                            .reduce((a, u) => a + countProps(u), 0) : 0;
+                        v += 0.8 + Math.min(8, n) * 0.45;
+                    }
+                    // «Заслуженный урок» (wis344, W346): «Прозрение» за 0⚡
+                    if (s.insight) v += 0.9;
                     if (s.stealEnergy) v += 1.2;
                     if (s.energyPerHand) v += 0.8;
                     if (s.energyPerTrap) v += 0.6 + Math.min(4, B.traps.e.length) * 0.15;

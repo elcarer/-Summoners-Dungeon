@@ -250,6 +250,7 @@
                 if (u.crushGrant) pool.push({ uKey: "crushGrant", val: true });
                 if (u.staffRelic) pool.push({ uKey: "staffRelic", val: true });
                 if (u.counterStrike) pool.push({ uKey: "counterStrike", val: true });
+                if (u.insight) pool.push({ uKey: "insight", val: true }); // wis344
                 if (u.tagOver && u.tagOver.counterSpike != null)
                     pool.push({ tagKey: "counterSpike",
                         val: u.tagOver.counterSpike });
@@ -285,6 +286,10 @@
                     if (st.uKey === "counterStrike") {
                         u.counterStrike = false;
                         removeCounterMark(u);
+                    }
+                    if (st.uKey === "insight") {
+                        u.insight = false;
+                        removeInsightMark(u);
                     }
                     if (st.uKey === "bonusAtk") {
                         recalcAuras();
@@ -327,12 +332,14 @@
                         addStaffMark(v);
                     }
                     if (st.uKey === "counterStrike") addCounterStrike(v);
+                    if (st.uKey === "insight") addInsight(v);
                     if (st.tagKey !== undefined) {
                         if (!v.tagOver) v.tagOver = {};
                         v.tagOver[st.tagKey] = tagVal(v, st.tagKey) + st.val;
                     }
-                    // addBerserk/addCounterStrike уже триггерят внутри
-                    if (st.uKey !== "berserk" && st.uKey !== "counterStrike")
+                    // addBerserk/addCounterStrike/addInsight уже триггерят внутри
+                    if (st.uKey !== "berserk" && st.uKey !== "counterStrike"
+                        && st.uKey !== "insight")
                         onEffectGain(v);
                 }
             };
@@ -386,6 +393,36 @@
             };
             A.removeCounterMark = function removeCounterMark(u) {
                 const mark = u.node && u.node.getChildByName("counterMark");
+                if (mark) mark.destroy({ children: true });
+            };
+
+            // «Прозрение» (wis344): метка на существе — когда носитель
+            // получает ФАКТИЧЕСКИЙ урон, владелец получает 1⚡ и берёт
+            // 1 карту (триггер в damageUnit — arenaDamage). Повторное
+            // наложение ничего не добавляет; снимается «Извлечением духа»
+            // и «Массовым психозом» (purgeUnit). Своё арт-покрытие —
+            // значок «aura» с синим оттенком.
+            A.addInsight = function addInsight(u) {
+                if (!u || !B.units.includes(u) || u.def.type !== "unit") return false;
+                if (u.insight) return false;
+                u.insight = true;
+                if (u.node && !u.node.getChildByName("insightMark")) {
+                    const mark = markNode("insightMark", "aura", 0, -66);
+                    const sp = mark.getChildAt(0);
+                    if (sp) sp.tint = 0x8cd0ef;
+                    u.node.addChild(mark);
+                }
+                const p = cellXY(u.col, u.row);
+                floatText(p.x, p.y - 66,
+                    "✦ " + GAME_LOC.t("status.insight.name"), 0x8cd0ef);
+                fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.72 });
+                punch(u.node);
+                sfx("chpoc");
+                A.onEffectGain(u); // «Изменённый» (W84): полученный эффект
+                return true;
+            };
+            A.removeInsightMark = function removeInsightMark(u) {
+                const mark = u.node && u.node.getChildByName("insightMark");
                 if (mark) mark.destroy({ children: true });
             };
 
