@@ -1672,7 +1672,7 @@
             "hero.strFire.ability": "At the start of your turn, a random card of yours that was burned this battle returns to your deck",
             // W342/W343: Claytronic — secret hero of the Time dungeon
             "enc.claytronic.title": "Claytronic",
-            "hero.claytronic.ability": "When your creature enters the battlefield, it deals 1 damage to a random enemy for each creature and building on the battlefield matching the type of the entering creature (a new target for 1 damage is chosen for each creature or building matching by type)",
+            "hero.claytronic.ability": "When your first creature of the turn enters the battlefield, it deals 1 damage to a random enemy for each creature and building on the battlefield matching the type of the entering creature (a new target for 1 damage is chosen for each creature or building matching by type)",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

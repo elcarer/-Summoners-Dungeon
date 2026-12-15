@@ -1564,7 +1564,7 @@
                         || s.ghostGear) return 4; // wt279 «Лабрис», nec286 «Некроз», nec288–290 (W84) — как усиления
                     if (s.baseHit || s.wolfVolley) return 4.5; // бьёт СВОИМ существом
                     if (s.iceSwarm || s.skeletonCrowd) return 3; // тела — как обычный призыв
-                    if (s.fireSpirits) return 3; // str336: два тела 1/1 за 0⚡
+                    if (s.fireSpirits) return 3; // str336: два тела 1/1 за 1⚡
                     if (s.burnScript) return 3; // str337: бесплатный каст из руки
                     if (s.laySummon) return 3; // «Молебен»: тело 2/2 — как призыв
                     if (s.livingWall) return 3; // hon316: тело по жизням постройки

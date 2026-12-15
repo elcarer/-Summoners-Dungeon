@@ -181,6 +181,10 @@
                 B.heroFlags.spellTurn = B.heroFlags.spellTurn
                     || { p: false, e: false };
                 B.heroFlags.spellTurn[side] = false;
+                // W345 «Клейтроник»: первое за ход существо снова «первое»
+                B.heroFlags.summonBlastTurn = B.heroFlags.summonBlastTurn
+                    || { p: false, e: false };
+                B.heroFlags.summonBlastTurn[side] = false;
                 // «Акралон» (мировой босс, W136 — спека юзера): в начале
                 // КАЖДОГО своего хода случайно выбирается одна из стихий
                 // его способности — карты этой стихии (включая мультицветные
