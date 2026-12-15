@@ -221,11 +221,12 @@
                 const enc = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;
                 return enc.hero && HEROES[enc.hero] ? HEROES[enc.hero] : null;
             };
-            // W343 «Клейтроник» (спека юзера): число существ и построек на
-            // поле боя (обе стороны, включая сам объект u), совпадающих по
-            // типу с u. Тип — подтип карты (def.subtype) и выданный
-            // эффектом extraSub («Экзоброня» tim341): совпадение хотя бы по
-            // одному типу, каждая карта считается один раз. Зовётся из
+            // W343 «Клейтроник» (спека юзера; поправка: само существо не
+            // сравнивается с собой): число ДРУГИХ существ и построек на
+            // поле боя (обе стороны, кроме самого u), совпадающих по типу
+            // с u. Тип — подтип карты (def.subtype) и выданный эффектом
+            // extraSub («Экзоброня» tim341): совпадение хотя бы по одному
+            // типу, каждая карта считается один раз. Зовётся из
             // A.heroSummonTypeBlast (arenaBoard) на приходе существа
             A.fieldTypeMatchCount = function fieldTypeMatchCount(u) {
                 if (!B || !u || !u.def) return 0;
@@ -236,7 +237,7 @@
                 if (!subs.length) return 0;
                 let n = 0;
                 for (const v of B.units) {
-                    if (!v || !v.def) continue;
+                    if (!v || !v.def || v === u) continue;
                     if (v.def.type !== "unit" && v.def.type !== "building")
                         continue;
                     if (subs.some((s) => A.hasSub(v, s))) n++;
