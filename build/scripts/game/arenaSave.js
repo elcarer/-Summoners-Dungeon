@@ -270,14 +270,19 @@
                 if (u.spellWard) badge("wardMark", "ward", 36, -54);
                 if (u.staffRelic) badge("staffMark", "staff", 0, -54);
                 if (u.enchantFire) badge("enchMark", "ench", 18, -54);
-                // W346: «Прозрение» (wis344) — синий значок «aura»
-                if (u.insight) {
-                    const im = badge("insightMark", "aura", 0, -66);
-                    const isp = im && im.getChildAt(0);
-                    if (isp) isp.tint = 0x8cd0ef;
-                }
-                // W283: «Гнев стихий» (all325) — метка на существе
-                if (u.elemWrath) badge("elemWrathMark", "aura", 36, -66);
+                if (u.insight) badge("insightMark", "insight", 36, -54); // «Прозрение» (wis344)
+                if (u.elemWrath) badge("elemWrathMark", "wrath", 36, -54); // «Гнев стихий» (all325)
+                if (u.counterStrike) badge("counterMark", "counter", -36, -54); // «Контрудар» (hon335)
+                // W348: эти метки после подъёма сейва пропадали (эффект жил,
+                // значка не было): аура света, купол, ремонт, некроз, нарост,
+                // «Призыв N». Эффекты с key в EFFECT_MARKS рисует syncFxMarks
+                if (u.lightAura) badge("auraMark", "aura", -36, -54);
+                if (u.dome) badge("domeMark", "dome", -36, -54);
+                if (u.repair) badge("repairMark", "repair", -36, -54);
+                if (u.rot) badge("rotMark", "rot", -36, -54);
+                if (u.necroGrow > 0) badge("necroGrowMark", "necro", -54, -54,
+                    String(u.necroGrow));
+                if (u.summonN !== undefined && u.summonN !== null) summonMarkDraw(u);
                 // значениями из юнита — штатные рисовалки (без побочек)
                 refreshProtectMark(u);
                 updateExhumingMark(u);

@@ -372,15 +372,13 @@
 
             // «Контрудар» (hon335): метка на существе — атакующий получает
             // урон, равный своей атаке, плюс «Защита» носителя (damageUnit).
-            // Своего арта у эффекта нет: значок ауры усиления с янтарным
-            // оттенком; повторное наложение метку не дублирует
+            // Место — слева: справа обычно стоит «Защита»; повторное
+            // наложение метку не дублирует
             A.addCounterStrike = function addCounterStrike(u) {
                 if (!u || !B.units.includes(u)) return false;
                 u.counterStrike = true;
                 if (!u.node.getChildByName("counterMark")) {
-                    const mark = markNode("counterMark", "aura", 18, -54);
-                    mark.getChildAt(0).tint = 0xffc46a;
-                    u.node.addChild(mark);
+                    u.node.addChild(markNode("counterMark", "counter", -36, -54));
                 }
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 60,
@@ -400,18 +398,13 @@
             // получает ФАКТИЧЕСКИЙ урон, владелец получает 1⚡ и берёт
             // 1 карту (триггер в damageUnit — arenaDamage). Повторное
             // наложение ничего не добавляет; снимается «Извлечением духа»
-            // и «Массовым психозом» (purgeUnit). Своё арт-покрытие —
-            // значок «aura» с синим оттенком.
+            // и «Массовым психозом» (purgeUnit)
             A.addInsight = function addInsight(u) {
                 if (!u || !B.units.includes(u) || u.def.type !== "unit") return false;
                 if (u.insight) return false;
                 u.insight = true;
-                if (u.node && !u.node.getChildByName("insightMark")) {
-                    const mark = markNode("insightMark", "aura", 0, -66);
-                    const sp = mark.getChildAt(0);
-                    if (sp) sp.tint = 0x8cd0ef;
-                    u.node.addChild(mark);
-                }
+                if (u.node && !u.node.getChildByName("insightMark"))
+                    u.node.addChild(markNode("insightMark", "insight", 36, -54));
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 66,
                     "✦ " + GAME_LOC.t("status.insight.name"), 0x8cd0ef);
@@ -563,6 +556,63 @@
                     + ` ${u.berserk}`, 0xffb26e);
                 fxEvent("buff", { x: p.x, y: p.y - 12, color: 0xff8a5e, scale: 0.72 });
                 A.onEffectGain(u); // «Изменённый» (W84): полученный «Берсерк»
+            };
+
+            // ── W348: значки эффектов по полям юнита ────────────────────
+            // Часть эффектов живёт на существе только полем (u.airShield,
+            // u.guardG, u.crushGrant …): ставят и снимают его десятки мест —
+            // заклинания игрока и ИИ, ловушки, дары, «Извлечение функции»,
+            // purgeUnit, копия существа, подъём сейва. Значок таких эффектов
+            // (записи EFFECT_MARKS с полем key — arenaHand) рисуется здесь,
+            // по самому полю: раз в кадр (frameStep) узел сверяется с
+            // юнитом. Чистая картинка — логика боя сюда не смотрит (сим
+            // функцию глушит).
+            // Тут же метки жетона расходятся, чтобы не закрывать друг друга:
+            // новая встаёт на своё место, занято — на первое свободное:
+            // вниз по своему боку, затем по другому, голова — в последнюю
+            // очередь (там лицо, а над ним — статы существа клеткой выше);
+            // стоящие метки не двигаются
+            const MARK_SIDE = [[36, -54], [44, -26], [46, 2]];
+            const MARK_NEAR = 25 * 25; // ближе — значки (28 px) перекрываются
+            const placeMarks = (marks) => {
+                const free = (m, x, y) => !marks.some((o) => o !== m && o.placed
+                    && (o.x - x) ** 2 + (o.y - y) ** 2 < MARK_NEAR);
+                for (const m of marks) {
+                    if (m.placed) continue;
+                    if (!free(m, m.x, m.y)) {
+                        const k = m.x < 0 ? -1 : 1;
+                        const slot = [...MARK_SIDE.map((s) => [s[0] * k, s[1]]),
+                            ...MARK_SIDE.map((s) => [-s[0] * k, s[1]]),
+                            [0, -66], [0, -94]].find((s) => free(m, s[0], s[1]));
+                        if (slot) m.position.set(slot[0], slot[1]);
+                    }
+                    m.placed = true;
+                }
+            };
+            A.syncFxMarks = function syncFxMarks() {
+                for (const u of B.units) {
+                    const n = u.node;
+                    if (!n || n.destroyed) continue;
+                    for (const name in EFFECT_MARKS) {
+                        const mk = EFFECT_MARKS[name];
+                        if (!mk.key) continue; // метку ведёт своя функция
+                        const on = mk.on(u);
+                        let mark = n.getChildByName(name);
+                        if (!on) {
+                            if (mark) mark.destroy({ children: true });
+                            continue;
+                        }
+                        if (!mark) {
+                            mark = markNode(name, mk.key, mk.x, -54);
+                            n.addChild(mark);
+                        }
+                        const v = mk.val(u), tx = mark.getChildAt(1);
+                        const txt = v > 0 ? String(v) : "";
+                        if (tx.text !== txt) tx.text = txt;
+                    }
+                    if (n.children.some((c) => c.isMark && !c.placed))
+                        placeMarks(n.children.filter((c) => c.isMark));
+                }
             };
         }
     };

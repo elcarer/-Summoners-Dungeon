@@ -84,7 +84,11 @@
             ...["frozen", "spores", "protect", "venom", "poison", "entangle", "ward",
                 "staff", "berserk", "confuse", "summon", "necro", "exhume", "return",
                 "delay", "dome", "repair", "swap", "ench", "rot", "aura", "trap_p",
-                "trap_e", "scorch"].map((k) => `status/${k}`)];
+                "trap_e", "scorch",
+                // W348 (for_work/w348): эффекты, жившие на чужом значке или без него
+                "counter", "insight", "wrath", "airshield", "labrys", "tar", "bubble",
+                "shot", "spikes", "crush", "grow", "gen", "vamp", "flame", "recoil",
+                "guard", "mech"].map((k) => `status/${k}`)];
         await Promise.all(UI_W248.map(async (name) => {
             uiTextures[`${name}.png`] = await assets.loadTexture(`./images/ui/${name}.png`);
         }));

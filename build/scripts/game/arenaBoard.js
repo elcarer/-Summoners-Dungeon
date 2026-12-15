@@ -71,6 +71,7 @@
             A.markNode = function markNode(name, key, x, y, txt = "", d = A.MARK_D) {
                 const mark = new PIXI.Container();
                 mark.name = name;
+                mark.isMark = true; // W348: раскладка значков жетона (syncFxMarks)
                 mark.eventMode = "none";
                 const sp = new PIXI.Sprite(uiTex(`status/${key}.png`));
                 sp.anchor.set(0.5);

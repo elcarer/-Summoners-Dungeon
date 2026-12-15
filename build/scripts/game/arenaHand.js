@@ -67,6 +67,56 @@
                 // «Прозрение» (wis344, W346): урон по носителю — +1⚡ и карта
                 insightMark: { name: "status.insight.name",
                     desc: "status.insight.desc", val: () => 0 },
+                // «Гнев стихий» (all325) и «Аура света» (hon199)
+                elemWrathMark: { name: "status.elemWrath.name",
+                    desc: "status.elemWrath.desc", val: () => 0 },
+                auraMark: { name: "card.hon199.name",
+                    desc: "status.lightAura.desc", val: () => 0 },
+                // ── W348: эффекты со значком ПО ПОЛЮ юнита — рисует и
+                // снимает syncFxMarks (arenaStatus), ставить метку руками не
+                // нужно: key — спрайт ui/status/<key>.png (список загрузки —
+                // main.js), on — висит ли эффект, x — место (−36 слева,
+                // 36 справа от головы), val — число в углу (0 — без числа)
+                airShieldMark: { key: "airshield", x: 36, on: (u) => !!u.airShield,
+                    name: "spell.airShield.name", desc: "spell.airShield.desc", val: () => 0 },
+                axeMark: { key: "labrys", x: -36, on: (u) => !!u.axeGrant,
+                    name: "card.wt279.name", desc: "status.axe.desc", val: () => 0 },
+                tarStatueMark: { key: "tar", x: -36, on: (u) => !!u.tarMark,
+                    name: "card.dec155.name", desc: "status.tar.desc", val: () => 0 },
+                bubbleMark: { key: "bubble", x: -36, on: (u) => !!u.atkZero,
+                    name: "card.wis119.name", desc: "status.bubble.desc", val: () => 0 },
+                // «Выстрел»/«Ответ» — только выданные или изменённые
+                // («Колчаны», «Трансформа», «Эксперименты», «Проекция»):
+                // врождённые написаны на карте. Число — как в archerShot
+                shotMark: { key: "shot", x: 36, on: (u) => u.quiverBonus > 0
+                        || !!(u.tagOver && u.tagOver.shotDmg != null),
+                    name: "tag.shotDmg", desc: "status.shot.desc",
+                    val: (u) => (A.tagVal(u, "shotDmg") || (u.def.ability === "archer" ? 1 : 0))
+                        + (u.quiverBonus || 0) },
+                spikeMark: { key: "spikes", x: 36,
+                    on: (u) => !!(u.tagOver && u.tagOver.counterSpike > 0),
+                    name: "tag.counterSpike", desc: "status.spike.desc",
+                    val: (u) => A.tagVal(u, "counterSpike") },
+                crushMark: { key: "crush", x: -36, on: (u) => !!u.crushGrant,
+                    name: "status.crush.name", desc: "status.crush.desc", val: () => 0 },
+                // «Дары Акралона» (gwd301) и «Дары Матузорга» (sth302)
+                growMark: { key: "grow", x: -36, on: (u) => u.growOnHitG > 0,
+                    name: "status.grow.name", desc: "status.grow.desc", val: (u) => u.growOnHitG },
+                genMark: { key: "gen", x: 36, on: (u) => u.genMoveG > 0,
+                    name: "status.gen.name", desc: "status.gen.desc", val: (u) => u.genMoveG },
+                vampMark: { key: "vamp", x: -36, on: (u) => u.vampHpG > 0,
+                    name: "status.vamp.name", desc: "status.vamp.desc", val: (u) => u.vampHpG },
+                flameMark: { key: "flame", x: -36, on: (u) => u.flameG > 0,
+                    name: "status.flame.name", desc: "status.flame.desc", val: (u) => u.flameG },
+                recoilMark: { key: "recoil", x: 36, on: (u) => u.recoilG > 0,
+                    name: "status.recoil.name", desc: "status.recoil.desc", val: (u) => u.recoilG },
+                guardMark: { key: "guard", x: 36, on: (u) => u.guardG > 0,
+                    name: "status.guard.name", desc: "status.guard.desc", val: (u) => u.guardG },
+                // тип «Механизм» от «Экзоброни» (tim341); своему Механизму
+                // он ничего не добавляет — значка нет
+                mechMark: { key: "mech", x: 36, on: (u) => u.extraSub === "mech"
+                        && u.def.subtype !== "mech",
+                    name: "sub.mech", desc: "status.mech.desc", val: () => 0 },
             };
             A.effectTip = null; // { key, node }
             A.effectTipHide = function effectTipHide() {

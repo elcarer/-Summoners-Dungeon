@@ -276,7 +276,7 @@
   «Защита −N». «Осадная тележка» (hon334) — `protect: 1` + `siegeDouble: 1`
   (double по постройке в damageUnit и по базе в baseHit, как у
   «Тараномобиля»). «Наделение контрударом» (hon335) — метка
-  `u.counterStrike` + значок counterMark (аура с янтарным tint), подсказка в
+  `u.counterStrike` + метка counterMark (значок `counter`, W348), подсказка в
   EFFECT_MARKS: в damageUnit ДО «Ответа» атакующее существо получает
   `curAtk + unitProtectTotal(носителя) + elemProtectOf(носителя, атакующий)`
   урона (`damageUnit(killer, …, null, "dam")` — защита атакующего режет,
@@ -730,7 +730,7 @@
   урон, не перенаправляется.
 - **«Заслуженный урок» (wis344)**: заклинание 0⚡ на своё существо
   (`spell.target: "ownUnit"`, `insight`), редкая. Цель получает «Прозрение»
-  (`u.insight`, метка `insightMark` со значком `aura` в синем оттенке,
+  (`u.insight`, метка `insightMark` — значок `insight`, W348;
   `addInsight`/`removeInsightMark` в `arenaStatus`): когда носитель получает
   ФАКТИЧЕСКИЙ урон (`amt > 0` в `damageUnit`, до проверки гибели — на
   смертельном ударе тоже), владелец получает 1⚡ и берёт 1 карту. Урон,

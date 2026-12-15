@@ -611,10 +611,8 @@
                     // arenaCards). Повтор на том же существе ничего не
                     // меняет — скидка одна
                     u.elemWrath = side;
-                    if (!u.node.getChildByName("elemWrathMark")) {
-                        const mark = markNode("elemWrathMark", "aura", 36, -66);
-                        u.node.addChild(mark);
-                    }
+                    if (!u.node.getChildByName("elemWrathMark"))
+                        u.node.addChild(markNode("elemWrathMark", "wrath", 36, -54));
                     const p2 = cellXY(u.col, u.row);
                     floatText(p2.x, p2.y - 66,
                         "✵ " + GAME_LOC.t("status.elemWrath.name"), 0xdca8f0);
