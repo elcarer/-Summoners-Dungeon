@@ -45,20 +45,62 @@
         return src;
     }
     let brain = null;
-    g.onmessage = async (ev) => {
-        const m = ev.data;
-        if (m.boot) {
-            try {
-                const src = await load(m);
-                brain = g.GAME_ARENA.createBrain();
-                g.postMessage({ ready: 1, src: m.done ? null : src });
-            } catch (e) {
-                g.postMessage({ dead: String((e && e.stack) || e).slice(0, 800) });
-            }
-            return;
+    async function boot(m) {
+        try {
+            const src = await load(m);
+            brain = g.GAME_ARENA.createBrain();
+            g.postMessage({ ready: 1, src: m.done ? null : src });
+        } catch (e) {
+            g.postMessage({ dead: String((e && e.stack) || e).slice(0, 800) });
         }
+    }
+    async function answer(m) {
         const r = await brain.decide(m.req);
         if (!r && brain.ST.err) warn("Мозг ИИ: сбой просчёта", brain.ST.err);
         g.postMessage({ n: m.n, r });
+    }
+    // ── размышление впрок: страница ещё показывает карту или марш, а поток
+    // уже думает над положением, которое после них получится. Между
+    // раскладами он даёт передышку — за неё доходит вопрос страницы
+    const AHEAD_MS = 8000; // дольше думать незачем, даже если не спросили
+    let job = null;
+    const gate = new MessageChannel();
+    let go = null;
+    gate.port1.onmessage = () => go();
+    const breathe = () => new Promise((r) => { go = r; gate.port2.postMessage(0); });
+    // положение как строка: порядок полей и пустые поля не важны
+    const sorted = (k, v) => (v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.keys(v).filter((x) => v[x] !== null && v[x] !== false).sort()
+            .map((x) => [x, v[x]])) : v);
+    const keyOf = (b) => JSON.stringify(JSON.parse(b), sorted);
+    async function ahead(m, j) {
+        const t0 = performance.now(), past = () => performance.now() - t0;
+        const req = j.stop ? null : await brain.foresee(m.req, m.c);
+        if (!req) { if (job === j) job = null; return; }
+        j.key = keyOf(req.b);
+        const r = await brain.decide(req, { breathe, quit: () => j.stop,
+            late: () => j.stop || past() > (j.ask ? req.opt.ms : AHEAD_MS) });
+        if (j.stop) return;
+        j.r = r;
+        if (j.ask) reply(j);
+    }
+    function reply(j) {
+        job = null;
+        if (j.r) g.postMessage({ n: j.ask.n, r: { ...j.r, ahead: 1 } });
+        else queue(() => answer(j.ask)); // не вышло — обычным порядком
+    }
+    let line = Promise.resolve(); // просчёты — строго по одному
+    const queue = (f) => { line = line.then(f).catch((e) => warn("Мозг ИИ:", e)); };
+    g.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.boot) { boot(m); return; }
+        if (job && !m.ahead && job.key && job.key === keyOf(m.req.b)) {
+            job.ask = m; // угадали: додумает своё время и ответит
+            if ("r" in job) reply(job);
+            return;
+        }
+        if (job) job.stop = true; // бой пошёл иначе — бросить
+        const j = job = m.ahead ? {} : null;
+        queue(() => (j ? ahead(m, j) : answer(m)));
     };
 })();

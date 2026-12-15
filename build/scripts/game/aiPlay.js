@@ -9,6 +9,7 @@
             A.enemyTurn = async function enemyTurn() {
                 B.phase = "enemy";
                 B.turnSide = "e"; // чей ход — честный маркер (reactShotPing)
+                brainAhead(); // W349: мозг думает, пока идут тики и марш
                 B.selected = null;
                 B.spellTarget = false;
                 B.islandPick = false; // прицел «Летучего острова» не переживает смену хода
