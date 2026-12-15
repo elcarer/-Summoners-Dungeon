@@ -167,7 +167,7 @@
                 // «Проекция прошлого» (wt277, W81): направление выбирает
                 // эвристика projectionDir (польза ±1 по владельцам жетонов)
                 if (s.projection) {
-                    applyProjection(projectionDir("e"));
+                    applyProjection(A.aiAim ? A.aiAim[0] : projectionDir("e"));
                     return;
                 }
                 if (s.dome) { // «Силовой купол» (tim234): своё самое ценное
@@ -210,7 +210,7 @@
                             if (sc > bs) { bs = sc; best = [a, b]; }
                         }
                     }
-                    // пару назвал мозг (W349): [своё, чужое] — по клеткам
+                    // пару назвал мозг (W349) — по клеткам
                     if (A.aiAim) best = [unitAt(A.aiAim[0], A.aiAim[1]),
                         unitAt(A.aiAim[2], A.aiAim[3])];
                     if (best && best[0] && best[1]) {

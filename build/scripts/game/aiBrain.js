@@ -206,6 +206,7 @@
         let val = null, handOver = false, held = null;
         A.aiPlay = async () => {
             if (handOver) {
+                A.aiTurnStart(); // дальше этот ход разыгрывает поиск
                 held = { b: A.B, second: flip ? !SECOND : SECOND, mine: !flip };
                 val = 0;
                 A.B.stopped = true;
@@ -349,23 +350,29 @@
             b.deck = pool.slice(n);
         }
         const over = () => (A.B.phase === "over" ? (won ? 1 : 0) : null);
+        // есть чем заплатить: энергия — или, у «Возжённого нетопыря», сброс
+        // карт ровно на его цену (платит сам aiPlayCard)
+        const canPay = (id, d) => A.effCost(id, "e") <= A.B.eEnergy
+            || !!(d.flyAltCost && A.altCostSubset(A.B.eHand, id, d.cost || 0));
 
         // ── розыгрыш карты в просчёте — тем же кодом, что вживую ───────────
         // c: { id, sp: клетка, tg: цель заклинания (aiAim в aiPlay.js), u: цель —
         // существо или постройка, chaos: жертва мага }; действие постройки или
         // «Фолианта» — { act, at, … } (aiAct)
         let aim = null, aimId = null; // фактическая цель заклинания (из журнала)
+        // «Опутывание корней»: ловушка и под стоящее существо
+        const anyCell = (d) => d.type === "trap" && d.trap.effect === "entangle";
         A.logPlay = (side, id, a) => { if (side === "e" && id === aimId) aim = a && a.u; };
         async function play(c) {
             const B = A.B, id = c.id, def = CARDS[id];
             if (c.act) {
                 const r = await A.aiAct(c);
                 flush();
-                A.checkEnd();
+                if (!A.checkEnd()) A.aiCryptTake();
                 return r === "played" || r === "over";
             }
             if (!def || B.eHand.indexOf(id) < 0 || A.costBanned(id)
-                || A.effCost(id, "e") > B.eEnergy) return false;
+                || !canPay(id, def)) return false;
             let why;
             if (c.chaos) why = await A.aiChaosCard(id);
             else {
@@ -377,7 +384,7 @@
                 } else if (def.type === "trap" && A.aiTrapOnUnit(def)) {
                     spot = A.aiTrapUnit(def, c.tg);
                     if (!spot) return false;
-                } else if (!spot || A.unitAt(spot[0], spot[1])
+                } else if (!spot || (A.unitAt(spot[0], spot[1]) && !anyCell(def))
                     || (def.type === "unit" && A.bubbleBlocked("e", id))) return false;
                 aim = null;
                 aimId = id;
@@ -387,7 +394,7 @@
                 if (sp && c.u && aim !== tu) return false;
             }
             flush();
-            A.checkEnd();
+            if (!A.checkEnd()) A.aiCryptTake(); // «Склеп»: следующая карта сброса
             return why === "played" || why === "over";
         }
         // ── конец хода и начало хода соперника до его розыгрышей ───────────
@@ -479,7 +486,7 @@
                 if (seen.has(id)) continue;
                 seen.add(id);
                 const d = CARDS[id];
-                if (!d || A.costBanned(id) || A.effCost(id, "e") > B.eEnergy) continue;
+                if (!d || A.costBanned(id) || !canPay(id, d)) continue;
                 if (chaos) { out.push({ id, chaos: true }); continue; }
                 if (d.type === "unit" || d.type === "building") {
                     for (const c of cells) out.push({ id, sp: c });
@@ -499,8 +506,10 @@
                     };
                     const t = A.aiTrapSpot(d);
                     if (t) put(t[0], t[1]);
-                    for (const u of B.units)
-                        if (u.side === "p" && u.def.type === "unit") put(u.col, u.row - 1);
+                    for (const u of B.units) if (u.side === "p" && u.def.type === "unit") {
+                        put(u.col, u.row - 1);
+                        if (anyCell(d)) out.push({ id, sp: [u.col, u.row] });
+                    }
                 } else if (d.type === "spell" && A.aiSpellPlayable(d, false, true))
                     spellOptions(B, id, d.spell, out);
             }
@@ -535,9 +544,12 @@
                 for (const d of B.delayed.e.concat(B.delayed.p,
                     us.filter((u) => u.def.type === "unit" && u.ret > 0)))
                     for (const dir of [-1, 1]) out.push({ id, tg: [d.col, d.row, dir] });
-            } else if (s.swap) { // пара: своё и чужое
-                for (const a of us) if (a.side === "e") for (const b of us)
-                    if (b.side === "p") out.push({ id, tg: [a.col, a.row, b.col, b.row] });
+            } else if (s.swap) { // любая пара
+                const ok = us.filter(A.spellAimable);
+                ok.forEach((a, i) => { for (const b of ok.slice(i + 1))
+                    out.push({ id, tg: [a.col, a.row, b.col, b.row] }); });
+            } else if (s.projection) { // каждому жетону +1 или −1
+                for (const dir of [1, -1]) out.push({ id, tg: [dir] });
             } else if (ON_UNIT[T]) {
                 const [side, alive] = ON_UNIT[T];
                 for (const u of us)
@@ -1066,6 +1078,7 @@
                         : await aiPlayCard(r.id, spot, trap ? null : r.tg || null);
                     if (why === "over" || dead()) return true;
                     if (why !== "played") return false; // бой ушёл от снимка
+                    aiCryptTake(); // «Склеп»: следующая карта сброса
                     refreshHud();
                 }
                 return true;

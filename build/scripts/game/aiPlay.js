@@ -496,7 +496,10 @@
                     takeOut();
                     B.eEnergy -= effCost(cardId, "e");
                     notePlay("e"); // «Конвейер» (tim225)
-                    logPlay("e", cardId, on ? { u: on } : { cell: true }); // W194
+                    // «Опутывание корней» (grw35) ложится и под стоящее
+                    // существо — тогда срабатывает сразу (как у игрока)
+                    const under = on ? null : unitAt(col, row);
+                    logPlay("e", cardId, on || under ? { u: on || under } : { cell: true }); // W194
                     consumeEpicDiscount(cardId, "e"); // «Архилич»
                     cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                     multi();
@@ -504,9 +507,10 @@
                     // врага — отменена (энергия потрачена)
                     if (heroVoidFirstCancel("e", cardId))
                         return cancelled(cellXY(col, row).x, cellXY(col, row).y - 60);
-                    if (on) armTrap("e", cardId, 0, 0, on);
-                    else armTrap("e", cardId, col, row);
+                    const armed = on ? armTrap("e", cardId, 0, 0, on)
+                        : armTrap("e", cardId, col, row);
                     afterTrapPlaced("e"); // «Элементаль молнии» (W77)
+                    if (armed && under) triggerCellTraps(under);
                     hideEnemyCard();
                     return "played";
                 }
@@ -679,6 +683,47 @@
                 return checkEnd() ? "over" : "played";
             };
 
+            // «Склеп» (dec157): верхняя карта своего сброса играется
+            // СРАЗУ — тем же ходом (у игрока клик по постройке
+            // разыгрывает её автоматом); ИИ берёт её в руку и
+            // разыгрывает на общих основаниях, не разыграл — вернётся
+            // в сброс в конце хода. Карт за ход — сколько хватит энергии:
+            // мозг зовёт это и после каждой своей карты (W350).
+            // Гейт: карта вообще играбельна (юнит/постройка — есть клетка,
+            // заклинание — aiSpellPlayable, ловушка — есть) и по карману
+            A.aiCryptTake = function aiCryptTake() {
+                if (B.eCryptTaken || !B.eDiscard.length
+                    || B.eHand.length >= handMax("e")) return;
+                const crypt = B.units.find((v) => v.side === "e"
+                    && v.def.type === "building" && v.def.cryptPlay);
+                if (!crypt) return;
+                const id = B.eDiscard[B.eDiscard.length - 1];
+                const d = CARDS[id];
+                const playable = d && !costBanned(id)
+                    && (d.type === "unit" || d.type === "building"
+                        ? !bubbleBlocked("e", id)
+                            && freeCells(deployRows("e")).length > 0
+                        : true);
+                if (!playable || effCost(id, "e") > B.eEnergy) return;
+                B.eDiscard.pop();
+                B.eHand.push(id);
+                B.eCryptTaken = id;
+                const cp = cellXY(crypt.col, crypt.row);
+                floatText(cp.x, cp.y - 96,
+                    "⤒ " + GAME_LOC.t(`card.${id}.name`), 0xb7d0ef);
+            };
+
+            // Даровое в начале розыгрышей — до раздумий над картами
+            A.aiTurnStart = function aiTurnStart() {
+                aiCryptTake();
+                // «Лаборатория» (tim224): активация своей постройки —
+                // добор карты и снова в «Сдвиг 1» (после активации на поле
+                // её нет — за ход не зациклится; вернётся delayArrive-ом)
+                const lab = B.units.find((v) => v.side === "e"
+                    && v.def.type === "building" && v.def.lab);
+                if (lab) labActivate("e", lab);
+            };
+
             // Полуход ИИ: розыгрыши руки. W214: обёртка возраста карт W110
             // («застрявшие» кандидаты замены тупика) снята вместе с самой
             // заменой «мёртвой» карты
@@ -711,42 +756,7 @@
                         skips: skipLog.slice(),
                     };
                 };
-                // «Склеп» (dec157): верхняя карта своего сброса играется
-                // СРАЗУ — тем же ходом (у игрока клик по постройке
-                // разыгрывает её автоматом); ИИ берёт её в руку и
-                // разыгрывает на общих основаниях, не разыграл — вернётся
-                // в сброс в конце хода.
-                // Гейт: карта вообще играбельна (юнит/постройка — есть клетка,
-                // заклинание — aiSpellPlayable, ловушка — есть) и по карману
-                if (!B.eCryptTaken && B.eDiscard.length && B.eHand.length < handMax("e")) {
-                    const crypt = B.units.find((v) => v.side === "e"
-                        && v.def.type === "building" && v.def.cryptPlay);
-                    if (crypt) {
-                        const id = B.eDiscard[B.eDiscard.length - 1];
-                        const d = CARDS[id];
-                        const playable = d && !costBanned(id)
-                            && (d.type === "unit" || d.type === "building"
-                                ? !bubbleBlocked("e", id)
-                                    && freeCells(deployRows("e")).length > 0
-                                : true);
-                        if (playable && effCost(id, "e") <= B.eEnergy) {
-                            B.eDiscard.pop();
-                            B.eHand.push(id);
-                            B.eCryptTaken = id;
-                            const cp = cellXY(crypt.col, crypt.row);
-                            floatText(cp.x, cp.y - 96,
-                                "⤒ " + GAME_LOC.t(`card.${id}.name`), 0xb7d0ef);
-                        }
-                    }
-                }
-                // «Лаборатория» (tim224): активация своей постройки —
-                // добор карты и снова в «Сдвиг 1» (после активации на поле
-                // её нет — за ход не зациклится; вернётся delayArrive-ом)
-                {
-                    const lab = B.units.find((v) => v.side === "e"
-                        && v.def.type === "building" && v.def.lab);
-                    if (lab) labActivate("e", lab);
-                }
+                aiTurnStart();
                 // W349: розыгрыши выбирает «мозг» (aiBrain.js) — по
                 // просчёту последствий; он же решает, когда и кем
                 // пользоваться «Летучему острову» и «Живому фолианту».
