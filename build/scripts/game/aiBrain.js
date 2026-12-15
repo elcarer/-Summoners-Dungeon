@@ -1,0 +1,885 @@
+// ИИ: «МОЗГ» (W349, юзер: «AI должен быть настолько сильным, насколько это
+// возможно») — розыгрыши выбираются по ПОСЛЕДСТВИЯМ, а не по правилам.
+// На каждое решение ИИ снимает копию боя и пробует варианты НАСТОЯЩИМ
+// движком: сыграл карту (карта × клетка/цель) → закончил ход → соперник
+// начал свой (тики, марш) → оценка позиции сетью (aiBrainEval.js). Лучший
+// вариант играется вживую, и всё считается заново от нового положения;
+// ни один не лучше «ничего не играть» — розыгрыши закончены.
+// Скрытое от ИИ в просчёте скрыто: чужие ловушки, чужая рука (замешана
+// в колоду), порядок колод.
+//
+// Три части:
+//   createBrain()   — «мозг»: ТЕНЕВАЯ арена (второй контекст A на тех же
+//                     модулях боя, без показа и таймеров) и поиск хода;
+//   brainLink       — связь: в браузере мозг живёт в отдельном потоке
+//                     (aiWorker.js) и картинку не тормозит; симулятор
+//                     (for_work/sim_fast.mjs) держит его в своём процессе;
+//   installAiBrain  — розыгрыш полухода по ответам мозга (brainTurn из
+//                     aiPlay). Нет ответа (поток не поднялся, сбой,
+//                     таймаут) — остаток хода играет прежний ИИ (aiPlay.js).
+// Описание, обучение модели и грабли — docs/ai_brain.md.
+(function () {
+    const NS = globalThis.GAME_ARENA = globalThis.GAME_ARENA || {};
+
+    // «Дыра» — заглушка любых объектов показа (PIXI, узлы, document): любое
+    // свойство и вызов дают её же, записи пропадают
+    NS.makeHole = function makeHole() {
+        const nothing = function* () {};
+        const H = new Proxy(function () {}, {
+            get(t, k) {
+                if (k === "destroyed") return false;
+                if (k === "then") return undefined; // await дыры не виснет
+                if (k === "toJSON") return () => undefined;
+                if (k === Symbol.toPrimitive) return (h) => (h === "string" ? "" : 0);
+                if (k === Symbol.iterator) return nothing;
+                if (k === "length" || k === "width" || k === "height"
+                    || k === "x" || k === "y") return 0;
+                return H;
+            },
+            set: () => true,
+            apply: () => H,
+            construct: () => H,
+            has: () => true,
+            deleteProperty: () => true,
+        });
+        return H;
+    };
+
+    // настройки поиска (симулятор подменяет их для сравнений)
+    NS.BRAIN_OPT = {
+        k: 1,        // проб на вариант (скрытое и случайное — заново в каждой)
+        // насколько вариант должен быть лучше «ничего не играть» — в равной
+        // игре; у краёв (шанс 1 % или 99 %) порог во столько же раз мельче
+        // самих разниц: иначе ИИ в трудном положении сдаётся и стоит
+        eps: 0.002,
+        pairs: 5,    // пары: столько лучших первых карт…
+        per: 2,      // …и столько вариантов каждой второй карты
+        draw: 1,     // добор конца хода — по оценке (0 — по правилам)
+        kd: 3,       // раскладов колоды на каждый вариант добора
+        // вглубь: ход доигран, соперник ответил своим лучшим ходом
+        top: 0,      // столько разных первых карт сравнить (0 — не смотреть)
+        n: 6,        // …на стольких раскладах скрытого
+        ms: 0,       // …пока не вышло время решения, мс (0 — без часов)
+        ext: 2,      // линию перед этим доиграть: ещё до стольких карт
+        prior: 1,    // вес первой (мелкой) оценки — в «пробах»
+        next: 0,     // 1 — после ответа искать и свой следующий ход
+        reply: { pairs: 3, per: 1, draw: 0, top: 0 }, // как думает соперник
+    };
+    // бой на глазах игрока: думать вглубь до ms на решение — столько же
+    // длится показ одной карты врага. Промотка Арены — без глубины
+    NS.BRAIN_LIVE = { top: 8, n: 16, ms: 800 };
+
+    // ══ МОЗГ ═══════════════════════════════════════════════════════════════
+    NS.createBrain = function createBrain(cfg = {}) {
+        const { CARDS, HEROES } = globalThis.GAME_DATA;
+        const H = NS.makeHole(), DONE = Promise.resolve();
+        const OPT = Object.assign({}, NS.BRAIN_OPT, cfg.opt || {});
+        // ── теневая арена: модули боя на заглушках показа ──────────────────
+        const G = { settings: {}, heroId: null, deck: [], dungeon: null };
+        const A = NS.createArenaScene({
+            G, ui: H, world: H, app: H, camera: H, audio: H, assets: H,
+            uiTex: () => H, creatureSheets: null,
+            scenes: { go() {}, add() {}, current: "arena" },
+            scheduler: { after() {}, every() {} },
+            input: { wasPressed: () => false, isDown: () => false, isPressed: () => false },
+            sfx() {}, music() {}, footstep() {}, heroHover() {},
+        }).api.__A();
+        const NOHERO = { id: null, ability: null, elems: [], baseHp: 20 };
+        // бой теневой арены — «бой Арены» в промотке (B.watch, arenaWatch.js):
+        // ходящий всегда в «e», зеркало рассадки — штатный watchSwap,
+        // ответные касты кресла «p» решает ИИ, звуков и частиц нет
+        A.heroDefOf = (side) => HEROES[A.B.watch.seats[side === "e" ? "e" : "p"]] || NOHERO;
+        A.root = H;
+        for (const k of ["refreshHud", "refreshSlider", "refreshProtectMark",
+            "redrawTraps", "layoutHand", "banner", "redrawHighlight",
+            "syncFxMarks", "floatText", "fxEvent", "fxSpellCast",
+            "showEnemyCard", "showEnemyBack", "hideEnemyCard", "flyEnemyDiscard",
+            "tokenPanelClose", "tagPanelClose", "projPanelClose", "tomePanelClose",
+            "punch", "glide", "setWalk", "sfx"]) A[k] = () => {};
+        A.enemyFlyCard = () => DONE;
+        A.enemyPlayDelay = () => 0;
+        A.makeUnitNode = A.markNode = () => H;
+        // «после явления» (рывок, удар призыва) в игре ждёт портал — здесь
+        // исполняется на первой же паузе
+        const flush = () => {
+            let guard = 0;
+            while (A.arrivals.length && guard++ < 200) {
+                const a = A.arrivals.pop();
+                if (!A.B.units.includes(a.u) || !a.after) continue;
+                const fns = a.after;
+                a.after = null;
+                for (const fn of fns) fn();
+            }
+        };
+        A.delay = () => { flush(); return DONE; };
+        // чья победа: flip — кресла поменяны относительно начала просчёта
+        let flip = false, won = null;
+        const swap0 = A.watchSwap;
+        A.watchSwap = function () { flip = !flip; return swap0.apply(this, arguments); };
+        A.finish = (victory) => {
+            if (A.B.phase === "over") return;
+            A.B.phase = "over";
+            won = (victory ? "p" : "e") === (flip ? "p" : "e");
+        };
+        // добор конца хода: задан просчётом или по правилам (enemyDrawPlan)
+        let drawPick = null;
+        const drawRule = A.enemyDrawPlan;
+        const drawMax = () => Math.max(0, Math.min(A.handMax("e") - A.B.eHand.length,
+            A.spheresTotal()));
+        A.enemyDrawPlan = () => (drawPick === null ? drawRule()
+            : Math.min(drawPick, drawMax()));
+        const EV = NS.createEval(A);
+        const model = cfg.model === undefined ? globalThis.GAME_BRAIN_MODEL : cfg.model;
+        if (model) EV.load(model); // null — только признаки (запись для обучения)
+        // вместо розыгрышей соперника — оценка: дальше бой не считается.
+        // value — шанс кресла «p»; «Временная петля» — снова свой ход («e»).
+        // handOver — оценки не надо: положение (held) заберёт просчёт вглубь
+        let val = null, handOver = false, held = null;
+        A.aiPlay = async () => {
+            if (handOver) {
+                held = { b: A.B, second: flip ? !SECOND : SECOND, mine: !flip };
+                val = 0;
+                A.B.stopped = true;
+                return;
+            }
+            const st = A.B.watch.seats;
+            EV.heroes(st.p, st.e);
+            const v = EV.value(A.B, flip ? !SECOND : SECOND, flip);
+            val = flip ? v : 1 - v;
+            A.B.stopped = true;
+        };
+
+        // ── копия боя ──────────────────────────────────────────────────────
+        // Положение разбирается ОДИН раз (planOf): список его объектов и
+        // ссылок между ними. Копия на пробу (clone) — поверхностные клоны по
+        // списку и расстановка ссылок: общие объекты (ловушка на существе)
+        // остаются общими. Деф карты и узел — ссылкой на исходные
+        let objs = [], kinds = [], refO = [], refK = [], refT = [];
+        function planOf(root) {
+            const ids = new Map();
+            objs = []; kinds = []; refO = []; refK = []; refT = [];
+            const visit = (v) => {
+                const known = ids.get(v);
+                if (known !== undefined) return known;
+                const n = objs.length;
+                ids.set(v, n);
+                objs.push(v);
+                kinds.push(Array.isArray(v) ? 1 : v instanceof Set ? 2 : v instanceof Map ? 3 : 0);
+                if (kinds[n] < 2) for (const k in v) {
+                    if (k === "def" || k === "node") continue;
+                    const x = v[k];
+                    if (x === null || typeof x !== "object") continue;
+                    const t = visit(x);
+                    refO.push(n); refK.push(kinds[n] ? +k : k); refT.push(t);
+                }
+                return n;
+            };
+            visit(root);
+        }
+        const made = [];
+        function clone() {
+            for (let i = 0; i < objs.length; i++) {
+                const v = objs[i], k = kinds[i];
+                made[i] = k === 0 ? { ...v } : k === 1 ? v.slice()
+                    : k === 2 ? new Set(v) : new Map(v); // в множествах боя — только id
+            }
+            for (let i = 0; i < refO.length; i++) made[refO[i]][refK[i]] = made[refT[i]];
+            return made[0];
+        }
+
+        // ── ГПСЧ просчёта: на время решения подменяет Math.random ──────────
+        let rs = 0;
+        const lcg = (x) => () => (x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff);
+        const rnd = () => { // mulberry32
+            rs = (rs + 0x6D2B79F5) | 0;
+            let t = Math.imul(rs ^ (rs >>> 15), 1 | rs);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const shuffle = (a) => {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = (rnd() * (i + 1)) | 0, t = a[i];
+                a[i] = a[j];
+                a[j] = t;
+            }
+            return a;
+        };
+        const hashOf = (s) => { // FNV-1a: одно положение — одно решение
+            let h = 0x811c9dc5;
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+            return h >>> 0;
+        };
+
+        // ── положение из снимка живого боя (brainRequest ниже) ─────────────
+        let ROOT = null, SECOND = true;
+        const STRUCT = { units: 1, traps: 1, delayed: 1, firewalls: 1 };
+        function setRoot(req) {
+            const S = JSON.parse(req.b), b = {}, rev = A.__snapRevive;
+            const defOf = (d) => (typeof d === "string" ? CARDS[d] : rev(d));
+            G.dungeon = req.cave || null;
+            G.heroId = req.seats.p;
+            SECOND = !!req.second;
+            for (const k in S) if (!STRUCT[k]) b[k] = rev(S[k]);
+            b.units = S.units.map((ru) => {
+                const u = {};
+                for (const k in ru) u[k] = k === "def" ? defOf(ru.def) : rev(ru[k]);
+                u.node = H;
+                return u;
+            });
+            A.B = b;
+            b.traps = {};
+            b.delayed = {};
+            for (const s of ["p", "e"]) {
+                b.traps[s] = S.traps[s].map((t) => ({ ...t, def: defOf(t.def),
+                    unit: t.unit && t.unit.__uref ? A.unitAt(t.unit.__uref[0], t.unit.__uref[1]) : null }));
+                b.delayed[s] = S.delayed[s].map((e) => ({ ...e, node: null }));
+            }
+            b.firewalls = S.firewalls.map((f) => ({ ...f }));
+            b.playLog = [];
+            b.stopped = false;
+            b.phase = "enemy";
+            b.turnSide = "e";
+            b.watch = { seats: { p: req.seats.p, e: req.seats.e }, half: 0,
+                turbo: true, show: false, running: true, pDeckBase: [], holdOther: null };
+            ROOT = b;
+            A.aiWSync();
+            planOf(b);
+            if (model) EV.decks(b);
+        }
+        function fresh(b) {
+            A.B = b;
+            A.arrivals.length = A.moves.length = A.floats.length = A.punches.length = A.shots.length = 0;
+            A.__castChain = [];
+            A.dmgSrcStack = [];
+            flip = false;
+            won = null;
+            val = null;
+            return b;
+        }
+        // начало пробы: свежая копия, свой поток случайностей, скрытое — скрыто
+        function begin(seed) {
+            rs = seed | 0;
+            const b = fresh(clone());
+            // чужие ловушки: места видны («?» на поле), карты — нет: на
+            // каждом — случайная ловушка того же рода из колоды соперника
+            if (b.traps.p.length) {
+                const own = b.traps.p.map((t) => A.cardIdOf(t.def));
+                const kin = [[], []];
+                for (const id of own.concat(b.hand, b.deck, b.discard)) {
+                    const d = CARDS[id];
+                    if (d && d.type === "trap") kin[A.aiTrapOnUnit(d) ? 1 : 0].push(d);
+                }
+                for (const t of b.traps.p) {
+                    const k = kin[A.aiTrapOnUnit(t.def) ? 1 : 0];
+                    if (k.length) t.def = k[(rnd() * k.length) | 0];
+                }
+            }
+            shuffle(b.eDeck);
+            const n = b.hand.length, pool = shuffle(b.hand.concat(b.deck));
+            b.hand = pool.slice(0, n);
+            b.deck = pool.slice(n);
+        }
+        const over = () => (A.B.phase === "over" ? (won ? 1 : 0) : null);
+
+        // ── розыгрыш карты в просчёте — тем же кодом, что вживую ───────────
+        // c: { id, sp: клетка, tg: цель заклинания (aiAim в aiPlay.js), u: цель —
+        // существо или постройка, chaos: жертва мага }; действие постройки или
+        // «Фолианта» — { act, at, … } (aiAct)
+        let aim = null, aimId = null; // фактическая цель заклинания (из журнала)
+        A.logPlay = (side, id, a) => { if (side === "e" && id === aimId) aim = a && a.u; };
+        async function play(c) {
+            const B = A.B, id = c.id, def = CARDS[id];
+            if (c.act) {
+                const r = await A.aiAct(c);
+                flush();
+                A.checkEnd();
+                return r === "played" || r === "over";
+            }
+            if (!def || B.eHand.indexOf(id) < 0 || A.costBanned(id)
+                || A.effCost(id, "e") > B.eEnergy) return false;
+            let why;
+            if (c.chaos) why = await A.aiChaosCard(id);
+            else {
+                let spot = c.sp, tu = null;
+                const sp = def.type === "spell";
+                if (sp) {
+                    if (!A.aiSpellPlayable(def, false, true)) return false;
+                    if (c.u) tu = A.unitAt(c.tg[0], c.tg[1]);
+                } else if (def.type === "trap" && A.aiTrapOnUnit(def)) {
+                    spot = A.aiTrapUnit(def, c.tg);
+                    if (!spot) return false;
+                } else if (!spot || A.unitAt(spot[0], spot[1])
+                    || (def.type === "unit" && A.bubbleBlocked("e", id))) return false;
+                aim = null;
+                aimId = id;
+                why = await A.aiPlayCard(id, spot, sp ? c.tg || null : null);
+                aimId = null;
+                // названная цель карте не подходит — такого розыгрыша нет
+                if (sp && c.u && aim !== tu) return false;
+            }
+            flush();
+            A.checkEnd();
+            return why === "played" || why === "over";
+        }
+        // ── конец хода и начало хода соперника до его розыгрышей ───────────
+        async function endTurn() {
+            let w = over();
+            if (w !== null) return w;
+            await A.enemyTurnTail();
+            drawPick = null; // дальше (ход «Временной петли») — по правилам
+            flush();
+            if (val !== null) return val; // «Временная петля»: ещё один свой ход
+            w = over();
+            if (w !== null) return w;
+            const B = A.B;
+            if (SECOND) B.turnNo += 1; // полный ход — шкала +1
+            A.watchSwap();
+            B.heroFlags.lastCard = { p: false, e: false };
+            await A.enemyTurn();
+            if (val !== null) return val;
+            w = over();
+            return w === null ? 0.5 : w;
+        }
+
+        // ── поиск ──────────────────────────────────────────────────────────
+        const ST = { decisions: 0, evals: 0, errs: 0, err: null };
+        const fail = (e) => {
+            ST.errs++;
+            ST.err = String((e && e.stack) || e).slice(0, 600);
+        };
+        // средняя оценка линии розыгрышей; −1 — линия не играется.
+        // draw — сколько карт взять в конце хода (null — по правилам)
+        async function evalLine(line, seeds, draw = null) {
+            let s = 0;
+            for (const seed of seeds) {
+                let v = -1;
+                ST.evals++;
+                try {
+                    begin(seed);
+                    let ok = true;
+                    for (const c of line) {
+                        if (!(await play(c))) { ok = false; break; }
+                        if (A.B.phase === "over") break;
+                    }
+                    drawPick = draw;
+                    if (ok) v = await endTurn();
+                } catch (e) { fail(e); }
+                drawPick = null;
+                if (v < 0) return -1;
+                s += v;
+            }
+            return s / seeds.length;
+        }
+        // лучший добор после линии: все числа карт, какие дают шкала и рука
+        async function bestDraw(line, seeds) {
+            let max = 0, best = -1, bd = null;
+            try { // место в руке — после линии
+                begin(seeds[0]);
+                for (const c of line) if (!(await play(c)) || A.B.phase === "over") break;
+                if (A.B.phase !== "over") max = drawMax();
+            } catch (e) { return { v: -1, d: null }; }
+            for (let d = 0; d <= max; d++) {
+                const v = await evalLine(line, seeds, d);
+                if (v > best) { best = v; bd = d; }
+            }
+            return { v: best, d: bd };
+        }
+        // все варианты хода из положения: карта × клетка/цель и действия
+        // построек. Выгоду не угадываем — её считает evalLine
+        // типы целей «существо/постройка»: [чья сторона, только существа].
+        // Подходит ли цель самой карте, решает её эффект — неподходящие
+        // варианты отсеет play()
+        const ON_UNIT = { anyUnit: ["", 1], anyUnitDmg: ["", 0], ownUnit: ["e", 1],
+            enemyUnit: ["p", 1], ownBuilding: ["e", 0], anyObj: ["", 0], anyUnitOrFoe: ["p", 1] };
+        function options() {
+            const B = A.B = ROOT, out = [], seen = new Set();
+            // «Искусственный маг»: первая карта хода — жертва без эффекта
+            const chaos = A.heroDefOf("e").ability === "chaosPlay" && !B.chaosUsed;
+            // клетки под своими метками «Сдвига» не занимаем (две метки на
+            // клетке запирают друг друга), пока есть другие
+            const all = A.freeCells(A.deployRows("e"));
+            const open = all.filter((c) => !B.delayed.e.some((d) => d.col === c[0] && d.row === c[1]));
+            const cells = open.length ? open : all;
+            for (const id of B.eHand) {
+                if (seen.has(id)) continue;
+                seen.add(id);
+                const d = CARDS[id];
+                if (!d || A.costBanned(id) || A.effCost(id, "e") > B.eEnergy) continue;
+                if (chaos) { out.push({ id, chaos: true }); continue; }
+                if (d.type === "unit" || d.type === "building") {
+                    for (const c of cells) out.push({ id, sp: c });
+                } else if (d.type === "trap") {
+                    if (A.aiTrapOnUnit(d)) {
+                        for (const u of B.units) {
+                            const tg = [u.col, u.row];
+                            if (A.aiTrapUnit(d, tg)) out.push({ id, tg });
+                        }
+                        continue;
+                    }
+                    // ловушки — по выбору правил и перед каждым чужим существом
+                    const got = new Set(), put = (c, r) => {
+                        if (r < 0 || r >= A.GRID || A.unitAt(c, r) || got.has(c + "," + r)) return;
+                        got.add(c + "," + r);
+                        out.push({ id, sp: [c, r] });
+                    };
+                    const t = A.aiTrapSpot(d);
+                    if (t) put(t[0], t[1]);
+                    for (const u of B.units)
+                        if (u.side === "p" && u.def.type === "unit") put(u.col, u.row - 1);
+                } else if (d.type === "spell" && A.aiSpellPlayable(d, false, true))
+                    spellOptions(B, id, d.spell, out);
+            }
+            // «Летучий остров» и «Живой фолиант» — действия на поле
+            for (const u of B.units) {
+                if (u.side !== "e") continue;
+                const at = [u.col, u.row];
+                if (u.def.islandAct && !u.islandUsed) for (const t of B.units)
+                    if (t.side === "e" && A.effCreature(t))
+                        out.push({ act: "isle", id: "isle", at, tg: [t.col, t.row] });
+                if (u.def.tome) for (const mode of ["attack", "move"])
+                    if (mode === "attack" ? A.tomeAttackOk(u) : A.tomeMoveOk(u))
+                        for (const id of new Set(B.eHand)) out.push({ act: "tome", id, at, mode });
+            }
+            return out;
+        }
+        function spellOptions(B, id, s, out) {
+            const T = s.target, us = B.units, N = A.GRID;
+            if (T === "anyCell") { // ряд «Стены костров», колонка «Луча»
+                for (let i = 0; i < N; i++) {
+                    if (s.firewall) out.push({ id, tg: [0, i] });
+                    else if (us.some((u) => u.col === i && u.def.type === "unit"))
+                        out.push({ id, tg: [i, 0] });
+                }
+            } else if (T === "emptyCell") { // ряд «Культа», клетка «Толпы»
+                for (const r of A.nearBaseRows("e")) for (let c = 0; c < N; c++) {
+                    if (A.unitAt(c, r)) continue;
+                    out.push({ id, tg: [c, r] });
+                    if (s.cultRow) break;
+                }
+            } else if (T === "token") { // жетон «Сдвига»/«Возврата» ±2
+                for (const d of B.delayed.e.concat(B.delayed.p,
+                    us.filter((u) => u.def.type === "unit" && u.ret > 0)))
+                    for (const dir of [-1, 1]) out.push({ id, tg: [d.col, d.row, dir] });
+            } else if (s.swap) { // пара: своё и чужое
+                for (const a of us) if (a.side === "e") for (const b of us)
+                    if (b.side === "p") out.push({ id, tg: [a.col, a.row, b.col, b.row] });
+            } else if (ON_UNIT[T]) {
+                const [side, alive] = ON_UNIT[T];
+                for (const u of us)
+                    if (A.spellAimable(u) && (!side || u.side === side)
+                        && (!alive || A.effCreature(u)))
+                        out.push({ id, tg: [u.col, u.row], u: true });
+                if (T === "anyUnitOrFoe") out.push({ id, tg: [-1, -1] }); // база
+            } else out.push({ id });
+        }
+        const better = (v, than, eps) => v > than + eps * 4 * than * (1 - than) + 1e-7;
+        const sameCell = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+        // можно ли добавить вариант c к линии: карт хватает, клетка не занята
+        function fits(line, c) {
+            let used = 0;
+            for (const x of line) {
+                if (sameCell(x.sp, c.sp)) return false;
+                if (x.act && c.act) { if (x.act === c.act && sameCell(x.at, c.at)) return false; }
+                else if (!x.act && !c.act && x.id === c.id) used++;
+            }
+            return !used || ROOT.eHand.filter((x) => x === c.id).length > used;
+        }
+        // поиск хода из положения ROOT. o — настройки, rand — ряд случайных
+        // чисел решения, t0 — начало отсчёта времени (o.ms)
+        async function search(o, rand, t0) {
+            const seeds = [];
+            for (let i = 0; i < o.k; i++) seeds.push(rand());
+            const cs = options();
+            if (!cs.length && !o.draw && !o.value) return { stop: true };
+            const pass = { c: null, v: await evalLine([], seeds), line: [] }, v0 = pass.v;
+            if (v0 < 0) return null; // сам просчёт сломан — пусть ходит прежний ИИ
+            const ev = [];
+            for (const c of cs) {
+                const v = await evalLine([c], seeds);
+                if (v >= 0) ev.push({ c, v, line: [c] });
+            }
+            ev.sort((a, b) => b.v - a.v);
+            // линии: «ничего не играть», по одной карте, пары (слабая
+            // в одиночку карта может быть хороша перед второй)
+            const win = ev.length && ev[0].v >= 0.9999;
+            let lines = ev.slice();
+            if (o.pairs && !win) {
+                const first = [], cnt = {};
+                for (const e of ev) {
+                    cnt[e.c.id] = (cnt[e.c.id] || 0) + 1;
+                    if (cnt[e.c.id] <= 2) first.push(e);
+                    if (first.length >= o.pairs) break;
+                }
+                for (const e of first) {
+                    const used = {};
+                    for (const e2 of ev) {
+                        if (!fits(e.line, e2.c)) continue;
+                        used[e2.c.id] = (used[e2.c.id] || 0) + 1;
+                        if (used[e2.c.id] > o.per) continue;
+                        const line = [e.c, e2.c], v = await evalLine(line, seeds);
+                        if (v >= 0) lines.push({ c: e.c, v, line });
+                    }
+                }
+                lines.sort((a, b) => b.v - a.v);
+            }
+            let best = lines.length && better(lines[0].v, pass.v, o.eps) ? lines[0] : pass;
+            if (o.top && lines.length && !win) best = await deeper(lines, pass, ev, o, seeds, rand, t0);
+            // добор: решается на остановке — последним действием хода
+            let draw = null;
+            if (o.draw && best === pass) {
+                const ds = [];
+                for (let i = 0; i < o.kd; i++) ds.push(rand());
+                draw = (await bestDraw([], ds)).d;
+            }
+            const res = best.c ? { ...best.c, v: best.v, v0 }
+                : { stop: true, v: best.v, v0, draw };
+            if (o.line) res.line = best.line;
+            // все оценённые варианты — для обучения и разбора ходов
+            if (o.list) {
+                res.list = ev.map((e) => ({ ...e.c, v: e.v }));
+                res.deep = o.deep;
+            }
+            return res;
+        }
+
+        // ── вглубь: доигранный ход → лучший ответ соперника → оценка ───────
+        // Сравниваются лучшие линии с РАЗНОЙ первой картой (и «ничего не
+        // играть»), все — на одних и тех же раскладах скрытого; после
+        // каждого расклада слабые отсеиваются
+        async function deeper(lines, pass, ev, o, seeds, rand, t0) {
+            const seen = new Set(), live = [];
+            for (const l of lines) {
+                if (seen.has(l.c)) continue;
+                seen.add(l.c);
+                live.push({ c: l.c, v: l.v, line: l.line });
+                if (live.length >= o.top) break;
+            }
+            // для обучения: ещё несколько ходов наугад, по одному на карту
+            for (let i = 0; i < (o.wild || 0) && ev.length; i++) {
+                const e = ev[(rnd() * ev.length) | 0], l = ev.find((x) => x.c.id === e.c.id && !seen.has(x.c));
+                if (l) { seen.add(l.c); live.push({ c: l.c, v: l.v, line: l.line }); }
+            }
+            // доиграть ход: добавлять по лучшей карте, пока оценка растёт
+            for (const l of live) for (let i = 0; i < o.ext && l.line.length > 1; i++) {
+                const got = {};
+                let add = null;
+                for (const e of ev) {
+                    if (!fits(l.line, e.c) || (got[e.c.id] = (got[e.c.id] || 0) + 1) > 1) continue;
+                    const v = await evalLine(l.line.concat(e.c), seeds);
+                    if (better(v, l.v, o.eps)) { l.v = v; add = e.c; }
+                }
+                if (!add) break;
+                l.line = l.line.concat(add);
+            }
+            let all = live.concat(pass);
+            for (const l of all) { l.s = l.v * o.prior; l.n = o.prior; l.m = l.v; }
+            const late = () => o.ms && performance.now() - t0 > o.ms;
+            for (let i = 0; i < o.n && all.length > 1 && !late(); i++) {
+                const seed = rand(), sub = rand();
+                for (const l of all) {
+                    const v = await deepLine(l.line, seed, lcg(sub), o);
+                    if (v === null) continue;
+                    l.s += v;
+                    l.n++;
+                    l.m = l.s / l.n;
+                    if (late()) break;
+                }
+                all.sort((a, b) => b.m - a.m);
+                if (o.full) continue; // эталон для замеров: без отсева
+                // явный лидер после двух раскладов — дальше не считать
+                if (i > 0 && all[0].m - all[1].m > 0.2) break;
+                all = all.slice(0, Math.max(2, Math.ceil(all.length * 0.7)));
+            }
+            if (o.list) o.deep = live.concat(pass).map((l) => ({ c: l.c, m: l.m, n: l.n, v: l.v }));
+            const top = all[0];
+            pass.v = pass.m;
+            if (top === pass || (all.includes(pass) && !better(top.m, pass.m, o.eps))) return pass;
+            top.v = top.m;
+            return top;
+        }
+        // одна линия на одном раскладе: шанс ходящего после ответа соперника
+        async function deepLine(line, seed, rand, o) {
+            let h = null, v = null;
+            ST.evals++;
+            try {
+                begin(seed);
+                for (let i = 0; i < line.length; i++)
+                    if (!(await play(line[i]))) { if (!i) return null; break; }
+                    else if (A.B.phase === "over") break;
+                handOver = true;
+                v = await endTurn();
+                h = held;
+            } catch (e) { fail(e); return null; } finally { handOver = false; held = null; }
+            if (!h) return v; // бой кончился раньше
+            const note = o.tap && o.tap(h, line); // обучение: положение и его цена
+            const w = await turnOf(h, o, rand);
+            if (note && w !== null) note(w);
+            return w === null ? null : h.mine ? w : 1 - w;
+        }
+        // ход ходящего положения h — его собственным поиском (одна глубина),
+        // затем оценка; ответ — шанс этого ходящего, null — сбой
+        async function turnOf(h, o, rand) {
+            const keep = [ROOT, SECOND, objs, kinds, refO, refK, refT];
+            const enter = (x) => {
+                x.b.stopped = false;
+                ROOT = x.b;
+                SECOND = x.second;
+                planOf(ROOT);
+                EV.decks(ROOT);
+            };
+            const p = REPLY(o);
+            try {
+                enter(h);
+                let r = null;
+                for (let i = 0; i < 12; i++) {
+                    r = await search(p, rand);
+                    if (!r) return null;
+                    // сыграть по-настоящему: расклад этой пробы уже задан.
+                    // Линия — целиком (быстрее, чем искать после каждой
+                    // карты), пока рука меняется как ожидалось
+                    fresh(ROOT);
+                    rs = rand();
+                    let ok = false;
+                    for (const c of r.line || []) {
+                        const left = ROOT.eHand.length - 1;
+                        if (!(await play(c))) break;
+                        if (ROOT.phase === "over") return won ? 1 : 0;
+                        ok = true;
+                        if (ROOT.eHand.length !== left) break;
+                    }
+                    if (!ok) break;
+                    planOf(ROOT);
+                }
+                fresh(ROOT);
+                rs = rand();
+                drawPick = r.stop && r.draw !== undefined ? r.draw : null;
+                handOver = !!o.next;
+                const v = await endTurn(), g = held;
+                handOver = false;
+                held = null;
+                if (!g) return v;
+                enter(g); // свой следующий ход: оценка его лучшей линии
+                const q = await search({ ...p, value: true }, rand);
+                return q === null ? null : g.mine ? q.v : 1 - q.v;
+            } catch (e) { fail(e); return null; } finally {
+                handOver = false;
+                held = null;
+                drawPick = null;
+                [ROOT, SECOND, objs, kinds, refO, refK, refT] = keep;
+                EV.decks(ROOT);
+            }
+        }
+        const REPLY = (o) => ({ ...OPT, list: 0, ...o.reply, top: 0, line: 1 });
+
+        // решение по снимку: вариант из options() — что сделать сейчас,
+        // { stop, draw } — закончить розыгрыши (и сколько карт взять),
+        // null — просчёт не удался
+        async function decide(req) {
+            const rnd0 = Math.random, o = req.opt ? { ...OPT, ...req.opt } : OPT;
+            const t0 = o.ms ? performance.now() : 0;
+            ST.decisions++;
+            Math.random = rnd;
+            try {
+                setRoot(req);
+                return await search({ ...o }, lcg((hashOf(req.b) ^ (req.salt | 0)) & 0x7fffffff), t0);
+            } catch (e) { fail(e); return null; } finally {
+                Math.random = rnd0;
+                A.B = ROOT = null;
+            }
+        }
+        return { A, EV, OPT, ST, decide,
+            // положение из снимка — для обучения (for_work/ai_smart)
+            load: (req) => { setRoot(req); A.B = ROOT; return ROOT; },
+            lab: { begin, play, endTurn, options, rnd } }; // для проб
+    };
+
+    // ══ СВЯЗЬ ══════════════════════════════════════════════════════════════
+    // Браузер: мозг — в отдельном потоке. Список его скриптов берётся из
+    // index.html (модули карт, боя и ИИ) — новый модуль боя попадает в поток
+    // сам. Не открылся обычный поток (особый протокол сборки) — второй заход:
+    // те же исходники одним куском через Blob. Не вышло и так — мозг «мёртв»,
+    // ходит прежний ИИ.
+    const SRC = typeof document !== "undefined" && document.currentScript
+        ? document.currentScript.src : "";
+    const NEED = /\/(cards\w*|heroesData|data(Encounters|Cards)|arena\w*|ai[A-Z]\w*)\.js(\?.*)?$/;
+    const SKIP = /\/(arenaCup|aiWorker)\.js/;
+    const BOOT_MS = 15000;  // столько ждём подъёма потока
+    const WAIT_MS = 6000;   // …и ответа на одно решение
+    const link = NS.brainLink = {
+        state: "off", // off → boot → on | dead
+        why: null,    // почему мёртв (диагностика)
+        mode: null,   // "worker" | "blob"
+        asks: 0, fails: 0, redo: 0, ms: 0, maxMs: 0,
+        enabled: true, // выключатель для проверок (false — ходит прежний ИИ)
+        busy: 0,       // вопросов без ответа (промотка ждёт их, arenaWatch)
+    };
+    let worker = null, waiters = [], idle = [], seq = 0;
+    const pending = new Map();
+    // обещание «мозг ответил» — для промотки: кадры вхолостую не крутить
+    link.free = () => (link.busy ? new Promise((res) => idle.push(res)) : Promise.resolve());
+    const settle = (ok) => { const q = waiters; waiters = []; for (const f of q) f(ok); };
+    function listen(w, onDead) {
+        w.onmessage = (ev) => {
+            const m = ev.data;
+            if (m.ready) { link.state = "on"; settle(true); return; }
+            if (m.dead) { onDead(m.dead); return; }
+            const f = pending.get(m.n);
+            pending.delete(m.n);
+            if (f) f(m.r);
+        };
+        w.onerror = (e) => onDead("worker: " + (e.message || "не загрузился"));
+    }
+    const sources = () => [...document.scripts].map((s) => s.src)
+        .filter((u) => NEED.test(u) && !SKIP.test(u));
+    function kill(why) {
+        link.state = "dead";
+        link.why = why;
+        if (worker) { try { worker.terminate(); } catch (e) { /* уже закрыт */ } }
+        worker = null;
+        for (const f of pending.values()) f(null);
+        pending.clear();
+        settle(false);
+        console.warn("Мозг ИИ не работает (" + why + ") — ходит прежний ИИ");
+    }
+    async function bootBlob(why) {
+        try {
+            if (worker) worker.terminate();
+            const urls = [SRC, new URL("aiWorker.js", SRC).href,
+                ...sources().filter((u) => u !== SRC)];
+            const texts = await Promise.all(urls.map((u) => fetch(u).then((r) => {
+                if (!r.ok) throw new Error(u + " " + r.status);
+                return r.text();
+            })));
+            const blob = new Blob(texts.map((t) => t + "\n;\n"), { type: "text/javascript" });
+            link.mode = "blob";
+            worker = new Worker(URL.createObjectURL(blob));
+            listen(worker, (w2) => kill(why + " | " + w2));
+            worker.postMessage({ boot: 1 });
+        } catch (e) { kill(why + " | " + ((e && e.message) || e)); }
+    }
+    // поднять поток заранее (вход в бой): к первому ходу врага он готов
+    link.warm = function warm() {
+        if (link.state !== "off") return;
+        if (typeof Worker === "undefined" || !SRC) { kill("нет Worker"); return; }
+        link.state = "boot";
+        link.mode = "worker";
+        try {
+            worker = new Worker(new URL("aiWorker.js", SRC).href);
+            let failed = false;
+            listen(worker, (why) => {
+                if (failed) return;
+                failed = true;
+                if (link.state === "boot") bootBlob(why); else kill(why);
+            });
+            worker.postMessage({ boot: 1, urls: sources() });
+        } catch (e) { bootBlob((e && e.message) || String(e)); }
+        setTimeout(() => { if (link.state === "boot") kill("не поднялся за " + BOOT_MS + " мс"); }, BOOT_MS);
+    };
+    // решение мозга по снимку боя; null — ответа нет
+    link.ask = async function ask(req) {
+        link.busy++;
+        try { return await answer(req); } finally {
+            if (!--link.busy) { const q = idle; idle = []; for (const f of q) f(); }
+        }
+    };
+    async function answer(req) {
+        link.warm();
+        if (link.state === "boot") await new Promise((res) => waiters.push(res));
+        if (link.state !== "on") return null;
+        const n = ++seq, t0 = performance.now();
+        link.asks++;
+        const r = await new Promise((res) => {
+            pending.set(n, res);
+            worker.postMessage({ n, req });
+            setTimeout(() => { if (pending.delete(n)) res("late"); }, WAIT_MS);
+        });
+        const ms = performance.now() - t0;
+        link.ms += ms;
+        link.maxMs = Math.max(link.maxMs, ms);
+        if (r && r !== "late") { link.fails = 0; return r; }
+        // сбой или таймаут: этот ход доиграет прежний ИИ; три подряд — мозг
+        // выключается до перезапуска игры
+        link.fails++;
+        if (link.fails >= 3) kill("нет ответа три раза подряд");
+        return null;
+    }
+
+    // ══ РОЗЫГРЫШ ПОЛУХОДА ПО ОТВЕТАМ МОЗГА ═════════════════════════════════
+    NS.installAiBrain = function installAiBrain(A) {
+        with (A) {
+            // ходящий («e») ходит вторым в раунде: после его хода шкала +1.
+            // В бою с игроком враг — всегда второй; бой Арены — по счёту
+            // полуходов; симулятор ставит своё
+            A.brainSecond = () => (B.watch ? B.watch.half % 2 === 1 : true);
+            // подземелье боя — для его особенностей (multiFury и соседи)
+            A.brainCave = () => (G.dungeon
+                ? { cave: G.dungeon.cave, floor: G.dungeon.floor } : null);
+            // журнал, кэши ИИ полухода и показ — в снимок для мозга не идут
+            const DROP = new Set(["playLog", "watch", "eDeckBase", "aiPlan",
+                "resultBtn", "brainDraw", "__pool", "__pass", "__combos", "__styleCtx",
+                "__stylePick", "__dcCtx"]);
+            const replacer = (k, v) => (DROP.has(k) ? undefined : A.__snapReplacer(k, v));
+            // живой бой (мозг в потоке, без промотки) — есть время подумать
+            const live = () => !!NS.brainLink.mode && !turbo();
+            A.brainRequest = function brainRequest(opt = live() ? NS.BRAIN_LIVE : null) {
+                const id = (s) => { const h = heroDefOf(s); return (h && h.id) || null; };
+                return { b: JSON.stringify(B, replacer), seats: { p: id("p"), e: id("e") },
+                    second: brainSecond(), cave: brainCave(), opt };
+            };
+            // вход в бой: поднять поток и дать ему одну позицию на разогрев —
+            // первый просчёт «холодного» кода втрое медленнее
+            A.brainWarm = function brainWarm() {
+                const link = NS.brainLink;
+                if (!link || !link.enabled || link.state !== "off") return;
+                link.ask(brainRequest({ top: 4, n: 2 }));
+            };
+            // розыгрыши полухода: true — полуход сыгран, false — мозг не
+            // ответил, доигрывает прежний ИИ
+            A.brainTurn = async function brainTurn() {
+                const link = NS.brainLink, b = B;
+                b.brainDraw = null;
+                if (!link || !link.enabled) return false;
+                const dead = () => B !== b || b.stopped || b.phase === "over";
+                let redo = 0;
+                for (let n = 0; n < 60; n++) {
+                    // рывки и удары призванных ждут портала — считать после них
+                    while (!dead() && arrivals.some((a) => a.after && a.after.length))
+                        await delay(0.05);
+                    if (dead()) return true;
+                    // вживую думает, пока держится пауза после прошлой карты
+                    const pause = () => (n && !redo ? delay(0.4 / animK()) : null);
+                    const L = live();
+                    if (!L) await pause();
+                    if (dead()) return true;
+                    const req = brainRequest();
+                    const [r] = await Promise.all([link.ask(req), L ? pause() : null]);
+                    if (dead()) return true;
+                    if (!r) return false;
+                    // положение за это время сменилось (доиграл отложенный
+                    // эффект) — ответ устарел, спросить заново
+                    if (L && redo < 3 && brainRequest().b !== req.b) {
+                        redo++;
+                        link.redo++;
+                        continue;
+                    }
+                    redo = 0;
+                    if (r.stop) {
+                        b.__pass = { reason: "brain", aff: 0, raw: 0, skips: [] };
+                        b.brainDraw = r.draw; // добор конца хода (enemyDrawPlan)
+                        return true;
+                    }
+                    const def = CARDS[r.id], trap = !r.act && def.type === "trap";
+                    const spot = trap && aiTrapOnUnit(def) ? aiTrapUnit(def, r.tg) : r.sp;
+                    const why = r.act ? await aiAct(r)
+                        : r.chaos ? await aiChaosCard(r.id)
+                        : trap && !spot ? "gone"
+                        : await aiPlayCard(r.id, spot, trap ? null : r.tg || null);
+                    if (why === "over" || dead()) return true;
+                    if (why !== "played") return false; // бой ушёл от снимка
+                    refreshHud();
+                }
+                return true;
+            };
+        }
+    };
+})();

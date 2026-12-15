@@ -286,10 +286,19 @@
             // async-хода после delay) ───────────────────────────────────
             async function pump(b) {
                 pumping = true;
-                const t0 = performance.now();
+                const brain = globalThis.GAME_ARENA.brainLink;
+                let t0 = performance.now();
                 try {
                     while (B === b && b.watch.turbo && b.phase !== "over"
                         && !b.stopped && performance.now() - t0 < BUDGET_MS) {
+                        // W349: ИИ думает в своём потоке — кадры вхолостую
+                        // не крутить, продолжить сразу по ответу
+                        if (brain.busy) {
+                            await brain.free();
+                            t0 = performance.now();
+                            for (let k = 0; k < 4; k++) await null;
+                            continue;
+                        }
                         scheduler.update(TURBO_DT);
                         if (B !== b || !root) break;
                         frameStep(TURBO_TICK);

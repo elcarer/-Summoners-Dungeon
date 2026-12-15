@@ -1073,8 +1073,13 @@
             // W130: конец «разгона» энергии (drawRampTurn) и порог маны для
             // правила «до 4 разыгрываемых» (drawPlayableMana) — тюнируемые
             // ключи; дефолты (4 / 0) дают прежнее поведение.
+            // W349: мозг (aiBrain.js) решает добор сам — по просчёту
+            // последствий; правила ниже — когда он не ответил
             A.enemyDrawPlan = function enemyDrawPlan() {
                 const total = spheresTotal();
+                if (B.brainDraw !== null && B.brainDraw !== undefined)
+                    return Math.max(0, Math.min(B.brainDraw,
+                        handMax("e") - B.eHand.length, total));
                 const nextMana = B.eEnergy + total; // мана следующего хода
                 // W148: пороги в «деньгах маны» нормализуются темпом боя —
                 // доля выбитых жизней обеих баз (0 = старт, 1 = финиш):
@@ -1477,6 +1482,7 @@
             // а строения в ряду не уйти вовсе. Все ряды в убыток → null: карту
             // держим (просил юзер: не ставить стену на своих).
             A.aiFirewallRow = function aiFirewallRow() {
+                if (A.aiAim) return A.aiAim[1]; // ряд назвал мозг (W349)
                 let best = null, bestScore = 0;
                 for (let r = 0; r < GRID; r++) {
                     let score = 0;
@@ -1493,6 +1499,7 @@
             // добить у существ игрока, убыток по своим почти такой же;
             // выгодной колонки нет → null: карту держим (как у стены костров)
             A.aiColumnPick = function aiColumnPick(dmg) {
+                if (A.aiAim) return A.aiAim[0]; // колонку назвал мозг (W349)
                 const hit = dmg + altarBonus("e");
                 let best = null, bestScore = 0;
                 for (let c = 0; c < GRID; c++) {

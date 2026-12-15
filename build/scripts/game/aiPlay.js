@@ -331,6 +331,353 @@
                 return false;
             };
 
+            // Ловушки, которые ложатся не на клетку, а НА существо/постройку:
+            // руна («Наскальная рунопись») — на сильнейшее существо игрока
+            // (при его атаке ИИ бесплатно разыграет случайное заклинание
+            // своей колоды), «Засадный отряд» (hon196) — на свою постройку,
+            // переднюю: её чаще атакуют. Цели нет — null
+            A.aiTrapOnUnit = (def) => def.trap.effect === "castRandom"
+                || def.trap.effect === "ambushRise";
+            // tg — цель назвал мозг (W349): клетка [col, row]
+            A.aiTrapUnit = function aiTrapUnit(def, tg = null) {
+                const rune = def.trap.effect === "castRandom";
+                const fit = B.units.filter((v) => (rune
+                    ? v.side === "p" && v.def.type === "unit"
+                    : v.side === "e" && v.def.type === "building"));
+                if (tg) return fit.find((v) => v.col === tg[0] && v.row === tg[1]) || null;
+                return fit.sort((a, b) => (rune
+                    ? (b.curAtk - a.curAtk) || (a.row - b.row)
+                    : b.row - a.row))[0] || null;
+            };
+            // Цель или место, которые назвал мозг для ТЕКУЩЕГО заклинания
+            // (aiPlayCard ставит и снимает): [col, row] существа, ряда или
+            // колонки; у «Управления временем» третьим — направление, у
+            // «Перемены мест» — клетка чужого. null — выбирают правила ИИ
+            A.aiAim = null;
+
+            // ── Розыгрыш ОДНОЙ карты врага с руки (W349): показ, отмены,
+            // оплата, эффект, уход в сброс. Этот же код исполняют прежний ИИ
+            // (цикл aiPlay ниже) и «мозг» (aiBrain.js) — и вживую, и в
+            // просчёте: теневой бой мозга зовёт его без показа (паузы и
+            // полёты там мгновенны), поэтому просчитанное и сыгранное не
+            // расходятся. spot — клетка [col, row] существа, постройки или
+            // ловушки; у ловушек «на существо» (aiTrapOnUnit) — само
+            // существо/постройка. tg — цель заклинания (см. aiAim); null —
+            // цель выберут правила ИИ. Ответ: "played" — карта ушла (в том
+            // числе отменённая), "over" — бой кончился; иначе — причина, по
+            // которой карта осталась в руке.
+            // W134: рука ЖИВАЯ — между выбором и исполнением её меняют
+            // отложенные эффекты (await-анимации качают планировщик): карта
+            // ищется по id, покинувшая руку — пропускается
+            A.aiPlayCard = async function aiPlayCard(cardId, spot, tg = null) {
+                const def = CARDS[cardId];
+                const gone = () => {
+                    if (B.eHand.indexOf(cardId) >= 0) return false;
+                    hideEnemyCard();
+                    return true;
+                };
+                // карты может уже не быть: эффект сменил руку целиком
+                const takeOut = () => {
+                    const i = B.eHand.indexOf(cardId);
+                    if (i >= 0) B.eHand.splice(i, 1);
+                };
+                const discard = () => {
+                    B.eDiscard.push(cardId);
+                    noteDiscard(1, "e", [cardId]);
+                };
+                // «Сожжение»: карта удалена из боя
+                const isBurn = () => B.scorch.e.has(cardId) || def.burn;
+                const burnOut = () => {
+                    B.scorch.e.delete(cardId);
+                    floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                    sfx("chpoc");
+                    noteBurned("e", cardId); // W327 «Поджигатель»: журнал сожжённых
+                    burnNotify("e", 1); // «Пиромант» (str338)
+                };
+                // карта отменена: эффекта нет, карта и энергия потрачены
+                const cancelled = (x, y) => {
+                    floatText(x, y, "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
+                    hideEnemyCard();
+                    return "played";
+                };
+                // особенности подземелий за двухцветную карту («Ярость
+                // природы», «Растущая доблесть», «Переплетение сил»,
+                // «Глубокое изучение», «Зараза из глубин», «Из портала») —
+                // ловушки и заклинания; существа и постройки проходят их
+                // в addUnit
+                const multi = () => {
+                    multiFury(cardId, "e");
+                    multiValor(cardId, "e");
+                    multiWeave(cardId, "e");
+                    multiStudy(cardId, "e");
+                    multiPlague(cardId, "e");
+                    multiPortal(cardId, "e");
+                };
+
+                if (def.type === "unit" || def.type === "building") {
+                    const [col, row] = spot;
+                    showEnemyCard(cardId); // карта врага слева ≥ 1с
+                    await delay(enemyPlayDelay());
+                    await enemyFlyCard(cellXY(col, row)); // полёт к клетке
+                    if (gone()) return "handGone";
+                    // «Отмена призыва» (wis84) игрока: существо не
+                    // появляется, карта и энергия врага потрачены;
+                    // «Иссушение почвы» (dec133) — то же для ПОСТРОЕК.
+                    // «Магопуты»-герой игрока (W77): первая карта
+                    // врага за бой отменяется — то же самое
+                    if (heroVoidFirstCancel("e", cardId)
+                        || counterTrapConsume("p", def.type === "unit"
+                            ? "counterSummon" : "counterBuilding")) {
+                        takeOut();
+                        B.eEnergy -= effCost(cardId, "e");
+                        notePlay("e"); // «Конвейер» (tim225)
+                        logPlay("e", cardId, { cell: true }); // W194: цель — клетка призыва
+                        consumeEpicDiscount(cardId, "e"); // «Архилич»
+                        if (isBurn()) burnOut(); else discard(); // «Сожжение» (W329)
+                        cryptSettle("e", cardId); // «Склеп»
+                        return cancelled(960, 500);
+                    }
+                    // «Возжённый нетопырь» (dstr299, W100) по
+                    // альтернативной стоимости: энергии на обычную
+                    // уплату не хватило — точный поднабор руки уходит
+                    // в сброс (нотификация «скидыванием»: Хозяин той
+                    // стороны / Корм для портала / Мини-портал
+                    // срабатывают как от любого сброса); энергия
+                    // НЕ платится. Поднабор пересчитывается на месте
+                    // (решение за ход могло устареть после первого
+                    // нетопыря); не набралось — карту не тратим
+                    const batAlt = def.flyAltCost
+                        && B.eEnergy < effCost(cardId, "e")
+                        ? altCostSubset(B.eHand, cardId, def.cost || 0)
+                        : null;
+                    if (def.flyAltCost && B.eEnergy < effCost(cardId, "e")
+                        && !batAlt) { // ни энергии, ни набора
+                        hideEnemyCard();
+                        return "batAlt";
+                    }
+                    if (batAlt) {
+                        for (const id of batAlt) {
+                            B.eHand.splice(B.eHand.indexOf(id), 1);
+                            B.eDiscard.push(id);
+                            noteDiscard(1, "e", [id], "discard");
+                        }
+                    }
+                    takeOut();
+                    if (!batAlt) B.eEnergy -= effCost(cardId, "e");
+                    notePlay("e"); // «Конвейер» (tim225)
+                    logPlay("e", cardId, null); // W194: журнал (юнит/постройка — без цели)
+                    consumeEpicDiscount(cardId, "e"); // «Архилич»
+                    // playCtx для «Сброса разума» (decMind): dec146 при
+                    // появлении сбрасывает карту; свой выход карты в
+                    // сброс ниже вернёт её в руку, если помечена
+                    B.playCtx = { side: "e", cardId };
+                    // «Сожжение» (W329): карта сгорает ДО призыва —
+                    // как у игрока (spendCard): свой Пиромант себя не бьёт
+                    const burnCard = isBurn();
+                    if (burnCard) burnOut();
+                    addUnit("e", cardId, col, row);
+                    // как у игрока: карта в сброс (иначе цикл «Трусливого
+                    // гоблина» не работает)
+                    if (!burnCard) discard();
+                    cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
+                    B.playCtx = null;
+                    hideEnemyCard();
+                    return "played";
+                }
+
+                if (def.type === "trap") {
+                    const on = aiTrapOnUnit(def) ? spot : null;
+                    const col = on ? on.col : spot[0], row = on ? on.row : spot[1];
+                    showEnemyBack(); // какая ловушка — загадка (просил юзер)
+                    await delay(enemyPlayDelay());
+                    await enemyFlyCard(cellXY(col, row), { s: 0.3 });
+                    if (gone()) return "handGone";
+                    takeOut();
+                    B.eEnergy -= effCost(cardId, "e");
+                    notePlay("e"); // «Конвейер» (tim225)
+                    logPlay("e", cardId, on ? { u: on } : { cell: true }); // W194
+                    consumeEpicDiscount(cardId, "e"); // «Архилич»
+                    cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
+                    multi();
+                    // «Магопуты»-герой игрока (W77): первая карта
+                    // врага — отменена (энергия потрачена)
+                    if (heroVoidFirstCancel("e", cardId))
+                        return cancelled(cellXY(col, row).x, cellXY(col, row).y - 60);
+                    if (on) armTrap("e", cardId, 0, 0, on);
+                    else armTrap("e", cardId, col, row);
+                    afterTrapPlaced("e"); // «Элементаль молнии» (W77)
+                    hideEnemyCard();
+                    return "played";
+                }
+
+                // Заклинание. Карта врага — лицом слева, пауза ≥ 1с: игрок
+                // видит, что сейчас произойдёт (просил юзер)
+                showEnemyCard(cardId);
+                await delay(enemyPlayDelay());
+                await enemyFlyCard({ x: 960, y: 430 },
+                    { s: 0.42, a1: 0 }); // к центру поля и растворяется
+                if (gone()) return "handGone";
+                // «Отмена заклинания» (wis83) игрока: эффект не
+                // срабатывает, карта и энергия врага потрачены.
+                // «Магопуты»-герой игрока (W77): первая карта
+                // врага за бой отменяется — то же самое
+                if (heroVoidFirstCancel("e", cardId)
+                    || counterTrapConsume("p", "counterSpell")) {
+                    takeOut();
+                    discard();
+                    B.eEnergy -= effCost(cardId, "e");
+                    notePlay("e"); // «Конвейер» (tim225)
+                    logPlay("e", cardId, null); // W194: журнал (заклинание отменено)
+                    consumeEpicDiscount(cardId, "e"); // «Архилич»
+                    cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
+                    return cancelled(960, 500);
+                }
+                // playCtx для «Сброса разума» (decMind): пометка
+                // ставится на эффекты карты; возврат — в noteDiscard
+                // при выходе самой карты в сброс ниже
+                B.playCtx = { side: "e", cardId };
+                // W288 (баг юзера): карты, которые РАЗЫГРЫВАЮТ
+                // другую карту (высокая мощность/двойная магия/
+                // общие загадки/горящие руны), пишутся в журнал ДО
+                // эффекта: иначе вложенный каст ложился раньше
+                // самой карты, а её запись забирала чужую цель
+                // через __aiAim. Своей цели у этих карт нет
+                const selfFirst = !!(def.spell.highPower
+                    || def.spell.hwSpellPlay || def.spell.riddles
+                    || def.spell.copyLast
+                    || def.spell.burnScript); // W326: «Горящая рукопись»
+                if (selfFirst) logPlay("e", cardId, null);
+                multi();
+                if (def.spell.copyLast) {
+                    // «Горящие руны»: повтор ПОСЛЕДНЕГО заклинания тем
+                    // же кодом эффектов (бесплатно для его цены)
+                    if (enemyReplayLast()) B.lastSpell.e = "str25"; // повтор самой себя — цепочка
+                } else {
+                    A.aiAim = tg;
+                    try {
+                        enemyCastSpellEffect(def, false,
+                            tg ? unitAt(tg[0], tg[1]) : null, true);
+                    } finally { A.aiAim = null; }
+                }
+                B.playCtx = null;
+                // indexOf: панельные эффекты кладут карты в руку —
+                // индексы могли сместиться
+                takeOut();
+                // «Заклятый древоброд» целью — цена заклинания на 1 меньше
+                // (повтор «Горящими рунами» бесплатен — скидка не копится)
+                const tOff = def.spell.copyLast ? 0 : castTargetOff;
+                castTargetOff = 0;
+                B.eEnergy = (def.spell.drainAll || def.spell.stormAll
+                    || def.spell.crushEnergy // «Древомощь» сливает всё (sg243)
+                    || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
+                    ? 0 : B.eEnergy - Math.max(0, effCost(cardId, "e") - tOff);
+                notePlay("e"); // «Конвейер» (tim225)
+                // W194: журнал — цель заклинания ИИ собрал aimOff
+                // (эффекты пишут выбранную одиночную цель в __aiAim)
+                // W288: карты-«касты другой карты» уже записаны до
+                // эффекта (selfFirst) — второй раз не пишем и чужую
+                // цель из вложенного каста не берём
+                if (!selfFirst)
+                    logPlay("e", cardId, A.__aiAim ? { u: A.__aiAim } : null);
+                consumeEpicDiscount(cardId, "e"); // «Архилич»
+                heroFirstSpellEnergy("e"); // «Дуновение опасности»
+                // рука ИИ тоже не больше 7 — излишек панельных доборов
+                // сбрасывается случайно (как панель сброса у игрока);
+                // рубашки улетают в его сброс (W32, анимации руки)
+                while (B.eHand.length > handMax("e")) {
+                    // W143: dscPickOn — сбрасываем самую выгодную
+                    // к сбросу карту (приёмники − цена потери),
+                    // а не случайную
+                    let di = (Math.random() * B.eHand.length) | 0;
+                    if (AI_W.dscPickOn && A.aiDiscardOne
+                        && B.eHand.length > 1) {
+                        let bs = null;
+                        for (let i = 0; i < B.eHand.length; i++) {
+                            const v = aiDiscardOne("e", B.eHand[i]);
+                            if (bs === null || v > bs) { bs = v; di = i; }
+                        }
+                    }
+                    const sp = B.eHand.splice(di, 1)[0];
+                    flyEnemyDiscard();
+                    B.eDiscard.push(sp);
+                    noteDiscard(1, "e", [sp], "discard");
+                    B.scorch.e.delete(sp); // метка ушла вместе с картой
+                }
+                if (isBurn()) burnOut(); else discard();
+                cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
+                heroStrReplay("e", cardId, def); // «Мастера огня»
+                B.lastSpell.e = cardId;
+                afterSpellPlayed("e"); // «Заклинатель клинков» на поле
+                hideEnemyCard();
+                refreshHud();
+                return checkEnd() ? "over" : "played";
+            };
+
+            // ── «Искусственный маг» (chaosPlay, W96/W241): ПЕРВАЯ карта
+            // полухода — жертва: эффекта нет, карта и энергия потрачены,
+            // взамен бесплатно разыгрывается случайная другая карта руки
+            // (chaosFreePlay). Гейты применимости к жертве не относятся.
+            // Ответ — как у aiPlayCard
+            A.aiChaosCard = async function aiChaosCard(cardId) {
+                const def = CARDS[cardId];
+                if (def.type === "trap") showEnemyBack();
+                else showEnemyCard(cardId);
+                await delay(enemyPlayDelay());
+                await enemyFlyCard({ x: 960, y: 430 }, { s: 0.42, a1: 0 });
+                if (B.eHand.indexOf(cardId) < 0) {
+                    hideEnemyCard();
+                    return "handGone";
+                }
+                // «Магопуты»-герой игрока (W77): первая карта врага
+                // за бой отменяется раньше способности мага —
+                // chaosUsed не тратится (порядок как до W241)
+                const voided = heroVoidFirstCancel("e", cardId);
+                if (!voided) B.chaosUsed = true;
+                B.eHand.splice(B.eHand.indexOf(cardId), 1);
+                B.eEnergy -= effCost(cardId, "e");
+                notePlay("e");
+                logPlay("e", cardId, def.type === "spell" ? null : { cell: true });
+                consumeEpicDiscount(cardId, "e");
+                B.eDiscard.push(cardId);
+                cryptSettle("e", cardId);
+                noteDiscard(1, "e", [cardId]);
+                floatText(960, 500, "✕ " + GAME_LOC.t(`card.${cardId}.name`),
+                    voided ? 0x8cd0ef : 0x9a8ce8);
+                hideEnemyCard();
+                if (!voided) await chaosFreePlay("e");
+                return "played";
+            };
+
+            // ── Действие своей постройки или существа на поле (W349):
+            // «Летучий остров» — { act: "isle", at, tg } — вернуть своё
+            // существо tg в руку за +2⚡; «Живой фолиант» — { act: "tome",
+            // at, mode, id } — сбросить карту id и шагнуть ("move") или
+            // ударить ("attack"). Один код для мозга, его просчёта и правил.
+            // Ответ — как у aiPlayCard
+            A.aiAct = async function aiAct(c) {
+                const u = unitAt(c.at[0], c.at[1]);
+                if (!u || u.side !== "e") return "gone";
+                if (c.act === "isle") {
+                    const t = unitAt(c.tg[0], c.tg[1]);
+                    if (!t || !effCreature(t) || !islandActivate("e", u, t)) return "gone";
+                    return "played";
+                }
+                const i = B.eHand.indexOf(c.id);
+                if (i < 0 || !u.def.tome
+                    || !(c.mode === "attack" ? tomeAttackOk(u) : tomeMoveOk(u))) return "gone";
+                B.eHand.splice(i, 1);
+                flyEnemyDiscard();
+                B.eDiscard.push(c.id);
+                noteDiscard(1, "e", [c.id], "discard");
+                B.scorch.e.delete(c.id); // метка ушла вместе с картой
+                refreshHud();
+                await delay(0.25 / animK());
+                if (B.stopped) return "over";
+                await tomeAct(u, c.mode);
+                refreshHud();
+                return checkEnd() ? "over" : "played";
+            };
+
             // Полуход ИИ: розыгрыши руки. W214: обёртка возраста карт W110
             // («застрявшие» кандидаты замены тупика) снята вместе с самой
             // заменой «мёртвой» карты
@@ -399,18 +746,21 @@
                         && v.def.type === "building" && v.def.lab);
                     if (lab) labActivate("e", lab);
                 }
+                // W349: розыгрыши выбирает «мозг» (aiBrain.js) — по
+                // просчёту последствий; он же решает, когда и кем
+                // пользоваться «Летучему острову» и «Живому фолианту».
+                // Не ответил — остаток хода играют правила ниже
+                if (await brainTurn()) return;
                 // «Летучий остров» (hw270, W78): раз в свой ход — вернуть
-                // своё существо в руку и получить 2⚡. Цель — случайное своё
-                // существо (перезаявка ценного позже — бонус поверх энергии)
+                // своё существо в руку и получить 2⚡. Цель — наименее
+                // ценное своё существо: раненое, мелочь, жетон
                 {
                     const isle = B.units.find((v) => v.side === "e"
                         && v.def.type === "building" && v.def.islandAct
                         && !v.islandUsed);
-                    const pool = B.units.filter((v) =>
-                        v.side === "e" && effCreature(v));
-                    if (isle && pool.length)
-                        islandActivate("e", isle,
-                            pool[(Math.random() * pool.length) | 0]);
+                    const low = B.units.filter((v) => v.side === "e" && effCreature(v))
+                        .sort((a, b) => aiOwnValue(a) - aiOwnValue(b) || a.row - b.row)[0];
+                    if (isle && low) islandActivate("e", isle, low);
                 }
                 // «Живой фолиант» (wis305): сбросить карту и выбрать действие.
                 // Атака врага/базы впереди — приоритет; шаг в пустую клетку —
@@ -424,24 +774,13 @@
                     const mode = tomeAttackOk(tm) ? "attack"
                         : (tomeMoveOk(tm) && B.eHand.length > 1 ? "move" : null);
                     if (!mode) continue;
-                    let di = (Math.random() * B.eHand.length) | 0;
-                    if (AI_W.dscPickOn && A.aiDiscardOne) {
-                        let bs = null;
-                        for (let i = 0; i < B.eHand.length; i++) {
-                            const v = aiDiscardOne("e", B.eHand[i]);
-                            if (bs === null || v < bs) { bs = v; di = i; }
-                        }
+                    // сбрасываем карту, которую терять выгоднее всего
+                    let di = 0, bs = -Infinity;
+                    for (let i = 0; i < B.eHand.length; i++) {
+                        const v = aiDiscardOne("e", B.eHand[i]);
+                        if (v > bs) { bs = v; di = i; }
                     }
-                    const id = B.eHand.splice(di, 1)[0];
-                    flyEnemyDiscard();
-                    B.eDiscard.push(id);
-                    noteDiscard(1, "e", [id], "discard");
-                    B.scorch.e.delete(id); // метка ушла вместе с картой
-                    refreshHud();
-                    await delay(0.25 / animK());
-                    if (B.stopped) break;
-                    await tomeAct(tm, mode);
-                    refreshHud();
+                    await aiAct({ act: "tome", at: [tm.col, tm.row], mode, id: B.eHand[di] });
                 }
                 // W213 (баг юзера): добора «в тупике» больше нет. Прежний
                 // tryRefill при ≥3⚡ и пустом кармане даром тянул по 4 карты
@@ -888,54 +1227,12 @@
                             chaosSkip = true;
                         }
                         if (chaosHold && !B.chaosUsed && !chaosSkip) {
-                            if (def.type === "trap") showEnemyBack();
-                            else showEnemyCard(pick.id);
-                            await delay(enemyPlayDelay());
-                            await enemyFlyCard({ x: 960, y: 430 },
-                                { s: 0.42, a1: 0 });
-                            const cardId = pick.id;
-                            if (B.eHand.indexOf(cardId) < 0) {
-                                gateSkip(cardId, "handGone");
-                                hideEnemyCard();
-                                continue;
-                            }
-                            const aim = def.type === "spell" ? null : { cell: true };
-                            // «Магопуты»-герой игрока (W77): первая карта врага
-                            // за бой отменяется раньше способности мага —
-                            // chaosUsed не тратится (порядок как до W241)
-                            if (heroVoidFirstCancel("e", cardId)) {
-                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                B.eEnergy -= effCost(cardId, "e");
-                                notePlay("e");
-                                logPlay("e", cardId, aim);
-                                consumeEpicDiscount(cardId, "e");
-                                B.eDiscard.push(cardId);
-                                cryptSettle("e", cardId);
-                                noteDiscard(1, "e", [cardId]);
-                                floatText(960, 500,
-                                    "✕ " + GAME_LOC.t(`card.${cardId}.name`),
-                                    0x8cd0ef);
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            B.chaosUsed = true;
-                            B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                            B.eEnergy -= effCost(cardId, "e");
-                            notePlay("e");
-                            logPlay("e", cardId, aim);
-                            consumeEpicDiscount(cardId, "e");
-                            B.eDiscard.push(cardId);
-                            cryptSettle("e", cardId);
-                            noteDiscard(1, "e", [cardId]);
-                            floatText(960, 500,
-                                "✕ " + GAME_LOC.t(`card.${cardId}.name`),
-                                0x9a8ce8);
-                            hideEnemyCard();
-                            await chaosFreePlay("e");
+                            const why = await aiChaosCard(pick.id);
+                            if (why !== "played") { gateSkip(pick.id, why); continue; }
                             played = true;
                             break;
                         }
+                        let spot = null;
                         if (def.type === "unit" || def.type === "building") {
                             // «Ловушка-пузырь» (wis119) игрока: существо под
                             // пузырём запрещает ИИ играть карту призыва того
@@ -966,372 +1263,43 @@
                             // клетка — по правилам связок: строения-ауры соседства
                             // к существам и будущим призывам, прочие в тыл; существа —
                             // рядом с лагерем/костром/заклинателем клинков
-                            const spot = def.type === "building"
+                            spot = def.type === "building"
                                 ? aiBuildingSpot(def) : aiUnitSpot(def);
                             if (!spot) { gateSkip(pick.id, "noSpot"); continue; }
-                            showEnemyCard(pick.id); // карта врага слева ≥ 1с
-                            await delay(enemyPlayDelay());
-                            const [col, row] = spot;
-                            await enemyFlyCard(cellXY(col, row)); // полёт к клетке
-                            // W134: рука ЖИВАЯ — между планом и исполнением
-                            // её меняют отложенные эффекты (await-анимации
-                            // качают планировщик): резолв по id, покинувшую
-                            // руку карту пропускаем (прежде B.eHand[pick.i]
-                            // давал undefined → addUnit падал)
-                            const cardId = pick.id;
-                            if (B.eHand.indexOf(cardId) < 0) {
-                                gateSkip(cardId, "handGone");
-                                hideEnemyCard();
-                                continue;
-                            }
-                            // «Отмена призыва» (wis84) игрока: существо не
-                            // появляется, карта и энергия врага потрачены;
-                            // «Иссушение почвы» (dec133) — то же для ПОСТРОЕК.
-                            // «Магопуты»-герой игрока (W77): первая карта
-                            // врага за бой отменяется — то же самое
-                            if ((def.type === "unit"
-                                    && (heroVoidFirstCancel("e", cardId)
-                                        || counterTrapConsume("p", "counterSummon")))
-                                || (def.type === "building"
-                                    && (heroVoidFirstCancel("e", cardId)
-                                        || counterTrapConsume("p", "counterBuilding")))) {
-                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                B.eEnergy -= effCost(cardId, "e");
-                                notePlay("e"); // «Конвейер» (tim225)
-                                logPlay("e", cardId, { cell: true }); // W194: цель — клетка призыва
-                                consumeEpicDiscount(cardId, "e"); // «Архилич»
-                                if (B.scorch.e.has(cardId) || def.burn) { // «Сожжение» (W329)
-                                    B.scorch.e.delete(cardId);
-                                    floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
-                                    sfx("chpoc");
-                                    noteBurned("e", cardId);
-                                    burnNotify("e", 1);
-                                } else {
-                                    B.eDiscard.push(cardId);
-                                    noteDiscard(1, "e", [cardId]);
-                                }
-                                cryptSettle("e", cardId); // «Склеп»
-                                floatText(960, 500,
-                                    "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            // «Возжённый нетопырь» (dstr299, W100) по
-                            // альтернативной стоимости: энергии на обычную
-                            // уплату не хватило — точный поднабор руки уходит
-                            // в сброс (нотификация «скидыванием»: Хозяин той
-                            // стороны / Корм для портала / Мини-портал
-                            // срабатывают как от любого сброса); энергия
-                            // НЕ платится. Поднабор пересчитывается на месте
-                            // (решение за ход могло устареть после первого
-                            // нетопыря); не набралось — карту не тратим
-                            const batAlt = def.flyAltCost
-                                && B.eEnergy < effCost(cardId, "e")
-                                ? altCostSubset(B.eHand, cardId, def.cost || 0)
-                                : null;
-                            if (def.flyAltCost && B.eEnergy < effCost(cardId, "e")
-                                && !batAlt) { gateSkip(cardId, "batAlt"); continue; } // ни энергии, ни набора
-                            if (batAlt) {
-                                for (const id of batAlt) {
-                                    B.eHand.splice(B.eHand.indexOf(id), 1);
-                                    B.eDiscard.push(id);
-                                    noteDiscard(1, "e", [id], "discard");
-                                }
-                            }
-                            // сам нетопырь — по indexOf (поднабор выше съехал
-                            // с индексов pick.i)
-                            B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                            if (!batAlt) B.eEnergy -= effCost(cardId, "e");
-                            notePlay("e"); // «Конвейер» (tim225)
-                            logPlay("e", cardId, null); // W194: журнал (юнит/постройка — без цели)
-                            consumeEpicDiscount(cardId, "e"); // «Архилич»
-                            // playCtx для «Сброса разума» (decMind): dec146 при
-                            // появлении сбрасывает карту; свой выход карты в
-                            // сброс ниже вернёт её в руку, если помечена
-                            B.playCtx = { side: "e", cardId };
-                            // «Сожжение» (W329): карта сгорает ДО призыва —
-                            // как у игрока (spendCard): свой Пиромант себя не бьёт
-                            const burnCard = B.scorch.e.has(cardId) || def.burn;
-                            if (burnCard) {
-                                B.scorch.e.delete(cardId);
-                                floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
-                                sfx("chpoc");
-                                noteBurned("e", cardId); // W327 «Поджигатель»
-                                burnNotify("e", 1); // «Пиромант» (str338)
-                            }
-                            addUnit("e", cardId, col, row);
-                            if (!burnCard) {
-                                B.eDiscard.push(cardId); // как у игрока: карта в сброс (иначе цикл «Трусливого гоблина» не работает)
-                                noteDiscard(1, "e", [cardId]);
-                            }
-                            cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                            B.playCtx = null;
-                            hideEnemyCard();
-                            played = true;
-                            break;
-                        }
-                        if (def.type === "trap") {
+                        } else if (def.type === "trap") {
                             // лимита ловушек нет (просил юзер) — ставим любую.
-                            // Руна («Наскальная рунопись») — на существо игрока:
-                            // на сильнейшего (при его атаке ИИ бесплатно
-                            // разыграет случайное заклинание своей колоды).
-                            // W60: «Призрачные споры» — КЛЕТОЧНАЯ ловушка,
-                            // ставится на общих основаниях ниже (aiTrapSpot)
-                            if (def.trap.effect === "castRandom") {
-                            const pu = B.units.filter((v) => v.side === "p" && v.def.type === "unit")
-                                .sort((a, b) => (b.curAtk - a.curAtk) || (a.row - b.row))[0];
-                            if (!pu) { gateSkip(pick.id, "noRuneTarget"); continue; }
-                                showEnemyBack(); // какую руну повесил — загадка (просил юзер)
-                                await delay(enemyPlayDelay());
-                                await enemyFlyCard(cellXY(pu.col, pu.row), { s: 0.3 });
-                                const cardId = pick.id; // W134: резолв по id (рука живая)
-                                if (B.eHand.indexOf(cardId) < 0) {
-                                    gateSkip(cardId, "handGone");
-                                    hideEnemyCard();
+                            if (aiTrapOnUnit(def)) {
+                                // руна — на существо игрока, «Засадный отряд» —
+                                // на свою постройку; некуда — карту держим
+                                spot = aiTrapUnit(def);
+                                if (!spot) {
+                                    gateSkip(pick.id, def.trap.effect === "castRandom"
+                                        ? "noRuneTarget" : "ambushRise");
                                     continue;
                                 }
-                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                B.eEnergy -= effCost(cardId, "e");
-                                notePlay("e"); // «Конвейер» (tim225)
-                                logPlay("e", cardId, { u: pu }); // W194: руна — на существо
-                                consumeEpicDiscount(cardId, "e"); // «Архилич»
-                                multiFury(cardId, "e"); // «Ярость природы» (Рыжий лес)
-                                multiValor(cardId, "e"); // «Растущая доблесть» (Белая пуща, W62)
-                                multiWeave(cardId, "e"); // «Переплетение сил» (Небесный дворец, W75)
-                                multiStudy(cardId, "e"); // «Глубокое изучение» (Магодром, W79)
-                                multiPortal(cardId, "e"); // «Из портала» (Портал в бездну, W95)
-                                cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                                // «Магопуты»-герой игрока (W77): первая карта
-                                // врага — отменена (энергия потрачена)
-                                if (heroVoidFirstCancel("e", cardId)) {
-                                    floatText(cellXY(pu.col, pu.row).x,
-                                        cellXY(pu.col, pu.row).y - 60,
-                                        "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
-                                    hideEnemyCard();
-                                    played = true;
-                                    break;
-                                }
-                                armTrap("e", cardId, 0, 0, pu);
-                                afterTrapPlaced("e"); // «Элементаль молнии» (W77)
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            // «Посвящение тьме» (dec154): без юнит-карты в руке
-                            // ловушка — голое убийство за 5⚡; держим до карты
-                            if (def.trap.effect === "darkOffering"
-                                && !B.eHand.some((id) =>
-                                    CARDS[id] && CARDS[id].type === "unit")) { gateSkip(pick.id, "darkOffering"); continue; }
-                            // «Засадный отряд» (hon196) — на СВОЮ постройку
-                            // (переднюю — её чаще атакуют); построек нет —
-                            // карту держим
-                            if (def.trap.effect === "ambushRise") {
-                                const blds = B.units.filter((v) => v.side === "e"
-                                    && v.def.type === "building")
-                                    .sort((a, b) => b.row - a.row);
-                                if (!blds.length) { gateSkip(pick.id, "ambushRise"); continue; }
-                                showEnemyBack();
-                                await delay(enemyPlayDelay());
-                                await enemyFlyCard(cellXY(blds[0].col, blds[0].row),
-                                    { s: 0.3 });
-                                const cardId = pick.id; // W134: резолв по id (рука живая)
-                                if (B.eHand.indexOf(cardId) < 0) {
-                                    gateSkip(cardId, "handGone");
-                                    hideEnemyCard();
-                                    continue;
-                                }
-                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                B.eEnergy -= effCost(cardId, "e");
-                                notePlay("e"); // «Конвейер» (tim225)
-                                logPlay("e", cardId, { u: blds[0] }); // W194: засада — на свою постройку
-                                consumeEpicDiscount(cardId, "e"); // «Архилич»
-                                cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                                // «Магопуты»-герой игрока (W77): первая карта
-                                // врага — отменена (энергия потрачена)
-                                if (heroVoidFirstCancel("e", cardId)) {
-                                    floatText(cellXY(blds[0].col, blds[0].row).x,
-                                        cellXY(blds[0].col, blds[0].row).y - 60,
-                                        "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
-                                    hideEnemyCard();
-                                    played = true;
-                                    break;
-                                }
-                                armTrap("e", cardId, 0, 0, blds[0]);
-                                afterTrapPlaced("e"); // «Элементаль молнии» (W77)
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            // Ловушки — прежде всего на путь марша игрока: пустая
-                            // клетка прямо ПЕРЕД его существом (шагнёт и наступит),
-                            // и не просто «какая-то передняя», а на пути САМОГО
-                            // ОПАСНОГО (aiTrapSpot: мина любит скопления, приманка
-                            // — соседство, опутывание — сильнейшего). Если все
-                            // варианты небезопасны для своих — карту держим.
-                            const spot = aiTrapSpot(def);
-                            if (!spot) { gateSkip(pick.id, "noTrapSpot"); continue; }
-                            showEnemyBack(); // какая ловушка — загадка (просил юзер)
-                            await delay(enemyPlayDelay());
-                            const [col, row] = spot;
-                            await enemyFlyCard(cellXY(col, row), { s: 0.3 });
-                            const cardId = pick.id; // W134: резолв по id (рука живая)
-                            if (B.eHand.indexOf(cardId) < 0) {
-                                gateSkip(cardId, "handGone");
-                                hideEnemyCard();
-                                continue;
-                            }
-                            B.eHand.splice(B.eHand.indexOf(cardId), 1); // W134: по id (рука живая)
-                            B.eEnergy -= effCost(cardId, "e");
-                            notePlay("e"); // «Конвейер» (tim225)
-                            logPlay("e", cardId, { cell: true }); // W194: ловушка — на клетку
-                            consumeEpicDiscount(cardId, "e"); // «Архилич»
-                            cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                            multiFury(cardId, "e"); // «Ярость природы» (Рыжий лес, W60)
-                            multiValor(cardId, "e"); // «Растущая доблесть» (W62)
-                            multiWeave(cardId, "e"); // «Переплетение сил» (Небесный дворец, W75)
-                            multiStudy(cardId, "e"); // «Глубокое изучение» (Магодром, W79)
-                            multiPortal(cardId, "e"); // «Из портала» (Портал в бездну, W95)
-                            // «Магопуты»-герой игрока (W77): первая карта
-                            // врага — отменена (энергия потрачена)
-                            if (heroVoidFirstCancel("e", cardId)) {
-                                floatText(cellXY(col, row).x, cellXY(col, row).y - 60,
-                                    "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            armTrap("e", cardId, col, row);
-                            afterTrapPlaced("e"); // «Элементаль молнии» (W77)
-                            hideEnemyCard();
-                            played = true;
-                            break;
-                        }
-                        if (def.type === "spell") {
-                            if (!aiSpellPlayable(def)) { gateSkip(pick.id, "spellGate"); continue; }
-                            // карта врага — лицом слева, пауза ≥ 1с: игрок видит,
-                            // что сейчас произойдёт (просил юзер)
-                            showEnemyCard(pick.id);
-                            await delay(enemyPlayDelay());
-                            await enemyFlyCard({ x: 960, y: 430 },
-                                { s: 0.42, a1: 0 }); // к центру поля и растворяется
-                            const cardId = pick.id; // W134: резолв по id (рука живая)
-                            if (B.eHand.indexOf(cardId) < 0) {
-                                gateSkip(cardId, "handGone");
-                                hideEnemyCard();
-                                continue;
-                            }
-                            // «Отмена заклинания» (wis83) игрока: эффект не
-                            // срабатывает, карта и энергия врага потрачены.
-                            // «Магопуты»-герой игрока (W77): первая карта
-                            // врага за бой отменяется — то же самое
-                            if (heroVoidFirstCancel("e", cardId)
-                                || counterTrapConsume("p", "counterSpell")) {
-                                B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                                B.eDiscard.push(cardId);
-                                noteDiscard(1, "e", [cardId]);
-                                B.eEnergy -= effCost(cardId, "e");
-                                notePlay("e"); // «Конвейер» (tim225)
-                                logPlay("e", cardId, null); // W194: журнал (заклинание отменено)
-                                consumeEpicDiscount(cardId, "e"); // «Архилич»
-                                cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                                floatText(960, 500,
-                                    "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
-                                hideEnemyCard();
-                                played = true;
-                                break;
-                            }
-                            // playCtx для «Сброса разума» (decMind): пометка
-                            // ставится на эффекты карты; возврат — в noteDiscard
-                            // при выходе самой карты в сброс ниже
-                            B.playCtx = { side: "e", cardId };
-                            // W288 (баг юзера): карты, которые РАЗЫГРЫВАЮТ
-                            // другую карту (высокая мощность/двойная магия/
-                            // общие загадки/горящие руны), пишутся в журнал ДО
-                            // эффекта: иначе вложенный каст ложился раньше
-                            // самой карты, а её запись забирала чужую цель
-                            // через __aiAim. Своей цели у этих карт нет
-                            const selfFirst = !!(def.spell.highPower
-                                || def.spell.hwSpellPlay || def.spell.riddles
-                                || def.spell.copyLast
-                                || def.spell.burnScript); // W326: «Горящая рукопись»
-                            if (selfFirst) logPlay("e", cardId, null);
-                            // «Ярость природы» (Рыжий лес, W60): зеркала
-                            // spendCard игрока у ИИ НЕ БЫЛО — мультицветные
-                            // заклинания врага (sg243–247) молча не били базу
-                            multiFury(cardId, "e");
-                            multiValor(cardId, "e"); // «Растущая доблесть» (W62)
-                            multiWeave(cardId, "e"); // «Переплетение сил» (Небесный дворец, W75)
-                            multiStudy(cardId, "e"); // «Глубокое изучение» (Магодром, W79)
-                            multiPortal(cardId, "e"); // «Из портала» (Портал в бездну, W95)
-                            if (def.spell.copyLast) {
-                                // «Горящие руны»: повтор ПОСЛЕДНЕГО заклинания тем
-                                // же кодом эффектов (бесплатно для его цены)
-                                if (enemyReplayLast()) B.lastSpell.e = "str25"; // повтор самой себя — цепочка
                             } else {
-                                enemyCastSpellEffect(def, false, null, true);
+                                // «Посвящение тьме» (dec154): без юнит-карты в руке
+                                // ловушка — голое убийство за 5⚡; держим до карты
+                                if (def.trap.effect === "darkOffering"
+                                    && !B.eHand.some((id) =>
+                                        CARDS[id] && CARDS[id].type === "unit")) { gateSkip(pick.id, "darkOffering"); continue; }
+                                // Ловушки — прежде всего на путь марша игрока: пустая
+                                // клетка прямо ПЕРЕД его существом (шагнёт и наступит),
+                                // и не просто «какая-то передняя», а на пути САМОГО
+                                // ОПАСНОГО (aiTrapSpot: мина любит скопления, приманка
+                                // — соседство, опутывание — сильнейшего). Если все
+                                // варианты небезопасны для своих — карту держим.
+                                spot = aiTrapSpot(def);
+                                if (!spot) { gateSkip(pick.id, "noTrapSpot"); continue; }
                             }
-                            B.playCtx = null;
-                            // indexOf: панельные эффекты кладут карты в руку —
-                            // индексы могли сместиться
-                            B.eHand.splice(B.eHand.indexOf(cardId), 1);
-                            // «Заклятый древоброд» целью — цена заклинания на 1 меньше
-                            // (повтор «Горящими рунами» бесплатен — скидка не копится)
-                            const tOff = def.spell.copyLast ? 0 : castTargetOff;
-                            castTargetOff = 0;
-                            B.eEnergy = (def.spell.drainAll || def.spell.stormAll
-                                || def.spell.crushEnergy // «Древомощь» сливает всё (sg243)
-                                || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
-                                ? 0 : B.eEnergy - Math.max(0, effCost(cardId, "e") - tOff);
-                            notePlay("e"); // «Конвейер» (tim225)
-                            // W194: журнал — цель заклинания ИИ собрал aimOff
-                            // (эффекты пишут выбранную одиночную цель в __aiAim)
-                            // W288: карты-«касты другой карты» уже записаны до
-                            // эффекта (selfFirst) — второй раз не пишем и чужую
-                            // цель из вложенного каста не берём
-                            if (!selfFirst)
-                                logPlay("e", cardId, A.__aiAim ? { u: A.__aiAim } : null);
-                            consumeEpicDiscount(cardId, "e"); // «Архилич»
-                            heroFirstSpellEnergy("e"); // «Дуновение опасности»
-                            // рука ИИ тоже не больше 7 — излишек панельных доборов
-                            // сбрасывается случайно (как панель сброса у игрока);
-                            // рубашки улетают в его сброс (W32, анимации руки)
-                            while (B.eHand.length > handMax("e")) {
-                                // W143: dscPickOn — сбрасываем самую выгодную
-                                // к сбросу карту (приёмники − цена потери),
-                                // а не случайную
-                                let di = (Math.random() * B.eHand.length) | 0;
-                                if (AI_W.dscPickOn && A.aiDiscardOne
-                                    && B.eHand.length > 1) {
-                                    let bs = null;
-                                    for (let i = 0; i < B.eHand.length; i++) {
-                                        const v = aiDiscardOne("e", B.eHand[i]);
-                                        if (bs === null || v > bs) { bs = v; di = i; }
-                                    }
-                                }
-                                const sp = B.eHand.splice(di, 1)[0];
-                                flyEnemyDiscard();
-                                B.eDiscard.push(sp);
-                                noteDiscard(1, "e", [sp], "discard");
-                                B.scorch.e.delete(sp); // метка ушла вместе с картой
-                            }
-                            if (B.scorch.e.has(cardId) || def.burn) { // «Сожжение»: карта удалена из боя
-                                B.scorch.e.delete(cardId);
-                                floatText(960, 640, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
-                                sfx("chpoc");
-                                noteBurned("e", cardId); // W327 «Поджигатель»: журнал сожжённых
-                                burnNotify("e", 1); // «Пиромант» (str338)
-                            } else { B.eDiscard.push(cardId); noteDiscard(1, "e", [cardId]); }
-                            cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
-                            heroStrReplay("e", cardId, def); // «Мастера огня»
-                            B.lastSpell.e = cardId;
-                            afterSpellPlayed("e"); // «Заклинатель клинков» на поле
-                            hideEnemyCard();
-                            refreshHud();
-                            if (checkEnd()) return;
-                            played = true;
-                            break;
-                        }
+                        } else if (def.type === "spell") {
+                            if (!aiSpellPlayable(def)) { gateSkip(pick.id, "spellGate"); continue; }
+                        } else continue;
+                        const why = await aiPlayCard(pick.id, spot);
+                        if (why === "over") return;
+                        if (why !== "played") { gateSkip(pick.id, why); continue; }
+                        played = true;
+                        break;
                     }
                     if (!played) {
                         // W124: стоп «были играбельные, но гейты не пустили

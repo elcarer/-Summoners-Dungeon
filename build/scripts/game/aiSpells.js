@@ -134,7 +134,9 @@
                     if (best) { novaSplash(best); punch(best.node); sfx("chpoc"); }
                 }
                 if (s.wolfVolley) { // «Атака духами волков»: стрелок без своих на линии
-                    const best = aiWolfPick();
+                    let best = aiWolfPick();
+                    if (focus && focus.side === "e" && focus.def.type === "unit"
+                        && spellAimable(focus)) best = focus;
                     aimOff(best);
                     if (best) wolfVolley(best);
                 }
@@ -208,7 +210,13 @@
                             if (sc > bs) { bs = sc; best = [a, b]; }
                         }
                     }
-                    if (best) swapObjectsAct(best[0], best[1]);
+                    // пару назвал мозг (W349): [своё, чужое] — по клеткам
+                    if (A.aiAim) best = [unitAt(A.aiAim[0], A.aiAim[1]),
+                        unitAt(A.aiAim[2], A.aiAim[3])];
+                    if (best && best[0] && best[1]) {
+                        aimOff(best[0]);
+                        swapObjectsAct(best[0], best[1]);
+                    }
                     return;
                 }
                 if (s.cyclone) { // «Циклон» (gh256, W65): без цели
@@ -285,6 +293,7 @@
                         t = own.slice().sort((a, b) =>
                             ((b.curAtk || 0) + (b.hp || 0))
                             - ((a.curAtk || 0) + (a.hp || 0)))[0];
+                    if (focus && (foes.includes(focus) || own.includes(focus))) t = focus;
                     if (t) {
                         aimOff(t);
                         let want = (Math.random()
@@ -383,7 +392,7 @@
                         + Math.abs(o.row - v.row) === 1));
                     const best = (lonely.length ? lonely : []).slice()
                         .sort((a, b) => (b.hp - a.hp) || (a.row - b.row))[0];
-                    const t = focus && lonely.includes(focus) ? focus : best;
+                    const t = focus && foes.includes(focus) ? focus : best;
                     if (t) {
                         aimOff(t);
                         const st = pickStealEffect(t);
@@ -610,6 +619,7 @@
                         const pool = real.length ? real : foes;
                         let best = pool.slice()
                             .sort((a, b) => aiThreat(b) - aiThreat(a) || b.row - a.row)[0];
+                        if (focus && foes.includes(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -623,6 +633,8 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => (b.curAtk - a.curAtk) || (a.row - b.row))[0];
+                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                            && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -642,6 +654,8 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => (b.hp - a.hp) || (b.curAtk - a.curAtk))[0];
+                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                            && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -676,6 +690,8 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => aiThreat(b) - aiThreat(a))[0];
+                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                            && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -842,6 +858,7 @@
                             && countProps(focus) > 0) best = focus;
                         if (best) {
                             best = reflectAim("p", best); // «Отражение» (wis120) игрока
+                            aimOff(best);
                             const n = purgeUnit(best);
                             healBase("e", n);
                             sfx("chpoc");
@@ -850,6 +867,7 @@
                         const own = spellTargets(B.units.filter((v) => v.side === "e"));
                         let best = aiCocoonPick();
                         if (focus && own.includes(focus)) best = focus;
+                        aimOff(best);
                         if (best) addProtect(best);
                     } else { // дротик/варево/огнешар/светлячки
                         // ИИ добивает (приоритет — убийство), иначе бьёт туда,
@@ -914,6 +932,7 @@
                             sc = sc * 10 + r; // плотнее и впереди — лучше
                             if (sc > bs) { bs = sc; bc = c; br = r; }
                         }
+                        if (A.aiAim) { bc = A.aiAim[0]; br = A.aiAim[1]; } // клетку назвал мозг
                         if (bc >= 0 && skeletonCrowdSpawn("e", bc, br)) sfx("aqua");
                     } else { // культ — ряд у базы, где больше пустых (ничья — где больше игроков)
                         const rows = nearBaseRows("e");
@@ -927,6 +946,7 @@
                         for (const r of rows)
                             if (row < 0 || empt[r] > empt[row]
                                 || (empt[r] === empt[row] && pu[r] > pu[row])) row = r;
+                        if (A.aiAim) row = A.aiAim[1]; // ряд назвал мозг (W349)
                         if (row >= 0 && empt[row]) cultRowSpawn("e", row);
                     }
                 }
@@ -1143,8 +1163,10 @@
                         u.side !== "e" && u.def.type === "unit"));
                     const baseDmg = s.dmg + heroSpellBonus(def, "e", false, true);
                     const best = focus && targets.includes(focus) ? focus
+                        : A.aiAim ? null // база — выбор мозга (W349)
                         : aiDmgTargetPick(def, targets);
                     if (best) {
+                        aimOff(best);
                         damageUnit(best, s.dmg + heroSpellBonus(def, "e", true, true),
                             null, "rocket");
                     } else {
@@ -1311,8 +1333,10 @@
                     sfx("chpoc");
                 }
                 if (s.sacrifice) { // «Жертвоприношение»: взрыв по соседям жертвы
-                    const u = aiSacrificePick();
+                    const u = focus && focus.side === "e" && focus.def.type === "unit"
+                        && spellAimable(focus) ? focus : aiSacrificePick();
                     if (u) {
+                        aimOff(u);
                         const p = cellXY(u.col, u.row);
                         killUnit(u, null);
                         floatText(p.x, p.y - 45, "☠", 0xef9f8c);
@@ -1330,6 +1354,8 @@
                             + (v.token ? 10 : 0) - aiThreat(v) * 0.5;
                         if (sc > bs) { bs = sc; best = v; }
                     }
+                    if (focus && focus.side === "e" && focus.def.type === "unit") best = focus;
+                    aimOff(best);
                     if (best) beastBlastCast("e", best);
                 }
                 if (s.darkExtract) { // «Извлечение тьмы» (dec153): жертва —
@@ -1341,6 +1367,8 @@
                             + (v.token ? 10 : 0);
                         if (sc > bs) { bs = sc; best = v; }
                     }
+                    if (focus && focus.side === "e" && focus.def.type === "unit") best = focus;
+                    aimOff(best);
                     if (best) {
                         const n = (best.curAtk || 0) + (best.hp || 0);
                         const p2 = cellXY(best.col, best.row);
@@ -1417,7 +1445,10 @@
                         && v.def.type === "unit"))
                         .sort((a, b) => (aiThreat(b) - aiThreat(a))
                             || ((a.token ? 1 : 0) - (b.token ? 1 : 0)))[0];
+                    if (focus && focus.side === "p" && focus.def.type === "unit"
+                        && spellAimable(focus)) best = focus;
                     if (!best) return;
+                    aimOff(best);
                     damageBase("e", s.mindControl, { x: 960, y: 240, fill: 0xff8f6e });
                     best.side = "e"; // как собственный призыв: марши/атаки по новой стороне
                     recalcAuras();
@@ -1489,7 +1520,8 @@
                     const own = spellTargets(B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"))
                         .slice().sort((a, b) => (b.curAtk - a.curAtk) || (b.row - a.row));
-                    if (own[0]) { baseHit("e", own[0]); triggerAttackTraps(own[0]); }
+                    const u = focus && own.includes(focus) ? focus : own[0];
+                    if (u) { aimOff(u); baseHit("e", u); triggerAttackTraps(u); }
                 }
                 if (s.draw) drawEnemy(s.draw);
                 if (s.drawPerElemDiscard) { // «Все знания» (all324, W280): 1 карта за каждую разную стихию других карт в сбросе ИИ
@@ -1644,7 +1676,13 @@
                     const own = B.units.filter((v) => v.side === "e" && v.def.type === "building");
                     const fullHp = (v) => (CARDS[cardIdOf(v.def)] || { hp: 0 }).hp;
                     let out = null, backId = null;
-                    const hurt = own
+                    if (focus && own.includes(focus)) { // постройку назвал мозг
+                        backId = B.eDiscard.filter((x) => CARDS[x]
+                            && CARDS[x].type === "building")
+                            .sort((a, b) => aiCardPower(CARDS[b]) - aiCardPower(CARDS[a]))[0];
+                        if (backId) { out = focus; aimOff(out); }
+                    }
+                    const hurt = out ? [] : own
                         .filter((v) => aiDangerBld(v.def) > 0 && fullHp(v) - v.hp >= 2)
                         .sort((a, b) => aiDangerBld(b.def) - aiDangerBld(a.def)
                             || (fullHp(b) - b.hp) - (fullHp(a) - a.hp));

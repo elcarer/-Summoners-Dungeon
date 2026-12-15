@@ -623,35 +623,33 @@
             // Играбельность заклинания для ИИ (общие проверки цели/эффекта).
             // forReplay — проверка ПОВТОРА «Горящими рунами»: карта уже не в руке.
             // «Управление временем» (tim223): лучший жетон и направление.
-            // Приоритеты: (1) уменьшить ЧУЖОЙ значок «Сдвига» с наибольшим
-            // счётчиком — затянуть прибытие врага; (2) уменьшить СВОЙ
-            // «Возврат» с наибольшим счётчиком — карта вернётся раньше;
-            // (3) увеличить СВОЙ значок «Сдвига» — только если в руке есть
-            // «Добыча кристаллов» (+1⚡ за единицу Сдвига). Нет жетонов — null
+            // W349 (баг: ИИ ускорял прибытие чужих карт): (1) уменьшить СВОЙ
+            // «Сдвиг» с наибольшим счётчиком — карта явится раньше, но с
+            // «Добычей кристаллов» в руке (+1⚡ за единицу) — увеличить;
+            // (2) увеличить ЧУЖОЙ «Сдвиг» — затянуть прибытие врага;
+            // (3) чужому существу «Возврат» уменьшить — уйдёт раньше,
+            // (4) своему увеличить — останется дольше. Нет жетонов — null.
+            // Мозг называет жетон и направление сам (aiAim)
             A.aiTokenPick = function aiTokenPick() {
+                if (A.aiAim) return { col: A.aiAim[0], row: A.aiAim[1], dir: A.aiAim[2] };
                 let best = null;
                 let bs = -1;
-                for (const s of ["p", "e"]) {
-                    for (const d of (B.delayed[s] || [])) {
-                        if (s !== "e") { // чужой значок — замедлить (−2)
-                            const sc = 10 + Math.min(d.left, 5);
-                            if (sc > bs) { bs = sc; best = { col: d.col, row: d.row, dir: -1 }; }
-                        } else if (B.eHand.some((id) => CARDS[id]
-                            && CARDS[id].spell && CARDS[id].spell.crystalHarvest)) {
-                            const sc = 2 + Math.min(d.left, 5); // свой — при Добыче (+2)
-                            if (sc > bs) { bs = sc; best = { col: d.col, row: d.row, dir: 1 }; }
-                        }
-                    }
-                }
-                for (const u of B.units) {
-                    if (u.side !== "e" || u.def.type !== "unit"
-                        || !(u.ret > 0)) continue;
-                    const sc = 8 + Math.min(u.ret, 5); // свой «Возврат» — вернуть раньше (−2)
-                    if (sc > bs) { bs = sc; best = { col: u.col, row: u.row, dir: -1 }; }
-                }
+                const put = (sc, o, dir) => {
+                    if (sc > bs) { bs = sc; best = { col: o.col, row: o.row, dir }; }
+                };
+                const crystals = B.eHand.some((id) => CARDS[id]
+                    && CARDS[id].spell && CARDS[id].spell.crystalHarvest);
+                for (const d of B.delayed.e)
+                    put((d.left > 1 ? 20 : 2) + Math.min(d.left, 5), d, crystals ? 1 : -1);
+                for (const d of B.delayed.p) put(10 + aiCardPower(CARDS[d.cardId], "p"), d, 1);
+                for (const u of B.units) if (u.def.type === "unit" && u.ret > 0)
+                    put(u.side === "p" ? 8 : 5, u, u.side === "p" ? -1 : 1);
                 return best;
             };
-            A.aiSpellPlayable = function aiSpellPlayable(def, forReplay = false) {
+            // free (W349) — только «эффект вообще возможен»: без правил
+            // «придержать до выгоды» (пороги hold*, «от двух целей» и т.п.) —
+            // выгоду считает мозг (aiBrain.js), цель он называет сам
+            A.aiSpellPlayable = function aiSpellPlayable(def, forReplay = false, free = false) {
                 const s = def.spell;
                 if (s.copyLast) return aiReplayOk();
                 // «Двойная магия» (hw265, W77): в руке нет другого заклинания
@@ -714,7 +712,7 @@
                 // W144: порог стал ключом holdPhoenixBld (как в aiGroup)
                 if (s.phoenix
                     && B.units.filter((v) => v.def.type === "building")
-                        .length < AI_W.holdPhoenixBld)
+                        .length < (free ? 1 : AI_W.holdPhoenixBld))
                     return false;
                 // «Огнелис»/«Огнемедведь» (sg249/250): то же — некуда призывать
                 if (s.summonPoints && B.units.length >= 25) return false;
@@ -732,7 +730,7 @@
                 // «Древомощь» (sg243): есть своё существо и запас ≥2⚡ —
                 // иначе карта зря (эффект = потраченная энергия)
                 if (s.crushEnergy
-                    && !(B.eEnergy >= 2
+                    && !((free || B.eEnergy >= 2)
                         && spellTargets(B.units.filter((v) => v.side === "e"
                             && v.def.type === "unit")).length)) return false;
                 // «Царский совет» (tim230): снимать нечего — карту переводить зря
@@ -750,8 +748,8 @@
                 // «Перемена мест» (gh254, W65): нет пары «своё + чужое», где
                 // чужое стоит БЛИЖЕ базы ИИ (выгодного обмена нет) — держим
                 if (s.swap && !B.units.some((v) => v.side === "e")
-                    || s.swap && !B.units.some((v) => v.side === "p"
-                        && B.units.some((w) => w.side === "e" && w.row < v.row)))
+                    || s.swap && !B.units.some((v) => v.side === "p" && (free
+                        || B.units.some((w) => w.side === "e" && w.row < v.row))))
                     return false;
                 // «Циклон» (gh256, W65): существ на поле нет — карту переводить зря
                 if (s.cyclone && !B.units.some((v) => v.def.type === "unit"))
@@ -779,17 +777,19 @@
                 // повторный ничего не меняет
                 if (s.airShield && !B.units.some((v) => v.side === "e"
                     && effCreature(v) && !v.airShield)) return false;
-                if (s.sacrifice && !aiSacrificePick()) return false;
+                const ownAny = () => spellTargets(B.units.filter((v) =>
+                    v.side === "e" && v.def.type === "unit")).length > 0;
+                if (s.sacrifice && !(free ? ownAny() : aiSacrificePick())) return false;
                 // «Взрыв твари» (dec150) — есть своё существо с суммой ⚔+♥ 3+
                 // (иначе карта переводится зря)
                 if (s.beastBlast && !B.units.some((v) => v.side === "e"
                     && v.def.type === "unit"
-                    && (v.curAtk || 0) + (v.hp || 0) >= 3)) return false;
+                    && (free || (v.curAtk || 0) + (v.hp || 0) >= 3))) return false;
                 // «Извлечение тьмы» (dec153) — жертва с суммой ⚔+♥ 6+ либо
                 // жетон 4+ (меньше энергии с тела не берём)
                 if (s.darkExtract && !B.units.some((v) => v.side === "e"
                     && v.def.type === "unit"
-                    && ((v.curAtk || 0) + (v.hp || 0) >= 6
+                    && (free || (v.curAtk || 0) + (v.hp || 0) >= 6
                         || (v.token && (v.curAtk || 0) + (v.hp || 0) >= 4)))) return false;
                 // «Крах великана» (dec327) — есть существо игрока с уроном 4+
                 // (слабее не цель: карта не разыгрывается) и жизни базы
@@ -824,24 +824,24 @@
                 // W144: порог стал ключом holdMindThreat
                 if (s.mindControl && !spellTargets(B.units.filter((v) =>
                     v.side === "p" && v.def.type === "unit"
-                    && aiThreat(v) >= AI_W.holdMindThreat)).length) return false;
+                    && (free || aiThreat(v) >= AI_W.holdMindThreat))).length) return false;
                 // «Выбор местности» (dec156) — среди верхних 6 колоды должна
                 // быть постройка, иначе карте нечего принести
-                if (s.terrainScout && !aiTopCards(Math.min(s.terrainScout || 6,
+                if (s.terrainScout && !aiTopCards(Math.min(free ? 99 : s.terrainScout || 6,
                     B.eDeck.length)).some((m) =>
                     CARDS[m.id] && CARDS[m.id].type === "building")) return false;
                 // «Кровавая луна» (dec160) — только при низкой энергии (1⚡ и
                 // меньше) и запасе базы: ИИ оставляет себе минимум 2♥
                 // W144: пороги стали ключами holdMoonMinE/holdMoonKeep
                 if (s.bloodMoon
-                    && !(B.eEnergy <= AI_W.holdMoonMinE
+                    && !((free || B.eEnergy <= AI_W.holdMoonMinE)
                         && B.enemyBase - AI_W.holdMoonKeep >= 1)) return false;
                 // «Стена костров» — ряд должен окупаться (не на своих, просил
                 // юзер); всем рядам в убыток — карту держим до подходящего поля
-                if (s.firewall && aiFirewallRow() === null) return false;
+                if (s.firewall && !free && aiFirewallRow() === null) return false;
                 // «Испепеляющий луч» (hon180) — колонка должна окупаться,
                 // иначе карту держим до подходящего поля
-                if (s.columnDmg && aiColumnPick(s.columnDmg) === null) return false;
+                if (s.columnDmg && !free && aiColumnPick(s.columnDmg) === null) return false;
                 // «Луч света» (hon179) — нужно хоть одно своё существо под
                 // лечение цели (лечение базы само по себе карту не тянет)
                 if (s.healPlayer && !B.units.some((v) =>
@@ -850,21 +850,21 @@
                 // ценного (убиваемое существо с уроном 3+)
                 if (s.aoeDmg) {
                     const hits = B.units.filter((v) => v.side === "p");
-                    if (hits.length < 2 && !hits.some((v) =>
+                    if (free ? !hits.length : hits.length < 2 && !hits.some((v) =>
                         v.hp <= s.aoeDmg + altarBonus("e") && v.curAtk >= 3)) return false;
                 }
                 // «Рой светлячков» — 4⚡ за урон числом существ: играем при 2+ урона
-                if (s.fireflies && spellHitDmg(def, "e") < 2) return false;
+                if (s.fireflies && spellHitDmg(def, "e") < (free ? 1 : 2)) return false;
                 // «Выстрел стихией Роста» — без карт Роста в руке урона нет
                 if (s.growthHand && spellHitDmg(def, "e") < 1) return false;
                 // «Цветение кристаллов» — разгон: играется при 4+ картах в руке
-                if (s.energyPerHand && B.eHand.length < 4) return false;
+                if (s.energyPerHand && B.eHand.length < (free ? 2 : 4)) return false;
                 // «Круговорот энергии» (all323, W280): +1⚡ за каждую разную
                 // стихию других карт в руке; меньше 2⚡ убыточно — придержим
                 if (s.energyPerElemHand) {
                     const id323 = cardIdOf(def);
                     if (cardsElemCount(B.eHand,
-                        B.eHand.includes(id323) ? id323 : null) < 2) return false;
+                        B.eHand.includes(id323) ? id323 : null) < (free ? 1 : 2)) return false;
                 }
                 // «Все знания» (all324, W280): добор за стихии сброса —
                 // пустой сброс (или без стихий) не окупает 2⚡
@@ -875,12 +875,13 @@
                 }
                 // «Мозговой штурм» (tim206): полная смена руки +1 карта —
                 // окупается от трёх карт в руке (W144: порог holdBrainHand)
-                if (s.brainstorm && B.eHand.length < AI_W.holdBrainHand) return false;
+                if (s.brainstorm && !free && B.eHand.length < AI_W.holdBrainHand) return false;
                 // «Добыча кристаллов» (tim211) — W105 (юзер): держим, пока
                 // суммарный «Сдвиг» ждущих меньше ТРЁХ — раньше карта не
                 // окупается (энергия должна быть «за все сдвиги» сразу)
                 if (s.crystalHarvest && !((B.delayed && B.delayed.e.length)
-                    && B.delayed.e.reduce((a, e) => a + Math.max(0, e.left), 0) >= 3))
+                    && B.delayed.e.reduce((a, e) => a + Math.max(0, e.left), 0)
+                        >= (free ? 1 : 3)))
                     return false;
                 // «Эксперименты» (wt271) — W105 (юзер): играем для
                 // синхронизации «Сдвигов» (большой к меньшему — одновременный
@@ -902,7 +903,7 @@
                     const total = B.units.filter((v) => v.side === "p"
                         && (v.def.type === "unit" || v.def.type === "building"))
                         .reduce((a, v) => a + countProps(v), 0);
-                    if (total < 3) return false;
+                    if (total < (free ? 1 : 3)) return false;
                 }
                 // «Поток маны» — без своих ловушек энергии не даёт
                 if (s.energyPerTrap && !B.traps.e.length) return false;
@@ -910,12 +911,12 @@
                 if (s.debuffEnemyAtkAll && !B.units.some((v) =>
                     v.side === "p" && v.def.type === "unit" && v.curAtk > 0)) return false;
                 // «Атака духами волков» — нужен стрелок, чья линия не бьёт своих
-                if (s.wolfVolley && !aiWolfPick()) return false;
+                if (s.wolfVolley && !(free ? ownAny() : aiWolfPick())) return false;
                 // «Круговая атака» — своё существо впритык к врагу, и урон по
                 // чужим должен окупать урон по своим (просил юзер: аккуратно)
-                if (s.nova && !aiNovaPick()) return false;
+                if (s.nova && !(free ? ownAny() : aiNovaPick())) return false;
                 // «Ледяной удар» — нужен сосед-существо и выгодный размен
-                if (s.iceStrike && !aiIceStrikeTarget()) return false;
+                if (s.iceStrike && !free && !aiIceStrikeTarget()) return false;
                 // «Культ кочерыжки»/«Толпа скелетов» (W107, юзер): цель —
                 // пустая клетка в ближних к базе ИИ двух рядах; нет такой —
                 // карта висит в руке (каст в полный ряд сжёг бы 7⚡ впустую)
@@ -926,11 +927,12 @@
                     })) return false;
                 // «Поднять стяги!» — окупается при двух и более своих существах
                 if (s.buffAllAtk
-                    && B.units.filter((v) => v.side === "e" && v.def.type === "unit").length < 2) return false;
+                    && B.units.filter((v) => v.side === "e" && v.def.type === "unit").length
+                        < (free ? 1 : 2)) return false;
                 // «Ковка оружия» (tim208) — W105 (юзер): держим карту, пока
                 // в этот ход не пришло хотя бы ДВОЕ своих существ — на
                 // одном пришедшем +2⚔ не окупают карту и ход
-                if (s.forge
+                if (s.forge && !free
                     && B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"
                         && v.bornTurn === B.turnNo).length < 2) return false;
@@ -945,7 +947,7 @@
                 if (s.captivate) {
                     const units = B.hand.filter((id) => CARDS[id]
                         && CARDS[id].type === "unit");
-                    if (!units.some((id) => (CARDS[id].cost || 0)
+                    if (free ? !B.hand.length : !units.some((id) => (CARDS[id].cost || 0)
                             >= AI_W.holdCaptivateCost
                         || CARDS[id].rarity === "epic")) return false;
                 }
@@ -970,16 +972,17 @@
                 // «Аура света» (hon199) — своё существо с соседом-врагом,
                 // иначе свету некого жечь
                 if (s.lightAura && !B.units.some((v) => v.side === "e"
-                    && v.def.type === "unit" && B.units.some((w) =>
+                    && v.def.type === "unit" && (free ? !v.lightAura : B.units.some((w) =>
                         w.side !== "e" && w.def.type === "unit"
-                        && Math.abs(w.col - v.col) + Math.abs(w.row - v.row) === 1))) return false;
+                        && Math.abs(w.col - v.col) + Math.abs(w.row - v.row) === 1)))) return false;
                 // «Бросок валуна» — метатель с уроном 3+ либо добивание базы;
                 // слабым метателем карту не переводим — держим для сильного
                 // из колоды (просил юзер: часть комбы в руке ждёт пару)
                 if (s.baseHit) {
                     const throwers = spellTargets(B.units.filter((v) => v.side === "e"
                         && v.def.type === "unit"));
-                    if (!throwers.some((v) => v.curAtk >= 3 || v.curAtk >= B.playerBase)) return false;
+                    if (!throwers.some((v) => v.curAtk >= (free ? 1 : 3)
+                        || v.curAtk >= B.playerBase)) return false;
                 }
                 // «Двойная атака» — берсерк платит жизнь за удар: вешаем
                 // на сильного (3+ урона) и крепкого (3+ жизней), либо на уже
@@ -987,22 +990,23 @@
                 // W144: пороги стали ключами holdBerserkAtk/holdBerserkRow
                 if (s.berserk && !spellTargets(B.units.filter((v) => v.side === "e"
                     && v.def.type === "unit"
-                    && ((v.curAtk >= AI_W.holdBerserkAtk && v.hp >= AI_W.holdBerserkAtk)
+                    && (free || (v.curAtk >= AI_W.holdBerserkAtk && v.hp >= AI_W.holdBerserkAtk)
                         || (v.row >= AI_W.holdBerserkRow && v.curAtk >= 2)))).length) return false;
                 // «Запутать руны» — сброс обеих рук: играем, только если у
                 // игрока карт больше, чем останется у нас после розыгрыша
-                if (s.discardHandDraw && B.hand.length <= B.eHand.length - 1) return false;
+                if (s.discardHandDraw && !free
+                    && B.hand.length <= B.eHand.length - 1) return false;
                 // добор-заклинание — тоже трата энергии; гасим только при полной руке
                 if (s.draw && B.eHand.length >= handMax("e")) return false;
                 // огнешар при энергии 1..2 почти пуст (урон 0..1) — копим дальше
                 // W144: порог стал ключом holdFireballE
-                if (s.drainAll && B.eEnergy < AI_W.holdFireballE) return false;
+                if (s.drainAll && !free && B.eEnergy < AI_W.holdFireballE) return false;
                 // W175 (юзер: «Огнешар тратит всю энергию на одну цель»):
                 // слив энергии оправдан только ДОБИВАНИЕМ, чья угроза
                 // окупает переплату (overkill × fireballOverK). Без цели
                 // карта сжигала бы всю энергию впустую — держим. Купол
                 // (dome) режет урон до 1 — такую цель не берём.
-                if (s.drainAll) {
+                if (s.drainAll && !free) {
                     const targets = aiDmgTargets(def);
                     let worth = false;
                     for (const v of targets) {
@@ -1021,16 +1025,16 @@
                 if (s.stormAll && (B.eEnergy - effCost(cardIdOf(def), "e") < 1
                     || !aiDmgTargets(def).length)) return false;
                 // «Поиск рун»: в верхних картах колоды должно быть заклинание
-                if (s.search && !B.eDeck.slice(-s.search)
+                if (s.search && !B.eDeck.slice(free ? 0 : -s.search)
                     .some((id) => CARDS[id] && CARDS[id].type === "spell")) return false;
                 // «Рунное гадание»: в верхних картах колоды должен быть призыв
-                if (s.searchUnit && !B.eDeck.slice(-s.searchUnit)
+                if (s.searchUnit && !B.eDeck.slice(free ? 0 : -s.searchUnit)
                     .some((id) => CARDS[id] && CARDS[id].type === "unit")) return false;
                 // «Поиск знаний»: брать нечего, если колода пуста
                 if (s.seek && !B.eDeck.length) return false;
                 // «Поиск во времени» (tim217): в верхних картах колоды должна
                 // быть карта со «Сдвигом» или «Возвратом» — иначе эффект пуст
-                if (s.timeSearch && !B.eDeck.slice(-s.timeSearch)
+                if (s.timeSearch && !B.eDeck.slice(free ? 0 : -s.timeSearch)
                     .some((id) => { const d = CARDS[id];
                         return d && (d.delay || d.returnN); })) return false;
                 // «Гримуар инея»: смотреть нечего, если колода пуста
@@ -1038,12 +1042,12 @@
                 // «Природная мощь»: есть свой крепыш (3+ жизни) — иначе +1 урона
                 // за энергию и карту не окупается
                 if (s.buffAtkByHp && !spellTargets(B.units.filter((v) => v.side === "e"
-                    && v.def.type === "unit" && v.hp >= 3)).length) return false;
+                    && v.def.type === "unit" && (free || v.hp >= 3))).length) return false;
                 // «Извлечение духа» — окупается, когда у цели 2+ свойств
                 if (s.purge && !spellTargets(B.units.filter((v) => v.side === "p"))
-                    .some((v) => countProps(v) >= 2)) return false;
+                    .some((v) => countProps(v) >= (free ? 1 : 2))) return false;
                 // «Похищение энергии» — крадём 2⚡, окупается при 2+⚡ у игрока
-                if (s.stealEnergy && B.energy < s.stealEnergy) return false;
+                if (s.stealEnergy && B.energy < (free ? 1 : s.stealEnergy)) return false;
                 // «Варка зелий» — в сбросах (своём или чужом) должно быть
                 // заклинание, которое стоит тащить (саму Варку ИИ не берёт)
                 if (s.discardPick && !spellsInDiscard("e").concat(spellsInDiscard("p"))
@@ -1067,7 +1071,7 @@
                 // 2♥ базы: играем только со здоровой базой (5+♥) и не
                 // пустой колодой (иначе тратим энергию вхолостую)
                 // W144: порог стал ключом holdForbiddenHp
-                if (s.forbidden && (B.enemyBase <= AI_W.holdForbiddenHp
+                if (s.forbidden && (B.enemyBase <= (free ? s.forbidden.dmg : AI_W.holdForbiddenHp)
                     || !B.eDeck.length)) return false;
                 // «Негативный поток» — нужна цель: существо или добивание базы
                 if (s.target === "anyUnitOrFoe"
@@ -1076,7 +1080,7 @@
                 // «Метка некроманта» (dec137) — вешаем на своё крепкое
                 // существо (2+♥): метка на тряпку 0/1 не окупается
                 if (s.exhumingMark && !spellTargets(B.units.filter((v) => v.side === "e"
-                    && v.def.type === "unit" && v.hp >= 2)).length) return false;
+                    && v.def.type === "unit" && (free || v.hp >= 2))).length) return false;
                 // «Раскопки» — W105 (юзер): ИИ ПЕРЕЗАГРУЖАЕТ важную раненую
                 // постройку (убрал в сброс — поставил заново с полными
                 // жизнями): нужна опасная постройка (aiDangerBld > 0),
@@ -1087,6 +1091,7 @@
                     const own = B.units.filter((v) => v.side === "e" && v.def.type === "building");
                     const back = B.eDiscard.filter((id) => CARDS[id] && CARDS[id].type === "building");
                     if (!own.length || !back.length) return false;
+                    if (free) return true;
                     const fullHp = (v) => (CARDS[cardIdOf(v.def)] || { hp: 0 }).hp;
                     // W144: порог перезагрузки стал ключом holdExcavateHp
                     const reload = own.some((v) =>
@@ -1108,10 +1113,10 @@
                         const a = unitAt(v.col, v.row + 1);
                         return a && a.side === "p" && a.def.type === "unit" && a.curAtk >= 2;
                     });
-                    if (!own.length || !threat) return false;
+                    if (!own.length || (!threat && !free)) return false;
                 }
                 // «Глубокое путешествие»: в верхних картах колоды должен быть призыв
-                if (s.journey && !B.eDeck.slice(-Math.min(s.journey, B.eDeck.length))
+                if (s.journey && !B.eDeck.slice(free ? 0 : -Math.min(s.journey, B.eDeck.length))
                     .some((id) => CARDS[id] && CARDS[id].type === "unit")) return false;
                 // «Смыв» — есть существо игрока (желательно не токен);
                 // «Защита от заклинаний» отсеяна общим фильтром целей
@@ -1119,7 +1124,7 @@
                     && v.def.type === "unit")).length) return false;
                 // «Рой ледо-пикси» — 4⚡ за 5 тел 1/1: держим, пока на поле
                 // есть хотя бы 3 свободные клетки (иначе призыв почти пуст)
-                if (s.iceSwarm && GRID * GRID - B.units.length < 3) return false;
+                if (s.iceSwarm && GRID * GRID - B.units.length < (free ? 1 : 3)) return false;
                 // «Молебен» — нечего призывать, если поле забито целиком
                 if (s.laySummon && GRID * GRID - B.units.length < 1) return false;
                 // «Слабость» — есть чей-то урон, который стоит снять
@@ -1149,10 +1154,10 @@
                 // возвращается врагу же)
                 if (s.stealEffect && !B.units.some((v) => v.side === "p"
                     && v.def.type === "unit" && pickStealEffect(v)
-                    && !B.units.some((o) => o !== v && o.side === "p"
+                    && (free || !B.units.some((o) => o !== v && o.side === "p"
                         && effCreature(o)
                         && Math.abs(o.col - v.col)
-                        + Math.abs(o.row - v.row) === 1))) return false;
+                        + Math.abs(o.row - v.row) === 1)))) return false;
                 // «Некро-наросты» (nec288, W84) — есть объект с соседом-игроком
                 // (ЛЮБОЙ стороны: нарост на p-объект бьёт его же соседей)
                 if (s.necroGrow && !B.units.some((v) => B.units.some((o) =>
@@ -1174,7 +1179,7 @@
                 if (s.target === "anyUnitDmg") {
                     const tg = aiDmgTargets(def);
                     if (!tg.length) return false;
-                    if (!aiCtlRider(s)
+                    if (!free && !aiCtlRider(s)
                         && !aiDmgTargetPick(def, tg, false, false, false, true))
                         return false;
                 }
@@ -1197,12 +1202,12 @@
                 // постройку с 3+♥ (было 2+♥ при 1⚡)
                 if (s.wallVolley && !B.units.some((v) => v.side === "e"
                     && v.def.type === "building" && spellAimable(v)
-                    && v.hp >= 3)) return false;
+                    && (free || v.hp >= 3))) return false;
                 // «Ожившая стена» (hon316, W236): Элементаль 1/1–2/2 за
                 // постройку — не окупается; ждём 3+♥ (и цель без вара)
                 if (s.livingWall && !B.units.some((v) => v.side === "e"
                     && v.def.type === "building" && spellAimable(v)
-                    && v.hp >= 3)) return false;
+                    && (free || v.hp >= 3))) return false;
                 // «Гнев предков» (hon317, W236): без своих построек или
                 // без врага по соседству (верт/гориз) — только +2♥ за 2⚡,
                 // карту держим
@@ -1214,7 +1219,7 @@
                         v.side !== "e" && B.units.includes(v)
                         && Math.abs(v.col - b.col)
                         + Math.abs(v.row - b.row) === 1));
-                    if (!hit) return false;
+                    if (!hit && !free) return false;
                 }
                 return true;
             };
