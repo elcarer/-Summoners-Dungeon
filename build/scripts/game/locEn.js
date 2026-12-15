@@ -1670,10 +1670,9 @@
             // W327: Firestarter — secret hero of the Strength dungeon
             "enc.strFire.title": "Firestarter",
             "hero.strFire.ability": "At the start of your turn, a random card of yours that was burned this battle returns to your deck",
-            // W342: Claytronic — secret hero of the Time dungeon
+            // W342/W343: Claytronic — secret hero of the Time dungeon
             "enc.claytronic.title": "Claytronic",
-            "hero.claytronic.ability": "For the first 3 turns your base has \"Armor 1\": any damage to it is reduced by 1",
-            "arena.baseArmor": "Armor {n}",
+            "hero.claytronic.ability": "When your creature enters the battlefield, it deals 1 damage to a random enemy for each creature and building on the battlefield matching the type of the entering creature (a new target for 1 damage is chosen for each creature or building matching by type)",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

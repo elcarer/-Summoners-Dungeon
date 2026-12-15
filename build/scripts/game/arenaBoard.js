@@ -776,6 +776,45 @@
                 mark.getChildAt(1).text = String(Math.max(0, u.ret));
             };
 
+            // «Клейтроник» (W343, спека юзера): когда СВОЁ существо приходит
+            // на поле боя, оно наносит 1 урон случайному врагу за каждое
+            // существо и постройку на поле боя (обе стороны, включая само
+            // пришедшее существо), совпадающих по типу с ним. На каждый удар
+            // выбирается новая случайная цель; «враг» — существо/постройка
+            // противника или его база (как у «Учителя тлена» deathPing).
+            // Урон точный, источник — существо u (killer); число совпадений
+            // считает fieldTypeMatchCount (arenaCards). Зовётся из addUnit
+            // после явления из портала (afterArrive): погиб на ловушке
+            // призыва до явления — способность молчит. Работает у обеих сторон
+            A.heroSummonTypeBlast = function heroSummonTypeBlast(u) {
+                if (!B || !u || !u.def || !B.units.includes(u)) return 0;
+                if (B.stopped || B.phase === "over") return 0;
+                const side = u.side;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "summonTypeBlast") return 0;
+                const n = A.fieldTypeMatchCount(u);
+                if (n <= 0) return 0;
+                heroAbilUse(side, "summonTypeBlast");
+                const foe = side === "p" ? "e" : "p";
+                for (let i = 0; i < n; i++) {
+                    if (B.stopped || B.phase === "over") break;
+                    const pool = B.units.filter((v) => v.side === foe
+                        && B.units.includes(v));
+                    const pick = (Math.random() * (pool.length + 1)) | 0;
+                    if (pick >= pool.length) {
+                        damageBase(foe, abilDmgBump(u, 1), foe === "p"
+                            ? { x: 960, y: 840, fill: 0xb7d0ef }
+                            : { x: 960, y: 240, fill: 0xb7d0ef }, u);
+                    } else {
+                        const t = pool[pick];
+                        damageUnit(t, abilDmgBump(u, 1), u, "dam");
+                    }
+                }
+                sfx("chpoc");
+                refreshHud();
+                checkEnd();
+                return n;
+            };
             // W264 (юзер): Жезл древних — удар по первому существу
             // противника за бой (зовёт addUnit после явления из портала)
             A.wandStrike = function wandStrike(u) {
@@ -1336,6 +1375,17 @@
                         punch(u.node);
                         sfx("chpoc");
                         onBuff(u, 1, 1);
+                    }
+                    // W343 «Клейтроник» (спека юзера): когда СВОЁ существо
+                    // приходит на поле боя, оно наносит 1 урон случайному
+                    // врагу за каждое существо/постройку на поле боя того же
+                    // типа (см. heroSummonTypeBlast). Удар — после явления из
+                    // портала; тип от соседней «Экзоброни» (extraSub «mech»)
+                    // уже проставлен блоком выше, поэтому учитывается.
+                    if (def.type === "unit" && B.units.includes(u)) {
+                        const hdTB = heroDefOf(side);
+                        if (hdTB && hdTB.ability === "summonTypeBlast")
+                            afterArrive(() => heroSummonTypeBlast(u));
                     }
                     // «Болото рождения» (dec151): призванное рядом (верт/гориз)
                     // СВОЁ существо получает +2⚔/+2♥, постройка при этом

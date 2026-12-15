@@ -221,22 +221,27 @@
                 const enc = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;
                 return enc.hero && HEROES[enc.hero] ? HEROES[enc.hero] : null;
             };
-            // «Клейтроник» (W342, спека юзера; СЕКРЕТНЫЙ герой подземелья
-            // Времени): baseArmor — первые abilityTurns (3) «хода» боя база
-            // стороны имеет «Броню» abilityVal (1): входящий УРОН базе
-            // уменьшается на это число (damageBase; полностью погашенный
-            // удар не считается уроном базе). B.turnNo — общий номер хода/
-            // раунда (1 у первых ходов обеих сторон, 2 у вторых, 3 у
-            // третьих); «потеря жизней» loseLife — не урон, броня её не
-            // режет. Работает у обеих сторон (игрок, враг, зеркало
-            // Арены/сима); состояние не хранится — считается от turnNo,
-            // поэтому зеркалу рассадки менять нечего
-            A.baseArmorOf = function baseArmorOf(side) {
-                if (!B) return 0;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "baseArmor") return 0;
-                if (B.turnNo > (hd.abilityTurns || 3)) return 0;
-                return hd.abilityVal || 1;
+            // W343 «Клейтроник» (спека юзера): число существ и построек на
+            // поле боя (обе стороны, включая сам объект u), совпадающих по
+            // типу с u. Тип — подтип карты (def.subtype) и выданный
+            // эффектом extraSub («Экзоброня» tim341): совпадение хотя бы по
+            // одному типу, каждая карта считается один раз. Зовётся из
+            // A.heroSummonTypeBlast (arenaBoard) на приходе существа
+            A.fieldTypeMatchCount = function fieldTypeMatchCount(u) {
+                if (!B || !u || !u.def) return 0;
+                const subs = [];
+                if (u.def.subtype) subs.push(u.def.subtype);
+                if (u.extraSub && !subs.includes(u.extraSub))
+                    subs.push(u.extraSub);
+                if (!subs.length) return 0;
+                let n = 0;
+                for (const v of B.units) {
+                    if (!v || !v.def) continue;
+                    if (v.def.type !== "unit" && v.def.type !== "building")
+                        continue;
+                    if (subs.some((s) => A.hasSub(v, s))) n++;
+                }
+                return n;
             };
             // ── W124 (юзер): счётчик СРАБОТАВШИХ способностей героев ────────
             // «пусть лига пишет в лог и использование способностей героев».

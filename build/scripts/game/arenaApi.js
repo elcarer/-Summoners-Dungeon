@@ -315,10 +315,6 @@
                 hudTexts: () => (root && root.hud
                     ? { pBase: root.hud.userData.pBaseT.text,
                         eBase: root.hud.userData.eBaseT.text,
-                        pArmor: root.hud.userData.pArmorT.text,
-                        eArmor: root.hud.userData.eArmorT.text,
-                        pArmorVis: !!root.hud.userData.pArmor.visible,
-                        eArmorVis: !!root.hud.userData.eArmor.visible,
                         pEnergy: root.hud.userData.pEnergyT.text,
                         pEnergyGain: root.hud.userData.pEnergyGainT.text,
                         pEnergyCost: root.hud.userData.pEnergyCostT.text,
