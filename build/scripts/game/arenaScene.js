@@ -385,6 +385,7 @@
                 arrivals.length = 0; shots.length = 0; // порталы появления и стрелы (W59)
                 fxClear(); // эффекты прошлого боя жили в уничтоженном root
                 A.turnDim = 0; // W353: своя часть HUD снова яркая
+                A.shakeT = 0; A.shakeDur = 0.28; A.shakeAmp = 0;
                 if (A.hlClear) A.hlClear(); // W353: снять подсветку прошлого боя
                 overlay = null;
                 drag = null;
@@ -593,6 +594,7 @@
                 fxClear(); // снять ссылки на Graphics до уничтожения root
                 if (A.hlClear) A.hlClear(); // W353: подсветка существ
                 A.turnDim = 0;
+                A.shakeT = 0; A.shakeAmp = 0;
                 if (root) { root.destroy({ children: true }); root = null; }
                 overlay = null;
                 ovZoom = null; // узел умер вместе с root — снимаем ссылку
@@ -627,6 +629,17 @@
                 }
                 updateInput();
             };
+            // W358: лёгкая тряска экрана (урон по базе игрока)
+            A.shakeT = 0; A.shakeDur = 0.28; A.shakeAmp = 0;
+            A.screenShake = function screenShake(amp = 6, dur = 0.28) {
+                if (!root || !root.position || !B || B.watch) return;
+                if (!ctx.app || !ctx.app.screen
+                    || !(ctx.app.screen.width > 0)) return;
+                const cur = A.shakeT > 0 ? A.shakeAmp * (A.shakeT / A.shakeDur) : 0;
+                A.shakeDur = dur;
+                A.shakeAmp = Math.max(cur, amp);
+                A.shakeT = dur;
+            };
             // Кадр анимаций боя: эффекты, заставка, надписи, тряска, порталы,
             // стрелы, глиссады, полёты карт, кадры спрайтов, баннер. W256:
             // отдельно от ввода — промотка боя Арены зовёт её сама
@@ -635,7 +648,22 @@
                 fxTick(dt); // процедурные эффекты боя (искры, кольца, дым)
                 vsTick(dt); // заставка «VS» (W93): слайд карт, удар, star-iris
                 turnDimTick(dt); // W353: затемнение своей части UI в ход врага
+                refreshSliderMode(); // W358: шкала снова активна после любой панели
                 hlTick(dt); // W353: подсветка атакующего/идущего существа
+                // W358: лёгкая тряска экрана при уроне по базе игрока
+                if (A.shakeT > 0) {
+                    A.shakeT = Math.max(0, A.shakeT - dt);
+                    const q = A.shakeDur > 0 ? A.shakeT / A.shakeDur : 0;
+                    if (q > 0 && root && root.position) {
+                        const tt = A.shakeDur - A.shakeT;
+                        root.position.set(
+                            Math.sin(tt * 92) * A.shakeAmp * q,
+                            Math.cos(tt * 71) * A.shakeAmp * 0.55 * q);
+                    } else if (root && root.position) {
+                        root.position.set(0, 0);
+                        A.shakeAmp = 0;
+                    }
+                }
                 // доскок бегунка шкалы к засечке (после отпускания мыши)
                 if (sliderGlide) {
                     if (performance.now() - sliderGlide.t0 >= SLIDER_GLIDE_MS) sliderGlide = null;

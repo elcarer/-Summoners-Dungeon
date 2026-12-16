@@ -1160,7 +1160,19 @@
                     if (n.alpha !== a) n.alpha = a;
                     n.__dimApplied = a;
                 };
-                apply(root.cardsLayer);
+                // W358 (юзер): рука в ход врага не становится прозрачной —
+                // карты остаются яркими, вокруг них лёгкое тёмное свечение
+                if (Array.isArray(root.cardsLayer.children)) {
+                    if (root.cardsLayer.alpha !== 1) root.cardsLayer.alpha = 1;
+                    for (const cn of root.cardsLayer.children) {
+                        if (!cn || cn.destroyed) continue;
+                        const g = cn.getChildByName && cn.getChildByName("dimglow");
+                        if (!g || g.destroyed) continue;
+                        const vis = A.turnDim > 0.01;
+                        if (g.visible !== vis) g.visible = vis;
+                        if (vis) g.alpha = 0.8 * A.turnDim;
+                    }
+                }
                 const list = root.hud.userData.playerHud;
                 if (Array.isArray(list)) for (const n of list) apply(n);
             };

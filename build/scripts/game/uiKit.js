@@ -988,5 +988,42 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return rt;
     }
 
-    globalThis.GAME_UI = { T, fit, button, chip, isShift, slice9, size9, checkBox, cardFace, cardZoomer, heroZoomer, addGlow, constGlow, glowFilter: makeGlowFilter, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
+    // ── Хит-зона по альфа-маске картинки ───────────────────────────────────
+    // Панель с прозрачными вырезами: клики должны проходить там, где на арте
+    // прозрачно, и застревать на самой панели. Маска считается один раз на
+    // текстуру (порог альфы 20, size — размеры текстуры в дизайн-px).
+    const alphaMaskCache = new WeakMap();
+    function alphaHitArea(tex, w, h, threshold = 20) {
+        const key = `${w}x${h}`;
+        let entry = alphaMaskCache.get(tex);
+        if (!entry || entry.key !== key) {
+            let mask = null;
+            try {
+                const res = tex && tex.source && tex.source.resource;
+                if (res) {
+                    const cv = document.createElement("canvas");
+                    cv.width = w; cv.height = h;
+                    const g = cv.getContext("2d", { willReadFrequently: true });
+                    g.drawImage(res, 0, 0, w, h);
+                    const d = g.getImageData(0, 0, w, h).data;
+                    mask = new Uint8Array(w * h);
+                    for (let i = 0, j = 3; i < mask.length; i++, j += 4)
+                        mask[i] = d[j] > threshold ? 1 : 0;
+                }
+            } catch (e) { mask = null; }
+            entry = { key, mask };
+            alphaMaskCache.set(tex, entry);
+        }
+        if (!entry.mask) return new PIXI.Rectangle(0, 0, w, h);
+        const mask = entry.mask;
+        return {
+            contains(x, y) {
+                const xi = Math.floor(x), yi = Math.floor(y);
+                return xi >= 0 && yi >= 0 && xi < w && yi < h
+                    && mask[yi * w + xi] === 1;
+            },
+        };
+    }
+
+    globalThis.GAME_UI = { T, fit, button, chip, isShift, slice9, size9, checkBox, cardFace, cardZoomer, heroZoomer, addGlow, constGlow, glowFilter: makeGlowFilter, alphaHitArea, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
 })();

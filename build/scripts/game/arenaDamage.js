@@ -1485,6 +1485,9 @@
                 // этого хода отфильтрованы гейтом в начале функции
                 if (B.traps) absGuardCheck();
                 if (side === "p") B.playerBase -= amount; else B.enemyBase -= amount;
+                // W358: урон по базе игрока — лёгкая тряска экрана
+                if (side === "p" && !B.watch && A.screenShake)
+                    A.screenShake(4 + Math.min(5, amount), 0.28);
                 // W297: урон базе — тоже «потеря жизней»: флаг для dec329
                 // («в этот ход уже теряли») и +1/+1 «Голодным духам» (dec328)
                 if (!B.lifeLost) B.lifeLost = { p: false, e: false };

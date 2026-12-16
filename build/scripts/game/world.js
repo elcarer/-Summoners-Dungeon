@@ -1935,10 +1935,12 @@
             // (119,119), дырка r≈92; слоты — овалы ~41×78, центры по x
             // 296..616 (шаг ~53), центр по y≈62; дощечка ~320..590×100..186.
             const panel = new PIXI.Container();
-            panel.eventMode = "static";
-            panel.hitArea = new PIXI.Rectangle(0, 0, 704, 240);
             const panelSpr = new PIXI.Sprite(uiTex("settings/panel9.png")); // 704×240
-            panelSpr.eventMode = "none";
+            // клик-зона — по альфа-маске арта: в прозрачных вырезах панели
+            // клики проходят к карте (баг W358)
+            panelSpr.eventMode = "static";
+            panelSpr.hitArea = globalThis.GAME_UI.alphaHitArea(
+                panelSpr.texture, 704, 240);
             panel.addChild(panelSpr);
             c.addChild(panel);
             const hudStyle = { fontFamily: "Kereru", fontSize: 27, fill: 0xf3e6c2,

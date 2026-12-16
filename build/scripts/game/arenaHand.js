@@ -377,6 +377,20 @@
                     fl.name = "scorchMark";
                     c.addChild(fl);
                 }
+                // W358 (юзер): в ход противника карты больше не гаснут — вокруг
+                // каждой лёгкое тёмное свечение (тёмный размытый ореол под картой)
+                {
+                    const glow = new PIXI.Graphics();
+                    glow.roundRect(-115, -338, 230, 338, 16);
+                    glow.fill({ color: 0x05040a, alpha: 0.6 });
+                    const blur = new PIXI.BlurFilter({ strength: 12, quality: 3 });
+                    blur.padding = 22;
+                    glow.filters = [blur];
+                    glow.visible = false;
+                    glow.name = "dimglow";
+                    glow.eventMode = "none";
+                    c.addChildAt(glow, 0);
+                }
                 c.eventMode = B.selected === null ? "static" : "none";
                 c.on("pointertap", () => onCardTap(idx));
                 // альтернативный режим призыва (Настройки): наведение увеличивает
@@ -1029,6 +1043,21 @@
             A.sliderHeld = false;
             A.sliderVis = null; // плавная доля бегунка 0..1 при перетаскивании
             A.sliderGlide = null; // доскок { from, to, t0 }
+            // W358 (баг «после Огра-людоеда не двигается бегунок»): доступность
+            // шкалы зависит от B.picking/discarding/phase, а панели выбора
+            // закрываются без refreshHud — синхронизируем каждый кадр.
+            A.refreshSliderMode = function refreshSliderMode() {
+                if (!root || !B || B.watch) return;
+                const ud = root.hud && root.hud.userData;
+                const sl = ud && ud.slider;
+                if (!sl || !sl.track || !sl.thumb || !sl.wrap) return;
+                const on = B.phase === "player" && !B.discarding && !B.picking;
+                const mode = on ? "static" : "none";
+                if (sl.track.eventMode !== mode) sl.track.eventMode = mode;
+                if (sl.thumb.eventMode !== mode) sl.thumb.eventMode = mode;
+                const a = on ? 1 : 0.45;
+                if (sl.wrap.alpha !== a) sl.wrap.alpha = a;
+            };
             A.refreshSlider = function refreshSlider() {
                 if (!root || !B) return;
                 // W256: бой Арены — шкалы нет; у карт — рука нижнего героя
@@ -1042,6 +1071,7 @@
                 // добавки шкалы — на иконках энергии и карт игрока
                 root.hud.userData.pEnergyGainT.text = `+${total - B.split}`;
                 root.hud.userData.pCardsT.text = `${B.hand.length}+${B.split}`;
+                refreshSliderMode();
                 const on = B.phase === "player" && !B.discarding && !B.picking;
                 sl.track.eventMode = on ? "static" : "none";
                 sl.thumb.eventMode = on ? "static" : "none";

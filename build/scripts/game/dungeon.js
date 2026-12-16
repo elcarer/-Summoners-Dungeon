@@ -645,10 +645,12 @@
             // овалы ~41×78, центры по x 296..616 (шаг ~53), y≈62;
             // дощечка ~320..590×100..186.
             const panel = new PIXI.Container();
-            panel.eventMode = "static";
-            panel.hitArea = new PIXI.Rectangle(0, 0, 704, 240);
             const panelSpr = new PIXI.Sprite(uiTex("settings/panel9.png")); // 704×240
-            panelSpr.eventMode = "none";
+            // клик-зона — по альфа-маске арта: в прозрачных вырезах панели
+            // (видна местность) клики проходят к карте (баг W358)
+            panelSpr.eventMode = "static";
+            panelSpr.hitArea = globalThis.GAME_UI.alphaHitArea(
+                panelSpr.texture, 704, 240);
             panel.addChild(panelSpr);
             c.addChild(panel);
             const hudStyle = { fontFamily: "Kereru", fontSize: 27, fill: 0xf3e6c2,
@@ -1892,7 +1894,8 @@
                         // стоял, меню не было). Дом Глома — мимо (своя сценка),
                         // одиночные объекты (сундуки и пр.) — как раньше
                         let d;
-                        if (o.build && o.type !== "glomHouse") {
+                        const isBld = o.build && o.type !== "glomHouse";
+                        if (isBld) {
                             const dx = Math.max(o.gx * TS - hx, 0,
                                 hx - (o.gx + o.w) * TS);
                             const dy = Math.max(o.gy * TS - hy, 0,
@@ -1902,8 +1905,15 @@
                             d = Math.hypot(o.col * TS + TS / 2 - hx,
                                 o.row * TS + TS / 2 - hy);
                         }
-                        if (o.cool) { if (d > TS * 1.25) o.cool = false; continue; }
-                        if (d < TS * 0.85) { openObject(o); break; }
+                        // W358 (юзер): задержка/дистанция до повторного входа в
+                        // здание города урезана вдвое (было 1.25 клетки от
+                        // края). Порог самого входа у здания чуть ниже порога
+                        // снятия «остывания», чтобы окно не открывалось само
+                        // при шаге вбок; у остальных объектов — как раньше.
+                        const coolD = isBld ? TS * 0.625 : TS * 1.25;
+                        const openD = isBld ? TS * 0.6 : TS * 0.85;
+                        if (o.cool) { if (d > coolD) o.cool = false; continue; }
+                        if (d < openD) { openObject(o); break; }
                     }
                 }
                 // ── Глом у своего места (W34, юзер; W70 — только в

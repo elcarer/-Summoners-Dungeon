@@ -46,10 +46,17 @@
                     return {
                         id: cardIdOf(u.def), side: u.side, col: u.col, row: u.row,
                         left: Math.round((e.life || 0) * 1000) / 1000,
+                        glow: !!(e.halo && !e.halo.destroyed),
                         filter: !!(e.target && !e.target.destroyed && e.target.filters
                             && e.target.filters.length > 0),
                     };
                 }) : []),
+                // W358: состояние тряски экрана (урон по базе игрока)
+                _shakeState: () => ({
+                    t: Math.round((A.shakeT || 0) * 1000) / 1000,
+                    amp: A.shakeAmp || 0,
+                    x: root ? root.x : 0, y: root ? root.y : 0,
+                }),
                 // длительности текущих глиссад (тесты скорости анимаций)
                 movesInfo: () => moves.map((m) => Math.round(m.total * 1000) / 1000),
                 sliderSet(n) {
