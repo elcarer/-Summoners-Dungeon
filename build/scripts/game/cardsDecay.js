@@ -96,7 +96,8 @@
                   color: 0x443840, img: "decay/133" },
         // «Скелет-лучник» (dec135): «Выстрел 2» — тот же механический выстрел,
         // что у Гоблинского лучника (ability archer), но урон 2 (shotDmg)
-        dec135: { type: "unit", cost: 2, atk: 0, hp: 1, speed: 1,
+        // W357 (юзер): урон 0 → 1
+        dec135: { type: "unit", cost: 2, atk: 1, hp: 1, speed: 1,
                   creature: "goblin", // плейсхолдер листа поля боя (гоблин)
                   ability: "archer", shotDmg: 2, // «Выстрел 2»
                   subtype: "skeleton", // подтип — по спеке юзера (чат)

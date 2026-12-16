@@ -79,9 +79,10 @@
                   kind: "buff", // тип эффекта — по спеке юзера (Усиление)
                   rarity: "common", elem: "time",
                   color: 0x8a5ab0, img: "time/208" },
-        // «Гномолёт» (tim209): Гном 6/5 со «Сдвигом 3» и «Полётом»
+        // «Гномолёт» (tim209): Гном 7/5 со «Сдвигом 3» и «Полётом»
         // (перелетает за жертву — ability flyOver, как у «Мини-феи»)
-        tim209: { type: "unit", cost: 4, atk: 6, hp: 5, speed: 1,
+        // W357 (юзер): урон 6 → 7
+        tim209: { type: "unit", cost: 4, atk: 7, hp: 5, speed: 1,
                   creature: "gnome", // лист поля боя — gnome_256 (просил юзер)
                   delay: 3, // «Сдвиг 3»
                   ability: "flyOver", // «Полёт»
@@ -112,10 +113,11 @@
                   subtype: "gnome", // подтип — по спеке юзера (cards.txt)
                   rarity: "common", elem: "time",
                   color: 0x7a4a9c, img: "time/212" },
-        // «Квадромех» (tim213): Гном 4/6 со «Сдвигом 4»
+        // «Квадромех» (tim213): Гном 4/6 со «Сдвигом 3»
+        // W357 (юзер): «Сдвиг 4» → «Сдвиг 3»
         tim213: { type: "unit", cost: 2, atk: 4, hp: 6, speed: 1,
                   creature: "gnome", // лист поля боя — gnome_256
-                  delay: 4, // «Сдвиг 4»
+                  delay: 3, // «Сдвиг 3»
                   subtype: "gnome", // подтип — по спеке юзера (cards.txt)
                   rarity: "common", elem: "time",
                   color: 0x7a4a9c, img: "time/213" },

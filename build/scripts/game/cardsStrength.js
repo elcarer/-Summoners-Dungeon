@@ -120,8 +120,9 @@
                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "strength",
                  color: 0xb0402e, img: "strength/24" },
-        // «Горящие руны» (str25): W352 (юзер) — сама карта получает «Сожжение»
-        str25: { type: "spell", cost: 1,
+        // «Горящие руны» (str25): W352 (юзер) — сама карта получает «Сожжение»;
+        // W357 (юзер): стоимость 1⚡ → 2⚡
+        str25: { type: "spell", cost: 2,
                  spell: { target: "none", copyLast: true },
                  burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
                  kind: "copy", // тип эффекта — по спеке юзера (cards.txt)
@@ -213,8 +214,10 @@
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "strength",
                   color: 0x9c4a3a, img: "strength/310" },
+        // W357 (юзер): добавлено «Сожжение»
         str311: { type: "spell", cost: 4,
                   spell: { target: "none", lavaTsunami: true },
+                  burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
                   kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "epic", elem: "strength",
                   color: 0xb0402e, img: "strength/311" },

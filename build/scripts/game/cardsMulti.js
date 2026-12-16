@@ -57,8 +57,8 @@
         // «Закат перворожденных» (sg246): постройка 0/2 — после розыгрыша
         // 6 верхних карт своей колоды в сброс; за каждое сброшенное
         // заклинание соседние (верт/гориз) существа получают −1 к урону
-        // (sunsetMill — addUnit в arenaBoard)
-        sg246: { type: "building", cost: 1, atk: 0, hp: 2, sunsetMill: 6,
+        // (sunsetMill — addUnit в arenaBoard); W357 (юзер): 1⚡ → 2⚡
+        sg246: { type: "building", cost: 2, atk: 0, hp: 2, sunsetMill: 6,
                  rarity: "rare", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0x8f7a52, img: "strength_growth/246" },
@@ -400,7 +400,8 @@
         // после явления из портала). Соседей нет — является с 0♥ и
         // гибнет сразу после призыва (общее правило 0♥-явлений — как у
         // «Иллюзии» wis108 без соседей, просил юзер)
-        wt272: { type: "unit", cost: 3, atk: 0, hp: 0, speed: 1,
+        // W357 (юзер): 3⚡ → 2⚡
+        wt272: { type: "unit", cost: 2, atk: 0, hp: 0, speed: 1,
                  creature: "gnome", sheet: "gnome", // мех — лист gnome_256 (как «Базовый мех»; sheetOf не знает elem wisTim)
                  delay: 1, copyNeighbor: true,
                  subtype: "elemental", // подтип — по спеке юзера

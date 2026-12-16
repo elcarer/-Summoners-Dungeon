@@ -329,8 +329,8 @@
         // «Заслуженный урок» (wis344): выбранное своё существо получает
         // «Прозрение» (u.insight): когда оно получает урон — владелец
         // берёт 1⚡ и 1 карту (addInsight/триггер в damageUnit).
-        // W352 (юзер): 0⚡ → 1⚡
-        wis344: { type: "spell", cost: 1,
+        // W352 (юзер): 0⚡ → 1⚡; W357 (юзер): 1⚡ → 2⚡
+        wis344: { type: "spell", cost: 2,
                   spell: { target: "ownUnit", insight: true },
                   kind: ["resource", "draw"], rarity: "rare", elem: "wisdom",
                   color: 0x4a7ac0, img: "wisdom/344" },
