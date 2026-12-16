@@ -2606,7 +2606,7 @@
                     if (d.trap.effect === "garrisonRise") v += 1.6; // hon194: до 10 Прихожан 2/2 за удар по базе
                     if (d.trap.effect === "ambushRise") v += 1.4; // hon196: Прихожанин + карта в руку за смерть постройки
                     if (d.trap.effect === "accidentFix") v += 1.2; // tim340: копии погибшего из колоды на поле
-                    if (d.trap.effect === "timeTrap") v += 1.3; // tim207: существо из игры на 2 хода
+                    if (d.trap.effect === "timeTrap") v += 1.3; // tim207: существо из игры на 4 хода (W355)
                     if (d.trap.effect === "fateThorns") v += 0.5; // W235: эффект ловушки из топ-6
                     if (d.trap.effect === "natureSecrets") v += 0.9; // W235: бесплатный призыв из топ-6
                     // all325 (W283): пока помеченное существо живо, свои

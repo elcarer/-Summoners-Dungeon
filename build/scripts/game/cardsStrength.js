@@ -43,6 +43,8 @@
         str10: { type: "spell", cost: 4,
                 spell: { target: "none", baseDmg: 3, selfBaseDmg: 1 },
                 // W334 (юзер): вражеская база 3 урона, своя — 1.
+                // W355 (юзер): карта получает «Сожжение» (burn)
+                burn: 1, // «Сожжение»: после розыгрыша карта удаляется из боя
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "epic", elem: "strength",
                 color: 0xb0402e, img: "strength/10" },
