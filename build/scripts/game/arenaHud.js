@@ -17,6 +17,8 @@
             // ── HUD боя ────────────────────────────────────────────────────────
             A.buildHud = function buildHud() {
                 const c = new PIXI.Container();
+                // W353: элементы СВОЕЙ части HUD — в ход врага гаснут (turnDimTick)
+                const pNodes = [];
                 // декор HUD — «хром»: клики сквозь него. Раскладка — по референсу
                 // юзера (for_work/референсы/new_UI_battle.png): колоды в углах,
                 // панели параметров у своих колод, сброс и «Конец хода» справа
@@ -120,11 +122,13 @@
                 const pBar = new PIXI.Graphics();
                 pBar.eventMode = "none";
                 c.addChild(pBar);
+                pNodes.push(pBar);
                 const pBaseT = T("", 22, 0xffff99, { stroke: { color: 0x2a1c10, width: 5 } });
                 pBaseT.anchor.set(0.5, 0.5);
                 pBaseT.position.set(239, 778);
                 pBaseT.eventMode = "none";
                 c.addChild(pBaseT);
+                pNodes.push(pBaseT);
                 const pEnergyIcon = new PIXI.Sprite(uiTex("UI_energy.png"));
                 pEnergyIcon.position.set(1425, 588); // +3px вправо (просил юзер)
                 pEnergyIcon.eventMode = "none";
@@ -146,6 +150,7 @@
                 pEnergyGainT.position.set(1488, 624);
                 pEnergyGainT.eventMode = "none";
                 c.addChild(pEnergyGainT);
+                pNodes.push(pEnergyIcon, pEnergyT, pEnergyCostT, pEnergyGainT);
                 const pCardsIcon = new PIXI.Sprite(uiTex("UI_cards_hand.png"));
                 pCardsIcon.position.set(1822, 586);
                 pCardsIcon.eventMode = "none";
@@ -155,6 +160,7 @@
                 pCardsT.position.set(1858, 622);
                 pCardsT.eventMode = "none";
                 c.addChild(pCardsT);
+                pNodes.push(pCardsIcon, pCardsT);
 
                 // колода игрока — рубашка его стихии (просил юзер: вместо общей
                 // card_back_min) в левом нижнем углу; клик — просмотр
@@ -169,6 +175,7 @@
                 pDeckCnt.position.set(114, 1062);
                 pDeckCnt.eventMode = "none";
                 c.addChild(pDeckCnt);
+                pNodes.push(pDeckPile, pDeckCnt);
 
                 // сброс игрока — СПРАВА от его колоды (просил юзер): как пара
                 // «колода-сброс» врага, тот же размер слота, что и колода.
@@ -187,6 +194,7 @@
                 discardCnt.position.set(302, 1062);
                 discardCnt.eventMode = "none";
                 c.addChild(discardCnt);
+                pNodes.push(discardFace, discardCnt);
 
                 // «Конец хода» — слева от сброса (кнопка-сфера без надписи)
                 const endBtn = new PIXI.Sprite(uiTex("button_end.png"));
@@ -234,6 +242,20 @@
                 c.addChild(pCardsIcon);
                 c.addChild(pCardsT);
                 c.addChild(pEnergyGainT);
+
+                // W353 (юзер): подсказка над ползунком шкалы — висит в первом
+                // бою после «Новой игры», пока игрок не изменит значение
+                // ползунка (после — больше не появляется; G.sliderHintDone)
+                const sliderHint = T(t("arena.sliderHint"), 22, 0xffe9b0, {
+                    stroke: { color: 0x1c1207, width: 5 },
+                    wordWrap: true, wordWrapWidth: 430,
+                    align: "center", lineHeight: 26,
+                });
+                sliderHint.anchor.set(0.5, 1);
+                sliderHint.position.set(SLIDER_X, 566);
+                sliderHint.eventMode = "none";
+                sliderHint.visible = !!(B && !B.watch && G && !G.sliderHintDone);
+                c.addChild(sliderHint);
 
                 // настройки — левый верхний угол
                 const gear = new PIXI.Sprite(uiTex("icon_setting.png"));
@@ -286,6 +308,7 @@
                 heroHolder.addChild(heroCard);
                 ctx.heroHover(heroHolder, heroCard, 0, -128);
                 c.addChild(heroHolder);
+                pNodes.push(heroHolder);
 
                 // W253 (юзер): пояс героя — ячейка с зельем правее его карты
                 // (низ вровень с картой): клик — выпить (бесплатно, в свой
@@ -354,6 +377,7 @@
                     else if (r) showBeltTip(t(r), 0xef9f8c);
                 });
                 c.addChild(belt);
+                pNodes.push(belt);
 
                 // W285: ряд счётчиков стихий — у карты героя своего места на
                 // экране (верх — враг/верхний герой Арены, низ — игрок).
@@ -390,6 +414,7 @@
                     wrap.addChild(title);
                     wrap.eventMode = "none";
                     c.addChild(wrap);
+                    if (!top) pNodes.push(wrap); // W353: счётчики игрока — со своим HUD
                     elemHuds.push({ half, cells, title });
                 };
                 const topHero = B.watch ? HEROES[B.watch.top]
@@ -430,7 +455,7 @@
                     eDiscardFace, eLastDiscard: undefined,
                     endBtn, endLabel, banner, targetHint, banT, equipBtn,
                     belt, beltIcon, beltCnt, beltTip, beltId: undefined,
-                    elemHuds,
+                    elemHuds, playerHud: pNodes, sliderHint,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb },
                     gear, logBtn, logLabel };
                 // W256: бой Арены (зритель) — без управления игрока; имена
@@ -1102,6 +1127,55 @@
                 const a = handAnchor("p", "deck");
                 fxEvent("seal", { x: a.x, y: a.y, scale: 0.9 });
                 return true;
+            };
+
+            // ── W353 (юзер): лучше показать ход врага/свой ход ──────────────
+            // В ход врага (и на анимациях марша — пока игрок не может играть)
+            // своя часть HUD и рука плавно гаснут до половины прозрачности,
+            // в свой ход — снова яркие. База альфы узлов запоминается: у
+            // discardFace и др. своя альфа, refreshHud её меняет.
+            A.turnDim = 0;
+            A.turnDimTick = function turnDimTick(dt) {
+                if (A.__turnDimReal === undefined) {
+                    A.__turnDimReal = !!(ctx.app && ctx.app.screen
+                        && typeof ctx.app.screen.width === "number"
+                        && ctx.app.screen.width > 0);
+                }
+                if (!A.__turnDimReal) return; // сим: узлы-заглушки
+                if (!root || !B || !root.hud) return;
+                if (!root.cardsLayer || !Array.isArray(root.cardsLayer.children)) return;
+                // ход врага (turnSide ставит enemyTurn/playerTurnStart; phase
+                // в анимациях свою сторону не называет)
+                const target = (!B.watch && B.phase !== "over"
+                    && B.turnSide === "e") ? 1 : 0;
+                A.turnDim += (target - A.turnDim) * Math.min(1, dt * 10);
+                if (Math.abs(target - A.turnDim) < 0.003) A.turnDim = target;
+                const k = 1 - 0.5 * A.turnDim;
+                const apply = (n) => {
+                    if (!n || n.destroyed) return;
+                    if (n.__dimBase === undefined) n.__dimBase = n.alpha;
+                    else if (n.__dimApplied !== undefined && n.alpha !== n.__dimApplied)
+                        n.__dimBase = n.alpha;
+                    const a = n.__dimBase * k;
+                    if (n.alpha !== a) n.alpha = a;
+                    n.__dimApplied = a;
+                };
+                apply(root.cardsLayer);
+                const list = root.hud.userData.playerHud;
+                if (Array.isArray(list)) for (const n of list) apply(n);
+            };
+            // W353: подсказка над шкалой исчезает насовсем после изменения
+            // её значения (флаг забега G.sliderHintDone; новая игра — заново)
+            A.dismissSliderHint = function dismissSliderHint() {
+                if (G) G.sliderHintDone = true;
+                const h = root && root.hud && root.hud.userData.sliderHint;
+                if (h && !h.destroyed) h.visible = false;
+            };
+            A.sliderHintState = function sliderHintState() {
+                const h = root && root.hud && root.hud.userData.sliderHint;
+                return h && !h.destroyed
+                    ? { visible: !!h.visible, text: h.text, done: !!(G && G.sliderHintDone) }
+                    : null;
             };
 
             A.bannerT = 0;

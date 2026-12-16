@@ -42,9 +42,14 @@
         c.position.set(x, y);
         c.eventMode = "static";
         addGlow(ctx, c, sp);
-        c.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); onTap && onTap(); });
+        c.on("pointertap", (e) => { if (ctx.sfx) ctx.sfx(); onTap && onTap(e); });
         c.userData.sprite = sp;
         return c;
+    }
+
+    // Shift зажат при клике (Pixi кладёт shiftKey из нативного события)
+    function isShift(e) {
+        return !!(e && (e.shiftKey || (e.nativeEvent && e.nativeEvent.shiftKey)));
     }
 
     // Эффект клика-перемещения в мире/подземелье (просил юзер W22):
@@ -444,7 +449,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
                         z.cur += (z.tgt - z.cur) * 0.22;
                         if (Math.abs(z.tgt - z.cur) < 0.004) {
                             z.cur = z.tgt;
-                            if (z.tgt === 0) z.dead = true; // сжалось — убрать
+                            if (z.closing) z.dead = true; // сжалось до исходного размера — убрать
                         }
                         z.node.scale.set(z.cur);
                     } else z.dead = true; // окно/сцена закрылись
@@ -469,7 +474,10 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
                 if (!zoom.node.destroyed) zoom.node.destroy({ children: true });
                 zooms.delete(zoom);
                 zoom = null;
-            } else zoom.tgt = 0; // плавно сожмётся в тикере, затем удалится
+            } else { // плавно сожмётся обратно до размера базовой карты
+                zoom.closing = true;
+                zoom.tgt = zoom.from;
+            }
         }
         function show(id, x, y, base, fromScale) {
             hide(true);
@@ -480,8 +488,9 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             // кликабельной, а dim-карта вернёт свою прозрачность
             let baseAlpha = 1;
             if (base && !base.destroyed) { baseAlpha = base.alpha; base.alpha = 0; }
-            const node = make ? make(id, fromScale || from)
-                : cardFace(ctx, id, { scale: fromScale || from });
+            const fromS = fromScale || from;
+            const node = make ? make(id, fromS)
+                : cardFace(ctx, id, { scale: fromS });
             node.eventMode = "none"; // клики проходят к карте под копией
             // W249 (юзер: «ничего не должно отрезаться»): копия целиком в
             // экране и по ширине — у карт крайней правой колонки коллекции
@@ -492,7 +501,8 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             }
             node.position.set(x, Math.max(yMin, Math.min(yMax, y)));
             h.addChild(node); // поверх всех карт host-слоя
-            zoom = { id, node, cur: fromScale || from, tgt: to, base, baseAlpha };
+            zoom = { id, node, cur: fromS, tgt: to, base, baseAlpha,
+                from: fromS, closing: false };
             zooms.add(zoom);
             // W150 (юзер): рядом с увеличенной картой — окошко описаний
             // стандартных способностей; справа, не влезает — слева
@@ -978,5 +988,5 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         return rt;
     }
 
-    globalThis.GAME_UI = { T, fit, button, chip, slice9, size9, checkBox, cardFace, cardZoomer, heroZoomer, addGlow, constGlow, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
+    globalThis.GAME_UI = { T, fit, button, chip, isShift, slice9, size9, checkBox, cardFace, cardZoomer, heroZoomer, addGlow, constGlow, glowFilter: makeGlowFilter, pathFx, backTexOf, dimBg, scrollPane, foeTitle, heroTitle, deckTip, hudTipPlate, abilTipOf, sceneShot };
 })();

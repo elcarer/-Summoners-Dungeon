@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SPRITES_DIR = ROOT / "images" / "sprites"
+SAVE_PATH = ROOT / "save.json"
 SAFE_NAME = re.compile(r"^[\w\-]+\.(png|json)$")
 
 
@@ -34,7 +35,34 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self):
+        if self.path.split("?", 1)[0] == "/__file_save":
+            if not SAVE_PATH.is_file():
+                self._json(404, {"error": "missing"})
+                return
+            try:
+                data = SAVE_PATH.read_text(encoding="utf-8")
+            except Exception as error:  # noqa: BLE001
+                self._json(500, {"error": str(error)})
+                return
+            self._json(200, {"data": data})
+            return
+        super().do_GET()
+
     def do_POST(self):
+        if self.path.split("?", 1)[0] == "/__file_save":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                payload = json.loads(self.rfile.read(length))
+                data = payload.get("data")
+                if not isinstance(data, str) or not data:
+                    self._json(400, {"error": "bad data"})
+                    return
+                SAVE_PATH.write_text(data, encoding="utf-8")
+                self._json(200, {"ok": True, "bytes": len(data.encode("utf-8"))})
+            except Exception as error:  # noqa: BLE001
+                self._json(500, {"error": str(error)})
+            return
         if self.path != "/save":
             self._json(404, {"error": "unknown endpoint"})
             return

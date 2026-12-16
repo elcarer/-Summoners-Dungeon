@@ -277,6 +277,26 @@
                 rebuild();
             }
         }
+        // Файловый сейв (Shift+«Сохранить»/«Загрузить»): save.json в корне
+        // игры, без экрана слотов и подтверждений
+        const saveFileName = () => (globalThis.GAME_SAVE_FILE
+            && globalThis.GAME_SAVE_FILE.name) || "save.json";
+        function doSaveFile() {
+            Promise.resolve(G.saveFile()).then((ok) => {
+                if (outer.destroyed) return;
+                note = ok
+                    ? { text: t("settings.savedFile", { file: saveFileName() }), color: GOLD }
+                    : { text: t("settings.saveFileFail", { file: saveFileName() }), color: WARN };
+                rebuild();
+            }, () => {});
+        }
+        function doLoadFile() {
+            Promise.resolve(G.loadFile()).then((ok) => {
+                if (ok || outer.destroyed) return;
+                note = { text: t("settings.loadFileFail", { file: saveFileName() }), color: WARN };
+                rebuild();
+            }, () => {});
+        }
         function tapSlot(n) {
             if (modal || panelMode === "main") return;
             const s = META().listSlots()[n - 1];
@@ -461,7 +481,13 @@
                 tex: saveWhy ? "settings/obutton.png" : "settings/abutton.png",
                 label: t("settings.save"), x: PAIR_L, y: PAIR_ROWS[2], fontSize: 22,
                 labelColor: saveWhy ? MUTED : GOLD,
-                onTap: () => {
+                onTap: (e) => {
+                    if (globalThis.GAME_UI.isShift(e)) {
+                        if (!saveWhy) { doSaveFile(); return; }
+                        note = { text: t(saveWhy), color: WARN };
+                        rebuild();
+                        return;
+                    }
                     if (!saveWhy) { rebuild("save"); return; }
                     note = { text: t(saveWhy), color: WARN };
                     rebuild();
@@ -470,7 +496,10 @@
             loadBtn = outer.addChild(button(ctx, {
                 tex: "settings/obutton.png", label: t("settings.load"),
                 x: PAIR_R, y: PAIR_ROWS[2], fontSize: 22, labelColor: PARCH,
-                onTap: () => rebuild("load"),
+                onTap: (e) => {
+                    if (globalThis.GAME_UI.isShift(e)) { doLoadFile(); return; }
+                    rebuild("load");
+                },
             }));
 
             // подпись о музыке; после отказа «Сохранить» — его причина
@@ -497,8 +526,8 @@
                     const c = cards.find((x) => x.n === n);
                     if (c && c.del) c.del.emit("pointertap", { stopPropagation() {} });
                 },
-                tapSave: () => { if (saveBtn && !saveBtn.destroyed) saveBtn.emit("pointertap"); },
-                tapLoad: () => { if (loadBtn && !loadBtn.destroyed) loadBtn.emit("pointertap"); },
+                tapSave: (ev) => { if (saveBtn && !saveBtn.destroyed) saveBtn.emit("pointertap", ev || {}); },
+                tapLoad: (ev) => { if (loadBtn && !loadBtn.destroyed) loadBtn.emit("pointertap", ev || {}); },
                 modal: () => (modal ? { kind: modal.kind, n: modal.n,
                     title: modal.title, sub: modal.sub } : null),
                 answer: (ok) => answer(!!ok),
@@ -602,6 +631,8 @@
                 slots: () => globalThis.GAME_META.listSlots(),
                 saveSlot: (n) => G.saveSlot(n),
                 loadSlot: (n) => G.loadSlot(n),
+                saveFile: () => G.saveFile(),
+                loadFile: () => G.loadFile(),
                 deleteSlot: (n) => globalThis.GAME_META.deleteSlot(n),
                 openSlots: (mode) => panel && panel.rebuild(mode), // "save" | "load" | "main"
                 panelMode: () => (panel ? panel.mode : null),

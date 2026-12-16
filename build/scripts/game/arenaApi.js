@@ -34,12 +34,30 @@
                 },
                 // шкала «карты↔энергия»: total сфер (3 + ход−1), split — доля в карты
                 sliderGet: () => (B ? { total: spheresTotal(), split: B.split } : null),
+                // W353: подсказка над шкалой и затемнение своей части UI в ход врага
+                sliderHint: () => (A.sliderHintState ? A.sliderHintState() : null),
+                turnDim: () => ({
+                    value: Math.round((A.turnDim || 0) * 1000) / 1000,
+                    handAlpha: root && root.cardsLayer ? root.cardsLayer.alpha : null,
+                }),
+                // W353: какие существа сейчас подсвечены (атака/перемещение)
+                _hlList: () => (A.hlActive ? [...A.hlActive.keys()].map((u) => {
+                    const e = A.hlActive.get(u);
+                    return {
+                        id: cardIdOf(u.def), side: u.side, col: u.col, row: u.row,
+                        left: Math.round((e.life || 0) * 1000) / 1000,
+                        filter: !!(e.target && !e.target.destroyed && e.target.filters
+                            && e.target.filters.length > 0),
+                    };
+                }) : []),
                 // длительности текущих глиссад (тесты скорости анимаций)
                 movesInfo: () => moves.map((m) => Math.round(m.total * 1000) / 1000),
                 sliderSet(n) {
                     if (!B) return null;
                     const total = spheresTotal();
-                    B.split = Math.max(0, Math.min(total, n | 0));
+                    const nv = Math.max(0, Math.min(total, n | 0));
+                    if (nv !== B.split) dismissSliderHint();
+                    B.split = nv;
                     refreshSlider();
                     return B.split;
                 },

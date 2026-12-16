@@ -713,6 +713,9 @@
             uiReturn: null, // откуда открыты настройки/колода (кнопка «Назад»)
             uiSlots: null, // "load": настройки открываются сразу на слотах (меню → «Загрузить», W228)
             quests: null, // сюжетная линия забега (GAME_QUESTS): active/done/announced/pending
+            // W353: подсказка над шкалой «карты ↔ энергия» уже погашена
+            // (игрок изменил ползунок); «Новая игра» сбрасывает флаг
+            sliderHintDone: false,
             // миграция старых сейвов: колода без «колод по героям» —
             // становится колодой активного героя
             heroDecksOf() {
@@ -829,6 +832,7 @@
                 this.rewardAll = false; // W284: награда «все шесть» — только на экране боя
                 this.tannarTruth = false; // W287: правда Таннара — заново
                 this.tannarTruthDone = false;
+                this.sliderHintDone = false; // W353: подсказка шкалы — в первом бою снова
                 this.draft = null;
                 this.draftBattle = false;
                 // сюжетная линия — с первого квеста (анонс при входе в мир)
@@ -890,6 +894,7 @@
                     // (игрок мог выйти прямо на экране награды)
                     tannarTruth: !!this.tannarTruth,
                     tannarTruthDone: !!this.tannarTruthDone,
+                    sliderHintDone: this.sliderHintDone === true, // W353
                     // W233: вход «Путь звезды» (клетка-якорь, ставится раз
                     // за забег при открытии квеста q8)
                     worldStarGate: this.world.starGate
@@ -987,14 +992,47 @@
                 }
                 return info;
             },
-            // Загрузить слот n: забег и мета сначала ложатся на диск автосейвом
+            // Снимок в файл save.json в корне игры (Shift+«Сохранить»):
+            // тот же формат, что у слота, но вместо localStorage — файл.
+            // Сначала штатный автосейв, как у saveSlot. true — записано
+            saveFile() {
+                const SF = globalThis.GAME_SAVE_FILE;
+                if (!this.live || !SF) return Promise.resolve(false);
+                this.saveRun();
+                this.persistMeta();
+                const text = globalThis.GAME_META.encodeSave({
+                    info: this.slotInfo(),
+                    run: this.runSnapshot(),
+                    meta: globalThis.GAME_META.metaRecord(this.collection, this.deck, this.metaExtra()),
+                });
+                if (!text) return Promise.resolve(false);
+                return Promise.resolve(SF.write(text))
+                    .then((r) => !!(r && r.ok), () => false);
+            },
+            // Загрузка слота n: забег и мета сначала ложатся на диск автосейвом
             // (F5/«Продолжить» поднимут загруженную игру), затем применяются к
             // G — как при «Продолжить». Из боя бой бросается БЕЗ снапшота:
             // иначе выход арены записал бы старый бой поверх загруженного
             // забега. Возвращает false, если слот пуст или повреждён
             loadSlot(n) {
                 const s = globalThis.GAME_META.readSlot(n);
-                if (!s) return false;
+                return s ? this.applySave(s) : false;
+            },
+            // Загрузка из файла save.json (Shift+«Загрузить») — сразу, без
+            // экрана слотов; возвращает Promise<boolean>
+            loadFile() {
+                const SF = globalThis.GAME_SAVE_FILE;
+                if (!SF) return Promise.resolve(false);
+                return Promise.resolve(SF.read())
+                    .then((r) => {
+                        if (!r || !r.ok || typeof r.data !== "string") return false;
+                        const s = globalThis.GAME_META.decodeSave(r.data);
+                        return s ? this.applySave(s) : false;
+                    }, () => false);
+            },
+            // применить снимок из слота/файла к G (общий путь загрузки)
+            applySave(s) {
+                if (!s || !s.run) return false;
                 if (scenes.current === "arena") arenaScene.api.dropBattle();
                 globalThis.GAME_META.restoreRun(s.run, s.meta);
                 const ms = buildMetaState(s.meta);
@@ -1179,6 +1217,7 @@
             // W287: правда Таннара — награда могла быть уже забрана
             G.tannarTruth = r.tannarTruth === true;
             G.tannarTruthDone = r.tannarTruthDone === true;
+            G.sliderHintDone = r.sliderHintDone === true; // W353
             G.live = true;
             G.hero = { hp: r.hero.hp, maxHp: r.hero.maxHp };
             G.gold = r.gold || 0;

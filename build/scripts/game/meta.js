@@ -212,21 +212,35 @@
         for (let n = 1; n <= SLOT_COUNT; n++) if (readRec(n)) return true;
         return false;
     }
-    // запись слота; false — не влезло в хранилище (прежний слот цел)
-    function writeSlot(n, { info, run, meta }) {
-        if (!(n >= 1 && n <= SLOT_COUNT) || !run) return false;
+    // запись слота в строку — общий формат для localStorage и файла save.json:
+    // { v, ts, info, data } + LZW data. null — нечего сохранять
+    function encodeSave({ info, run, meta }) {
+        if (!run) return null;
         const data = lzPack(JSON.stringify({ run, meta: meta || null }));
-        return put(slotKey(n), JSON.stringify({ v: 1, ts: Date.now(), info: info || {}, data }));
+        return JSON.stringify({ v: 1, ts: Date.now(), info: info || {}, data });
+    }
+    // обратный разбор строки слота/файла; null — повреждено/пусто
+    function decodeSave(text) {
+        try {
+            const r = typeof text === "string" ? JSON.parse(text) : text;
+            if (!r || typeof r !== "object" || typeof r.data !== "string") return null;
+            const d = JSON.parse(lzUnpack(r.data));
+            if (d && d.run) return { ts: r.ts || 0, info: r.info || {}, run: d.run, meta: d.meta || null };
+        } catch (e) { console.warn("сейв повреждён", e); }
+        return null;
+    }
+    // запись слота; false — не влезло в хранилище (прежний слот цел)
+    function writeSlot(n, data) {
+        if (!(n >= 1 && n <= SLOT_COUNT)) return false;
+        const text = encodeSave(data);
+        return text ? put(slotKey(n), text) : false;
     }
     // полный слот { n, ts, info, run, meta } или null (пусто/повреждён)
     function readSlot(n) {
         const r = readRec(n);
         if (!r) return null;
-        try {
-            const d = JSON.parse(lzUnpack(r.data));
-            if (d && d.run) return { n, ts: r.ts || 0, info: r.info || {}, run: d.run, meta: d.meta || null };
-        } catch (e) { console.warn("слот " + n + " повреждён", e); }
-        return null;
+        const s = decodeSave(r);
+        return s ? { n, ts: s.ts, info: s.info, run: s.run, meta: s.meta } : null;
     }
     function deleteSlot(n) { localStorage.removeItem(slotKey(n)); }
     // загрузка слота: забег и мета ложатся на диск автосейвом — F5 и
@@ -240,6 +254,7 @@
         loadSettings, saveSettings, loadMeta, saveMeta, metaRecord, countIn,
         loadRun, saveRun, clearRun, restoreRun,
         SLOT_COUNT, listSlots, hasSlots, writeSlot, readSlot, deleteSlot,
+        encodeSave, decodeSave, // формат сейва (слоты и файл save.json)
         lzPack, lzUnpack, // тест-хуки кодека слотов
     };
 })();

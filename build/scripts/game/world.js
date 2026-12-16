@@ -2128,8 +2128,9 @@
             hint.anchor.set(0.5, 0);
             hint.position.set(960, 1050);
             c.addChild(hint);
-            const mini = buildMinimap(miniMode); // режим помнится (M)
-            c.addChild(mini.box);
+            // W353: три режима (M): обычная → крупная → без мини-карты
+            const mini = miniMode === 3 ? null : buildMinimap(miniMode);
+            if (mini) c.addChild(mini.box);
             // краевые элементы HUD — ссылки для ежекадрового прижатия
             // к краям ОКНА по горизонтали (просил юзер: при переходе
             // из полноэкранного в оконный letterbox-полосы канваса
@@ -2152,8 +2153,9 @@
         // Статична: рельеф/дороги/POI рисуются один раз при входе; поверх —
         // живой пульсирующий маркер героя (update). Клики по ней
         // поглощаются — герой не бегает в угол.
-        // ДВА РЕЖИМА (просил юзер волна 15): обычный (1px на клетку) и
-        // крупный вдвое (2px) — переключение клавишей M.
+        // ТРИ РЕЖИМА (просил юзер W353): обычный (1px на клетку), крупный
+        // вдвое (2px) и выключенный (3 — мини-карты нет) — переключение
+        // клавишей M по кругу.
         // Угол привязан к КРАЮ ОКНА, а не UI-канваса 1920×1080: при окне
         // шире 16:9 letterbox-полосы справа сдвигали угол UI к центру
         // (баг, просил юзер пофиксить) — позиция пересчитывается каждый
@@ -2252,16 +2254,28 @@
             return { box, dot, MW, MH, fit };
         }
 
-        // переключение режима мини-карты клавишей M (просил юзер волна 15):
-        // пересобрать Graphics в новом масштабе — прежний узел сгорает
-        let miniMode = 1; // 1 — обычная (1px на клетку), 2 — крупная (2px)
+        // переключение режима мини-карты клавишей M (просил юзер волна 15;
+        // W353 — три режима по кругу): пересобрать Graphics в новом масштабе
+        // или убрать мини-карту совсем; прежний узел сгорает
+        let miniMode = 1; // 1 — обычная (1px), 2 — крупная (2px), 3 — нет
         function setMiniMode(m) {
-            if (!uiHud || !uiHud.userData.mini) return;
+            if (!uiHud) return;
+            if (m !== 1 && m !== 2 && m !== 3) m = 1;
             miniMode = m;
+            const old = uiHud.userData.mini;
             const oldFogTex = fogMini ? fogMini.tex : null;
             fogMini = null;
-            uiHud.userData.mini.box.destroy({ children: true });
+            if (old && old.box && !old.box.destroyed) {
+                if (old.box.parent) old.box.parent.removeChild(old.box);
+                old.box.destroy({ children: true });
+            }
             if (oldFogTex) oldFogTex.destroy(true);
+            uiHud.userData.mini = null;
+            const hint = uiHud.userData.hint;
+            if (m === 3) {
+                if (hint) hint.x = 960; // подсказка управления — снова по центру
+                return;
+            }
             const mini = buildMinimap(m);
             uiHud.addChild(mini.box); // поверх прочего HUD, как при входе
             uiHud.userData.mini = mini;
@@ -3260,18 +3274,18 @@
                 // героя живёт вместе с ним (пульс)
                 {
                     const mini = uiHud.userData.mini;
+                    const hint = uiHud.userData.hint;
                     if (mini && G.world.map) {
                         mini.fit();
                         // W249: подсказка управления внизу не уходит под
                         // крупную мини-карту (M): центр — левее её края
-                        const hint = uiHud.userData.hint;
                         if (hint) hint.x = Math.min(960,
                             mini.box.x - 20 - hint.width / 2);
                         mini.dot.position.set(
                             hx / (G.world.map.w * TS) * mini.MW,
                             hy / (G.world.map.h * TS) * mini.MH);
                         mini.dot.scale.set(1 + 0.25 * Math.sin(performance.now() / 250));
-                    }
+                    } else if (hint) hint.x = 960; // W353: мини-карта выключена
                 }
 
                 // краевые элементы HUD прижаты к краям ОКНА по горизонтали
@@ -3363,10 +3377,10 @@
                     }
                 }
 
-                // M — размер мини-карты: обычная ↔ крупная вдвое
-                // (просил юзер волна 15)
+                // M — режим мини-карты по кругу (W353): обычная → крупная
+                // вдвое → без мини-карты (просил юзер волна 15; W353)
                 if (ctx.input.wasPressed("KeyM"))
-                    setMiniMode(miniMode === 1 ? 2 : 1);
+                    setMiniMode(miniMode === 1 ? 2 : miniMode === 2 ? 3 : 1);
 
                 // C — колода/коллекция (W60, юзер): как клик по карте героя
                 if (ctx.input.wasPressed("KeyC") && !(ctx.questModal > 0)
@@ -4297,6 +4311,7 @@
                     })),
                 }),
                 // мини-карта (правый нижний угол): бокс и маркер героя
+                miniMode: () => miniMode,
                 mini: () => {
                     const mini = uiHud && uiHud.userData.mini;
                     if (!mini || !G.world.map || heroId === null) return null;

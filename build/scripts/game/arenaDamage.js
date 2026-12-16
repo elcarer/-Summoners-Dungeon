@@ -841,6 +841,9 @@
                 // W322: тот же источник нужен ниже «Храмовнику баланса»
                 // (hon333) — его «Защита» равна числу стихий карты-источника
                 const dmgSrc = killer && killer.def ? killer : A.curDmgSrc();
+                // W353: атакующее существо подсвечивается в момент удара
+                if (killer && killer.def && killer.def.type === "unit")
+                    A.markActiveUnit(killer, 0.42 / animK());
                 if (amount > 0) {
                     amount = A.srcAmp(amount, dmgSrc);
                 }
@@ -1428,6 +1431,9 @@
             // не показывается: урон виден на самой постройке).
             A.damageBase = function damageBase(side, amount, where = null, src = null) {
                 if (!B || !(amount > 0)) return;
+                // W353: существо-источник (выпад в базу/выстрел) подсвечивается
+                if (src && src.def && src.def.type === "unit")
+                    A.markActiveUnit(src, 0.42 / animK());
                 // W284: усиление урона базе источником Таннара — переданный
                 // src (существо/постройка) или верх стека (заклинание/ловушка)
                 amount = A.srcAmp(amount, src || A.curDmgSrc());

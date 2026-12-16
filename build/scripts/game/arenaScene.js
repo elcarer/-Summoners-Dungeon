@@ -384,6 +384,8 @@
                 moves.length = 0; floats.length = 0; punches.length = 0; // хвосты прошлого боя
                 arrivals.length = 0; shots.length = 0; // порталы появления и стрелы (W59)
                 fxClear(); // эффекты прошлого боя жили в уничтоженном root
+                A.turnDim = 0; // W353: своя часть HUD снова яркая
+                if (A.hlClear) A.hlClear(); // W353: снять подсветку прошлого боя
                 overlay = null;
                 drag = null;
                 dragFx = null; // прошлого боя Graphics уничтожен вместе с root
@@ -589,6 +591,8 @@
                 handTweens.length = 0; // узлы руки умерли с root
                 handFlights.length = 0; // полёты карт тоже
                 fxClear(); // снять ссылки на Graphics до уничтожения root
+                if (A.hlClear) A.hlClear(); // W353: подсветка существ
+                A.turnDim = 0;
                 if (root) { root.destroy({ children: true }); root = null; }
                 overlay = null;
                 ovZoom = null; // узел умер вместе с root — снимаем ссылку
@@ -630,6 +634,8 @@
                 const dt = ticker.deltaMS / 1000;
                 fxTick(dt); // процедурные эффекты боя (искры, кольца, дым)
                 vsTick(dt); // заставка «VS» (W93): слайд карт, удар, star-iris
+                turnDimTick(dt); // W353: затемнение своей части UI в ход врага
+                hlTick(dt); // W353: подсветка атакующего/идущего существа
                 // доскок бегунка шкалы к засечке (после отпускания мыши)
                 if (sliderGlide) {
                     if (performance.now() - sliderGlide.t0 >= SLIDER_GLIDE_MS) sliderGlide = null;

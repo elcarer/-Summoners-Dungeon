@@ -81,7 +81,14 @@
                 // «Загрузить» (W228): экран 10 слотов сохранений в окне
                 // настроек; пустые слоты — кнопка приглушена и молчит
                 const loadEnabled = GAME_META.hasSlots();
-                const bLoad = addMenuBtn(t("menu.load"), BX(2), 1000, () => {
+                const bLoad = addMenuBtn(t("menu.load"), BX(2), 1000, (e) => {
+                    // Shift+«Загрузить» — сразу из файла save.json в корне игры
+                    if (globalThis.GAME_UI.isShift(e)) {
+                        G.loadFile().then((ok) => {
+                            if (!ok) console.warn("Файл сохранения не загружен");
+                        });
+                        return;
+                    }
                     if (!loadEnabled) return;
                     G.uiReturn = null;
                     G.uiSlots = "load";
@@ -111,10 +118,10 @@
                     texts: () => menuRoot.children.filter((n) => n.text).map((n) => n.text),
                     continueEnabled: () => contEnabled,
                     loadEnabled: () => loadEnabled,
-                    press(name) {
+                    press(name, ev) {
                         const b = name === "continue" ? bCont : name === "newGame" ? bNew
                             : name === "load" ? bLoad : null;
-                        if (b) b.emit("pointertap");
+                        if (b) b.emit("pointertap", ev || {});
                     },
                     // тест-хук W22: узел кнопки меню (свечение addGlow)
                     btn(name) {
@@ -142,7 +149,7 @@
                 bye.eventMode = "none";
                 menuRoot.addChild(bye);
                 menuRoot.userData = { bye };
-                const ver = T("beta 0.3.0", 21, 0x8a7c5e);
+                const ver = T("beta 0.3.1", 21, 0x8a7c5e);
                 ver.position.set(18, 1050);
                 ver.eventMode = "none";
                 menuRoot.addChild(ver);

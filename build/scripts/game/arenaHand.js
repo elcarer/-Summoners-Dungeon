@@ -1082,6 +1082,7 @@
                 const v = Math.round(fv * total); // засечка — ближайшая
                 if (v !== B.split) {
                     B.split = v;
+                    dismissSliderHint(); // W353: подсказка шкалы — больше не показывать
                     if (ctx.sfx) ctx.sfx();
                 }
                 refreshSlider();

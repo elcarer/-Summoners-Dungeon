@@ -137,6 +137,8 @@
             "arena.continue": "Continue",
             "arena.toMenu": "To menu",
             "arena.pickTarget": "Choose a target",
+            // W353: hint above the cards/energy slider in the first battle
+            "arena.sliderHint": "Here you can set card draw and energy gain",
             // battle log (W194): HUD button and the played-cards overlay
             "arena.logBtn": "Log",
             "arena.logTitle": "Battle log",
@@ -1581,6 +1583,9 @@
             "settings.deletedSlot": "Slot {n} cleared",
             "settings.saveFail": "Could not save: browser storage is full",
             "settings.loadFail": "This save is damaged and cannot be loaded",
+            "settings.savedFile": "Game saved to {file} in the game root folder",
+            "settings.saveFileFail": "Could not save {file} to the game root folder",
+            "settings.loadFileFail": "Could not load {file} from the game root folder",
             "settings.saveBattle": "You can't save during a battle",
             "settings.saveMenu": "You can only save during the game",
             "enc.gob.title": "Goblin Gang",
