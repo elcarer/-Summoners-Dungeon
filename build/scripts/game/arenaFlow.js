@@ -224,8 +224,7 @@
                     : hd.ability === "startDrawPlant" ? "plant"
                     : hd.ability === "startDrawDecaySpell" ? "decaySpell"
                     : hd.ability === "startDrawBuilding" ? "building"
-                    : hd.ability === "startDrawHonorSpell" ? "honorSpell"
-                    : hd.ability === "startDrawDelayed" ? "delayed" : null;
+                    : hd.ability === "startDrawHonorSpell" ? "honorSpell" : null;
                 if (!want) return;
                 heroAbilUse(side, hd.ability); // W124: лог способностей
                 const deck = side === "p" ? B.deck : B.eDeck;
@@ -236,24 +235,15 @@
                             ? x.def.type === "spell" && x.def.elem === "decay"
                         : want === "honorSpell"
                             ? x.def.type === "spell" && x.def.elem === "honor"
-                        : want === "delayed"
-                            ? x.def.type === "unit" && x.def.delay
                         : want === "building" ? x.def.type === "building"
                             : !!x.def.plant); // растение — существо или постройка
-                // W99 (спека юзера): «Бой во времени» (startDrawDelayed)
-                // берёт ДВЕ карты; остальные герои — по одной
-                const cnt = want === "delayed" ? 2 : 1;
-                for (let n = 0; n < cnt && pool.length; n++) {
-                    const pick = pool.splice((Math.random() * pool.length) | 0, 1)[0];
-                    // пул строился по индексам ДО изъятий — после splice
-                    // индексы съехали, ищем ту же карту заново (копии
-                    // одной карты взаимозаменяемы — достаточно indexOf)
-                    deck.splice(deck.indexOf(pick.id), 1);
-                    hand.push(pick.id);
-                    sfx("chpoc");
-                    floatText(960, side === "p" ? 840 : 240,
-                        `+ ${GAME_LOC.t(`card.${pick.id}.name`)}`, 0xffd98c);
-                }
+                if (!pool.length) return;
+                const pick = pool[(Math.random() * pool.length) | 0];
+                deck.splice(deck.indexOf(pick.id), 1);
+                hand.push(pick.id);
+                sfx("chpoc");
+                floatText(960, side === "p" ? 840 : 240,
+                    `+ ${GAME_LOC.t(`card.${pick.id}.name`)}`, 0xffd98c);
             };
 
             // ── «Великая битва» (honGreatBattle, просил юзер): в начале боя
@@ -375,6 +365,37 @@
                 const p = cellXY(col, row);
                 floatText(p.x, p.y - 108,
                     GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                sfx("chpoc");
+            };
+
+            // ── «Бой во времени» (startPlayDelayed, W352 — правка юзера):
+            // в начале боя сторона РАЗЫГРЫВАЕТ случайный призыв со «Сдвигом»
+            // (существо с delay) из колоды на случайную свободную клетку
+            // поля боя — без траты энергии. Розыгрыш полноценный: addUnit
+            // поставит значок «Сдвига» (delayPlace), карта уйдёт из колоды
+            // в сброс. Зовётся из enter() рядом с «Живыми костями».
+            A.startPlayDelayed = function startPlayDelayed(side) {
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startPlayDelayed") return;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                heroAbilUse(side, "startPlayDelayed"); // W124: лог способностей
+                const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                    .filter((x) => x.def && x.def.type === "unit" && x.def.delay);
+                const free = [];
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) free.push([c, r]);
+                if (!pool.length || !free.length) return;
+                const pick = pool[(Math.random() * pool.length) | 0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                deck.splice(deck.indexOf(pick.id), 1);
+                discard.push(pick.id);
+                noteDiscard(1, side, [pick.id]);
+                addUnit(side, pick.id, col, row);
+                const p = cellXY(col, row);
+                floatText(p.x, p.y - 108,
+                    "⏳ " + GAME_LOC.t(`card.${pick.id}.name`), 0xc9a0ef);
                 sfx("chpoc");
             };
 

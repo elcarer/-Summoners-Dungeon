@@ -512,6 +512,11 @@
                 // клетку поля боя без траты энергии
                 if (eHeroDef && eHeroDef.ability === "startPlayAnimal") startPlayAnimal("e");
                 if (heroDef && heroDef.ability === "startPlayAnimal") startPlayAnimal("p");
+                // «Бой во времени» (startPlayDelayed, W352 — правка юзера):
+                // в начале боя разыгрывает случайный призыв со «Сдвигом» из
+                // колоды в случайную клетку поля боя без траты энергии
+                if (eHeroDef && eHeroDef.ability === "startPlayDelayed") startPlayDelayed("e");
+                if (heroDef && heroDef.ability === "startPlayDelayed") startPlayDelayed("p");
                 // «Засада гоблинов» (startPlayTraps, W307 — правка юзера):
                 // в начале боя разыгрывает 3 случайные ловушки из колоды на
                 // случайные клетки поля боя без траты энергии

@@ -1078,7 +1078,8 @@
             // (без траты энергии). Кандидаты — все заклинания и ловушки
             // руки, кроме самой «Двойной магии» (иначе она разыгрывала бы
             // саму себя — бесконечная цепочка). Разыгранная карта уходит в
-            // сброс, как любой розыгрыш; Паладин света/Заклинатель клинков
+            // сброс (с «Сожжением» — сгорает, W352), как любой розыгрыш;
+            // Паладин света/Заклинатель клинков
             // и «Элементаль молнии» реагируют (afterSpellPlayed). Заклинание
             // с недостижимой целью пропускается (как у «Послушника»),
             // непоставившаяся ловушка («Битва умов» врага) — тоже. Возвращает
@@ -1133,9 +1134,14 @@
                         aim = spot.unit ? { u: spot.unit } : { cell: true }; // W194
                     }
                     hand.splice(hand.indexOf(id), 1);
-                    if (side === "p") B.discard.push(id);
-                    else B.eDiscard.push(id);
-                    noteDiscard(1, side, [id]);
+                    if (CARDS[id].burn) { // «Сожжение» (W352): из боя, не в сброс
+                        noteBurned(side, id);
+                        burnNotify(side, 1);
+                    } else {
+                        if (side === "p") B.discard.push(id);
+                        else B.eDiscard.push(id);
+                        noteDiscard(1, side, [id]);
+                    }
                     logPlay(side, id, aim); // W194: журнал разыгранных карт
                     if (CARDS[id].type === "spell") afterSpellPlayed(side);
                     played++;
@@ -1987,6 +1993,19 @@
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 const fp = focus ? cellXY(focus.col, focus.row) : { x: 960, y: 540 };
                 floatText(fp.x, fp.y - 90, GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                // «Сожжение» (W352): разыгранная карта с burn сгорает — в сброс
+                // не попадает (как у рук и «Двойной магии»)
+                const settle = () => {
+                    if (def.burn) {
+                        floatText(fp.x, fp.y + 60, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                        sfx("chpoc");
+                        noteBurned(side, pick.id); // W327 «Поджигатель»: журнал сожжённых
+                        burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
+                    } else {
+                        noteDiscard(1, side, [pick.id]);
+                        discard.push(pick.id);
+                    }
+                };
                 // панельные заклинания (выбор из карт / призыв) авто-розыгрыша
                 // не имеют — уходят в руку владельца, разыграет сам за энергию
                 if (def.spell.search || def.spell.journey || def.spell.searchUnit
@@ -1999,9 +2018,8 @@
                 if (counterTrapConsume(side === "p" ? "e" : "p", "counterSpell")) {
                     floatText(fp.x, fp.y - 60,
                         "✕ " + GAME_LOC.t(`card.${pick.id}.name`), 0x8cd0ef);
-                        noteDiscard(1, side, [pick.id]);
                     logPlay(side, pick.id, null); // W194: журнал (каст отменён)
-                    discard.push(pick.id);
+                    settle();
                     return;
                 }
                 if (def.spell.copyLast) { // «Горящие руны»: повтор последнего
@@ -2009,17 +2027,15 @@
                     const ok = last && last !== "str25" && CARDS[last]
                         && CARDS[last].type === "spell";
                     if (!ok) { // повтора нет — впустую
-                        noteDiscard(1, side, [pick.id]);
                         logPlay(side, pick.id, null); // W194: журнал
-                        discard.push(pick.id);
+                        settle();
                         return;
                     }
                     if (side === "p") { B.lastSpell.p = "str25"; replaySpell(last); }
                     else { B.lastSpell.e = "str25"; enemyReplayLast(); }
                     afterSpellPlayed();
-                    noteDiscard(1, side, [pick.id]);
                     logPlay(side, pick.id, null); // W194: журнал (повтор «Горящими рунами»)
-                    discard.push(pick.id);
+                    settle();
                     return;
                 }
                 if (side === "p") {
@@ -2050,15 +2066,7 @@
                     B.lastSpell.e = pick.id;
                 }
                 afterSpellPlayed(); // «Заклинатель клинков» реагирует и на это
-                if (def.burn) { // «Сожжение» (tim229): свободный каст тоже сжигает
-                    floatText(fp.x, fp.y + 60, `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
-                    sfx("chpoc");
-                    noteBurned(side, pick.id); // W327 «Поджигатель»: журнал сожжённых
-                    burnNotify(side, 1); // «Пиромант» (str338): карта сожжена
-                } else {
-                    noteDiscard(1, side, [pick.id]);
-                    discard.push(pick.id);
-                }
+                settle(); // «Сожжение» (tim229, str25): свободный каст тоже сжигает
             };
 
             // Цель свободного каста у игрока: атакующий (focus), если заклинание

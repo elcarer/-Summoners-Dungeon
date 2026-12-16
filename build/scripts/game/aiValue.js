@@ -2420,7 +2420,7 @@
                             .reduce((a, u) => a + countProps(u), 0) : 0;
                         v += 0.8 + Math.min(8, n) * 0.45;
                     }
-                    // «Заслуженный урок» (wis344, W346): «Прозрение» за 0⚡
+                    // «Заслуженный урок» (wis344, W346): «Прозрение» за 1⚡ (W352)
                     if (s.insight) v += 0.9;
                     if (s.stealEnergy) v += 1.2;
                     if (s.energyPerHand) v += 0.8;
