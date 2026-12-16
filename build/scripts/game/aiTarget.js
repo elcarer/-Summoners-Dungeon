@@ -897,7 +897,7 @@
                 if (s.insight && !spellTargets(B.units.filter((v) => v.side === "e"
                     && v.def.type === "unit" && !v.insight)).length) return false;
                 // «Массовый психоз» (wis342, W346): играем, когда у противника
-                // есть что снимать (иначе 5⚡ за +0); порог — 3 свойства/эффекта
+                // есть что снимать (иначе 6⚡ за +0); порог — 3 свойства/эффекта
                 if (s.massPurge) {
                     const total = B.units.filter((v) => v.side === "p"
                         && (v.def.type === "unit" || v.def.type === "building"))

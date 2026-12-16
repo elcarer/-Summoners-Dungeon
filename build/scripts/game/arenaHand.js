@@ -29,49 +29,74 @@
             // берсерк, …) — наведение курсора на метку показывает её название
             // и описание. Позиции меток — локальные координаты узла существа
             // (узел стоит в cellXY клетки), берём ближайшую в радиусе 17px.
+            //
+            // Это и КАТАЛОГ всех эффектов поля: on(u) — висит ли эффект на
+            // существе/постройке — есть у КАЖДОЙ записи. По нему считает
+            // разные эффекты «Мицелий» (heroEffectHarvest, arenaUpkeep;
+            // W351, юзер: учитывать все): заведён новый эффект — нужна только
+            // запись здесь. Эффект — то, что НАЛОЖЕНО на жетон: врождённые
+            // способности карты и прибавки к статам сюда не входят
             A.EFFECT_MARKS = {
-                frozenMark: { name: "status.frozen.name", desc: "status.frozen.desc", val: (u) => u.frozen },
-                wardMark: { name: "spell.ward.name", desc: "spell.ward.desc", val: () => 0 },
-                sporeMark: { name: "status.spores.name", desc: "status.spores.desc", val: () => 0 },
-                enchMark: { name: "status.enchantFire.name", desc: "status.enchantFire.desc", val: () => 0 },
-                protectMark: { name: "status.protect.name", desc: "status.protect.desc", val: (u) => A.unitProtectTotal(u) },
-                berserkMark: { name: "status.berserk.name", desc: "status.berserk.desc", val: (u) => u.berserk },
-                confuseMark: { name: "status.confuse.name", desc: "status.confuse.desc", val: (u) => u.confused },
-                venomMark: { name: "status.venom.name", desc: "status.venom.desc", val: (u) => u.venom },
-                poisonMark: { name: "status.poison.name", desc: "status.poison.desc", val: (u) => u.poison },
-                entangleMark: { name: "status.entangle.name", desc: "status.entangle.desc", val: (u) => u.entangle },
+                frozenMark: { on: (u) => u.frozen > 0,
+                    name: "status.frozen.name", desc: "status.frozen.desc", val: (u) => u.frozen },
+                wardMark: { on: (u) => !!u.spellWard,
+                    name: "spell.ward.name", desc: "spell.ward.desc", val: () => 0 },
+                sporeMark: { on: (u) => !!u.spores,
+                    name: "status.spores.name", desc: "status.spores.desc", val: () => 0 },
+                enchMark: { on: (u) => !!u.enchantFire,
+                    name: "status.enchantFire.name", desc: "status.enchantFire.desc", val: () => 0 },
+                // «Защита»: эффект — только ВЫДАННАЯ (u.protect); число на
+                // значке — вместе с врождённой и защитой от соседей
+                protectMark: { on: (u) => u.protect > 0,
+                    name: "status.protect.name", desc: "status.protect.desc", val: (u) => A.unitProtectTotal(u) },
+                berserkMark: { on: (u) => u.berserk > 0,
+                    name: "status.berserk.name", desc: "status.berserk.desc", val: (u) => u.berserk },
+                confuseMark: { on: (u) => u.confused > 0,
+                    name: "status.confuse.name", desc: "status.confuse.desc", val: (u) => u.confused },
+                venomMark: { on: (u) => u.venom > 0,
+                    name: "status.venom.name", desc: "status.venom.desc", val: (u) => u.venom },
+                poisonMark: { on: (u) => u.poison > 0,
+                    name: "status.poison.name", desc: "status.poison.desc", val: (u) => u.poison },
+                entangleMark: { on: (u) => u.entangle > 0,
+                    name: "status.entangle.name", desc: "status.entangle.desc", val: (u) => u.entangle },
                 // «Возврат N» (Время, W17): счётчик u.ret тикает в начале
                 // хода владельца; на нуле существо возвращается в руку
-                returnMark: { name: "status.return.name", desc: "status.return.desc", val: (u) => u.ret },
+                returnMark: { on: (u) => u.ret > 0,
+                    name: "status.return.name", desc: "status.return.desc", val: (u) => u.ret },
                 // (W46, юзер) дотушёваны метки без подсказок: «Выкапливание»
                 // (Метка некроманта/Мортис/Костная куча), «Силовой купол» и
                 // «Ремонт» — у всех persistent-меток поля есть тултип
-                exhumingMark: { name: "spell.exhuming.name", desc: "spell.exhuming.desc", val: (u) => u.exhuming },
-                domeMark: { name: "spell.dome.name", desc: "spell.dome.desc", val: () => 0 },
-                repairMark: { name: "spell.repair.name", desc: "spell.repair.desc", val: () => 0 },
+                exhumingMark: { on: (u) => u.exhuming > 0,
+                    name: "spell.exhuming.name", desc: "spell.exhuming.desc", val: (u) => u.exhuming },
+                domeMark: { on: (u) => !!u.dome,
+                    name: "spell.dome.name", desc: "spell.dome.desc", val: () => 0 },
+                repairMark: { on: (u) => !!u.repair,
+                    name: "spell.repair.name", desc: "spell.repair.desc", val: () => 0 },
                 // «Некроз» (nec286, W83): метка уязвимости — ×2 урона
-                rotMark: { name: "spell.rot.name", desc: "spell.rot.desc", val: () => 0 },
+                rotMark: { on: (u) => !!u.rot,
+                    name: "spell.rot.name", desc: "spell.rot.desc", val: () => 0 },
                 // «Некро-наросты» (nec288, W84): метка нароста — бьёт соседа в начале хода противника
-                necroGrowMark: { name: "spell.necroGrow.name", desc: "spell.necroGrow.desc", val: (u) => u.necroGrow },
+                necroGrowMark: { on: (u) => u.necroGrow > 0,
+                    name: "spell.necroGrow.name", desc: "spell.necroGrow.desc", val: (u) => u.necroGrow },
                 // «Призыв N» (W95): счётчик тает в начале хода владельца;
                 // на нуле — призыв случайного существа из колоды на
                 // соседнюю клетку носителя
-                summonMark: { name: "spell.summonMark.name",
-                    desc: "spell.summonMark.desc", val: (u) => u.summonN || 0 },
+                summonMark: { on: (u) => u.summonN != null,
+                    name: "spell.summonMark.name", desc: "spell.summonMark.desc", val: (u) => u.summonN || 0 },
                 // «Посох-реликвия» (wis304): повтор действий существа
-                staffMark: { name: "status.staffRelic.name",
-                    desc: "status.staffRelic.desc", val: () => 0 },
+                staffMark: { on: (u) => !!u.staffRelic,
+                    name: "status.staffRelic.name", desc: "status.staffRelic.desc", val: () => 0 },
                 // «Контрудар» (hon335): атакующий получает свою атаку + защиту
-                counterMark: { name: "status.counter.name",
-                    desc: "status.counter.desc", val: () => 0 },
+                counterMark: { on: (u) => !!u.counterStrike,
+                    name: "status.counter.name", desc: "status.counter.desc", val: () => 0 },
                 // «Прозрение» (wis344, W346): урон по носителю — +1⚡ и карта
-                insightMark: { name: "status.insight.name",
-                    desc: "status.insight.desc", val: () => 0 },
+                insightMark: { on: (u) => !!u.insight,
+                    name: "status.insight.name", desc: "status.insight.desc", val: () => 0 },
                 // «Гнев стихий» (all325) и «Аура света» (hon199)
-                elemWrathMark: { name: "status.elemWrath.name",
-                    desc: "status.elemWrath.desc", val: () => 0 },
-                auraMark: { name: "card.hon199.name",
-                    desc: "status.lightAura.desc", val: () => 0 },
+                elemWrathMark: { on: (u) => !!u.elemWrath,
+                    name: "status.elemWrath.name", desc: "status.elemWrath.desc", val: () => 0 },
+                auraMark: { on: (u) => !!u.lightAura,
+                    name: "card.hon199.name", desc: "status.lightAura.desc", val: () => 0 },
                 // ── W348: эффекты со значком ПО ПОЛЮ юнита — рисует и
                 // снимает syncFxMarks (arenaStatus), ставить метку руками не
                 // нужно: key — спрайт ui/status/<key>.png (список загрузки —

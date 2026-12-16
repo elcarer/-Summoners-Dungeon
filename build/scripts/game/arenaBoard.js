@@ -987,32 +987,31 @@
                         refreshHud();
                     });
                 }
-                // «Бешеные шестерни» (wtGears, W79 — спека юзера): когда на
-                // поле боя приходит ТРЕТЬЕ существо владельца на этом ходу —
-                // +1 энергии. Считаются СУЩЕСТВА (постройки нет); приход
-                // через «Сдвиг» проходит через тот же addUnit — считается
-                // тоже. Точка общая для ОБОИХ сторон (heroDefOf смотрит
-                // героя своей стороны)
+                // Второе существо стороны на этом ходу (B.turnSummons —
+                // сброс в начале каждого хода). Считаются СУЩЕСТВА (постройки
+                // нет); приход через «Сдвиг» проходит через тот же addUnit —
+                // считается тоже. Точка общая для ОБОИХ сторон (heroDefOf
+                // смотрит героя своей стороны)
                 if (def.type === "unit") {
                     B.turnSummons[side] = (B.turnSummons[side] || 0) + 1;
-                    if (B.turnSummons[side] === 3) {
-                        const hdS = heroDefOf(side);
-                        if (hdS && hdS.ability === "thirdSummonEnergy") {
-                            if (side === "p") B.energy += 1;
-                            else B.eEnergy += 1;
-                            heroAbilUse(side, "thirdSummonEnergy"); // W124
-                            floatText(960, side === "p" ? 700 : 380, "+1⚡",
+                    if (B.turnSummons[side] === 2) {
+                        const hd2 = heroDefOf(side);
+                        // «Бешеные шестерни» (wtGears, W79; W351 — поправка
+                        // юзера: было «третье существо, +1 энергии»):
+                        // +1 энергия и +1 карта
+                        if (hd2 && hd2.ability === "secondSummonGain") {
+                            if (side === "p") { B.energy += 1; drawCards(1); }
+                            else { B.eEnergy += 1; drawEnemy(1); }
+                            heroAbilUse(side, "secondSummonGain"); // W124
+                            floatText(960, side === "p" ? 700 : 380,
+                                "+1⚡ +1 " + GAME_LOC.t("card.grw20.draw"),
                                 0xffd98c);
                             punch(root.hud);
                             sfx("chpoc");
                         }
-                    }
-                    // «Некро-стражи» (necGuards, W82 — спека юзера): ВТОРОЙ
-                    // призыв владельца за ход получает «Выкапывание 1»
-                    // (счётчик общий с меткой/костями; приход через «Сдвиг»
-                    // — тоже призыв, как у «Бешеных шестерён»)
-                    if (B.turnSummons[side] === 2) {
-                        const hd2 = heroDefOf(side);
+                        // «Некро-стражи» (necGuards, W82 — спека юзера):
+                        // ВТОРОЙ призыв владельца за ход получает
+                        // «Выкапывание 1»
                         if (hd2 && hd2.ability === "secondSummonDig"
                             && B.units.includes(u)) {
                             addExhuming(u, (u.exhuming || 0) + 1);

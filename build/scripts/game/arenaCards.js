@@ -842,10 +842,11 @@
             A.curDmgSrc = function curDmgSrc() {
                 return A.dmgSrcStack[A.dmgSrcStack.length - 1] || null;
             };
-            // Первая карта каждой ещё не наполненной стихии отменяется, а
-            // счётчики этих стихий становятся 1. Мультицветная карта с ДВУМЯ
-            // пустыми стихиями заполняет обе; если хотя бы одна пуста —
-            // отменяется вся карта. Все счётчики полны — карта играется.
+            // Карта, у которой есть хотя бы одна ещё не наполненная стихия,
+            // отменяется, и счётчик стихии становится 1. W351 (поправка
+            // юзера): за одну отмену растёт РОВНО ОДИН счётчик — у
+            // многоцветной карты случайный из её пустых (раньше — все сразу).
+            // Все счётчики стихий карты полны — карта играется.
             A.elemVoidCheck = function elemVoidCheck(side, cardId) {
                 if (!B || B.phase === "over" || !cardId) return false;
                 const hd = heroDefOf(side);
@@ -855,12 +856,12 @@
                 const c = B.elemCounters[side];
                 const open = A.defElems(def).filter((e) => !c[e]);
                 if (!open.length) return false; // все стихии уже наполнены
-                for (const e of open) c[e] = 1;
+                const e = open[(Math.random() * open.length) | 0];
+                c[e] = 1;
                 heroAbilUse(side, "elemCounters");
                 if (A.refreshHud) A.refreshHud(); // W285: ряд счётчиков в HUD
-                const names = open.map((e) => GAME_LOC.t("elem." + e)).join(", ");
                 floatText(960, side === "p" ? 660 : 380,
-                    `✦ ${names} → 1`, 0xd8b0ff);
+                    `✦ ${GAME_LOC.t("elem." + e)} → 1`, 0xd8b0ff);
                 sfx("chpoc");
                 return true;
             };

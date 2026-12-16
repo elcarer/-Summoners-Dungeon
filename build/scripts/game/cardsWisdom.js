@@ -312,14 +312,16 @@
         // «Массовый психоз» (wis342): все существа и постройки противника
         // теряют все способности и эффекты; за каждое потерянное — +1⚡
         // (massPurge; arenaSpells/aiSpells через purgeUnit).
-        wis342: { type: "spell", cost: 5,
+        // W351 (юзер): 5⚡ → 6⚡
+        wis342: { type: "spell", cost: 6,
                   spell: { target: "none", massPurge: true },
                   kind: "control", rarity: "epic", elem: "wisdom",
                   color: 0x4a7ac0, img: "wisdom/342" },
-        // «Магическая губка» (wis343): Элементаль 0/2 за 0⚡ — когда ваша
+        // «Магическая губка» (wis343): Элементаль 0/2 за 1⚡ — когда ваша
         // база, постройка или существо должны получить урон, весь урон
         // получает губка (sponge: редирект в damageUnit/damageBase).
-        wis343: { type: "unit", cost: 0, atk: 0, hp: 2, speed: 1,
+        // W351 (юзер): 0⚡ → 1⚡
+        wis343: { type: "unit", cost: 1, atk: 0, hp: 2, speed: 1,
                   creature: "goblin", sheet: "water_el", sponge: true,
                   subtype: "elemental", // подтип — по спеке юзера
                   rarity: "common", elem: "wisdom",

@@ -837,7 +837,7 @@
             "card.wt272.name": "Mecha-Illusion",
             "card.wt272.desc": "Elemental ?/?. Shift 1: appears on the chosen cell at the start of your next turn if it stays free. When it enters the battlefield it becomes a copy of a random adjacent creature (attack, health, abilities and look); with no neighbors it arrives with 0 health and dies",
             "enc.wtGears.title": "Mad Cogwheels",
-            "hero.wtGears.ability": "Whenever your third creature enters the battlefield this turn, gain 1 energy",
+            "hero.wtGears.ability": "Whenever your second creature enters the battlefield this turn, gain 1 energy and draw 1 card",
             // W80: floor-2 cards of the Magodrome and the "Technomancy" foe
             "card.wt273.name": "Shared Riddles",
             "card.wt273.desc": "Apply the effect of another random spell from your hand (that card stays in your hand)",
@@ -1688,7 +1688,7 @@
             "enc.starDec.title": "Teacher of Decay",
             "hero.starDec.ability": "When your creature dies, it deals 1 damage to a random enemy",
             "enc.tannar.title": "Tannar",
-            "hero.tannar.ability": "Six element counters (0 at battle start). The first card of each not-yet-filled element is cancelled and sets those element counters to 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
+            "hero.tannar.ability": "Six element counters (0 at battle start). When you play a card with an element whose counter is 0, it is cancelled and one of those counters, chosen at random, becomes 1. All damage dealt by your cards, creatures and other sources is increased by the sum of the counters of the source's elements. Minimum deck size is 60 cards",
             // ── Spectre (W299, user spec): secret hero of the Deadlands
             "enc.spectre.title": "Spectre",
             "hero.spectre.ability": "At the start of your turn, if the opponent has more than 3 creatures and buildings in total, the opponent loses 1 life, and you gain 1 life for each creature or building above that number",

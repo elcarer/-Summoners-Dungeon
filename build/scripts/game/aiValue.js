@@ -953,7 +953,7 @@
                 if ((ab === "goblinChainSummon" || ab === "startDrawGoblin")
                     && (def.isGoblin || def.creature === "goblin"
                         || def.race === "goblin")) s += AI_W.synGoblin;
-                if ((ab === "thirdSummonEnergy" || ab === "secondSummonDig"
+                if ((ab === "secondSummonGain" || ab === "secondSummonDig"
                     || ab === "packFrenzy" || ab === "firstSummonAtk"
                     || ab === "firstSummonHp" || ab === "firstSummonWard")
                     && def.type === "unit") s += AI_W.synUnit;
