@@ -405,12 +405,25 @@
                     420, TOP + 836, 0, 0.5);
             } else {
                 const hd = D().HEROES[focus];
-                const nm = addText(c, UI.heroTitle(focus), 30, 0xf0c96a, 420, TOP + 820, 0, 0.5,
+                // W360 (юзер, скриншот): длинная способность вылезала на
+                // нижнюю рамку панели (fit сжимает только ширину). Подняли
+                // блок и вписываем и по ширине, и по высоте до рамки.
+                const nm = addText(c, UI.heroTitle(focus), 30, 0xf0c96a, 420, TOP + 792, 0, 0.5,
                     { stroke: { color: 0x1c1207, width: 5 } });
-                fit(nm, 660);
+                fit(nm, 640);
+                const AB_X = 420, AB_W = 640, AB_MAX_H = 94;
                 const ab = addText(c, t("hero." + focus + ".ability"), 19, 0xd8c79d,
-                    420, TOP + 846, 0, 0, { wordWrap: true, wordWrapWidth: 660, lineHeight: 23 });
-                if (ab.height > 72) fit(ab, 660, 13);
+                    AB_X, TOP + 820, 0, 0, { wordWrap: true, wordWrapWidth: AB_W, lineHeight: 23 });
+                if (ab.height > AB_MAX_H) {
+                    const k = AB_MAX_H / ab.height;
+                    ab.style.fontSize = Math.max(13, Math.floor(19 * k));
+                    ab.style.lineHeight = Math.max(15, Math.round(23 * k));
+                    while (ab.height > AB_MAX_H && ab.style.fontSize > 12) {
+                        ab.style.fontSize -= 1;
+                        ab.style.lineHeight = Math.max(14, Math.round(ab.style.fontSize * 1.2));
+                    }
+                }
+                fit(ab, AB_W, 12);
                 void hd;
             }
             if (!done) {

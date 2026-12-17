@@ -377,14 +377,15 @@
                     fl.name = "scorchMark";
                     c.addChild(fl);
                 }
-                // W358 (юзер): в ход противника карты больше не гаснут — вокруг
-                // каждой лёгкое тёмное свечение (тёмный размытый ореол под картой)
+                // W358/W360 (юзер): в ход противника карты не гаснут — вокруг
+                // каждой тёмное размытое свечение; сделано шире и заметнее,
+                // чем в W358 (рамка выходит за карту на ~35–45px, блюр 24)
                 {
                     const glow = new PIXI.Graphics();
-                    glow.roundRect(-115, -338, 230, 338, 16);
-                    glow.fill({ color: 0x05040a, alpha: 0.6 });
-                    const blur = new PIXI.BlurFilter({ strength: 12, quality: 3 });
-                    blur.padding = 22;
+                    glow.roundRect(-150, -384, 300, 426, 28);
+                    glow.fill({ color: 0x030208, alpha: 0.9 });
+                    const blur = new PIXI.BlurFilter({ strength: 24, quality: 4 });
+                    blur.padding = 70;
                     glow.filters = [blur];
                     glow.visible = false;
                     glow.name = "dimglow";
@@ -903,7 +904,11 @@
                     drag.moved = true;
                     root.cardsLayer.addChild(drag.node); // карта поверх остальных
                     B.selected = drag.idx; // подсветить зону призыва
-                    B.spellTarget = false;
+                    // W360: заклинание с целью — как при выборе кликом: подсветка
+                    // допустимых клеток (nearRows у «Культа кочерыжки»/«Толпы
+                    // скелетов» — только два ряда у базы, а не зона призыва)
+                    const dragDef = CARDS[drag.card];
+                    B.spellTarget = !!dragDef && dragDef.type === "spell";
                     B.islandPick = false; // прицел «Летучего острова» снят (W78)
                     redrawHighlight();
                 }

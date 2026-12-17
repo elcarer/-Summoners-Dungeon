@@ -255,6 +255,10 @@
                 if (B.spellTarget) { // прицел заклинания
                     const def = CARDS[B.hand[B.selected]];
                     const tg = def && def.spell && def.spell.target;
+                    if (tg === "none") { // без цели — клетки поля не выбираются
+                        root.board.userData.baseZone.eventMode = "none";
+                        return;
+                    }
                     if (tg === "anyCell") { // стена костров — годится любая клетка
                         root.board.userData.baseZone.eventMode = "none";
                         for (let r = 0; r < GRID; r++) for (let col = 0; col < GRID; col++) {
@@ -359,6 +363,7 @@
                 }
                 root.board.userData.baseZone.eventMode = "none";
                 const selDef = CARDS[B.hand[B.selected]];
+                if (selDef && selDef.type === "spell") return;
                 if (selDef && selDef.type === "trap") {
                     if (selDef.trap.effect === "castRandom") { // руна: подсветка существ
                         for (const u of B.units) {
@@ -1786,13 +1791,17 @@
             };
 
             // ── W353 (юзер): подсветка атакующего/перемещающегося существа ──
-            // W358: золотой ореол — отдельным спрайтом-силуэтом позади спрайта
-            // (копия кадра с золотым тинтом и чуть крупнее), БЕЗ фильтров:
-            // фильтр на спрайте в WebGPU давал чёрные вспышки в бою Арены.
+            // W358: БЕЗ фильтров — фильтр на спрайте в WebGPU давал чёрные
+            // вспышки в бою Арены.
+            // W360: копия спрайта-ореола «раздваивала» существо в движении
+            // (кадры походки расходились) — теперь золотое свечение под ногами
+            // (GAME_SHADOWS.glowNode/placeGlow, как командная тень) и тёплый
+            // тинт самого спрайта: без второго силуэта и без фильтров.
             // Чисто визуальное, в симе узлы — заглушки и markActiveUnit сразу
             // выходит по проверке массива детей.
             A.hlActive = new Map();
             A.hlFilter = null; // оставлено тест-хукам (фильтры больше не используются)
+            A.hlTime = 0;
             A.hlTarget = function hlTarget(u) {
                 if (!u || !u.node || u.node.destroyed) return null;
                 const b = u.node.getChildByName("body") || u.node.getChildByName("bld");
@@ -1811,45 +1820,67 @@
                 const d = dur > 0 ? dur : 0.42 / animK();
                 const e = A.hlActive.get(u);
                 if (e) e.life = Math.max(e.life, d);
-                else A.hlActive.set(u, { life: d, target: null, halo: null });
+                else A.hlActive.set(u, { life: d, target: null, halo: null, tintT: null });
             };
             function hlDropHalo(e) {
+                if (e.tintT && !e.tintT.destroyed) e.tintT.tint = 0xffffff;
+                e.tintT = null;
                 if (e.halo && !e.halo.destroyed) {
                     if (e.halo.parent) e.halo.parent.removeChild(e.halo);
-                    e.halo.destroy();
+                    e.halo.destroy({ children: true });
                 }
                 e.halo = null;
             }
             function hlMakeHalo(t) {
-                if (!t || !t.texture || !t.parent || !t.anchor) return null;
+                const SH = globalThis.GAME_SHADOWS;
+                if (!t || !t.parent || !SH || !SH.glowNode) return null;
                 try {
-                    const h = new PIXI.Sprite(t.texture);
+                    const h = SH.glowNode();
                     h.eventMode = "none";
                     h.name = "hlGlow";
-                    h.tint = 0xffd98c;
-                    h.alpha = 0.82;
                     const idx = t.parent.getChildIndex(t);
                     t.parent.addChildAt(h, Math.max(0, idx));
                     return h;
                 } catch (err) { return null; }
             }
-            function hlSyncHalo(e) {
+            function hlSyncHalo(e, u, pulse) {
                 const t = e.target, h = e.halo;
-                if (!t || t.destroyed || !h || h.destroyed) return;
+                if (!t || t.destroyed || !h || h.destroyed || !u) return;
                 if (t.parent && h.parent !== t.parent) {
                     if (h.parent) h.parent.removeChild(h);
                     const idx = t.parent.getChildIndex(t);
                     t.parent.addChildAt(h, Math.max(0, idx));
                 }
-                if (t.texture && h.texture !== t.texture) h.texture = t.texture;
-                h.anchor.set(t.anchor.x, t.anchor.y);
-                h.position.set(t.x, t.y);
-                h.rotation = t.rotation;
-                h.scale.set(t.scale.x * 1.08, t.scale.y * 1.08);
+                const bld = u.def.type === "building";
+                const sheet = !bld && sheetOf(u);
+                const style = {
+                    color: 0xffa53a, glow: 0xffe7a3,
+                    alpha: 0.5 + 0.25 * pulse,
+                    edgeAlpha: 0.78 + 0.2 * pulse,
+                    glowAlpha: 0.85 + 0.15 * pulse,
+                    kind: bld ? "bld" : (sheet && sheet.fly ? "fly" : ""),
+                    pad: bld ? [24, 9] : [18, 7],
+                    maxRx: bld ? 74 : 64,
+                };
+                const SH = globalThis.GAME_SHADOWS;
+                if (!SH || !SH.placeGlow || !SH.placeGlow(h, t, t.x, t.y, style)) {
+                    if (SH && SH.glowAt) SH.glowAt(h, 0, bld ? 30 : 12,
+                        bld ? 54 : 48, 17, style);
+                }
+                const sc = 1 + 0.06 * pulse;
+                if (h.scale.x !== sc) h.scale.set(sc, sc);
+                if (e.tintT !== t) {
+                    if (e.tintT && !e.tintT.destroyed) e.tintT.tint = 0xffffff;
+                    e.tintT = t;
+                }
+                const tint = pulse > 0.5 ? 0xffe9c2 : 0xfff2dc;
+                if (t.tint !== tint) t.tint = tint;
             }
             A.hlTick = function hlTick(dt) {
                 if (!A.hlActive || !A.hlActive.size) return;
                 if (!root || !root.unitsLayer || !Array.isArray(root.unitsLayer.children)) return;
+                A.hlTime = (A.hlTime || 0) + dt;
+                const pulse = 0.5 + 0.5 * Math.sin(A.hlTime * 14);
                 for (const [u, e] of A.hlActive) {
                     const off = () => {
                         hlDropHalo(e);
@@ -1865,7 +1896,7 @@
                         e.target = t;
                         e.halo = hlMakeHalo(t);
                     }
-                    if (e.halo) hlSyncHalo(e);
+                    if (e.halo) hlSyncHalo(e, u, pulse);
                 }
             };
             A.hlClear = function hlClear() {

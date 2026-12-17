@@ -548,6 +548,17 @@
     // арт Глома квадратный — портрет шире прежнего силуэта, фиксированный
     // TXT_X=600 налезал на арт; рамка теперь считается по фактическим
     // спрайтам с РАВНЫМИ зазорами с обеих сторон)
+    const VN_EDGE = 24; // поле портрета от края окна — одинаковое слева и справа
+    // W360 (юзер, скриншот): портреты стояли криво — узкая карта героя
+    // отступала от правого края дальше левого портрета, а по высоте оба
+    // были прижаты вниз. Ставим по фактической ширине с равным полем и
+    // ровно по центру высоты окна реплик.
+    function placeVnSides(npc, hero, bx, by) {
+        npc.position.set(bx + VN_EDGE + npc.width / 2,
+            by + VN_H / 2 + npc.height / 2);
+        hero.position.set(bx + VN_W - VN_EDGE - hero.width / 2,
+            by + VN_H / 2 + hero.height / 2);
+    }
 
     function closeDialog() {
         if (!cur) return;
@@ -637,13 +648,12 @@
         panel.stroke({ width: 4, color: 0x6b5c40 });
         vn.addChild(panel);
         const npc = dragonPortrait(ctx, enc);
-        npc.position.set(bx + 160, by + VN_H - 22);
         npc.eventMode = "none";
         vn.addChild(npc);
         const hero = heroPortrait(ctx, G);
-        hero.position.set(bx + VN_W - 160, by + VN_H - 22);
         hero.eventMode = "none";
         vn.addChild(hero);
+        placeVnSides(npc, hero, bx, by);
         const txX = Math.round(npc.x + npc.width / 2 + VN_PAD);
         const txR = Math.round(hero.x - hero.width / 2 - VN_PAD);
         const txW = Math.max(360, txR - txX);
@@ -1014,14 +1024,14 @@
             panel.stroke({ width: 4, color: 0x6b5c40 });
             vn.addChild(panel);
             // портреты по сторонам окна: квестодатель слева, герой справа
+            // (W360: равное поле от краёв и центр по высоте — placeVnSides)
             const npc = npcPortrait(ctx);
-            npc.position.set(bx + 160, by + VN_H - 22);
             npc.eventMode = "none";
             vn.addChild(npc);
             const hero = heroPortrait(ctx, G);
-            hero.position.set(bx + VN_W - 160, by + VN_H - 22);
             hero.eventMode = "none";
             vn.addChild(hero);
+            placeVnSides(npc, hero, bx, by);
             // текстовый фрейм МЕЖДУ портретами: левый/правый край — по
             // фактическим спрайтам с равным зазором VN_PAD (у Арта Глома
             // ширина 230, у карточного арта героя ~156 — константа врала)

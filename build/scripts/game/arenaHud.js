@@ -1170,7 +1170,7 @@
                         if (!g || g.destroyed) continue;
                         const vis = A.turnDim > 0.01;
                         if (g.visible !== vis) g.visible = vis;
-                        if (vis) g.alpha = 0.8 * A.turnDim;
+                        if (vis) g.alpha = 0.95 * A.turnDim;
                     }
                 }
                 const list = root.hud.userData.playerHud;
