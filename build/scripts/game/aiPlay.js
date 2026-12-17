@@ -77,6 +77,36 @@
                 refreshHud();
                 await delay(0.25 / animK());
                 if (B.stopped) return;
+                await enemyTurnEnd(B.eHand.length > handMax("e") ? await brainTrim() : null);
+            };
+            // Рука больше предела — лишнее в сброс (W359, юзер: «при избытке
+            // маны можно разрешать ИИ брать карты сверх руки для обновления
+            // руки»): то же, что панель переполнения у игрока, — в конце хода,
+            // после добора. ids — что сбросить по выбору мозга; без него и
+            // если этого мало — карта, которую терять выгоднее всего
+            A.aiTrimHand = function aiTrimHand(ids) {
+                let n = 0;
+                while (B.eHand.length > handMax("e")) {
+                    let di = ids && ids.length ? B.eHand.indexOf(ids.shift()) : -1;
+                    if (di < 0) {
+                        let bs = -Infinity;
+                        B.eHand.forEach((id, i) => {
+                            const v = aiDiscardOne("e", id);
+                            if (v > bs) { bs = v; di = i; }
+                        });
+                    }
+                    const id = B.eHand.splice(di, 1)[0];
+                    flyEnemyDiscard(null, n++ * 0.09);
+                    B.eDiscard.push(id);
+                    noteDiscard(1, "e", [id], "discard");
+                    B.scorch.e.delete(id); // метка ушла вместе с картой
+                }
+                return n;
+            };
+            A.enemyTurnEnd = async function enemyTurnEnd(ids) {
+                if (B.stopped) return;
+                if (aiTrimHand(ids)) { refreshHud(); await delay(0.35 / animK()); }
+                if (B.stopped || checkEnd()) return; // «Дурное варево» бьёт базу
                 // «Временная петля» (tim229) врага: вместо хода игрока — ещё
                 // один его ход (полный: upkeep, марш, aiPlay)
                 if (B.extraTurn && B.extraTurn.e) {
@@ -350,10 +380,12 @@
                     ? (b.curAtk - a.curAtk) || (a.row - b.row)
                     : b.row - a.row))[0] || null;
             };
-            // Цель или место, которые назвал мозг для ТЕКУЩЕГО заклинания
-            // (aiPlayCard ставит и снимает): [col, row] существа, ряда или
-            // колонки; у «Управления временем» третьим — направление, у
-            // «Перемены мест» — клетка чужого. null — выбирают правила ИИ
+            // Цель, место или выбор, которые назвал мозг для ТЕКУЩЕГО
+            // заклинания (aiPlayCard ставит и снимает): [col, row] существа,
+            // ряда или колонки; у «Управления временем» третьим — направление,
+            // у «Перемены мест» — клетка чужого; сторона, карта, число — у
+            // заклинаний с выбором (spellOptions в aiBrain.js). null —
+            // выбирают правила ИИ
             A.aiAim = null;
 
             // ── Розыгрыш ОДНОЙ карты врага с руки (W349): показ, отмены,
@@ -540,6 +572,12 @@
                 // playCtx для «Сброса разума» (decMind): пометка
                 // ставится на эффекты карты; возврат — в noteDiscard
                 // при выходе самой карты в сброс ниже
+                // открылись карты («Рунное гадание» и соседи) — какую взять,
+                // решает мозг (W359)
+                if (!tg) {
+                    tg = await brainPeek(cardId);
+                    if (gone()) return "handGone";
+                }
                 B.playCtx = { side: "e", cardId };
                 // W288 (баг юзера): карты, которые РАЗЫГРЫВАЮТ
                 // другую карту (высокая мощность/двойная магия/
@@ -586,28 +624,6 @@
                     logPlay("e", cardId, A.__aiAim ? { u: A.__aiAim } : null);
                 consumeEpicDiscount(cardId, "e"); // «Архилич»
                 heroFirstSpellEnergy("e"); // «Дуновение опасности»
-                // рука ИИ тоже не больше 7 — излишек панельных доборов
-                // сбрасывается случайно (как панель сброса у игрока);
-                // рубашки улетают в его сброс (W32, анимации руки)
-                while (B.eHand.length > handMax("e")) {
-                    // W143: dscPickOn — сбрасываем самую выгодную
-                    // к сбросу карту (приёмники − цена потери),
-                    // а не случайную
-                    let di = (Math.random() * B.eHand.length) | 0;
-                    if (AI_W.dscPickOn && A.aiDiscardOne
-                        && B.eHand.length > 1) {
-                        let bs = null;
-                        for (let i = 0; i < B.eHand.length; i++) {
-                            const v = aiDiscardOne("e", B.eHand[i]);
-                            if (bs === null || v > bs) { bs = v; di = i; }
-                        }
-                    }
-                    const sp = B.eHand.splice(di, 1)[0];
-                    flyEnemyDiscard();
-                    B.eDiscard.push(sp);
-                    noteDiscard(1, "e", [sp], "discard");
-                    B.scorch.e.delete(sp); // метка ушла вместе с картой
-                }
                 if (isBurn()) burnOut(); else discard();
                 cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                 heroStrReplay("e", cardId, def); // «Мастера огня»
@@ -692,8 +708,7 @@
             // Гейт: карта вообще играбельна (юнит/постройка — есть клетка,
             // заклинание — aiSpellPlayable, ловушка — есть) и по карману
             A.aiCryptTake = function aiCryptTake() {
-                if (B.eCryptTaken || !B.eDiscard.length
-                    || B.eHand.length >= handMax("e")) return;
+                if (B.eCryptTaken || !B.eDiscard.length) return;
                 const crypt = B.units.find((v) => v.side === "e"
                     && v.def.type === "building" && v.def.cryptPlay);
                 if (!crypt) return;

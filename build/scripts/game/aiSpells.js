@@ -118,6 +118,11 @@
                     if (u && u.def.targetDiscount) castTargetOff = 1;
                     if (u) A.__aiAim = u; // W194: чистая регистрация, поведение не меняет
                 };
+                // карта, названная мозгом (aiAim[0]): id из списка id / строка
+                // { id, … } из показанных карт — вида type, если он задан (W359)
+                const named = (ids) => (A.aiAim && ids.includes(A.aiAim[0]) ? A.aiAim[0] : null);
+                const seen = (list, type) => (A.aiAim && list.find((m) => m.id === A.aiAim[0]
+                    && (!type || CARDS[m.id].type === type))) || null;
                 if (s.stormAll) { // «Гроза»: вся оставшаяся энергия — удары по 2
                     // по случайным существам/постройкам игрока; энергию гасит
                     // aiPlay/руна по флагу stormAll (как у drainAll)
@@ -315,6 +320,8 @@
                                 else break;
                             }
                         }
+                        // сколько скинуть — мог назвать мозг (W359)
+                        if (A.aiAim && A.aiAim.length > 2) want = A.aiAim[2];
                         // урон — по ФАКТИЧЕСКИ скинутым (рука могла быть
                         // только из играемой карты)
                         const n = aiDropWorst("e", want, cardIdOf(def));
@@ -328,8 +335,9 @@
                     const unitsInDisc = unitsInDiscard("e").length;
                     // играемая карта руки скинуться не может (aiDropWorst
                     // пропускает ВСЕ её копии — считаем по ним же)
-                    let n = Math.min(unitsInDisc, B.eHand
+                    const n0 = Math.min(unitsInDisc, B.eHand
                         .filter((x) => x !== cardIdOf(def)).length);
+                    let n = n0;
                     // W143: dscDropOn — пары, пока маржинальная пара
                     // (Гоблин 2/2 + приёмники − потеря карты) в плюс
                     if (AI_W.dscDropOn && A.aiDiscardOne && n > 0
@@ -346,6 +354,7 @@
                         }
                         n = nn;
                     }
+                    if (A.aiAim) n = Math.min(n0, A.aiAim[0]); // число пар назвал мозг
                     if (n > 0) {
                         // изъятие — ДО скидывания (W260: пара = скинутая
                         // + удалённая, разные карты); n не больше карт
@@ -1023,11 +1032,9 @@
                     return;
                 }
                 if (s.summonPoints) { // «Огнелис»/«Огнемедведь» (sg249/250):
-                    // Животное в случайную пустую клетку, очки поровну
-                    // (лис 4/4, медведь 5/4) — распределение только у игрока
-                    // W144: доля в атаку стала ключом panelSplitAtk
-                    // (ceil при 0.5 = прежние ceil/floor поровну)
-                    const aN = Math.ceil(s.summonPoints
+                    // Животное в случайную пустую клетку; сколько очков — в
+                    // урон, решает мозг, без него — поровну
+                    const aN = A.aiAim ? A.aiAim[0] : Math.ceil(s.summonPoints
                         * (AI_W.panelSplitAtk || 0.5));
                     splitSpawn("e", s.summonToken,
                         aN, s.summonPoints - aN);
@@ -1048,7 +1055,7 @@
                 if (s.raiseDead) { // «Поднятие мёртвых»: лучшее существо сброса — в руку
                     const units = unitsInDiscard("e");
                     if (units.length) {
-                        const best = units.slice()
+                        const best = named(units) || units.slice()
                             .sort((a, b) => aiCardPower(CARDS[b]) - aiCardPower(CARDS[a]))[0];
                         B.eDiscard.splice(B.eDiscard.indexOf(best), 1);
                         B.eHand.push(best);
@@ -1064,7 +1071,8 @@
                         .sort((a, b) => (aiCardPower(CARDS[b.id], "p") - aiCardPower(CARDS[a.id], "p"))
                             || (b.i - a.i));
                     if (units.length) {
-                        const pick = units[0];
+                        const id = named(units.map((m) => m.id));
+                        const pick = units.find((m) => m.id === id) || units[0];
                         B.hand.splice(pick.i, 1);
                         floatText(960, 640,
                             "✕ " + GAME_LOC.t(`card.${pick.id}.name`), 0x8cd0ef);
@@ -1114,27 +1122,34 @@
                     // связок призыва); карты «Ловушки-пузыря» не призываются
                     const units = B.eDiscard.filter((id) => CARDS[id]
                         && CARDS[id].type === "unit" && !bubbleBlocked("e", id));
-                    const best = units.length ? units.slice()
+                    const best = named(units) || (units.length ? units.slice()
                         .sort((a, b) => aiCardPower(CARDS[b]) - aiCardPower(CARDS[a]))[0]
-                        : null;
+                        : null);
                     if (best) {
-                        const spot = aiUnitSpot(CARDS[best]);
+                        const spot = A.aiAim && !unitAt(A.aiAim[1], A.aiAim[2])
+                            ? A.aiAim.slice(1) : aiUnitSpot(CARDS[best]);
                         B.eDiscard.splice(B.eDiscard.indexOf(best), 1);
-                        if (spot) {
+                        const name = GAME_LOC.t(`card.${best}.name`);
+                        const p = spot && cellXY(spot[0], spot[1]);
+                        // «Отмена призыва» (wis84) игрока ловит и бесплатный
+                        // призыв — как его собственный (onCellTap)
+                        const off = spot && counterTrapConsume("p", "counterSummon");
+                        if (off) floatText(p.x, p.y - 60, "✕ " + name, 0x8cd0ef);
+                        else if (spot) {
                             addUnit("e", best, spot[0], spot[1]);
-                            floatText(cellXY(spot[0], spot[1]).x,
-                                cellXY(spot[0], spot[1]).y - 108,
-                                GAME_LOC.t(`card.${best}.name`), 0xb7d0ef);
+                            floatText(p.x, p.y - 108, name, 0xb7d0ef);
                             sfx("chpoc");
                         }
                         B.eDiscard.push(best); // разыгранная — обратно в сброс
+                        if (off) noteDiscard(1, "e", [best]);
                         refreshHud();
                     }
                 }
-                if (s.shroudBreak) { // «Пробой савана» (dec319): ИИ заставляет
-                    // ИГРОКА сбросить случайную карту; рука игрока пуста — гейт
-                    // aiSpellPlayable не пускает. Призрак — стороне ИИ
-                    shroudBreakCast("e", "p");
+                // «Пробой савана» (dec319), «Пытка разума», «Запретные знания»:
+                // карта — на выбранного игрока; кого — решает мозг (W359)
+                if (s.shroudBreak) { // рука пуста — гейт aiSpellPlayable не
+                    // пускает. Призрак — стороне ИИ
+                    shroudBreakCast("e", A.aiAim ? A.aiAim[0] : "p");
                 }
                 if (s.mindTorture) { // «Пытка разума»: W143 — сброс В СЕБЯ,
                     // если приёмники (гаргул в руке, мини-портал, цербер…)
@@ -1149,11 +1164,15 @@
                             - aiDiscardExp("p", s.mindTorture, true);
                         if (selfV > foeV) whom = "e";
                     }
+                    if (A.aiAim) whom = A.aiAim[0];
                     randomDiscard(whom, s.mindTorture);
                 }
-                if (s.forbidden) { // «Запретные знания» (dec130): ИИ берёт себе
-                    drawEnemy(s.forbidden.draw);
-                    damageBase("e", s.forbidden.dmg, { x: 960, y: 240, fill: 0xff8f6e });
+                if (s.forbidden) { // «Запретные знания» (dec130): карты — себе;
+                    // игроку — добить базу
+                    const foe = !!A.aiAim && A.aiAim[0] === "p";
+                    if (foe) drawCards(s.forbidden.draw); else drawEnemy(s.forbidden.draw);
+                    damageBase(foe ? "p" : "e", s.forbidden.dmg,
+                        { x: 960, y: foe ? 840 : 240, fill: 0xff8f6e });
                     refreshHud();
                 }
                 if (s.target === "anyUnitOrFoe") { // «Негативный поток»: существо или база
@@ -1223,7 +1242,10 @@
                     // цели → мин/макс среди меток ИИ. План (в т.ч. для гейта
                     // играбельности) — общий aiTagPickPlan (W105): приоритет
                     // — синхронизация «Сдвигов» к одновременному приходу
-                    const pick = aiTagPickPlan();
+                    // Мозг называет метку и предел сам (aiAim, W359)
+                    const t = A.aiAim;
+                    const pick = t ? { col: t[0], row: t[1], tagKey: t[2], mm: t[3] }
+                        : aiTagPickPlan();
                     if (pick) applyTagPick("e", pick);
                 }
                 if (s.debuffEnemyAtkAll) { // «Нехватка воздуха»: −N урона всем существам игрока
@@ -1397,9 +1419,10 @@
                 if (s.terrainScout) { // «Выбор местности» (dec156): лучшая постройка топ-6 — в руку
                     if (B.eDeck.length) deckLooked("e"); // «Ученик эльфов»
                     const top = aiTopCards(Math.min(s.terrainScout || 6, B.eDeck.length));
-                    const best = top.filter((m) => CARDS[m.id]
-                        && CARDS[m.id].type === "building")
-                        .sort((a, b) => aiCardPower(CARDS[b.id]) - aiCardPower(CARDS[a.id]))[0];
+                    const fit = top.filter((m) => CARDS[m.id]
+                        && CARDS[m.id].type === "building");
+                    const best = seen(fit)
+                        || fit.sort((a, b) => aiCardPower(CARDS[b.id]) - aiCardPower(CARDS[a.id]))[0];
                     if (best) {
                         B.eDeck.splice(best.j, 1);
                         B.eHand.push(best.id);
@@ -1592,11 +1615,13 @@
                     discardHandDraw("e", B.eHand.length + (fromHand ? 2 : 1),
                         fromHand ? cardIdOf(def) : null);
                 if (s.search) { // «Поиск рун»: из ВЕРХНИХ N заклинаний — лучшее в руку
-                    const k = aiSearchSpell(s.search);
+                    const rule = aiSearchSpell(s.search);
+                    const k = seen(aiTopCards(s.search), "spell") || rule;
                     if (k) { B.eDeck.splice(k.j, 1); B.eHand.push(k.id); }
                 }
                 if (s.searchUnit) { // «Рунное гадание»: из верхних N призывов — лучший
-                    const k = aiSearchUnit(s.searchUnit);
+                    const rule = aiSearchUnit(s.searchUnit);
+                    const k = seen(aiTopCards(s.searchUnit), "unit") || rule;
                     if (k) { B.eDeck.splice(k.j, 1); B.eHand.push(k.id); }
                 }
                 if (s.seek) { // «Поиск знаний»: лучшие `seekPicks` из верхних N — в руку
@@ -1604,8 +1629,12 @@
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
                     if (top.length) deckLooked("e"); // «Ученик эльфов»
                     const want = Math.min(s.seekPicks || 1, top.length);
-                    const ranked = top.map((id, i) => ({ id, i, sc: aiCardPower(CARDS[id]) }))
-                        .sort((a, b) => (b.sc - a.sc) || (b.i - a.i));
+                    const call = A.aiAim ? A.aiAim.slice() : []; // названные мозгом — первыми
+                    const ranked = top.map((id, i) => {
+                        const c = call.indexOf(id);
+                        if (c >= 0) call.splice(c, 1);
+                        return { id, i, sc: aiCardPower(CARDS[id]) + (c >= 0 ? 1e3 : 0) };
+                    }).sort((a, b) => (b.sc - a.sc) || (b.i - a.i));
                     const take = new Set();
                     for (const x of ranked.slice(0, want)) { take.add(x.i); B.eHand.push(x.id); }
                     for (let i = 0; i < top.length; i++) if (!take.has(i)) B.eDeck.push(top[i]);
@@ -1621,34 +1650,29 @@
                         .filter((x) => { const d = CARDS[x.id];
                             return d && (d.delay || d.returnN); });
                     if (fit.length) {
-                        fit.sort((a, b) => aiCardPower(CARDS[b.id]) - aiCardPower(CARDS[a.id])
-                            || b.i - a.i);
-                        B.eHand.push(top[fit[0].i]);
-                        top.splice(fit[0].i, 1);
+                        const k2 = seen(fit) || fit.sort((a, b) =>
+                            aiCardPower(CARDS[b.id]) - aiCardPower(CARDS[a.id]) || b.i - a.i)[0];
+                        B.eHand.push(k2.id);
+                        top.splice(k2.i, 1);
                         sfx("chpoc");
                     }
                     B.eDeck.push(...top); // остаток — наверх колоды в прежнем порядке
                 }
-                if (s.grim) { // «Гримуар инея»: тип с наибольшим числом карт среди верхних 4
+                if (s.grim) { // «Гримуар инея»: тип называют, НЕ видя карт (как
+                    // игрок, W359): мозг или правило — какого в колоде больше
+                    const many = {};
+                    for (const id of B.eDeck) many[CARDS[id].type] = (many[CARDS[id].type] || 0) + 1;
+                    const want = A.aiAim ? A.aiAim[0]
+                        : ["unit", "spell", "trap", "building"].reduce((a, b) =>
+                            ((many[b] || 0) > (many[a] || 0) ? b : a));
                     const k = Math.min(s.grim, B.eDeck.length);
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
                     if (top.length) deckLooked("e"); // «Ученик эльфов»
-                    const by = {};
-                    for (let i = 0; i < top.length; i++) {
-                        const ty = CARDS[top[i]].type;
-                        (by[ty] = by[ty] || []).push(i);
-                    }
-                    // приоритет при равенстве: призыв > заклинание > ловушка > постройка
-                    let want = null;
-                    for (const ty of ["unit", "spell", "trap", "building"])
-                        if (by[ty] && (!want || by[ty].length > by[want].length)) want = ty;
-                    if (want) for (const i of by[want]) B.eHand.push(top[i]);
-                    for (let i = 0; i < top.length; i++)
-                        if (!want || CARDS[top[i]].type !== want) B.eDiscard.push(top[i]);
-                    const grimRest = top.filter((id) => !want
-                        || CARDS[id].type !== want);
-                    noteDiscard(grimRest.length, "e", grimRest, "discard"); // «Болотная слизь»
-                    if (want) sfx("chpoc");
+                    const rest = top.filter((id) => CARDS[id].type !== want);
+                    B.eHand.push(...top.filter((id) => CARDS[id].type === want));
+                    B.eDiscard.push(...rest);
+                    noteDiscard(rest.length, "e", rest, "discard"); // «Болотная слизь»
+                    sfx("chpoc");
                 }
                 if (s.discardPick) { // «Варка зелий»: лучшее заклинание сбросов — в руку
                     const pick = (disc) => disc
@@ -1659,8 +1683,9 @@
                     const own = pick(B.eDiscard), foe = pick(B.discard);
                     // своё ближе; чужое берём, только если заметно сильнее
                     // W144: буфер стал ключом panelBrewOwnK
-                    const k = own && (!foe || own.sc + AI_W.panelBrewOwnK >= foe.sc)
-                        ? own : foe;
+                    const k = A.aiAim ? { id: A.aiAim[0] }
+                        : own && (!foe || own.sc + AI_W.panelBrewOwnK >= foe.sc)
+                            ? own : foe;
                     if (k) {
                         const disc = B.eDiscard.includes(k.id) ? B.eDiscard : B.discard;
                         disc.splice(disc.indexOf(k.id), 1);
@@ -1726,12 +1751,15 @@
                 if (s.journey) { // «Глубокое путешествие»: лучший призыв из верхних N — бесплатно
                     // «Ловушка-пузырь» (wis119) игрока: карту существа под
                     // пузырём не призываем (спека юзера) — она уйдёт в rest
-                    const chosen = aiSummonPick(s.journey, (id) =>
+                    const rule = aiSummonPick(s.journey, (id) =>
                         !bubbleBlocked("e", id)); // выбор ДО изъятия карт
+                    const chosen = seen(aiTopCards(s.journey).filter((m) =>
+                        !bubbleBlocked("e", m.id)), "unit") || rule;
                     const k = Math.min(s.journey, B.eDeck.length);
                     const top = k ? B.eDeck.splice(B.eDeck.length - k, k) : [];
                     const chosenId = chosen ? chosen.id : null;
-                    const rest = top.filter((id) => id !== chosenId);
+                    const rest = top.slice(); // вторая такая же карта остаётся
+                    if (chosenId) rest.splice(rest.lastIndexOf(chosenId), 1);
                     if (rest.length) {
                         const r = (Math.random() * rest.length) | 0;
                         B.eHand.push(rest[r]); // одна случайная — в руку (по правилу карты)
@@ -1743,9 +1771,15 @@
                         // клетка призыва — теми же правилами связок, что и обычный
                         // призыв ИИ (лагерь/костёр рядом, передний ряд, колонка без своих)
                         const spot = aiUnitSpot(CARDS[chosenId]);
-                        if (spot) {
-                            addUnit("e", chosenId, spot[0], spot[1]);
-                        } else B.eHand.push(chosenId); // поле забито — карта хотя бы в руку
+                        if (!spot) B.eHand.push(chosenId); // поле забито — карта хотя бы в руку
+                        else if (counterTrapConsume("p", "counterSummon")) {
+                            // «Отмена призыва» игрока: карта — в сброс
+                            B.eDiscard.push(chosenId);
+                            noteDiscard(1, "e", [chosenId]);
+                            const p = cellXY(spot[0], spot[1]);
+                            floatText(p.x, p.y - 60,
+                                "✕ " + GAME_LOC.t(`card.${chosenId}.name`), 0x8cd0ef);
+                        } else addUnit("e", chosenId, spot[0], spot[1]);
                     }
                 }
                 if (s.brew) { B.brewCasts = (B.brewCasts || 0) + 1; refreshBrewBadges(); }

@@ -813,7 +813,7 @@
                 // скидка «жизни в этот ход уже терялись» даёт ещё одну карту
                 if (s.abyssDeal) {
                     const disc = B.lifeLost && B.lifeLost.e ? 1 : 0;
-                    if (B.eHand.length >= handMax("e")
+                    if ((!free && B.eHand.length >= handMax("e"))
                         || (!B.eDeck.length && !B.eDiscard.length)
                         || B.enemyBase - AI_W.holdMoonKeep + disc < 1)
                         return false;
@@ -886,7 +886,8 @@
                 // синхронизации «Сдвигов» (большой к меньшему — одновременный
                 // приход) и прочих полезных пределов; бесполезный размен
                 // метки карта не делает (план пуст — держим)
-                if (s.target === "tagPick" && !aiTagPickPlan()) return false;
+                if (s.target === "tagPick"
+                    && !(free ? aiTagPicks().length : aiTagPickPlan())) return false;
                 // «Управление временем» (tim223) — жетонов на поле нет вообще
                 if (s.tokenShift && !aiTokenPick()) return false;
                 // «Посох-реликвия» (wis304): нужно своё существо без посоха
@@ -996,7 +997,8 @@
                 if (s.discardHandDraw && !free
                     && B.hand.length <= B.eHand.length - 1) return false;
                 // добор-заклинание — тоже трата энергии; гасим только при полной руке
-                if (s.draw && B.eHand.length >= handMax("e")) return false;
+                // (предел руки — только в конце хода: мозг это считает сам)
+                if (s.draw && !free && B.eHand.length >= handMax("e")) return false;
                 // огнешар при энергии 1..2 почти пуст (урон 0..1) — копим дальше
                 // W144: порог стал ключом holdFireballE
                 if (s.drainAll && !free && B.eEnergy < AI_W.holdFireballE) return false;

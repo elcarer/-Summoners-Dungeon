@@ -159,54 +159,55 @@
             // Зеркало рассадки (порт swap() for_work/sim_fast.mjs + кэши
             // ИИ полухода): ходящий садится в «e», экран — через viewFlip
             A.watchSwap = function watchSwap() {
-                const w = B.watch;
-                const sw = (o, a, b) => { const x = o[a]; o[a] = o[b]; o[b] = x; };
-                for (const u of B.units) {
-                    u.side = u.side === "p" ? "e" : "p";
-                    u.row = GRID - 1 - u.row;
-                }
-                sw(B, "hand", "eHand"); sw(B, "deck", "eDeck");
-                sw(B, "discard", "eDiscard"); sw(B, "energy", "eEnergy");
-                if (B.heroAbil) sw(B.heroAbil, "p", "e");
-                sw(B, "playerBase", "enemyBase"); sw(B, "playerBaseMax", "enemyBaseMax");
-                // W284: счётчики стихий Таннара — вместе с креслами
-                // (sw(B, "elemCounters") нельзя: ключи p/e внутри объекта)
-                if (B.elemCounters) {
-                    const ec = B.elemCounters;
-                    const ect = ec.p; ec.p = ec.e; ec.e = ect;
-                }
-                sw(B, "pPortalFree", "ePortalFree"); sw(B, "cryptTaken", "eCryptTaken");
+                const b = B, w = b.watch;
+                let x;
+                const pe = (o) => { const y = o.p; o.p = o.e; o.e = y; };
+                const turn = (o) => {
+                    o.side = o.side === "p" ? "e" : "p";
+                    o.row = GRID - 1 - o.row;
+                };
+                for (const u of b.units) turn(u);
+                x = b.hand; b.hand = b.eHand; b.eHand = x;
+                x = b.deck; b.deck = b.eDeck; b.eDeck = x;
+                x = b.discard; b.discard = b.eDiscard; b.eDiscard = x;
+                x = b.energy; b.energy = b.eEnergy; b.eEnergy = x;
+                x = b.playerBase; b.playerBase = b.enemyBase; b.enemyBase = x;
+                x = b.playerBaseMax; b.playerBaseMax = b.enemyBaseMax; b.enemyBaseMax = x;
+                x = b.pPortalFree; b.pPortalFree = b.ePortalFree; b.ePortalFree = x;
+                x = b.cryptTaken; b.cryptTaken = b.eCryptTaken; b.eCryptTaken = x;
+                x = b.heroFirstSummon; b.heroFirstSummon = b.eFirstSummon; b.eFirstSummon = x;
+                x = w.pDeckBase; w.pDeckBase = b.eDeckBase; b.eDeckBase = x;
                 // B.elemDisc («Акралон») не меняем: метку ставит upkeep
                 // ходящего (всегда «e»), effCost сверяет turnNo и способность
                 // героя стороны; при обмене метка с общим turnNo раунда дала
                 // бы скидку Акралона и в полуходе соперника
-                for (const k of ["scorch", "burnedCards", "lastSpell", "forge",
-                    "convey", "nextTurnEnergy", "portalSeen", "extraTurn",
-                    "costBans"])
-                    if (B[k]) sw(B[k], "p", "e");
-                for (const k of Object.keys(B.heroFlags)) sw(B.heroFlags[k], "p", "e");
-                sw(B, "heroFirstSummon", "eFirstSummon");
-                let x = w.pDeckBase; w.pDeckBase = B.eDeckBase; B.eDeckBase = x;
-                sw(B.traps, "p", "e");
-                for (const s of ["p", "e"])
-                    for (const tr of B.traps[s]) if (!tr.unit) tr.row = GRID - 1 - tr.row;
-                for (const f of B.firewalls) {
-                    f.side = f.side === "p" ? "e" : "p";
-                    f.row = GRID - 1 - f.row;
-                }
-                sw(B.delayed, "p", "e");
-                for (const s of ["p", "e"])
-                    for (const d of B.delayed[s]) {
-                        d.side = d.side === "p" ? "e" : "p";
-                        d.row = GRID - 1 - d.row;
-                    }
+                if (b.heroAbil) pe(b.heroAbil);
+                if (b.elemCounters) pe(b.elemCounters); // W284: счётчики стихий Таннара
+                if (b.scorch) pe(b.scorch);
+                if (b.burnedCards) pe(b.burnedCards);
+                if (b.lastSpell) pe(b.lastSpell);
+                if (b.forge) pe(b.forge);
+                if (b.convey) pe(b.convey);
+                if (b.nextTurnEnergy) pe(b.nextTurnEnergy);
+                if (b.portalSeen) pe(b.portalSeen);
+                if (b.extraTurn) pe(b.extraTurn);
+                if (b.costBans) pe(b.costBans);
+                const hf = b.heroFlags;
+                for (const k in hf) pe(hf[k]);
+                pe(b.traps);
+                for (const tr of b.traps.p) if (!tr.unit) tr.row = GRID - 1 - tr.row;
+                for (const tr of b.traps.e) if (!tr.unit) tr.row = GRID - 1 - tr.row;
+                for (const f of b.firewalls) turn(f);
+                pe(b.delayed);
+                for (const d of b.delayed.p) turn(d);
+                for (const d of b.delayed.e) turn(d);
                 // кэши ИИ полухода (ключ turnNo:turnSide у ходящего всегда
                 // «e») — иначе второй герой читал бы расчёты первого;
                 // счётчик удержаний комбо — у каждого героя свой
-                B.__pool = null; B.__pass = null; B.__combos = null;
-                B.__styleCtx = null; B.__stylePick = null; B.__dcCtx = null;
-                x = B.__comboHoldAge; B.__comboHoldAge = w.holdOther; w.holdOther = x;
-                sw(w.seats, "p", "e");
+                b.__pool = null; b.__pass = null; b.__combos = null;
+                b.__styleCtx = null; b.__stylePick = null; b.__dcCtx = null;
+                x = b.__comboHoldAge; b.__comboHoldAge = w.holdOther; w.holdOther = x;
+                pe(w.seats);
                 A.viewFlip = !A.viewFlip;
                 recalcAuras();
                 redrawTraps();

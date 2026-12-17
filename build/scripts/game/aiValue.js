@@ -321,7 +321,7 @@
                 // K-веса ищет тренировочная лига (группа discard)
                 dscSelfOn: 0,     // «Пытка разума»: оценивать сброс В СЕБЯ
                 dscDropOn: 1,     // «Огненный бич»/«Игра в кости»: число сбросов по ценности
-                dscPickOn: 1,     // выбор ЧТО сбросить (aiDropWorst/переполнение руки >7)
+                dscPickOn: 1,     // выбор ЧТО сбросить (aiDropWorst)
                 dscFoeK: 1,       // ценность снятия карты с руки врага (×)
                 dscKeepK: 0.445,    // цена потери своей карты (× aiCardPower)
                 dscRecvK: 1,      // масштаб срабатываний приёмников сброса (×)
@@ -1077,9 +1077,9 @@
             // последствий; правила ниже — когда он не ответил
             A.enemyDrawPlan = function enemyDrawPlan() {
                 const total = spheresTotal();
+                // мозг берёт и сверх предела руки: лишнее сбросит aiTrimHand
                 if (B.brainDraw !== null && B.brainDraw !== undefined)
-                    return Math.max(0, Math.min(B.brainDraw,
-                        handMax("e") - B.eHand.length, total));
+                    return Math.max(0, Math.min(B.brainDraw, total));
                 const nextMana = B.eEnergy + total; // мана следующего хода
                 // W148: пороги в «деньгах маны» нормализуются темпом боя —
                 // доля выбитых жизней обеих баз (0 = старт, 1 = финиш):
@@ -1468,6 +1468,29 @@
                         tagKey: "delay", mm: "max" };
                 }
                 return null;
+            };
+            // Все выборы «Экспериментов», которые что-то меняют (W359):
+            // [колонка, ряд, вид метки, "min"|"max"] — варианты для мозга.
+            // Правило выше остаётся запасному ИИ
+            A.aiTagPicks = function aiTagPicks() {
+                const out = [];
+                const put = (at, key, cur) => {
+                    const pool = tagPool("e", key);
+                    // «Сдвиг» 0 и 1 — один и тот же ближайший ход
+                    const now = (x) => (key === "delay" ? Math.max(1, x) : x);
+                    for (const mm of ["min", "max"])
+                        if (pool.length && now(Math[mm](...pool)) !== now(cur))
+                            out.push([at.col, at.row, key, mm]);
+                };
+                for (const d of B.delayed.p.concat(B.delayed.e))
+                    if (delayAt(d.col, d.row) === d) put(d, "delay", d.left);
+                for (const u of B.units) {
+                    if (delayAt(u.col, u.row)) continue; // под значком берётся значок
+                    for (const key of ["shotDmg", "protect", "counterSpike"])
+                        if (tagVal(u, key)) put(u, key, tagVal(u, key));
+                    if (u.ret > 0) put(u, "ret", u.ret);
+                }
+                return out;
             };
             // «Стена костров» (str21): ряд горит ТРЁМИ тиками и бьёт ВСЕХ в ряду.
             // Выгоден ряд с давлением игрока — его существа в ряду (успеют

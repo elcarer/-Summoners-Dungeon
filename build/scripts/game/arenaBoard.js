@@ -125,7 +125,9 @@
                 const list = B.delayed[side];
                 for (const e of list.slice()) {
                     if (B.stopped || B.phase === "over") return;
-                    e.left -= 1;
+                    // ждущая клетку метка стоит на нуле (W359: уходила в минус,
+                    // и «Эксперименты» предлагали «Сдвиг −5»)
+                    e.left = Math.max(0, e.left - 1);
                     if (e.left > 0 || unitAt(e.col, e.row)) {
                         A.delayDrawNode(e); // цифра тает / значок ждёт клетку
                         continue;
