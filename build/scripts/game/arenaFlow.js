@@ -212,9 +212,10 @@
             // ── Способность героя «начиная бой берёт дополнительную случайную
             // карту … из колоды» (просил юзер): «Банда гоблинов» — карту
             // гоблина, «Буйная растительность» — карту растения, «Укрепления»
-            // — карту постройки, «Святость» — заклинание стихии Честь.
-            // (У «Лесных зверей» теперь startPlayAnimal — карта Животного
-            // разыгрывается на поле, см. ниже.)
+            // — карту постройки, «Чёрная магия» — заклинание стихии Тлен.
+            // (У «Лесных зверей» startPlayAnimal — карта Животного
+            // разыгрывается на поле; «Святость» с W363 — первое заклинание
+            // Чести разыгрывается дважды, см. honorSpellDoubleReady.)
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
@@ -223,8 +224,7 @@
                 const want = hd.ability === "startDrawGoblin" ? "goblin"
                     : hd.ability === "startDrawPlant" ? "plant"
                     : hd.ability === "startDrawDecaySpell" ? "decaySpell"
-                    : hd.ability === "startDrawBuilding" ? "building"
-                    : hd.ability === "startDrawHonorSpell" ? "honorSpell" : null;
+                    : hd.ability === "startDrawBuilding" ? "building" : null;
                 if (!want) return;
                 heroAbilUse(side, hd.ability); // W124: лог способностей
                 const deck = side === "p" ? B.deck : B.eDeck;
@@ -233,8 +233,6 @@
                     .filter((x) => want === "goblin" ? isGoblin(x.def)
                         : want === "decaySpell"
                             ? x.def.type === "spell" && x.def.elem === "decay"
-                        : want === "honorSpell"
-                            ? x.def.type === "spell" && x.def.elem === "honor"
                         : want === "building" ? x.def.type === "building"
                             : !!x.def.plant); // растение — существо или постройка
                 if (!pool.length) return;

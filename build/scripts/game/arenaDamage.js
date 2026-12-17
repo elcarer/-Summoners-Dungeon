@@ -847,6 +847,18 @@
                 if (amount > 0) {
                     amount = A.srcAmp(amount, dmgSrc);
                 }
+                // «Армия тьмы» (decArmy, W363): СВОИ существа с уроном 1
+                // наносят существам и постройкам противника на 1 урон больше
+                // (базу способность не усиливает — урон базе идёт мимо)
+                if (amount > 0 && killer && killer.def
+                    && killer.def.type === "unit" && killer.curAtk === 1
+                    && killer.side !== target.side
+                    && (target.def.type === "unit"
+                        || target.def.type === "building")) {
+                    const hdA = heroDefOf(killer.side);
+                    if (hdA && hdA.ability === "armyDmg")
+                        amount += hdA.abilityVal || 1;
+                }
                 // «Абсолютная защита» (hw267, W78 — спека юзера): гейт стоит
                 // ПЕРВЫМ — ход, «оглохший» после срабатывания ловушки, вообще
                 // не наносит урон (щиты/броня/услуги не важны). После него —

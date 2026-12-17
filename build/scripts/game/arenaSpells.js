@@ -994,12 +994,15 @@
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     // в конце хода владельца соседние СУЩЕСТВА противника
                     // теряют 1 жизнь (auraLightTick); метка умирает вместе
-                    // с носителем
-                    u.lightAura = true;
-                    const mark = markNode("auraMark", "aura", -36, -54);
-                    u.node.addChild(mark);
-                    const p = cellXY(u.col, u.row);
-                    floatText(p.x, p.y - 60, "☀", 0xffe9b0);
+                    // с носителем. Повторное наложение (двойной розыгрыш)
+                    // метку не дублирует
+                    if (!u.lightAura) {
+                        u.lightAura = true;
+                        const mark = markNode("auraMark", "aura", -36, -54);
+                        u.node.addChild(mark);
+                        const p = cellXY(u.col, u.row);
+                        floatText(p.x, p.y - 60, "☀", 0xffe9b0);
+                    }
                 }
                 if (def.spell.target === "ownUnit" && def.spell.counterStrike) { // «Наделение контрударом» (hon335): метка «Контрудар»
                     if (!target || target.col === undefined) return false;
@@ -1268,7 +1271,7 @@
                 }
                 // «Ковка оружия» (tim208): все свои существа, появившиеся
                 // в ЭТОТ ход (включая пришедших через «Сдвиг»), получают
-                // +2 к урону; до конца хода бонус ловят и следующие
+                // +3 к урону (W363); до конца хода бонус ловят и следующие
                 // появления (forge в addUnit)
                 if (def.spell.forge) {
                     B.forge.p = { turn: B.turnNo, amt: def.spell.forge };
@@ -1736,6 +1739,16 @@
                 consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
                 B.playCtx = null;
+                // «Святость» (honZealot, W363): первое заклинание стихии
+                // Честь разыгрывается дважды — повторяем эффект бесплатно
+                // (та же цель). Панельные («Плен»/«Воскрешение») — второй
+                // панелью после выбора первой (B.honorDoublePanel).
+                if (def.elem === "honor" && honorSpellDoubleReady("p", def)) {
+                    if (def.spell.captivate || def.spell.resurrect)
+                        B.honorDoublePanel = { side: "p", cardId };
+                    else
+                        applySpellP(cardId, target, true);
+                }
                 if (resetHand) confuseRunes("p", resetHand); // обе стороны (спека)
                 if (brainstorm) // сброс остатка руки уже без карты штурма:
                     // добор = (рука сейчас) + 2, итого «столько же и ещё +1»

@@ -17,7 +17,7 @@
                 B.turnSummons = { p: 0, e: 0 }; // новый ход — счётчик «шестерён» с нуля (wtGears)
                 B.lifeLost = { p: false, e: false }; // новый ход — «в этот ход жизни ещё не теряли» (dec329, W297)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
-                B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97): счётчик сбросов за ход — с нуля
+                B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97; W363: 3-я карта): счётчик сбросов за ход — с нуля
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
                 tagPanelClose(); // панель «Экспериментов» не переживает смену хода (W79)
                 projPanelClose(); // панель «Проекции прошлого» — туда же (W81)
@@ -601,6 +601,18 @@
                         enemyCastSpellEffect(def, false,
                             tg ? unitAt(tg[0], tg[1]) : null, true);
                     } finally { A.aiAim = null; }
+                    // «Святость» (honZealot, W363): первое заклинание стихии
+                    // Честь разыгрывается дважды — тот же эффект второй раз
+                    // бесплатно (та же цель; колонка «Испепеляющего луча» —
+                    // та же, что выбрал первый розыгрыш)
+                    if (def.elem === "honor"
+                        && honorSpellDoubleReady("e", def)) {
+                        const aim2 = A.__aiAim || null;
+                        try {
+                            enemyCastSpellEffect(def, true, aim2, false,
+                                def.spell.columnDmg ? A.__aiLastCol : null);
+                        } finally { A.aiAim = null; }
+                    }
                 }
                 B.playCtx = null;
                 // indexOf: панельные эффекты кладут карты в руку —

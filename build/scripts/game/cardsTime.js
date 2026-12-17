@@ -39,10 +39,11 @@
                   subtype: "gnome", // подтип — по спеке юзера (cards.txt)
                   rarity: "common", elem: "time",
                   color: 0x7a4a9c, img: "time/203" },
-        // «Машина времени» (tim204): постройка 3⚡/3♥ — «Сдвиг» всех карт
+        // «Машина времени» (tim204): постройка 3⚡/5♥ — «Сдвиг» всех карт
         // владельца уменьшается на 1 (0 — сдвига нет, приходит сразу);
         // effDelayVal в arenaBoard, работает и на «Сдвиг 4» Ловушки времени
-        tim204: { type: "building", cost: 3, atk: 0, hp: 3, timeMachine: 1,
+        // W363 (юзер): жизни 3→5
+        tim204: { type: "building", cost: 3, atk: 0, hp: 5, timeMachine: 1,
                   rarity: "common", elem: "time",
                   color: 0x6a3a8c, img: "time/204" },
         // «Часовой механизм» (tim205): постройка 2⚡/4♥ — существо,
@@ -71,11 +72,12 @@
                   rarity: "common", elem: "time",
                   color: 0x5a3a7c, img: "time/207" },
         // «Ковка оружия» (tim208): заклинание 2⚡ без цели — все существа,
-        // появившиеся на поле боя в этот ход владельца, получают +2 к урону
+        // появившиеся на поле боя в этот ход владельца, получают +3 к урону
         // (включая пришедших через «Сдвиг»; последующие появления в этот же
         // ход ловит флаг B.forge в addUnit — applySpellPInner/aiSpells)
+        // W363 (юзер): +2 → +3
         tim208: { type: "spell", cost: 2,
-                  spell: { target: "none", forge: 2 },
+                  spell: { target: "none", forge: 3 },
                   kind: "buff", // тип эффекта — по спеке юзера (Усиление)
                   rarity: "common", elem: "time",
                   color: 0x8a5ab0, img: "time/208" },
@@ -89,11 +91,11 @@
                   subtype: "gnome", // подтип — по спеке юзера (cards.txt)
                   rarity: "common", elem: "time",
                   color: 0x7a4a9c, img: "time/209" },
-        // «Пещера времени» (tim210): постройка 4⚡/5♥ — в начале хода
+        // «Пещера времени» (tim210): постройка 4⚡/6♥ — в начале хода
         // владельца разыгрывает случайный призыв со «Сдвигом» из его руки
         // в случайную клетку поля боя, без траты энергии (timeCaveTick)
-        // W352 (юзер): стоимость 6→4
-        tim210: { type: "building", cost: 4, atk: 0, hp: 5, timeCave: 1,
+        // W352 (юзер): стоимость 6→4; W363 (юзер): жизни 5→6
+        tim210: { type: "building", cost: 4, atk: 0, hp: 6, timeCave: 1,
                   rarity: "rare", elem: "time",
                   color: 0x6a3a8c, img: "time/210" },
         // «Добыча кристаллов» (tim211): заклинание 2⚡ без цели — +1 энергии

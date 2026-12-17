@@ -965,9 +965,12 @@
                 if ((ab === "startDrawAnimal" || ab === "packFrenzy"
                     || ab === "startPlayAnimal")
                     && def.creature === "animal") s += AI_W.synAnimal;
-                if ((ab === "startPlaySkeleton" || ab === "firstSkeletonDig"
-                    || ab === "firstSkeletonStrike") && def.subtype === "skeleton")
-                    s += AI_W.synSkel;
+                if ((ab === "startPlaySkeleton" || ab === "firstSkeletonDig")
+                    && def.subtype === "skeleton") s += AI_W.synSkel;
+                if (ab === "armyDmg" && def.type === "unit"
+                    && (def.atk || 0) === 1) s += AI_W.synUnit;
+                if (ab === "firstHonorSpellDouble" && def.type === "spell"
+                    && def.elem === "honor") s += AI_W.synSpell;
                 return s;
             };
             A.aiHeroSyn = function aiHeroSyn(def) {
@@ -2884,12 +2887,12 @@
                 // «Проклятые артефакты» (dec138): карта сохранена постройкой
                 r += us.filter((v) => v.side === side && v.def.relicVault
                     && us.includes(v)).length * 0.25;
-                // «Коробка игрушек»: вторая сброшенная за ход карта — добор;
+                // «Коробка игрушек»: третья сброшенная за ход карта — добор;
                 // «Хозяин той стороны»: тик счётчика «Призыва» за карту
                 try {
                     const hd = heroDefOf(side);
                     const was = (B.heroFlags.toyDiscards || { p: 0, e: 0 })[side] || 0;
-                    if (hd && hd.ability === "secondDiscardDraw" && was < 2)
+                    if (hd && hd.ability === "thirdDiscardDraw" && was < 3)
                         r += AI_W.cDraw;
                     if (hd && hd.ability === "discardSummonMinus") r += 0.3;
                 } catch (e) { /* B не поднят — как раньше */ }

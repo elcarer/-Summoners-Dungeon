@@ -63,6 +63,7 @@
                         layoutHand();
                         redrawHighlight();
                         refreshHud();
+                        honorDoublePanelNext(); // «Святость» (W363): второй розыгрыш «Воскрешения»
                     }
                 });
                 ctx.ui.addChild(root);
@@ -233,7 +234,8 @@
                         skeletonDig: { p: false, e: false },
                         digReward: { p: false, e: false },
                         discardReplay: { p: false, e: false },
-                        skeletonStrike: { p: false, e: false },
+                        skeletonStrike: { p: false, e: false }, // W363: старая «Армия тьмы», оставлен для признаков мозга
+                        honorSpellDouble: { p: false, e: false }, // «Святость» (W363): первое заклинание Чести разыграно дважды
                         firstDeathHeal: { p: false, e: false },
                         honorGuard: { p: false, e: false },
                         honorDash: { p: false, e: false },
@@ -244,7 +246,7 @@
                         baseReflect: { p: false, e: false }, // «Тёмный владыка»: первый урон базе отражён
                         bioHit: { p: false, e: false }, // «Биоугроза» (W83): раз в ход отражает урон по своим существам в базу противника
                         lastCard: { p: false, e: false }, // «Предвратие» (W95): раз в ход добирает, разыграв последнюю карту
-                        toyDiscards: { p: 0, e: 0 }, // «Коробка игрушек» (W97): сброшено карт за ход (на 2-й — добор)
+                        toyDiscards: { p: 0, e: 0 }, // «Коробка игрушек» (W97; W363): сброшено карт за ход (на 3-й — добор)
                         // «Опасности парадоксов» (paradox, противник 5-го
                         // этажа данжа Времени): первая за бой ловушка
                         // стороны, разыгранная картой, повторяется
@@ -315,7 +317,7 @@
                     burnedCards: { p: [], e: [] },
                     // «Ковка оружия» (tim208): активна до конца текущего хода
                     // стороны — существа, появившиеся ПОСЛЕ розыгрыша, тоже
-                    // получают +2 к урону ({ turn, amt }; см. addUnit)
+                    // получают +3 к урону ({ turn, amt }; см. addUnit)
                     forge: { p: null, e: null },
                     // «Конвейер» (tim225): сколько карт с руки разыграла
                     // сторона в этот ход (effCost даёт скидку Конвейерам)
@@ -802,8 +804,8 @@
                     else if (brewPanel) closeBrewPanel(); // «Варка зелий» — без выбора
                     else if (raisePanel) closeRaisePanel(); // «Поднятие мёртвых» — без выбора
                     else if (torturePanel) closeTorturePanel(); // «Пытка разума» — без выбора
-                    else if (captivatePanel) closeCaptivatePanel(); // «Плен» — без удаления
-                    else if (resurrectPanel) closeResurrectPanel(); // «Воскрешение» — без выбора
+                    else if (captivatePanel) { closeCaptivatePanel(); honorDoublePanelNext(); } // «Плен» — без удаления
+                    else if (resurrectPanel) { closeResurrectPanel(); honorDoublePanelNext(); } // «Воскрешение» — без выбора
                     else if (ritualPanel) closeRitualPanel(); // «Обряд перемен» — без выбора
                     else if (ogrePanel) ogreEscape(); // «Огр-людоед» — гибнет сам Огр
                     else if (seekPanel) finishSeek(); // «Поиск знаний» — взять, что выбрано

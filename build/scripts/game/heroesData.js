@@ -291,12 +291,12 @@
                     elems: ["decay", "strength"], starter: "decStr",
                     img: "86", ability: "lastCardDraw" },
         // W97 (спека юзера): «Коробка игрушек» — враг 2-го этажа «Портала
-        // в бездну». Герой 87 (18♥, редкая, способность secondDiscardDraw —
-        // когда владелец сбрасывает вторую карту за ход, он берёт карту;
-        // хук в noteDiscard — arenaCombat, счётчик toyDiscards)
+        // в бездну». Герой 87 (18♥, редкая, способность thirdDiscardDraw —
+        // W363: когда владелец сбрасывает ТРЕТЬЮ карту за ход, он берёт
+        // карту; хук в noteDiscard — arenaCombat, счётчик toyDiscards)
         dstrToyBox: { id: "dstrToyBox", rarity: "rare", baseHp: 18,
                       elems: ["decay", "strength"], starter: "decStr",
-                      img: "87", ability: "secondDiscardDraw" },
+                      img: "87", ability: "thirdDiscardDraw" },
         // W100 (спека юзера): «Узилище» — враг 3-го этажа «Портала в
         // бездну». Герой 88 (20♥, редкая, способность hurtSummonMinus —
         // когда существо владельца получает урон, его счётчик «Призыва»
@@ -377,12 +377,12 @@
         decMind: { id: "decMind", rarity: "common", baseHp: 13,
                    elems: ["decay"], starter: "decay",
                    img: "28", ability: "firstDiscardReplay" },
-        // 5-й этаж (арт heroes/29.png): Тлен, 14♥, первый призванный
-        // в этом бою Скелет (включая жетоны Толпы/Поля костей) наносит
-        // базе противника урон в размере своего урона
+        // 5-й этаж (арт heroes/29.png): Тлен, 14♥, W363: ваши существа
+        // с уроном 1 наносят существам и постройкам противника на 1 урон
+        // больше (armyDmg — damageUnit/crushHit)
         decArmy: { id: "decArmy", rarity: "rare", baseHp: 14,
                    elems: ["decay"], starter: "decay",
-                   img: "29", ability: "firstSkeletonStrike" },
+                   img: "29", ability: "armyDmg" },
         // 6-й этаж (арт heroes/30.png): Тлен, 15♥, первая за бой гибель
         // СВОЕГО существа лечит базу владельца на 3 (firstDeathHeal —
         // хук в killUnit)
@@ -427,11 +427,12 @@
         honRampart: { id: "honRampart", rarity: "common", baseHp: 12,
                       elems: ["honor"], starter: "honor",
                       img: "35", ability: "startDrawBuilding" },
-        // «Святость» (4-й этаж «Залов Чести», просил юзер): начиная бой
-        // берёт случайную карту заклинания стихии Честь из колоды
+        // «Святость» (4-й этаж «Залов Чести», просил юзер): W363 — ваше
+        // первое заклинание стихии Честь разыгрывается дважды
+        // (firstHonorSpellDouble — castSpell/aiPlayCard + honorSpellDoubleReady)
         honZealot: { id: "honZealot", rarity: "common", baseHp: 13,
                      elems: ["honor"], starter: "honor",
-                     img: "36", ability: "startDrawHonorSpell" },
+                     img: "36", ability: "firstHonorSpellDouble" },
         // «Отряд соседа» (5-й этаж «Залов Чести», просил юзер): первая за
         // бой способность СУЩЕСТВА ЧЕСТИ стороны активируется дополнительный
         // раз (honorRelay — honorRelayAct в arenaCards, образец «Безумный

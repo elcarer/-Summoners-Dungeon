@@ -1260,7 +1260,7 @@
                 node.addChild(globalThis.GAME_UI.button(ctx, {
                     tex: "button_menu.png", label: t("captivate.back"), x: 960, y: 762,
                     scale: 1,
-                    onTap: closeCaptivatePanel, // отказ: карта ушла в сброс, эффект вхолостую
+                    onTap: () => { closeCaptivatePanel(); honorDoublePanelNext(); }, // отказ: карта ушла в сброс, эффект вхолостую
                 }));
                 root.addChild(node);
                 captivatePanel = node;
@@ -1277,6 +1277,7 @@
                 layoutHand();
                 refreshHud();
                 checkEnd();
+                honorDoublePanelNext(); // «Святость» (W363): второй розыгрыш «Плена»
             };
 
             // ── Панель «Воскрешения» (hon200): карты СУЩЕСТВ из СВОЕГО сброса
@@ -1328,7 +1329,7 @@
                 node.addChild(globalThis.GAME_UI.button(ctx, {
                     tex: "button_menu.png", label: t("resurrect.back"), x: 960, y: 762,
                     scale: 1,
-                    onTap: closeResurrectPanel, // отказ: карта остаётся в сбросе
+                    onTap: () => { closeResurrectPanel(); honorDoublePanelNext(); }, // отказ: карта остаётся в сбросе
                 }));
                 root.addChild(node);
                 resurrectPanel = node;
@@ -1352,6 +1353,7 @@
                 B.discard.push(cardId); // поле забито / «Ловушка-пузырь» — в сброс
                 layoutHand();
                 refreshHud();
+                honorDoublePanelNext(); // «Святость» (W363): второй розыгрыш «Воскрешения»
             };
 
             // ── «Обряд перемен» (tim307, просил юзер): после возврата

@@ -1681,25 +1681,6 @@
                             });
                         }
                     }
-                    // «Армия тьмы» (decArmy, просил юзер): первый призванный
-                    // стороной Скелет (жетоны Толпы/Поля костей — тоже
-                    // скелеты) наносит базе противника урон в размере
-                    // СВОЕГО урона (по текущим бонусам/аурам). Тест-хук
-                    // _spawn удар не триггерит
-                    if (def.type === "unit" && def.subtype === "skeleton"
-                        && !opts.testSummon && !B.heroFlags.skeletonStrike[side]) {
-                        const hdA = heroDefOf(side);
-                        if (hdA && hdA.ability === "firstSkeletonStrike") {
-                            B.heroFlags.skeletonStrike[side] = true;
-                            if (u.curAtk > 0) {
-                                damageBase(side === "p" ? "e" : "p", u.curAtk,
-                                    null, u);
-                                const sp = cellXY(col, row);
-                                floatText(sp.x, sp.y - 108, `⚔${u.curAtk}`, 0xef9f8c);
-                                sfx("chpoc");
-                            }
-                        }
-                    }
                     // «Свита вождя» (goblinChainSummon, просил юзер): гоблин
                     // призвал ДРУГОГО гоблина ИЗ КОЛОДЫ или ИЗ СБРОСА
                     // (opts.viaGoblin ставят «Шаман гоблинов» и «Призыватель

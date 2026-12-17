@@ -15,7 +15,16 @@
                     || (!attacker.def.crush && !attacker.crushGrant // sg243 «Древомощь»
                         && !epochCrush(attacker))
                     || !B.units.includes(attacker) || dmg <= 0) return;
-                const raw = dmg - hpBefore;
+                // «Армия тьмы» (decArmy, W363): существо с уроном 1 уже
+                // ударило по цели на 1 сильнее (damageUnit) — перелив
+                // «Сокрушения» считается от усиленного урона
+                let hit = dmg;
+                if (attacker.def.type === "unit" && attacker.curAtk === 1) {
+                    const hdA = heroDefOf(attacker.side);
+                    if (hdA && hdA.ability === "armyDmg")
+                        hit += hdA.abilityVal || 1;
+                }
+                const raw = hit - hpBefore;
                 if (raw <= 0) return;
                 // «Пастух росянок»: Сокрушение — способность Растения, лишний
                 // урон списывается в базу дважды; «Отряд стрелков» (W72):
@@ -1547,16 +1556,16 @@
                         onBuff(v, spellsDropped, spellsDropped);
                         punch(v.node);
                     }
-                    // «Коробка игрушек» (dstrToyBox, W97): вторая СБРОШЕННАЯ
-                    // карта владельца за ход даёт добор (триггер один —
-                    // на пересечении счётчиком двойки; потраченные карты
-                    // сбросом не считаются)
+                    // «Коробка игрушек» (dstrToyBox, W97; W363): ТРЕТЬЯ
+                    // СБРОШЕННАЯ карта владельца за ход даёт добор (триггер
+                    // один — на пересечении счётчиком тройки; потраченные
+                    // карты сбросом не считаются)
                     const hdT = heroDefOf(side);
-                    if (hdT && hdT.ability === "secondDiscardDraw") {
+                    if (hdT && hdT.ability === "thirdDiscardDraw") {
                         const was = B.heroFlags.toyDiscards[side] || 0;
                         B.heroFlags.toyDiscards[side] = was + ids.length;
-                        if (was < 2 && B.heroFlags.toyDiscards[side] >= 2) {
-                            heroAbilUse(side, "secondDiscardDraw"); // W124
+                        if (was < 3 && B.heroFlags.toyDiscards[side] >= 3) {
+                            heroAbilUse(side, "thirdDiscardDraw"); // W124
                             if (side === "p") {
                                 drawCards(1);
                                 floatText(960, 640, "✧ +1", 0x9ecbe8);
