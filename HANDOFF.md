@@ -34,9 +34,14 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
   probe_w201/w208 проверки «оба дракона на 10-й день / две тени» устарели с
   W209. Протухшие пробы и разовые скрипты вычищались — не восстанавливать.
 - Лиги и турниры ИИ — docs/ai_lab.md (усреднённая лига на мозге — из PowerShell
-  `& for_work/league/bg.ps1 'for_work/league.mjs w360 20261603'`, таблицы —
-  `league_sum.mjs`; лига с полным просчётом, 7–9 часов, — `league_deep.mjs`, только
-  когда юзер попросит именно её; лига прежнего ИИ — история; турнир — `for_work/ai_lab/drive.mjs`
+  `& for_work/league/bg.ps1 'for_work/league/auto.mjs w364 20261635 5 11 1 w363'`:
+  `auto.mjs` считает, ведёт watchdog (`watch.json`/`STALL.txt`) и сам делает
+  таблицы/мету/разбор/досье/виджет + `READY.json`; проверка —
+  `node for_work/league/status.mjs w364`. НЕ оставлять долгих фоновых ожиданий в
+  сессии (`background`/`wait_for` на часы) — таймер «Работаю» зависает; подробности
+  в docs/ai_lab.md; таблицы вручную — `league_sum.mjs`; лига с полным просчётом,
+  7–9 часов, — `league_deep.mjs`, только когда юзер попросит именно её; лига
+  прежнего ИИ — история; турнир — `for_work/ai_lab/drive.mjs`
   или супервизор `for_work/ai_lab/start_auto.ps1`/`supervisor.mjs`, мягкая
   остановка — `node for_work/ai_lab/stop.mjs`/STOP-файл, процессы не
   убивать; bake — самому). Турнир — только по распоряжению юзера. Полные
