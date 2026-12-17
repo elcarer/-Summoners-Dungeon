@@ -57,12 +57,18 @@
         per: 2,      // …и столько вариантов каждой второй карты
         draw: 1,     // добор конца хода — по оценке (0 — по правилам)
         kd: 3,       // раскладов колоды на каждый вариант добора
+        // карта сверх предела руки должна окупать себя с запасом (в равной
+        // игре): из взятых мозг оставляет лучшие по СВОЕЙ же цене, и большой
+        // добор кажется ему выгоднее, чем есть. Энергии в запасе хотя бы
+        // столько, сколько во втором числе, — девать её некуда, порога нет
+        over: [0.008, 12],
         // вглубь: ход доигран, соперник ответил своим лучшим ходом
         top: 0,      // столько разных первых карт сравнить (0 — не смотреть)
         n: 6,        // …на стольких раскладах скрытого
         ms: 0,       // …пока не вышло время решения, мс (0 — без часов)
         nd: 0,       // добор — тоже вглубь, на стольких раскладах (0 — мелко)
         msd: 0,      // …и на это отдельное время, мс
+        drawPrior: 6, // …вес мелкой оценки добора — в «пробах»
         ext: 2,      // линию перед этим доиграть: ещё до стольких карт
         prior: 1,    // вес первой (мелкой) оценки — в «пробах»
         next: 0,     // после ответа — ещё столько полуходов: 1 — свой
@@ -79,7 +85,7 @@
     // длится показ одной карты врага. Промотка Арены — без глубины
     NS.BRAIN_LIVE = { top: 8, n: 16, ms: 800, next: 3, nd: 12, msd: 400 };
     // …и впрок: пока держится карта на экране или идёт марш
-    NS.BRAIN_AHEAD = { ...NS.BRAIN_LIVE, top: 10, n: 64 };
+    NS.BRAIN_AHEAD = { ...NS.BRAIN_LIVE, top: 10, n: 64, nd: 32 };
 
     // сколько верхних карт своей колоды открывает заклинание («Плен» — всю
     // руку соперника): выбирать из них — мозгу (peek)
@@ -111,7 +117,7 @@
     function pickDraw(all, o) {
         let most = 0, top = { c: null, m: 0 };
         for (const l of all) {
-            l.m = (l.s + l.v * o.prior) / (l.n + o.prior);
+            l.m = (l.s + l.v * o.drawPrior) / (l.n + o.drawPrior);
             most = Math.max(most, l.n);
         }
         for (const l of all) if (l.n >= most * 0.6 && l.m > top.m) top = l;
@@ -147,14 +153,18 @@
     }
     NS.brainMerge = function brainMerge(rs) {
         const deep = rs.filter((r) => r.root);
-        if (deep.length < 2 || !rs[0].root) return rs[0];
+        const draw = (list) => {
+            const ds = list.filter((r) => r.stop && r.draws);
+            return ds.length ? pickDraw(sum(ds.map((r) => r.draws)), NS.BRAIN_OPT)
+                : (list.find((r) => r.stop && r.draw !== null) || { draw: null }).draw;
+        };
+        // играть нечего — весь вопрос в том, сколько карт взять
+        if (!rs[0].root) return rs[0].stop ? { ...rs[0], draw: draw(rs) } : rs[0];
+        if (deep.length < 2) return rs[0];
         const all = sum(deep.map((r) => r.root)), best = pick(all, NS.BRAIN_OPT);
         const c = best.c || lost(all, best, NS.BRAIN_OPT);
         if (c) return { ...c, v: best.m, n: best.n };
-        const ds = deep.filter((r) => r.stop && r.draws);
-        const d = ds.length ? pickDraw(sum(ds.map((r) => r.draws)), NS.BRAIN_OPT)
-            : (deep.find((r) => r.stop && r.draw !== null) || { draw: null }).draw;
-        return { stop: true, v: best.m, n: best.n, draw: d };
+        return { stop: true, v: best.m, n: best.n, draw: draw(deep) };
     };
 
     // ══ МОЗГ ═══════════════════════════════════════════════════════════════
@@ -537,7 +547,9 @@
         // пять колонок одинаковы, считать их по отдельности незачем
         const twin = (list, x) => list.some((y) => y.c.id === x.c.id && y.v === x.v);
         // добор: цена каждого числа карт, какое даёт шкала, против добора по
-        // правилам. Сверх предела руки — всё реже: +1, +2, +3, +5, +8…
+        // правилам. Сверх предела руки — всё реже: +1, +2, +3, +5, +8…, и
+        // каждая лишняя карта обязана окупить себя с запасом (over), если
+        // энергии не в избытке
         async function draws(seeds) {
             let max = 0, free = 0;
             try {
@@ -546,9 +558,13 @@
                 free = A.handMax("e") - A.B.eHand.length;
             } catch (e) { return []; }
             const all = [], rule = await evalLine([], seeds);
+            if (rule < 0) return all;
+            free = Math.max(0, free);
+            const fee = ROOT.eEnergy < OPT.over[1] ? OPT.over[0] * 4 * rule * (1 - rule) : 0;
             for (let d = 0, step = 1; d <= max; d += step) {
                 const v = await evalLine([], seeds, d);
-                if (v >= 0) all.push({ c: d, v: v - rule, line: [], draw: d, s: 0, n: 0 });
+                if (v >= 0) all.push({ c: d, v: v - rule - fee * Math.max(0, d - free),
+                    line: [], draw: d, s: 0, n: 0 });
                 if (d >= free + 3) step++;
             }
             return all.sort((a, b) => b.v - a.v);
@@ -809,10 +825,10 @@
                 const sd = [];
                 for (let i = 0; i < o.kd; i++) sd.push(rand());
                 ds = await draws(sd);
-                if (root && o.nd && ds.length > 1) {
-                    const t1 = performance.now();
-                    await rounds(ds, null, rand, { ...o, n: o.nd, late: () => (o.quit && o.quit())
-                        || (o.msd > 0 && performance.now() - t1 > o.msd) });
+                if (o.top && o.nd && ds.length > 1) {
+                    const t1 = performance.now(), late = () => (o.quit && o.quit())
+                        || (o.msd > 0 && performance.now() - t1 > o.msd && !(o.idle && o.idle()));
+                    await rounds(ds, null, rand, { ...o, n: o.nd, prior: o.drawPrior, late });
                 }
                 draw = pickDraw(ds, o);
             }
@@ -821,9 +837,9 @@
             if (o.line) res.line = best.line;
             if (root) res.n = best.n; // раскладов вглубь у выбранного
             // цены линий — чтобы сложить ответы потоков (brainMerge)
-            if (o.ms && root) {
+            if (o.ms) {
                 const brief = (l) => ({ c: l.c, v: l.v, s: l.s, n: l.n });
-                res.root = root.map(brief);
+                if (root) res.root = root.map(brief);
                 if (ds) res.draws = ds.map(brief);
             }
             // все оценённые варианты — для разбора ходов (for_work/ai_smart)

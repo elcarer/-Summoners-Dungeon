@@ -78,7 +78,9 @@
         const req = j.stop ? null : await brain.foresee(m.req, m.c);
         if (!req) { if (job === j) job = null; return; }
         j.key = keyOf(req.b);
+        // idle — ответа ещё не ждут: добор считать дольше своего времени
         const r = await brain.decide(req, { breathe, quit: () => j.stop,
+            idle: () => !j.ask && past() < AHEAD_MS,
             late: () => j.stop || past() > (j.ask ? req.opt.ms : AHEAD_MS) });
         if (j.stop) return;
         j.r = r;
