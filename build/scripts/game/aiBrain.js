@@ -1229,6 +1229,16 @@
             // подземелье боя — для его особенностей (multiFury и соседи)
             A.brainCave = () => (G.dungeon
                 ? { cave: G.dungeon.cave, floor: G.dungeon.floor } : null);
+            // W365 (юзер): бой открытого мира (дикие, отряды у входов, охрана
+            // мостов и Тлена, драконы — world.js ставит G.worldFrom, F5 его
+            // переносит) ведёт прежний ИИ — без просчёта и сети: игроки
+            // жаловались, что и в мире бои стали тяжёлыми. Мозг — в
+            // подземельях и на Арене столиц (игрок там не сражается); лига,
+            // симулятор и проверки worldFrom не ставят — у них мозг, как был
+            A.brainOn = function brainOn() {
+                const link = NS.brainLink;
+                return !!link && !!link.enabled && !G.worldFrom;
+            };
             // журнал, кэши ИИ полухода и показ — в снимок для мозга не идут
             const DROP = new Set(["playLog", "watch", "eDeckBase", "aiPlan",
                 "resultBtn", "hiddenDraw", "flyFrom", "brainDraw", "__pool", "__pass", "__combos", "__styleCtx",
@@ -1244,28 +1254,27 @@
             // вход в бой: поднять поток и дать ему одну позицию на разогрев —
             // первый просчёт «холодного» кода втрое медленнее
             A.brainWarm = function brainWarm() {
-                const link = NS.brainLink;
-                if (!link || !link.enabled || link.state !== "off") return;
-                link.ask(brainRequest({ top: 4, n: 2 }));
+                // бой без мозга — потоки не поднимать: процессор свободен
+                if (!brainOn() || NS.brainLink.state !== "off") return;
+                NS.brainLink.ask(brainRequest({ top: 4, n: 2 }));
             };
             // начало хода врага: пока идут тики и марш, мозг уже думает
             A.brainAhead = function brainAhead(c = null, req = null) {
-                if (live() && NS.brainLink.enabled) NS.brainLink.ahead(
+                if (live() && brainOn()) NS.brainLink.ahead(
                     { ...(req || brainRequest()), opt: NS.BRAIN_AHEAD }, c);
             };
             // рука в конце хода больше предела — что сбросить (aiTrimHand);
             // null — по правилам
             A.brainTrim = async function brainTrim() {
-                const link = NS.brainLink;
-                if (!link || !link.enabled) return null;
-                const r = await link.ask({ ...brainRequest(null), trim: 1 });
+                if (!brainOn()) return null;
+                const r = await NS.brainLink.ask({ ...brainRequest(null), trim: 1 });
                 return (r && r.drop) || null;
             };
             // заклинание id открывает карты — какую взять (aiAim); null — по
             // правилам. Вызов — когда карта уже разыграна
             A.brainPeek = async function brainPeek(id) {
                 const link = NS.brainLink, n = peekOf(CARDS[id].spell);
-                if (!n || !link || !link.enabled
+                if (!n || !brainOn()
                     || Math.min(n, (n === Infinity ? B.hand : B.eDeck).length) < 2) return null;
                 const r = await link.ask({ ...brainRequest(null), peek: id });
                 return (r && r.tg) || null;
@@ -1275,7 +1284,7 @@
             A.brainTurn = async function brainTurn() {
                 const link = NS.brainLink, b = B;
                 b.brainDraw = null;
-                if (!link || !link.enabled) return false;
+                if (!brainOn()) return false;
                 const dead = () => B !== b || b.stopped || b.phase === "over";
                 let redo = 0;
                 for (let n = 0; n < 60; n++) {
