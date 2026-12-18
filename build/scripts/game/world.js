@@ -1343,6 +1343,27 @@
             const shadow = new PIXI.Graphics(); // эллипс ставит placeShadow
             return { sprite, shadow, sheet };
         }
+        // W371 (юзер): название врага над спрайтом (как имена городов и
+        // арок) — текст из локали по энкаунтеру. Живёт в общем y-sort
+        // слое под туманом войны (zIndex чуть выше спрайта), позицию
+        // ведёт update (у боссов в полёте она пишется мимо контроллера);
+        // мировые боссы — крупнее и золотом
+        function addSquadLabel(s) {
+            const t = GAME_LOC.t("enc." + s.enc + ".title");
+            if (!t) return;
+            const boss = s.kind === "boss";
+            const l = label(t, boss ? 18 : 14, boss ? 0xf0c96a : 0xffe9b0, 0);
+            s.label = l;
+            if (objLayer) objLayer.addChild(l);
+            syncSquadLabel(s);
+        }
+        function syncSquadLabel(s) {
+            if (!s.label || !s.sprite) return;
+            const x = s.id !== null ? COMPONENTS.positionX[s.id] : s.st.x;
+            const y = s.id !== null ? COMPONENTS.positionY[s.id] : s.st.y;
+            s.label.position.set(x, y - s.sprite.height - 4);
+            s.label.zIndex = y + 0.5;
+        }
         // W223 (юзер): тень персонажа мира — по пикселям его кадра
         // (GAME_SHADOWS, shadows.js): ширина фигуры и линия ног своего
         // листа, разворот — свой ряд (конь вбок — длинная тень). x, y —
@@ -1562,6 +1583,7 @@
             });
             ECS.addComponent(world, s.id, "ctrlVI", 0);
             ECS.addComponent(world, s.id, "ctrlVJ", 0);
+            addSquadLabel(s);
             squads.push(s);
         }
         // W257 (юзер: дракон летал всегда «анфас»): в полёте позиция
@@ -2828,6 +2850,7 @@
                         });
                         ECS.addComponent(world, s.id, "ctrlVI", 0);
                         ECS.addComponent(world, s.id, "ctrlVJ", 0);
+                        addSquadLabel(s);
                         squads.push(s);
                     }
                 };
@@ -2881,6 +2904,7 @@
                     });
                     ECS.addComponent(world, s.id, "ctrlVI", 0);
                     ECS.addComponent(world, s.id, "ctrlVJ", 0);
+                    addSquadLabel(s);
                     squads.push(s);
                 }
                 // мировые боссы (W136): восстановление на карте из сейва
@@ -3656,6 +3680,9 @@
                         COMPONENTS.ctrlVJ[s.id] = 0;
                     }
                 }
+                // W371: названия врагов — всегда над спрайтом (в т.ч. у
+                // боссов в полёте и при заморозке отрядов)
+                for (const s of squads) syncSquadLabel(s);
                 // улетевшие за край мировые боссы — снять с карты (W136);
                 // вернутся в следующем 10-дневном цикле, если не убиты
                 for (let bi = squads.length - 1; bi >= 0; bi--) {
@@ -3665,6 +3692,7 @@
                     bs.sprite.destroy();
                     bs.shadow.destroy();
                     if (bs.glow) bs.glow.destroy();
+                    if (bs.label) bs.label.destroy();
                     squads.splice(bi, 1);
                     // W201 (юзер): надпись «{name} покидает мир…» убрана —
                     // игрок не должен знать о поведении боссов
@@ -4174,6 +4202,13 @@
                     id: s.id, aggro: !!s.aggro,
                     x: s.id !== null ? COMPONENTS.positionX[s.id] : null,
                     y: s.id !== null ? COMPONENTS.positionY[s.id] : null,
+                    // W371: название над спрайтом (текст, позиция, слой)
+                    label: s.label ? s.label.text : null,
+                    labelX: s.label ? Math.round(s.label.x) : null,
+                    labelY: s.label ? Math.round(s.label.y) : null,
+                    labelZ: s.label ? +s.label.zIndex.toFixed(2) : null,
+                    labelFont: s.label ? s.label.style.fontSize : null,
+                    labelOnLayer: !!(s.label && s.label.parent === objLayer),
                 })),
                 // W257 (тесты): драконы-боссы — фаза, взгляд и ряд листа,
                 // погоня (hunt) и свечение, цель и точка посадки
