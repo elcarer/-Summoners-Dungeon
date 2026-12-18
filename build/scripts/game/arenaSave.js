@@ -71,7 +71,6 @@
                 if (torturePanel) closeTorturePanel();
                 if (captivatePanel) closeCaptivatePanel();
                 if (resurrectPanel) closeResurrectPanel();
-                if (B) B.honorDoublePanel = null; // «Святость» (W363): недоделанный повтор панели не переживает снимок
                 if (ritualPanel) closeRitualPanel();
                 if (costBanPanel) closeCostBanPanel(); // W347: выбор числа переживёт снимок (costBanPick)
                 B.ritual = null; // «Обряд перемен»: недоделанный выбор отменён

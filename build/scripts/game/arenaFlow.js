@@ -210,19 +210,17 @@
             };
 
             // ── Способность героя «начиная бой берёт дополнительную случайную
-            // карту … из колоды» (просил юзер): «Банда гоблинов» — карту
-            // гоблина, «Буйная растительность» — карту растения, «Укрепления»
-            // — карту постройки, «Чёрная магия» — заклинание стихии Тлен.
-            // (У «Лесных зверей» startPlayAnimal — карта Животного
-            // разыгрывается на поле; «Святость» с W363 — первое заклинание
-            // Чести разыгрывается дважды, см. honorSpellDoubleReady.)
+            // карту … из колоды» (просил юзер): «Буйная растительность» —
+            // карту растения, «Укрепления» — карту постройки, «Чёрная магия»
+            // — заклинание стихии Тлен. (У «Лесных зверей» startPlayAnimal и
+            // «Банды гоблинов» startPlayGoblin — карта разыгрывается на поле,
+            // см. ниже.)
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
                 const hd = heroDefOf(side);
                 if (!hd) return;
-                const want = hd.ability === "startDrawGoblin" ? "goblin"
-                    : hd.ability === "startDrawPlant" ? "plant"
+                const want = hd.ability === "startDrawPlant" ? "plant"
                     : hd.ability === "startDrawDecaySpell" ? "decaySpell"
                     : hd.ability === "startDrawBuilding" ? "building" : null;
                 if (!want) return;
@@ -230,8 +228,7 @@
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const hand = side === "p" ? B.hand : B.eHand;
                 const pool = deck.map((id, i) => ({ id, i, def: CARDS[id] }))
-                    .filter((x) => want === "goblin" ? isGoblin(x.def)
-                        : want === "decaySpell"
+                    .filter((x) => want === "decaySpell"
                             ? x.def.type === "spell" && x.def.elem === "decay"
                         : want === "building" ? x.def.type === "building"
                             : !!x.def.plant); // растение — существо или постройка
@@ -322,6 +319,38 @@
                     for (let c = 0; c < GRID; c++)
                         if (!unitAt(c, r)) free.push([c, r]);
                 if (!pool.length || !free.length) return;
+                const pick = pool[(Math.random() * pool.length) | 0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                deck.splice(deck.indexOf(pick.id), 1);
+                discard.push(pick.id);
+                noteDiscard(1, side, [pick.id]);
+                addUnit(side, pick.id, col, row);
+                const p = cellXY(col, row);
+                floatText(p.x, p.y - 108,
+                    GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                sfx("chpoc");
+            };
+
+            // ── «Банда гоблинов» (startPlayGoblin, W369 — правка юзера):
+            // в начале боя сторона РАЗЫГРЫВАЕТ случайную карту Гоблина
+            // (существо с isGoblin) из колоды на случайную свободную клетку
+            // поля боя — без траты энергии. Розыгрыш полноценный: addUnit,
+            // карта уходит из колоды в сброс. Зовётся из enter() рядом с
+            // «Живыми костями» и «Лесными зверями».
+            A.startPlayGoblin = function startPlayGoblin(side) {
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startPlayGoblin") return;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                    .filter((x) => x.def && x.def.type === "unit"
+                        && isGoblin(x.def));
+                const free = [];
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) free.push([c, r]);
+                if (!pool.length || !free.length) return;
+                heroAbilUse(side, "startPlayGoblin"); // W124: лог способностей
                 const pick = pool[(Math.random() * pool.length) | 0];
                 const [col, row] = free[(Math.random() * free.length) | 0];
                 deck.splice(deck.indexOf(pick.id), 1);

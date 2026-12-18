@@ -613,12 +613,12 @@
                 }
             };
 
-            // «Аура света» (hon199), конец хода владельца: каждое его существо
-            // со световой меткой бьёт соседних (верт/гориз) СУЩЕСТВ противника
-            // снятием 1 жизни — напрямую, не «входящим уроном» (как у
-            // «Тёмного алтаря»: защита и «Ответ» не срабатывают), на 0♥
-            // жертва погибает. Тик зовётся там же, где «Стена костров»/
-            // «Росток» конца хода стороны
+            // «Аура света» (hon199, W369 — правка юзера), конец хода
+            // владельца: каждое его существо со световой меткой наносит
+            // соседним (верт/гориз) СУЩЕСТВАМ противника 2 урона штатным
+            // damageUnit (защита/купол/реакции работают, на 0♥ жертва
+            // погибает; убийцы-существа нет — это не атака). Тик зовётся там
+            // же, где «Стена костров»/«Росток» конца хода стороны
             A.auraLightTick = function auraLightTick(side) {
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.lightAura || !B.units.includes(u)) continue;
@@ -629,15 +629,8 @@
                         && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1);
                     for (const v of foes) {
                         if (!B.units.includes(v)) continue;
-                        v.hp -= 1;
+                        damageUnit(v, 2, null, "dam");
                         recalcAuras();
-                        const hn = v.node.getChildByName("hp");
-                        if (hn) hn.text = String(Math.max(0, v.hp));
-                        const vp = cellXY(v.col, v.row);
-                        floatText(vp.x, vp.y - 60, "−1♥", 0xef9f8c);
-                        punch(v.node);
-                        sfx("chpoc");
-                        if (v.hp <= 0) killUnit(v, null);
                     }
                 }
                 refreshHud();

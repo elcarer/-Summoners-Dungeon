@@ -12,7 +12,8 @@
     // ключ = id энкаунтера (ENCOUNTERS.<id>.hero ссылается сюда), defeat
     // добавляет карту в коллекцию героев (G.captured). Способности работают
     // у ОБЕИХ сторон: ИИ играет своим персонажем, игрок — захваченной
-    // картой. ability: startDrawGoblin — добор карты гоблина в начале боя;
+    // картой. ability: startPlayGoblin — разыгрывает случайную карту
+    // Гоблина из колоды на случайную клетку поля боя в начале боя;
     // startPlayTraps — разыгрывает карты ловушек из колоды в начале боя;
     // firstSpellDmg — первое уронное заклинание боя +1;
     // strengthSpellDmg — заклинания Силы наносят на 1 урон больше (любой
@@ -55,9 +56,12 @@
             baseHp: 15, elems: ["decay"], starter: "decay",
             img: "24", ability: "firstSummonSlay",
         },
+        // «Банда гоблинов» (W369, юзер): в начале боя разыгрывает случайную
+        // карту Гоблина из колоды на случайную клетку поля боя
+        // (startPlayGoblin — arenaFlow, вызов из enter)
         gob: { id: "gob", rarity: "common", baseHp: 10,
                elems: ["strength"], starter: "strength",
-               img: "2", ability: "startDrawGoblin" },
+               img: "2", ability: "startPlayGoblin" },
         gobBig: { id: "gobBig", rarity: "common", baseHp: 11,
                   elems: ["strength"], starter: "strength",
                   img: "3", ability: "firstSpellDmg", abilityVal: 1 },
@@ -430,12 +434,13 @@
         honRampart: { id: "honRampart", rarity: "common", baseHp: 12,
                       elems: ["honor"], starter: "honor",
                       img: "35", ability: "startDrawBuilding" },
-        // «Святость» (4-й этаж «Залов Чести», просил юзер): W363 — ваше
-        // первое заклинание стихии Честь разыгрывается дважды
-        // (firstHonorSpellDouble — castSpell/aiPlayCard + honorSpellDoubleReady)
+        // «Святость» (4-й этаж «Залов Чести», просил юзер): W369 — когда
+        // вы разыгрываете заклинание стихии Честь, случайный союзник
+        // (ваше существо, постройка или база) получает 1 жизнь
+        // (honorSpellAllyHeal — castSpell/aiPlayCard)
         honZealot: { id: "honZealot", rarity: "common", baseHp: 13,
                      elems: ["honor"], starter: "honor",
-                     img: "36", ability: "firstHonorSpellDouble" },
+                     img: "36", ability: "honorSpellAllyHeal" },
         // «Отряд соседа» (5-й этаж «Залов Чести», просил юзер): первая за
         // бой способность СУЩЕСТВА ЧЕСТИ стороны активируется дополнительный
         // раз (honorRelay — honorRelayAct в arenaCards, образец «Безумный

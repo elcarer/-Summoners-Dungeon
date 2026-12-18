@@ -1138,7 +1138,6 @@
                     layoutHand();
                     redrawHighlight();
                     refreshHud();
-                    if (wasRes) honorDoublePanelNext(); // «Святость» (W363): второй розыгрыш «Воскрешения»
                     return;
                 }
                 if (B.selected === null) {

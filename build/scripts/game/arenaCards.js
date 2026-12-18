@@ -503,34 +503,24 @@
                     `↩ ${GAME_LOC.t(`card.${cardId}.name`)}`, 0x9fd489);
                 sfx("chpoc");
             };
-            // «Святость» (honZealot, W363): ПЕРВОЕ за бой заклинание стихии
-            // Честь стороны разыгрывается дважды — эффект применяется второй
-            // раз бесплатно (та же цель; вызывающий код повторяет розыгрыш
-            // в castSpell/aiPlayCard). Панельные заклинания («Плен»,
-            // «Воскрешение») повторяются после выбора в панели — очередь
-            // B.honorDoublePanel (honorDoublePanelNext).
-            A.honorSpellDoubleReady = function honorSpellDoubleReady(side, def) {
+            // «Святость» (honZealot, W369 — правка юзера): когда сторона
+            // разыгрывает заклинание стихии Честь, случайный союзник — своё
+            // существо, постройка или база — получает 1 жизнь. Зовётся из
+            // castSpell/aiPlayCard после розыгрыша (как «Мастера огня»;
+            // касты рун и повторы карт не считаются). База — последний
+            // «билет» пула, как у «Полевого медика».
+            A.honorSpellAllyHeal = function honorSpellAllyHeal(side, def) {
                 if (!B || !def || def.type !== "spell" || def.elem !== "honor")
                     return false;
-                if (!B.heroFlags.honorSpellDouble)
-                    B.heroFlags.honorSpellDouble = { p: false, e: false };
-                if (B.heroFlags.honorSpellDouble[side]) return false;
                 const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "firstHonorSpellDouble") return false;
-                B.heroFlags.honorSpellDouble[side] = true;
-                heroAbilUse(side, "firstHonorSpellDouble"); // W124: лог способностей
-                floatText(960, side === "p" ? 640 : 300, "×2", 0xffd98c);
-                sfx("chpoc");
+                if (!hd || hd.ability !== "honorSpellAllyHeal") return false;
+                const pool = B.units.filter((v) => v.side === side
+                    && B.units.includes(v));
+                const pick = (Math.random() * (pool.length + 1)) | 0;
+                heroAbilUse(side, "honorSpellAllyHeal"); // W124: лог способностей
+                if (pick >= pool.length) healBase(side, 1);
+                else healUnit(pool[pick], 1);
                 return true;
-            };
-            // Повтор панельного заклинания Чести («Плен»/«Воскрешение»):
-            // зовётся после того, как первая панель отработала (выбор/отказ).
-            A.honorDoublePanelNext = function honorDoublePanelNext() {
-                if (!B || !B.honorDoublePanel) return false;
-                const q = B.honorDoublePanel;
-                B.honorDoublePanel = null;
-                if (q.side !== "p") return false;
-                return applySpellP(q.cardId, null, true) !== false;
             };
             // «Дуновение опасности» (firstSpellEnergy): первое заклинание
             // стороны в бою даёт её владельцу +1⚡. Зовётся после оплаты

@@ -993,9 +993,8 @@
                     const u = unitAt(target.col, target.row);
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     // в конце хода владельца соседние СУЩЕСТВА противника
-                    // теряют 1 жизнь (auraLightTick); метка умирает вместе
-                    // с носителем. Повторное наложение (двойной розыгрыш)
-                    // метку не дублирует
+                    // получают 2 урона (auraLightTick); метка умирает вместе
+                    // с носителем. Повторное наложение метку не дублирует
                     if (!u.lightAura) {
                         u.lightAura = true;
                         const mark = markNode("auraMark", "aura", -36, -54);
@@ -1739,22 +1738,13 @@
                 consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
                 B.playCtx = null;
-                // «Святость» (honZealot, W363): первое заклинание стихии
-                // Честь разыгрывается дважды — повторяем эффект бесплатно
-                // (та же цель). Панельные («Плен»/«Воскрешение») — второй
-                // панелью после выбора первой (B.honorDoublePanel).
-                if (def.elem === "honor" && honorSpellDoubleReady("p", def)) {
-                    if (def.spell.captivate || def.spell.resurrect)
-                        B.honorDoublePanel = { side: "p", cardId };
-                    else
-                        applySpellP(cardId, target, true);
-                }
                 if (resetHand) confuseRunes("p", resetHand); // обе стороны (спека)
                 if (brainstorm) // сброс остатка руки уже без карты штурма:
                     // добор = (рука сейчас) + 2, итого «столько же и ещё +1»
                     discardHandDraw("p", B.hand.length + 2);
                 heroFirstSpellEnergy("p"); // «Дуновение опасности»: +1⚡ за 1-е заклинание
                 heroStrReplay("p", cardId, def); // «Мастера огня»
+                honorSpellAllyHeal("p", def); // «Святость»: случайный союзник +1♥
                 B.lastSpell.p = cardId;
                 afterSpellPlayed("p"); // «Заклинатель клинков» и его соседи
                 layoutHand();

@@ -950,7 +950,7 @@
                 if ((ab === "trapEcho" || ab === "startPlayTraps"
                     || ab === "firstTrapEnergy" || ab === "trapReplay")
                     && def.type === "trap") s += AI_W.synTrap;
-                if (ab === "startDrawGoblin"
+                if (ab === "startPlayGoblin"
                     && (def.isGoblin || def.creature === "goblin"
                         || def.race === "goblin")) s += AI_W.synGoblin;
                 if (ab === "nonPlaySummonAtk" && def.type === "unit") s += AI_W.synUnit;
@@ -972,7 +972,7 @@
                     && def.subtype === "skeleton") s += AI_W.synSkel;
                 if (ab === "armyDmg" && def.type === "unit"
                     && (def.atk || 0) === 1) s += AI_W.synUnit;
-                if (ab === "firstHonorSpellDouble" && def.type === "spell"
+                if (ab === "honorSpellAllyHeal" && def.type === "spell"
                     && def.elem === "honor") s += AI_W.synSpell;
                 return s;
             };
@@ -2564,7 +2564,7 @@
                     if (s.captivate) v += 1.6; // hon197: удаление карты призыва из руки
                     if (s.resurrect) v += 1.8; // hon200: бесплатный призыв из сброса
                     if (s.ritualTrade) v += 1.2; // tim307: обмен + сброс карты
-                    if (s.lightAura) v += 1.0; // hon199: −1♥ соседям каждый ход
+                    if (s.lightAura) v += 1.0; // hon199: 2 урона соседям каждый ход
                     if (s.counterStrike) v += 0.9; // hon335: ответ на атаку
                     if (s.poison) v += 1.4; // dec144: растущий яд — тариф выше
                     if (s.destroy) v += 2.7; // dec145: убийство любого существа минус карта

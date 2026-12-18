@@ -63,7 +63,6 @@
                         layoutHand();
                         redrawHighlight();
                         refreshHud();
-                        honorDoublePanelNext(); // «Святость» (W363): второй розыгрыш «Воскрешения»
                     }
                 });
                 ctx.ui.addChild(root);
@@ -238,7 +237,6 @@
                         digReward: { p: false, e: false },
                         discardReplay: { p: false, e: false },
                         skeletonStrike: { p: false, e: false }, // W363: старая «Армия тьмы», оставлен для признаков мозга
-                        honorSpellDouble: { p: false, e: false }, // «Святость» (W363): первое заклинание Чести разыграно дважды
                         firstDeathHeal: { p: false, e: false },
                         // W367: счётчик срабатываний «Мятежников» (0..3 — первые три существа)
                         honorDash: { p: 0, e: 0 },
@@ -521,6 +519,11 @@
                 // клетку поля боя без траты энергии
                 if (eHeroDef && eHeroDef.ability === "startPlayAnimal") startPlayAnimal("e");
                 if (heroDef && heroDef.ability === "startPlayAnimal") startPlayAnimal("p");
+                // «Банда гоблинов» (startPlayGoblin, W369 — правка юзера):
+                // в начале боя разыгрывает случайную карту Гоблина из колоды
+                // на случайную клетку поля боя без траты энергии
+                if (eHeroDef && eHeroDef.ability === "startPlayGoblin") startPlayGoblin("e");
+                if (heroDef && heroDef.ability === "startPlayGoblin") startPlayGoblin("p");
                 // «Бой во времени» (startPlayDelayed, W352 — правка юзера):
                 // в начале боя разыгрывает случайный призыв со «Сдвигом» из
                 // колоды в случайную клетку поля боя без траты энергии
@@ -808,8 +811,8 @@
                     else if (brewPanel) closeBrewPanel(); // «Варка зелий» — без выбора
                     else if (raisePanel) closeRaisePanel(); // «Поднятие мёртвых» — без выбора
                     else if (torturePanel) closeTorturePanel(); // «Пытка разума» — без выбора
-                    else if (captivatePanel) { closeCaptivatePanel(); honorDoublePanelNext(); } // «Плен» — без удаления
-                    else if (resurrectPanel) { closeResurrectPanel(); honorDoublePanelNext(); } // «Воскрешение» — без выбора
+                    else if (captivatePanel) closeCaptivatePanel(); // «Плен» — без удаления
+                    else if (resurrectPanel) closeResurrectPanel(); // «Воскрешение» — без выбора
                     else if (ritualPanel) closeRitualPanel(); // «Обряд перемен» — без выбора
                     else if (ogrePanel) ogreEscape(); // «Огр-людоед» — гибнет сам Огр
                     else if (seekPanel) finishSeek(); // «Поиск знаний» — взять, что выбрано

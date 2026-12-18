@@ -41,8 +41,7 @@
                 const chain = A.__castChain;
                 if (chain && chain.length) chain.pop();
             };
-            A.__aiLastCol = null; // W363: колонка последнего «Испепеляющего луча» ИИ
-            A.enemyCastSpellEffect = function enemyCastSpellEffect(def, free = false, focus = null, fromHand = false, forceCol = null) {
+            A.enemyCastSpellEffect = function enemyCastSpellEffect(def, free = false, focus = null, fromHand = false) {
                 castFuseCheck(cardIdOf(def));
                 const outer = A.__castChain.length === 1; // внешний каст гасит петлю
                 A.spellCasting = true;
@@ -63,10 +62,10 @@
                 fxSpellCast(def, focus, "e", origin);
                 try {
                     if (outer) {
-                        try { enemyCastSpellEffectInner(def, free, focus, fromHand, forceCol); }
+                        try { enemyCastSpellEffectInner(def, free, focus, fromHand); }
                         catch (e) { if (!(e && e.loopFuse)) throw e; }
                     } else {
-                        enemyCastSpellEffectInner(def, free, focus, fromHand, forceCol);
+                        enemyCastSpellEffectInner(def, free, focus, fromHand);
                     }
                 } finally {
                     A.castFuseExit();
@@ -109,7 +108,7 @@
                 return dropped; // фактическое число — урон/пары по нему
             };
 
-            A.enemyCastSpellEffectInner = function enemyCastSpellEffectInner(def, free = false, focus = null, fromHand = false, forceCol = null) {
+            A.enemyCastSpellEffectInner = function enemyCastSpellEffectInner(def, free = false, focus = null, fromHand = false) {
                 const s = def.spell;
                 castTargetOff = 0;
                 // Журнал боя (W194): сброс цели перед эффектами; саму цель
@@ -907,10 +906,8 @@
                     // где удар по существам окупается; стена костров — ряд,
                     // где огонь окупается
                     if (s.columnDmg) {
-                        const col = forceCol !== null && forceCol !== undefined
-                            ? forceCol : aiColumnPick(s.columnDmg);
+                        const col = aiColumnPick(s.columnDmg);
                         if (col === null) return; // невыгодной колонки нет
-                        A.__aiLastCol = col; // W363: повтор «Святости» — та же колонка
                         const dmg = s.columnDmg + altarBonus("e");
                         const fs = heroSpellBonus(def, "e", false, true);
                         A.fxHint = "mass"; // массовый урон — Impact frame

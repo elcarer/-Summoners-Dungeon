@@ -605,18 +605,6 @@
                         enemyCastSpellEffect(def, false,
                             tg ? unitAt(tg[0], tg[1]) : null, true);
                     } finally { A.aiAim = null; }
-                    // «Святость» (honZealot, W363): первое заклинание стихии
-                    // Честь разыгрывается дважды — тот же эффект второй раз
-                    // бесплатно (та же цель; колонка «Испепеляющего луча» —
-                    // та же, что выбрал первый розыгрыш)
-                    if (def.elem === "honor"
-                        && honorSpellDoubleReady("e", def)) {
-                        const aim2 = A.__aiAim || null;
-                        try {
-                            enemyCastSpellEffect(def, true, aim2, false,
-                                def.spell.columnDmg ? A.__aiLastCol : null);
-                        } finally { A.aiAim = null; }
-                    }
                 }
                 B.playCtx = null;
                 // indexOf: панельные эффекты кладут карты в руку —
@@ -643,6 +631,7 @@
                 if (isBurn()) burnOut(); else discard();
                 cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                 heroStrReplay("e", cardId, def); // «Мастера огня»
+                honorSpellAllyHeal("e", def); // «Святость»: случайный союзник +1♥
                 B.lastSpell.e = cardId;
                 afterSpellPlayed("e"); // «Заклинатель клинков» на поле
                 hideEnemyCard();
