@@ -238,7 +238,8 @@
                         honorSpellDouble: { p: false, e: false }, // «Святость» (W363): первое заклинание Чести разыграно дважды
                         firstDeathHeal: { p: false, e: false },
                         honorGuard: { p: false, e: false },
-                        honorDash: { p: false, e: false },
+                        // W367: счётчик срабатываний «Мятежников» (0..3 — первые три существа)
+                        honorDash: { p: 0, e: 0 },
                         honorRelay: { p: false, e: false },
                         firstCard: { p: false, e: false }, // чья сторона уже разыгрывала карту («Магопуты», W77)
                         speedAtk: { p: false, e: false },

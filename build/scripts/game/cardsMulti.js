@@ -700,13 +700,14 @@
                    rarity: "common", elem: "decStr",
                    multi: ["decay", "strength"],
                    color: 0xc05a3e, img: "decay_strength/294" },
-        // «Гаргул» (dstr295): 3/3 с «Полётом» (flyOver, как «Нетопырь»);
+        // «Гаргул» (dstr295): 2/2 с «Полётом» (flyOver, как «Нетопырь»;
+        // W367: 3/3 → 2/2);
         // когда владелец СБРАСЫВАЕТ этого гаргула (не разыгрывает!), карта
         // удаляется из сброса и РАЗЫГРЫВАЕТСЯ — призыв в свободную клетку
         // своих рядов (gargoyleSelfPlay — arenaCombat; нет клетки —
         // остаётся в сбросе); когда владелец сбрасывает заклинание,
         // гаргул получает +1/+1 (за каждое сброшенное заклинание)
-        dstr295: { type: "unit", cost: 5, atk: 3, hp: 3, speed: 1,
+        dstr295: { type: "unit", cost: 5, atk: 2, hp: 2, speed: 1,
                    creature: "animal", sheet: "bat", // Животное, лист нетопыря (летает)
                    subtype: "animal", // подтип — по спеке юзера (Животное)
                    ability: "flyOver",
@@ -748,12 +749,13 @@
                    rarity: "rare", elem: "decStr",
                    multi: ["decay", "strength"],
                    color: 0xc05a3e, img: "decay_strength/298" },
-        // «Возжённый нетопырь» (dstr299): Животное 7/7 с «Полётом» за 8⚡;
+        // «Возжённый нетопырь» (dstr299): Животное 6/6 с «Полётом» за 8⚡
+        // (W367: 7/7 → 6/6);
         // альтернативная стоимость — вместо уплаты цены владелец может
         // СКИНУТЬ с руки карты общей ценой ровно 8 (flyAltCost — выбор
         // панелью сброса у игрока, точный поднабор у ИИ; бесплатный
         // розыгрыш — через journeySummon, как «Глубокое путешествие»)
-        dstr299: { type: "unit", cost: 8, atk: 7, hp: 7, speed: 1,
+        dstr299: { type: "unit", cost: 8, atk: 6, hp: 6, speed: 1,
                    creature: "animal", sheet: "bat", // Животное, лист нетопыря
                    subtype: "animal", // подтип — по спеке юзера (Животное)
                    ability: "flyOver",
@@ -761,12 +763,13 @@
                    rarity: "epic", elem: "decStr",
                    multi: ["decay", "strength"],
                    color: 0xc05a3e, img: "decay_strength/299" },
-        // «Мини-портал» (dstr300): постройка 2⚡ 0/3 — когда владелец
+        // «Мини-портал» (dstr300): постройка 2⚡ 0/2 (W367: 3♥ → 2♥) —
+        // когда владелец
         // СБРАСЫВАЕТ карту призыва (существо), первая его «Мини-портал»
         // разыгрывает этот призыв в пустую клетку по соседству с собой
         // БЕЗ траты энергии и теряет 1 жизнь (miniPortal — noteDiscard,
         // arenaCombat; нет клетки/портала — призыв остаётся в сбросе)
-        dstr300: { type: "building", cost: 2, atk: 0, hp: 3,
+        dstr300: { type: "building", cost: 2, atk: 0, hp: 2,
                    miniPortal: true,
                    rarity: "epic", elem: "decStr",
                    multi: ["decay", "strength"],
