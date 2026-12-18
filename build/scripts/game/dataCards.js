@@ -647,6 +647,12 @@
     // секретный герой подземелья МУДРОСТИ (wis, «Подземные ключи»).
     const SECRET_HEROES = { gob: "strFire", dec: "spectre", grw: "mycGrowth",
         hon: "honPure", tim: "claytronic", wis: "accountant" };
+    // W374: герои, которые уже участвуют в лиге и турнирах (пул лиги —
+    // тот же, что у for_work/sim_fast.mjs), но ещё не спавнятся в мире:
+    // квест/энкаунтер Шестиглавого добавим позже. id энкаунтеров
+    // (ENCOUNTERS.<id> — герой и ядро колоды); в HERO_FOE_ORDER — для
+    // вкладки «Герои».
+    const LEAGUE_HEROES = ["sixHead"];
     // Колода врага: ядро архетипа; весь добор — только боссу (просил
     // юзер): с глубиной (floor ≥ 1) +2 карты из grow за этаж и 3..8 карт
     // общего добора, в котором шанс эпических растёт от 0% (этаж 1) до
@@ -848,7 +854,7 @@
         FLOOR_MOBS_GROWTH, FLOOR_MOBS_WISDOM, FLOOR_MOBS_DECAY,
         FLOOR_MOBS_HONOR, FLOOR_MOBS_TIME,
         MOB_TABLES, ENEMY_FILL, ENEMY_FILLS, CAVES, WORLD_BOSSES,
-        SECRET_HEROES,
+        SECRET_HEROES, LEAGUE_HEROES,
         STARTER_DECKS, STARTER_COLLECTIONS, HERO_STARTER_DECKS,
         HEROES, HERO_ORDER, HERO_FOE_ORDER,
         caveDeckFor,

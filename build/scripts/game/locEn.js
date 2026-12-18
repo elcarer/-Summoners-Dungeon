@@ -1760,6 +1760,10 @@
             "arena.costBanDeny": "Cost {n} is banned",
             "costban.title": "Cost Ban",
             "costban.hint": "Choose a number from 0 to 9 — cards with that cost cannot be played until the start of your next turn (including the opponent's turn)",
+            // W374: The Six-Headed — legendary six-element hero (quest and
+            // world appearance come later)
+            "enc.sixHead.title": "The Six-Headed",
+            "hero.sixHead.ability": "At the start of your turn, if your base has 10 lives or less — swap base life totals with the opponent. Minimum deck size is 60 cards",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior

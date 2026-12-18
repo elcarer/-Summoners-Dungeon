@@ -237,6 +237,11 @@
                 // Силы): одна случайная сожжённая в этом бою карта
                 // возвращается в колоду — сразу после «начала хода» героя
                 heroBurnReturn(side);
+                // W374 «Шестиглавый» (baseSwapLow; легендарный шестицветный
+                // герой): в начале своего хода, если у ЕГО базы 10 жизней или
+                // меньше, базы меняются текущими жизнями с противником
+                // (максимум жизней не меняется)
+                heroSwapBaseLives(side);
                 // W347 «Счетовод» (costBan; СЕКРЕТНЫЙ герой подземелья
                 // Мудрости): в начале своего хода выбрать число 0..9 —
                 // карты этой стоимости нельзя разыгрывать до начала своего
@@ -911,6 +916,37 @@
                     "↩ " + GAME_LOC.t(`card.${id}.name`), 0xb7d0ef);
                 sfx("chpoc");
                 refreshHud();
+                return true;
+            };
+
+            // «Шестиглавый» (W374, спека юзера): baseSwapLow — в начале
+            // хода владельца, если у ЕГО базы 10 жизней или меньше (и она
+            // жива), текущие жизни баз меняются местами с противником;
+            // максимум жизней не меняется (лечение сверх максимума и так
+            // разрешено — см. healBase). Работает у ОБЕИХ сторон, как все
+            // способности героев. Обмен не обнуляет базы (своя жива >0), но
+            // checkEnd зовём — вдруг у противника база уже была не жива
+            // (прямой заход в upkeep в тестах)
+            A.heroSwapBaseLives = function heroSwapBaseLives(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "baseSwapLow") return false;
+                const own = side === "p" ? B.playerBase : B.enemyBase;
+                if (!(own > 0 && own <= 10)) return false;
+                const foe = side === "p" ? B.enemyBase : B.playerBase;
+                if (!(foe > 0)) return false;
+                if (side === "p") {
+                    B.playerBase = foe; B.enemyBase = own;
+                } else {
+                    B.enemyBase = foe; B.playerBase = own;
+                }
+                heroAbilUse(side, "baseSwapLow");
+                floatText(960, side === "p" ? 840 : 240,
+                    `⇄ ${own} ↔ ${foe}`, 0x9fd489);
+                sfx("chpoc");
+                if (root && root.hud) punch(root.hud);
+                refreshHud();
+                checkEnd();
                 return true;
             };
 

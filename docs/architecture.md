@@ -81,6 +81,13 @@
   попадает реестром
   (`arenaCup.pool`, `for_work/sim_fast.mjs`), во вкладку «Герои» и
   картотеку — `HERO_FOE_ORDER`.
+- Герои лиги без квеста/мира (W374): реестр `GAME_DATA.LEAGUE_HEROES` (id
+  энкаунтеров) — герой уже в пуле лиги и турниров (`arenaCup.pool`,
+  `for_work/sim_fast.mjs`), но в `MOB_TABLES`/`CAVES`/`SECRET_HEROES` его
+  нет: квест и появление в мире добавляются позже. Пример —
+  «Шестиглавый» (`sixHead`, `heroes/105.png`, 50♥, 6 стихий, `deckMin` 60,
+  ядро `ENCOUNTERS.sixHead.core` = `STARTER_DECKS.sixHead` 60 карт,
+  способность `baseSwapLow`).
 - Листы существ: `images/sprites/<имя>_256.png`, сетка 256×256, 4 ряда
   front/back/right/left × 6 кадров + json-манифест; карта выбирает лист полем
   `def.sheet`, лист регистрируется в `creatureSheets` (main.js).

@@ -50,6 +50,26 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-18)
 
+- **W374 (легендарный герой «Шестиглавый», спека юзера)** —
+  `HEROES.sixHead` (`heroesData.js`): 6 стихий (Сила, Рост, Мудрость,
+  Время, Честь, Тлен), 50♥, легендарная, карта `heroes/105.png`,
+  `ability: "baseSwapLow"`, `deckMin: 60`; в `HERO_FOE_ORDER`
+  последним. Ядро ровно 60 карт (20 видов ×3, порядок спеки) —
+  `STARTER_DECKS.sixHead` (`cardsData.js`) и `ENCOUNTERS.sixHead.core`
+  (`dataEncounters.js`, `multi6`, сцена 6, `flatHp`, 50♥). В
+  `MOB_TABLES`/`CAVES`/`SECRET_HEROES` его НЕТ — квест и появление в
+  мире позже. Лига/турниры/сим: реестр `GAME_DATA.LEAGUE_HEROES =
+  ["sixHead"]` (`dataCards.js`) читают `arenaCup.pool()` и
+  `for_work/sim_fast.mjs` (пул 81 → **82 героя**, `rrN` 6642).
+  Способность `baseSwapLow` (`arenaUpkeep.heroSwapBaseLives`): в начале
+  своего хода, если у своей базы 0 < жизней ≤ 10 и база противника жива
+  — текущие жизни баз меняются местами (максимум не меняется, не урон);
+  работает у обеих сторон. Локализация RU/EN (`enc.sixHead.title`,
+  `hero.sixHead.ability`). ИИ-мозг: правок не требует, `check.mjs` —
+  160 боёв, 0 сбоев, 0 ошибок просчёта; `aiBrainModel.js` не менялся.
+  Проба `for_work/probe_w374.mjs` — **26/0**; смоук не гонялся. Полная
+  лига не запускалась (новые сиды — 20261645+). Арт юзера
+  (`heroes/105.png`) — отдельным артовым коммитом.
 - **W373 (3 правки юзера)** — 1) Эльмир: текст способности «Первое
   призванное в бою ваше существо получает +3/+3» (`locRu.js`/`locEn.js`;
   поведение `firstSummonStats` уже только про свою сторону);

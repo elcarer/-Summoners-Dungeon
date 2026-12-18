@@ -831,6 +831,22 @@
         accountant: { id: "accountant", rarity: "rare", baseHp: 20,
                       elems: ["wisdom"], starter: "accountant",
                       img: "104", ability: "costBan" },
+        // ── ШЕСТИГЛАВЫЙ (W374, спека юзера): финальный босс мира (см.
+        // docs/lore.md). Шестицветный герой (карта heroes/105.png), 50♥,
+        // легендарный; минимальная колода — 60 карт. Способность
+        // baseSwapLow: в начале своего хода, если у его базы 10 жизней или
+        // меньше (и она жива), текущие жизни баз меняются местами с
+        // противником — максимум жизней не меняется (arenaUpkeep.
+        // heroSwapBaseLives). Работает у ОБЕИХ сторон. Квест и появление в
+        // мире добавим позже; пока участвует в лиге/турнирах реестром
+        // GAME_DATA.LEAGUE_HEROES (arenaCup.pool, sim_fast) и во вкладке
+        // «Герои» (HERO_FOE_ORDER). Ядро — ровно 60 карт спеки
+        // (ENCOUNTERS.sixHead.core и STARTER_DECKS.sixHead).
+        sixHead: { id: "sixHead", rarity: "legendary", baseHp: 50,
+                   elems: ["strength", "growth", "wisdom", "time",
+                           "honor", "decay"],
+                   starter: "sixHead", img: "105", ability: "baseSwapLow",
+                   deckMin: 60 },
     };
     const HERO_ORDER = ["gorbag", "elmir", "mira", "mortis", "leon", "tordin"];
     // Порядок карт персонажей противников во вкладке «Герои»: гоблинские
@@ -911,7 +927,10 @@
         "claytronic",
         // Счетовод — СЕКРЕТНЫЙ герой подземелья Мудрости (W347, спека
         // юзера): тот же порядок появления и захвата
-        "accountant"];
+        "accountant",
+        // Шестиглавый — легендарный шестицветный герой (W374, спека
+        // юзера): в лиге/турнирах; квест и появление в мире — позже
+        "sixHead"];
 
     // Логотипы стихий (images/ui/logo/, 128×128): кнопки фильтров и пр.
     // Имена файлов у стихий неоднородны (growth без «_logo») — маппинг явный.
