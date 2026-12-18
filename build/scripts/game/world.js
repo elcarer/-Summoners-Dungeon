@@ -2103,6 +2103,17 @@
             dayT.position.set(30, 54);
             dayT.eventMode = "none";
             dayPlate.addChild(dayT);
+            // W370 (юзер): подсказка «Прошло дней.» при наведении на счётчик
+            // дней (иконка + число). Клик-зона — прямоугольник вокруг иконки
+            // под кольцом героя
+            dayPlate.eventMode = "static";
+            dayPlate.name = "dayPlate"; // тест-хук (проба находит счётчик дней)
+            dayPlate.hitArea = new PIXI.Rectangle(-14, 44, 76, 50);
+            dayPlate.on("pointerover", () => {
+                if (dayPlate.destroyed) return;
+                slotTip.show(GAME_LOC.t("hud.daysTip"), 112, 286, 0);
+            });
+            dayPlate.on("pointerout", () => slotTip.hide());
             dayPlate.position.set(98, 196); // центр иконки (112, 262) — под кольцом
             panel.addChild(dayPlate);
             // ── герой: круг-вырез из арта (просил юзер W120) ─────────────

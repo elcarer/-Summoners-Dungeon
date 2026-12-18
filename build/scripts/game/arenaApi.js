@@ -9,6 +9,8 @@
                 // для детерминированной колоды — A пересоздаётся при буте,
                 // глобаль GAME_ARENA его не хранит)
                 __A: () => A,
+                // тест-хук W373: контейнер поля (для чтения подсветки hi)
+                board: () => root && root.board,
                 endTurn() {
                     if (!B || B.phase !== "player" || B.discarding || B.picking) return;
                     cancelJourneySummon(); // незавершённый призыв — карта в руку

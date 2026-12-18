@@ -374,6 +374,16 @@
                         }
                         return;
                     }
+                    if (tg === "ownBuilding") { // «Залпы со стен», «Ожившая стена», «Раскопки» — свои постройки
+                        root.board.userData.baseZone.eventMode = "none";
+                        for (const u of B.units) if (u.side === "p"
+                            && u.def.type === "building" && spellAimable(u)) {
+                            cell(u.col, u.row);
+                            hi.fill({ color: 0x7dc95e, alpha: 0.4 });
+                            hi.stroke({ width: 2, color: 0xa8e890 });
+                        }
+                        return;
+                    }
                     for (const u of B.units) if (u.side === "e" && spellAimable(u)) {
                         cell(u.col, u.row);
                         hi.fill({ color: 0xd05a3c, alpha: 0.4 });
