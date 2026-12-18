@@ -123,6 +123,19 @@
                 openTurnStartPanels();
             };
 
+            // W366 (юзер): дополнительная пауза 0.5с между полуходами сторон —
+            // после окончания хода игрока (кнопка «Конец», панель сброса)
+            // перед началом полухода врага. Фаза «anim» сразу гасит кнопки и
+            // карты, чтобы игрок не мог действовать в паузе.
+            A.enemyTurnAfterPause = async function enemyTurnAfterPause() {
+                if (!B || B.stopped || B.phase === "over") return;
+                B.phase = "anim";
+                refreshHud();
+                await delay(0.5 / animK());
+                if (!B || B.stopped || B.phase === "over") return;
+                await enemyTurn();
+            };
+
             // W347: панели начала хода игрока. Если герой — «Счетовод»,
             // сначала обязательный выбор числа (openCostBanPanel; после
             // выбора pickCostBan зовёт эту функцию снова). Затем — очередь

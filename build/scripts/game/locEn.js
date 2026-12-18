@@ -403,7 +403,7 @@
             "card.wis104.name": "Sword in the Altar",
             "card.wis104.desc": "Building 0/1. At the start of your turn, gets +1 health. When your creature is summoned next to this building, that creature gets +1 attack for each health of this building, then this building is destroyed",
             "card.wis105.name": "Astrologer's Tower",
-            "card.wis105.desc": "Building 0/5. At the start of your turn, draw a card, then this building loses 1 health",
+            "card.wis105.desc": "Building 0/7. At the start of your turn, draw a card, then this building loses 1 health",
             "card.wis106.name": "Cloud Spire",
             "card.wis106.desc": "Building 0/5. All your creatures have Flight and Protection 1",
             "card.wis107.name": "Water Mage",

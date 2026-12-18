@@ -596,6 +596,10 @@
 
             A.marchSide = async function marchSide(side) {
                 const dir = side === "p" ? -1 : 1;
+                // W366 (юзер): дополнительная пауза 0.3с между действиями существ
+                const actPause = async () => {
+                    if (!B.stopped && B.phase !== "over") await delay(0.3 / animK());
+                };
                 const order = B.units.filter((u) => u.side === side && u.def.type === "unit")
                     .sort((a, b) => (side === "p" ? a.row - b.row : b.row - a.row));
                 for (const u of order) {
@@ -608,6 +612,7 @@
                         if (u.frozen <= 0) { u.frozen = 0; removeFrozenMark(u); }
                         else updateFrozenMark(u);
                         refreshHud();
+                        await actPause();
                         continue; // берсерк/запутанность/опутывание тоже пропущены
                     }
                     if (u.confused > 0) { // «Запутанность»: марш заменён пятанием назад
@@ -615,9 +620,14 @@
                         if (B.stopped || B.phase === "over") return;
                         u.confused -= 1;
                         if (u.confused <= 0) { u.confused = 0; removeConfuseMark(u); refreshHud(); }
+                        await actPause();
                         continue; // доб. атаки берсерка пропускает — не марширует
                     }
-                    if (u.def.ability === "coward") { fleeCoward(u, side); continue; } // «Трусливый гоблин»
+                    if (u.def.ability === "coward") { // «Трусливый гоблин»
+                        fleeCoward(u, side);
+                        await actPause();
+                        continue;
+                    }
                     if (u.entangle > 0) {
                         // «Опутывание корней» (grw35): перемещение пропущено,
                         // счётчик тает на 1; атака по стоящему впереди врагу
@@ -819,6 +829,7 @@
                         refreshHud();
                         if (checkEnd()) return;
                     }
+                    await actPause(); // W366: пауза 0.3с перед следующим действием
                 }
             };
 

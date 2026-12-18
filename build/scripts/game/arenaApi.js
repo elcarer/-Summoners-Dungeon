@@ -30,7 +30,7 @@
                         // ещё один ход игрока (полный: upkeep, марш, розыгрыш)
                         B.extraTurn.p = false;
                         playerTurnStart();
-                    } else enemyTurn();
+                    } else enemyTurnAfterPause(); // W366: пауза 0.5с между полуходами
                 },
                 // шкала «карты↔энергия»: total сфер (3 + ход−1), split — доля в карты
                 sliderGet: () => (B ? { total: spheresTotal(), split: B.split } : null),

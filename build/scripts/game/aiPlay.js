@@ -119,6 +119,9 @@
                 // началом хода игрока (W58, юзер) — успеть осмотреть поле
                 await delay(0.5 / animK());
                 if (B.stopped) return;
+                // W366 (юзер): ещё дополнительная пауза 0.5с между полуходами сторон
+                await delay(0.5 / animK());
+                if (B.stopped) return;
                 await playerTurnStart();
             };
 

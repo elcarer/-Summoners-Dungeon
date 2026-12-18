@@ -1306,7 +1306,7 @@
                         // один ход игрока (как в endTurn)
                         B.extraTurn.p = false;
                         playerTurnStart();
-                    } else enemyTurn(); // сброс завершён — ход переходит врагу
+                    } else enemyTurnAfterPause(); // сброс завершён — пауза 0.5с (W366) и ход врагу
                 } else {
                     layoutHand();
                     buildDiscardPanel(); // пересборка: новый состав руки и счётчик

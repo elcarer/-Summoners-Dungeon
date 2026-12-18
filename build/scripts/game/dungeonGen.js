@@ -95,7 +95,7 @@
             const type = pool[pi];
             if (type === "shop" || type === "map") pool.splice(pi, 1); // ≤ 1 на этаж
             const obj = { type, col, row, taken: false };
-            if (type === "gold") obj.amount = 1 + ((Math.random() * 5) | 0) + (floor - 1);
+            if (type === "gold") obj.amount = 6 + ((Math.random() * 5) | 0); // W366: 6–10
             if (type === "chest") obj.card = rollLootCard(elem);
             if (type === "shop") obj.stock = Array.from({ length: 6 }, () => rollLootCard(elem));
             if (type === "shop") obj.sold = [false, false, false, false, false, false];
