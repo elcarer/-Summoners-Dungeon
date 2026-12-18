@@ -1093,6 +1093,24 @@
                         sfx("chpoc");
                     }
                 }
+                // «Леон фон Орэ» (firstHurtReflect, просил юзер): ПЕРВЫЙ за
+                // бой фактический урон по существу стороны — столько же
+                // урона базе противника (флаг ставится до вызова — рекурсии
+                // нет; броня/купол, съевшие весь урон, не считаются)
+                if (amt > 0 && target.def.type === "unit"
+                    && !B.heroFlags.hurtReflect[target.side]) {
+                    const hdR = heroDefOf(target.side);
+                    if (hdR && hdR.ability === "firstHurtReflect") {
+                        B.heroFlags.hurtReflect[target.side] = true;
+                        heroAbilUse(target.side, "firstHurtReflect"); // W124
+                        const foeR = target.side === "p" ? "e" : "p";
+                        floatText(960, target.side === "p" ? 280 : 800,
+                            "⟲ " + GAME_LOC.t("hero.leon.name"), 0x8cd0ef);
+                        sfx("chpoc");
+                        damageBase(foeR, amt,
+                            { x: 960, y: foeR === "p" ? 840 : 240, fill: 0x8cd0ef });
+                    }
+                }
                 // «Узилище» (dstrPit, W100 — спека юзера): когда существо
                 // владельца способности получает урон (жизни реально
                 // уменьшились — броня/купол, съевшие весь урон, уроном не
@@ -1502,6 +1520,23 @@
                 // урон базе активирует ловушку и проходит, дальнейшие уроны
                 // этого хода отфильтрованы гейтом в начале функции
                 if (B.traps) absGuardCheck();
+                // «Горбаг» (firstBaseDmg, просил юзер): ПЕРВЫЙ в бою урон
+                // по базе противника владельца способности увеличен на 3.
+                // Только фактический урон базе — редиректы (губка/древоброд/
+                // дома) выше базе урона не наносят, флаг не тратится
+                const atkB = side === "p" ? "e" : "p";
+                if (!B.heroFlags.baseDmg[atkB]) {
+                    const hdB = heroDefOf(atkB);
+                    if (hdB && hdB.ability === "firstBaseDmg") {
+                        B.heroFlags.baseDmg[atkB] = true;
+                        heroAbilUse(atkB, "firstBaseDmg"); // W124
+                        const nB = hdB.abilityVal || 3;
+                        amount += nB;
+                        floatText(960, side === "p" ? 800 : 280,
+                            `+${nB}`, 0xef9f8c);
+                        sfx("chpoc");
+                    }
+                }
                 if (side === "p") B.playerBase -= amount; else B.enemyBase -= amount;
                 // W358: урон по базе игрока — лёгкая тряска экрана
                 if (side === "p" && !B.watch && A.screenShake)

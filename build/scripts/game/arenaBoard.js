@@ -26,6 +26,25 @@
                 return rows;
             };
 
+            // «Мира» (firstSummonAnyCell): пока в бою не призвано ни одного
+            // существа стороны, его можно поставить в любую клетку поля
+            A.summonAnyCellReady = function summonAnyCellReady(side) {
+                if (!B) return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "firstSummonAnyCell") return false;
+                return side === "p" ? !B.heroFirstSummon
+                    : B.eFirstSummon === false;
+            };
+            // Ряды, доступные для призыва карты def стороной side
+            A.summonRows = function summonRows(side, def) {
+                if (def && def.type === "unit" && A.summonAnyCellReady(side)) {
+                    const all = [];
+                    for (let r = 0; r < GRID; r++) all.push(r);
+                    return all;
+                }
+                return A.deployRows(side);
+            };
+
             A.unitAt = function unitAt(col, row) {
                 return B.units.find((u) => u.col === col && u.row === row) || null;
             };
@@ -109,6 +128,7 @@
                         ? opts.left
                         : A.effDelayVal(CARDS[cardId].delay || 0, side),
                     token: !!opts.token, directPlay: !!opts.directPlay,
+                    skipDelayCurse: !!opts.skipDelayCurse,
                     node: null };
                 B.delayed[side].push(entry);
                 A.delayDrawNode(entry);
@@ -143,7 +163,8 @@
                     sfx("chpoc");
                     const u = addUnit(side, e.cardId, e.col, e.row,
                         { noDelay: true, token: e.token,
-                          directPlay: e.directPlay }); // ловушки клетки сработают
+                          directPlay: e.directPlay,
+                          skipDelayCurse: e.skipDelayCurse }); // ловушки клетки сработают
                     // «Часовой механизм» (tim205): пришедшее через «Сдвиг»
                     // СУЩЕСТВО получает «Скорость 1» — рывок после появления
                     // (постройкам «Сдвига» рывок не нужен — tim214)
@@ -248,7 +269,8 @@
                     if (B.phase !== "player" || !B.journeySummon) return;
                     // бесплатный призыв из «Глубокого путешествия»: свободные
                     // клетки зоны призыва подсвечены, карта не в руке
-                    for (const [col, r] of freeCells(deployRows("p"))) {
+                    for (const [col, r] of freeCells(summonRows("p",
+                        CARDS[B.journeySummon || B.resurrectSummon]))) {
                         cell(col, r);
                         hi.fill({ color: 0x7dc95e, alpha: 0.28 });
                     }
@@ -391,7 +413,7 @@
                     }
                     return;
                 }
-                for (const [col, r] of freeCells(deployRows("p"))) {
+                for (const [col, r] of freeCells(summonRows("p", selDef))) {
                     cell(col, r);
                     hi.fill({ color: 0x7dc95e, alpha: 0.28 }); // без рамок, полупрозрачно
                 }
@@ -877,6 +899,27 @@
                         return null;
                     }
                 }
+                // «Тордин Изобретатель» (firstEnemyDelay): первые два
+                // призванных в бою существа противника владельца способности
+                // убираются с поля боя и получают «Сдвиг 3» (вернутся через
+                // 3 хода; skipDelayCurse — чтобы возврат не тратил второй
+                // заряд той же карты). Постройки и токены жетоны — «существа»
+                // здесь только type === "unit".
+                if (def.type === "unit" && !opts.testSummon
+                    && !opts.skipDelayCurse) {
+                    const foeT = side === "p" ? "e" : "p";
+                    const hdT = heroDefOf(foeT);
+                    if (hdT && hdT.ability === "firstEnemyDelay"
+                        && (B.heroFlags.enemySummonDelay[foeT] || 0) < 2) {
+                        B.heroFlags.enemySummonDelay[foeT] =
+                            (B.heroFlags.enemySummonDelay[foeT] || 0) + 1;
+                        heroAbilUse(foeT, "firstEnemyDelay"); // W124
+                        A.delayPlace(side, cardId, col, row,
+                            { token: !!opts.token, directPlay: !!opts.directPlay,
+                              left: hdT.abilityVal || 3, skipDelayCurse: true });
+                        return null;
+                    }
+                }
                 const u = { side, def, col, row, hp: def.hp, curAtk: def.atk || 0, auraHp: 0, bonusAtk: 0,
                     // «Ковка оружия» (tim208): ход появления — «появившиеся
                     // в этот ваш ход» ловятся сравнением с ним
@@ -923,6 +966,27 @@
                 sfx("aqua"); // призыв (обе стороны)
                 B.units.push(u);
                 recalcAuras(); // строение могло появиться раньше юнита — аура живёт всегда
+                // «Мортис» (firstSummonSlay): первое призванное в бою
+                // существо противника владельца способности сразу умирает
+                // (штатная смерть killUnit). Хук стоит раньше прочих
+                // «после явления» — собственные рывки/выстрелы существа не
+                // успевают сработать.
+                if (def.type === "unit" && !opts.testSummon
+                    && B.units.includes(u)) {
+                    const foeM = side === "p" ? "e" : "p";
+                    const hdM = heroDefOf(foeM);
+                    if (hdM && hdM.ability === "firstSummonSlay"
+                        && !B.heroFlags.firstSummonSlay[foeM]) {
+                        B.heroFlags.firstSummonSlay[foeM] = true;
+                        heroAbilUse(foeM, "firstSummonSlay"); // W124
+                        afterArrive(() => {
+                            if (!B.units.includes(u)) return;
+                            const kp = cellXY(u.col, u.row);
+                            floatText(kp.x, kp.y - 66, "☠", 0xef9f8c);
+                            killUnit(u, null);
+                        });
+                    }
+                }
                 // «Всецветный дух» (all321, W279 — спека юзера): когда
                 // существо приходит на поле боя, оно получает +1/+1 за
                 // каждую РАЗНУЮ стихию других существ и построек (обе
@@ -1579,15 +1643,17 @@
                         // «после призыва даются очки» тоже срабатывание
                         packFrenzy(u);
                     if (def.berserkSummon) addBerserk(u, def.berserkSummon); // «Берсерк» — уже при призыве
-                    // Способность героя (просил юзер): ПЕРВОЕ призванное игроком
-                    // существо получает бонус — Горбаг +2 к урону, Эльмир +3 к
-                    // жизням. Один раз за бой; после собственных эффектов карты
-                    // (Хранитель леса переписывает жизни — герой поверх них).
-                    // Тест-хук _spawn (opts.testSummon) подстройку поля героя
-                    // НЕ триггерит. W256/W276: в бою ИИ против ИИ (бой Арены,
-                    // лиговый сим) ходящий ИИ сидит в «e» — его флаг
-                    // B.eFirstSummon (false — ещё не сработала; в бою с игроком
-                    // поля нет); зеркало рассадки меняет флаги
+                    // Способность героя (просил юзер): ПЕРВОЕ призванное
+                    // существом стороны существо получает бонус — Эльмир
+                    // +3/+3; Мира тратит флаг (возможность призыва в любую
+                    // клетку поля — summonRows). Один раз за бой; после
+                    // собственных эффектов карты (Хранитель леса переписывает
+                    // жизни — герой поверх них). Тест-хук _spawn
+                    // (opts.testSummon) подстройку поля героя НЕ триггерит.
+                    // W256/W276: в бою ИИ против ИИ (бой Арены, лиговый сим)
+                    // ходящий ИИ сидит в «e» — его флаг B.eFirstSummon (false —
+                    // ещё не сработала; в бою с игроком поля нет); зеркало
+                    // рассадки меняет флаги
                     const fsSide = side === "p" ? !B.heroFirstSummon
                         : B.eFirstSummon === false;
                     if (fsSide && !opts.testSummon) {
@@ -1596,68 +1662,18 @@
                         if (side === "p") B.heroFirstSummon = true;
                         else B.eFirstSummon = true;
                         const hp2 = cellXY(col, row);
-                        if (hd.ability === "firstSummonAtk") {
-                            heroAbilUse(side, "firstSummonAtk"); // W124
-                            u.bonusAtk += hd.abilityVal;
+                        if (hd.ability === "firstSummonStats") {
+                            heroAbilUse(side, "firstSummonStats"); // W124
+                            const nS = hd.abilityVal || 3;
+                            u.bonusAtk += nS;
+                            u.hp += nS;
                             recalcAuras();
                             const an = u.node.getChildByName("atk");
                             if (an) an.text = String(u.curAtk);
-                            floatText(hp2.x, hp2.y - 75, `+${hd.abilityVal}⚔`, 0x9fd489);
-                            sfx("chpoc");
-                        } else if (hd.ability === "firstSummonHp") {
-                            heroAbilUse(side, "firstSummonHp"); // W124
-                            u.hp += hd.abilityVal;
-                            recalcAuras();
                             const hn = u.node.getChildByName("hp");
                             if (hn) hn.text = String(u.hp);
-                            floatText(hp2.x, hp2.y - 75, `+${hd.abilityVal}♥`, 0x9fd489);
-                            sfx("chpoc");
-                        } else if (hd.ability === "firstSummonWard") {
-                            // Мира: первое призванное существо получает
-                            // «Защиту от заклинаний» (u.spellWard)
-                            heroAbilUse(side, "firstSummonWard"); // W124
-                            u.spellWard = true;
-                            addWardMark(u);
                             floatText(hp2.x, hp2.y - 75,
-                                "✦ " + GAME_LOC.t("spell.ward.name"), 0x8cd0ef);
-                            sfx("chpoc");
-                        }
-                    }
-                    // «Мортис» (firstSkeletonDig, просил юзер): первый
-                    // призванный стороной СКЕЛЕТ получает «Выкапливание 1» —
-                    // однажды после смерти вернётся на ту же клетку. Флаг
-                    // тратится только на скелета (не-скелет его не ест);
-                    // тест-хук _spawn подстройку героя не триггерит.
-                    if (def.type === "unit" && def.subtype === "skeleton" && !u.token
-                        && !opts.testSummon && !B.heroFlags.skeletonDig[side]) {
-                        const hd = heroDefOf(side);
-                        if (hd && hd.ability === "firstSkeletonDig") {
-                            B.heroFlags.skeletonDig[side] = true;
-                            heroAbilUse(side, "firstSkeletonDig"); // W124
-                            addExhuming(u, hd.abilityVal || 1);
-                            const sp = cellXY(col, row);
-                            floatText(sp.x, sp.y - 96,
-                                "⛏ " + GAME_LOC.t("spell.exhuming.name"), 0xc9b98c);
-                            sfx("chpoc");
-                            onEffectGain(u); // «Изменённый» (W84): выданное «Выкапывание»
-                        }
-                    }
-                    // «Леон фон Орэ» (firstHonorGuard, просил юзер): первое
-                    // за бой призванное стороной существо стихии Честь
-                    // получает «Защиту 1» (у.protect — урон режется в
-                    // damageUnit). Токен «Молебна» — тоже существо Чести.
-                    // Тест-хук _spawn подстройку героя не триггерит.
-                    if (def.type === "unit" && def.elem === "honor"
-                        && !opts.testSummon && !B.heroFlags.honorGuard[side]) {
-                        const hdL = heroDefOf(side);
-                        if (hdL && hdL.ability === "firstHonorGuard") {
-                            B.heroFlags.honorGuard[side] = true;
-                            u.protect = (u.protect || 0) + (hdL.abilityVal || 1);
-                            refreshProtectMark(u);
-                            const sp = cellXY(col, row);
-                            floatText(sp.x, sp.y - 96,
-                                "✦ " + GAME_LOC.t("status.protect.name"), 0x8cd0ef);
-                            fxEvent("ward", { x: sp.x, y: sp.y - 16, scale: 0.66 });
+                                `+${nS}⚔ +${nS}♥`, 0x9fd489);
                             sfx("chpoc");
                         }
                     }

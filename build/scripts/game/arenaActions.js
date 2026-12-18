@@ -1104,8 +1104,9 @@
                     // «Глубокое путешествие» (карта из колоды) и «Воскрешение»
                     // hon200 (карта, выбранная в панели из СВОЕГО сброса — она
                     // уже изъята из сброса и вернётся в него как разыгранная)
-                    if (!deployRows("p").includes(row) || unitAt(col, row)) return;
                     const cardId = B.journeySummon || B.resurrectSummon;
+                    if (!summonRows("p", CARDS[cardId]).includes(row)
+                        || unitAt(col, row)) return;
                     const wasRes = !B.journeySummon && !!B.resurrectSummon;
                     // «Ловушка-пузырь» (wis119) врага: призыв того же существа
                     // под пузырём не проходит — заклинание не тратится, игрок
@@ -1397,7 +1398,8 @@
                 // снять выбор: карты руки снова кликабельны (при выбранной карте
                 // они неинтерактивны, чтобы крупные карты не съедали клики полем)
                 const freeP = B.freePlayP === B.hand[B.selected];
-                if (!deployRows("p").includes(row) || unitAt(col, row)
+                if (!summonRows("p", CARDS[B.hand[B.selected]]).includes(row)
+                    || unitAt(col, row)
                     || (!freeP && effCost(B.hand[B.selected]) > B.energy)) {
                     deselect();
                     return;

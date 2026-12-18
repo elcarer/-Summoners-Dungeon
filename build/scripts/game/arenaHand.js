@@ -769,7 +769,7 @@
                 if (!def || costBanned(B.hand[handIdx])
                     || effCost(B.hand[handIdx]) > B.energy) return false;
                 if (def.type === "unit" || def.type === "building")
-                    return deployRows("p").includes(row) && !unitAt(col, row);
+                    return summonRows("p", def).includes(row) && !unitAt(col, row);
                 if (def.type === "trap") {
                     // те же правила, что у клика (onCellTap): руна — на
                     // существо, засада — на свою постройку, «Опутывание

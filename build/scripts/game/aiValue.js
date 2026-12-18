@@ -957,8 +957,8 @@
                 if (ab === "speedSummonAtk" && def.type === "unit"
                     && unitDash(def) > 0) s += AI_W.synUnit;
                 if ((ab === "secondSummonGain" || ab === "secondSummonDig"
-                    || ab === "packFrenzy" || ab === "firstSummonAtk"
-                    || ab === "firstSummonHp" || ab === "firstSummonWard")
+                    || ab === "packFrenzy" || ab === "firstSummonStats"
+                    || ab === "firstSummonAnyCell")
                     && def.type === "unit") s += AI_W.synUnit;
                 if ((ab === "startDrawPlant" || ab === "plantEcho")
                     && (def.plant || def.creature === "plant")) s += AI_W.synPlant;
@@ -968,7 +968,7 @@
                 if ((ab === "startDrawAnimal" || ab === "packFrenzy"
                     || ab === "startPlayAnimal")
                     && def.creature === "animal") s += AI_W.synAnimal;
-                if ((ab === "startPlaySkeleton" || ab === "firstSkeletonDig")
+                if (ab === "startPlaySkeleton"
                     && def.subtype === "skeleton") s += AI_W.synSkel;
                 if (ab === "armyDmg" && def.type === "unit"
                     && (def.atk || 0) === 1) s += AI_W.synUnit;
@@ -2089,6 +2089,10 @@
             A.aiUnitSpot = function aiUnitSpot(def) {
                 const rows = deployRows("e");
                 let free = freeCells(rows);
+                // «Мира» (firstSummonAnyCell): первое существо — в любую
+                // клетку поля боя (кандидаты все свободные клетки)
+                if (def && def.type === "unit" && summonAnyCellReady("e"))
+                    free = freeCells(summonRows("e", def));
                 if (!free.length) return null;
                 // W109 (юзер): «Герой прошлого» (tim232) — играть ТОЛЬКО по
                 // соседству со своим существом: иначе «Скорости» не будет,

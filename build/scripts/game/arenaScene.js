@@ -149,10 +149,10 @@
                 // вещей героя (GAME_EQUIP.bonus); в бою Арены (зритель) нет
                 const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
                 const armorHp = eqB("baseHp"); // Броня древних: +1 к жизням базы и максимуму
-                // способность героя «первое призванное существо…» (Горбаг,
-                // Эльмир, Мира)
-                const fsAbility = (h) => !!h && (h.ability === "firstSummonAtk"
-                    || h.ability === "firstSummonHp" || h.ability === "firstSummonWard");
+                // способность героя «первое призванное существо…» (Эльмир,
+                // Мира)
+                const fsAbility = (h) => !!h && (h.ability === "firstSummonStats"
+                    || h.ability === "firstSummonAnyCell");
                 B = {
                     encId, phase: W ? "anim" : "player", stopped: false, turnNo: 1,
                     // чей ход (p/e): ставят playerTurnStart/enemyTurn.
@@ -231,13 +231,15 @@
                         firstBuilding: { p: false, e: false },
                         trapEcho: { p: false, e: false },
                         buildReplay: { p: false, e: false },
-                        skeletonDig: { p: false, e: false },
+                        baseDmg: { p: false, e: false }, // «Горбаг»: первый урон базе противника увеличен
+                        firstSummonSlay: { p: false, e: false }, // «Мортис»: первое существо противника умерло
+                        hurtReflect: { p: false, e: false }, // «Леон фон Орэ»: первый урон по своему существу отражён в базу
+                        enemySummonDelay: { p: 0, e: 0 }, // «Тордин»: первые два существа противника ушли в «Сдвиг 3»
                         digReward: { p: false, e: false },
                         discardReplay: { p: false, e: false },
                         skeletonStrike: { p: false, e: false }, // W363: старая «Армия тьмы», оставлен для признаков мозга
                         honorSpellDouble: { p: false, e: false }, // «Святость» (W363): первое заклинание Чести разыграно дважды
                         firstDeathHeal: { p: false, e: false },
-                        honorGuard: { p: false, e: false },
                         // W367: счётчик срабатываний «Мятежников» (0..3 — первые три существа)
                         honorDash: { p: 0, e: 0 },
                         honorRelay: { p: false, e: false },

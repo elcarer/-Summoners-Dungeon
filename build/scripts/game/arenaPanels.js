@@ -846,7 +846,7 @@
                 sfx("chpoc");
                 closeJourneyPanel();
                 if (chosen) {
-                    if (freeCells(deployRows("p")).length) { // есть куда поставить
+                    if (freeCells(summonRows("p", CARDS[chosen])).length) { // есть куда поставить
                         B.journeySummon = chosen;
                         layoutHand();
                         redrawHighlight();
@@ -1344,7 +1344,7 @@
                 // постановить некуда — карта хотя бы вернётся в сброс
                 B.discard.splice(B.discard.indexOf(cardId), 1);
                 closeResurrectPanel();
-                if (freeCells(deployRows("p")).length && !bubbleBlocked("p", cardId)) {
+                if (freeCells(summonRows("p", CARDS[cardId])).length && !bubbleBlocked("p", cardId)) {
                     B.resurrectSummon = cardId;
                     redrawHighlight();
                     refreshHud();

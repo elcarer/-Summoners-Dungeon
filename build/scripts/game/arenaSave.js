@@ -183,7 +183,9 @@
                     for (const e of (S.delayed && S.delayed[side]) || []) {
                         const entry = { side: side === "p" ? "p" : "e",
                             cardId: e.cardId, col: e.col, row: e.row,
-                            left: e.left, token: !!e.token, node: null };
+                            left: e.left, token: !!e.token,
+                            directPlay: !!e.directPlay,
+                            skipDelayCurse: !!e.skipDelayCurse, node: null };
                         B.delayed[side].push(entry);
                         delayDrawNode(entry);
                     }

@@ -4,8 +4,8 @@
     // определяет: жизни базы в бою (baseHp), стихии, которые можно класть
     // в колоду (elems), стартовую колоду (starter — ключ STARTER_DECKS,
     // у каждого героя своя стихия) и особую способность (ability +
-    // abilityVal: firstSummonAtk / firstSummonHp — бонус первому
-    // призванному ИГРОКОМ существу). Изображение — полная карточка
+    // abilityVal: firstSummonStats — бонус первому призванному существу
+    // «+N/+N»). Изображение — полная карточка
     // 230×338 юзера: images/heroes/<img>.png. Список будет расширяться.
     //
     // Карты персонажей противников (просил юзер, волна «Герои-враги»):
@@ -25,33 +25,35 @@
     // firstBuildingDiscount — первая постройка
     // боя стоит на abilityVal дешевле (герои «Подземных ключей» и игрок).
     const HEROES = {
+        // Горбаг (просил юзер): первый в бою урон по базе противника
+        // увеличен на 3 (firstBaseDmg — хук в damageBase)
         gorbag: {
             id: "gorbag", rarity: "common",
             baseHp: 15, elems: ["strength"], starter: "strength",
-            img: "0", ability: "firstSummonAtk", abilityVal: 2,
+            img: "0", ability: "firstBaseDmg", abilityVal: 3,
         },
+        // Эльмир (просил юзер): первое призванное в бою существо
+        // получает +3/+3 (firstSummonStats — хук в addUnit)
         elmir: {
             id: "elmir", rarity: "common",
             baseHp: 15, elems: ["growth"], starter: "growth",
-            img: "1", ability: "firstSummonHp", abilityVal: 3,
+            img: "1", ability: "firstSummonStats", abilityVal: 3,
         },
-        // Мира (просил юзер): мудрость, «Защита от заклинаний» первому
-        // призванному существу (firstSummonWard) — не выбирается целью
-        // заклинаний и не получает урона от заклинаний
+        // Мира (просил юзер): первое в бою ваше существо можно призвать
+        // в любую клетку поля боя (firstSummonAnyCell — summonRows)
         mira: {
             id: "mira", rarity: "common",
             baseHp: 15, elems: ["wisdom"], starter: "wisdom",
-            img: "16", ability: "firstSummonWard",
+            img: "16", ability: "firstSummonAnyCell",
         },
-        // Мортис (просил юзер): Тлен, первый призванный в бою Скелет
-        // получает «Выкапливание 1» (firstSkeletonDig) — однажды после
-        // смерти возвращается на ту же клетку без траты энергии.
+        // Мортис (просил юзер): первое призванное в бою существо
+        // противника сразу умирает (firstSummonSlay — хук в addUnit).
         // Спрайт героя — некромант nec_hor_256 (W198, арт юзера);
         // существа Тлена остаются на necr_256
         mortis: {
             id: "mortis", rarity: "common",
             baseHp: 15, elems: ["decay"], starter: "decay",
-            img: "24", ability: "firstSkeletonDig", abilityVal: 1,
+            img: "24", ability: "firstSummonSlay",
         },
         gob: { id: "gob", rarity: "common", baseHp: 10,
                elems: ["strength"], starter: "strength",
@@ -396,15 +398,15 @@
         decLich: { id: "decLich", rarity: "epic", baseHp: 18,
                    elems: ["decay"], starter: "decay",
                    img: "31", ability: "epicDiscount", abilityVal: 2 },
-        // Леон фон Орэ (просил юзер): Честь (белая), 15♥, первое за бой
-        // призванное существо стихии Честь получает «Защиту 1»
-        // (firstHonorGuard — у.protect, режется в damageUnit). Спрайт героя —
+        // Леон фон Орэ (просил юзер): Честь (белая), 15♥, первый за бой
+        // урон по существу владельца — столько же урона базе противника
+        // (firstHurtReflect — хук в damageUnit). Спрайт героя —
         // конный рыцарь kni_hor_256 (W198, арт юзера); существа Чести —
         // лист рыцаря knight_256
         leon: {
             id: "leon", rarity: "common",
             baseHp: 15, elems: ["honor"], starter: "honor",
-            img: "32", ability: "firstHonorGuard", abilityVal: 1,
+            img: "32", ability: "firstHurtReflect",
         },
         // «Мятежники» (1-й этаж «Залов Чести», просил юзер): Честь (белая),
         // 10♥, ПЕРВЫЕ ТРИ призванных в бою существа (любой стихии) получают
@@ -459,14 +461,13 @@
                      elems: ["honor"], starter: "honor",
                      img: "39", ability: "throneGuard" },
         // Тордин Изобретатель (просил юзер): Время (фиолетовая), 15♥,
-        // первая за бой ПОСТРОЙКА владельца стоит на 1 энергию меньше
-        // (firstBuildingDiscount, abilityVal 1 — тот же механизм, что у
-        // «Города мудрости», но дешевле; флаг тратится в addUnit).
-        // Спрайт — heroes/40.png
+        // первые два призванных в бою существа противника убираются
+        // с поля боя и получают «Сдвиг 3» (firstEnemyDelay — хук в addUnit,
+        // счётчик в heroFlags.enemySummonDelay). Спрайт — heroes/40.png
         tordin: {
             id: "tordin", rarity: "common",
             baseHp: 15, elems: ["time"], starter: "time",
-            img: "40", ability: "firstBuildingDiscount", abilityVal: 1,
+            img: "40", ability: "firstEnemyDelay", abilityVal: 3,
         },
         // «Бой во времени» (противник 1-го этажа данжа Времени, просил
         // юзер): Время (фиолетовая), 10♥, обычная. Способность
