@@ -108,7 +108,8 @@
                     left: opts.left !== undefined
                         ? opts.left
                         : A.effDelayVal(CARDS[cardId].delay || 0, side),
-                    token: !!opts.token, node: null };
+                    token: !!opts.token, directPlay: !!opts.directPlay,
+                    node: null };
                 B.delayed[side].push(entry);
                 A.delayDrawNode(entry);
                 const p = cellXY(col, row);
@@ -141,7 +142,8 @@
                         GAME_LOC.t(`card.${e.cardId}.name`), 0xc9a0ef);
                     sfx("chpoc");
                     const u = addUnit(side, e.cardId, e.col, e.row,
-                        { noDelay: true, token: e.token }); // ловушки клетки сработают
+                        { noDelay: true, token: e.token,
+                          directPlay: e.directPlay }); // ловушки клетки сработают
                     // «Часовой механизм» (tim205): пришедшее через «Сдвиг»
                     // СУЩЕСТВО получает «Скорость 1» — рывок после появления
                     // (постройкам «Сдвига» рывок не нужен — tim214)
@@ -167,7 +169,7 @@
                         removeUnit(u);
                         soulRiverLeave(u); // «Река душ» (W82): ушёл в «Сдвиг» — покинул поле
                         A.delayPlace(side, id2, cell2.col, cell2.row,
-                            { token: e.token,
+                            { token: e.token, directPlay: e.directPlay,
                               left: Math.max(1, A.effDelayVal(1, side)) });
                     }
                     await delay(0.3 / animK()); // появления не слипаются
@@ -1291,10 +1293,12 @@
                     if (def.exhuming && !opts.rebirth)
                         addExhuming(u, (u.exhuming || 0) + def.exhuming);
                     // «Восставший нетопырь» (dec146): после появления сбрасывает
-                    // карту с руки (авто, наименее ценная — как «Дурное варево»;
-                    // пустая рука — эффекта нет). Срабатывает при ЛЮБОМ
-                    // появлении — розыгрыш и возврат выкапливанием
-                    if (def.summonDiscard) discardWeakest(side, null);
+                    // summonDiscard случайных карт с руки (пустая рука —
+                    // эффекта нет). Срабатывает при ЛЮБОМ появлении —
+                    // розыгрыш и возврат выкапыванием
+                    if (def.summonDiscard
+                        && (side === "p" ? B.hand : B.eHand).length)
+                        randomDiscard(side, def.summonDiscard);
                     // «Скелет послушника» (dec148): после появления разыгрывает
                     // случайное заклинание стоимостью ≤N из СВОЕГО сброса —
                     // бесплатно (энергия не тратится); любое появление,
@@ -1445,18 +1449,17 @@
                         sfx("chpoc");
                         packFrenzy(o); // «Безумие стаи»: способность друида сработала
                     }
-                    // «Конница» (firstSpeedAtk, просил юзер): первое за бой
-                    // призванное стороной существо СО СВОЕЙ «Скоростью»
-                    // (любой — unitDash: dash1/dashN/dashN-флаг «Наездника
-                    // грифона») получает при призыве +N к урону. Ставим ДО
-                    // собственного рывка — удар рывком уже с бонусом.
-                    // Тест-хук _spawn подстройку героя не триггерит.
+                    // «Конница» (speedSummonAtk, просил юзер): каждое
+                    // существо стороны СО СВОЕЙ «Скоростью» (любой — unitDash:
+                    // dash1/dashN/dashN-флаг «Наездника грифона») получает
+                    // при призыве +N к урону. Ставим ДО собственного рывка —
+                    // удар рывком уже с бонусом. Тест-хук _spawn подстройку
+                    // героя не триггерит.
                     if (def.type === "unit" && unitDash(def) > 0
-                        && !opts.testSummon && !B.heroFlags.speedAtk[side]) {
+                        && !opts.testSummon) {
                         const hdS = heroDefOf(side);
-                        if (hdS && hdS.ability === "firstSpeedAtk") {
-                            B.heroFlags.speedAtk[side] = true;
-                            heroAbilUse(side, "firstSpeedAtk"); // W124
+                        if (hdS && hdS.ability === "speedSummonAtk") {
+                            heroAbilUse(side, "speedSummonAtk"); // W124
                             u.bonusAtk = (u.bonusAtk || 0) + (hdS.abilityVal || 1);
                             recalcAuras();
                             const anS = u.node.getChildByName("atk");
@@ -1681,22 +1684,25 @@
                             });
                         }
                     }
-                    // «Свита вождя» (goblinChainSummon, просил юзер): гоблин
-                    // призвал ДРУГОГО гоблина ИЗ КОЛОДЫ или ИЗ СБРОСА
-                    // (opts.viaGoblin ставят «Шаман гоблинов» и «Призыватель
-                    // духов») — призванный получает +1/0
-                    if (opts.viaGoblin && !opts.testSummon
-                        && isGoblin(opts.viaGoblin.def)) {
+                    // «Свита вождя» (nonPlaySummonAtk, просил юзер): ваше
+                    // существо, пришедшее в игру НЕ в результате прямого
+                    // розыгрыша его карты призыва (opts.directPlay ставят
+                    // ручной розыгрыш игрока и ИИ, включая «Сдвиг»), —
+                    // получает +N/0. Призывы другим существом, заклинанием,
+                    // жетоны и прочие способы бонус получают.
+                    // Тест-хук _spawn подстройку героя не триггерит.
+                    if (def.type === "unit" && !opts.testSummon && !opts.directPlay
+                        && B.units.includes(u)) {
                         const hd = heroDefOf(side);
-                        if (hd && hd.ability === "goblinChainSummon" && isGoblin(def)
-                            && def.type === "unit") {
-                            heroAbilUse(side, "goblinChainSummon"); // W124
+                        if (hd && hd.ability === "nonPlaySummonAtk") {
+                            heroAbilUse(side, "nonPlaySummonAtk"); // W124
                             u.bonusAtk += hd.abilityVal || 1;
                             recalcAuras();
                             const an = u.node.getChildByName("atk");
                             if (an) an.text = String(u.curAtk);
                             const cp = cellXY(col, row);
-                            floatText(cp.x, cp.y - 75, `+${hd.abilityVal || 1}⚔`, 0x9fd489);
+                            floatText(cp.x, cp.y - 75,
+                                `+${hd.abilityVal || 1}⚔`, 0x9fd489);
                             sfx("chpoc");
                         }
                     }

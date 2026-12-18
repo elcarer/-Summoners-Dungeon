@@ -950,9 +950,12 @@
                 if ((ab === "trapEcho" || ab === "startPlayTraps"
                     || ab === "firstTrapEnergy" || ab === "trapReplay")
                     && def.type === "trap") s += AI_W.synTrap;
-                if ((ab === "goblinChainSummon" || ab === "startDrawGoblin")
+                if (ab === "startDrawGoblin"
                     && (def.isGoblin || def.creature === "goblin"
                         || def.race === "goblin")) s += AI_W.synGoblin;
+                if (ab === "nonPlaySummonAtk" && def.type === "unit") s += AI_W.synUnit;
+                if (ab === "speedSummonAtk" && def.type === "unit"
+                    && unitDash(def) > 0) s += AI_W.synUnit;
                 if ((ab === "secondSummonGain" || ab === "secondSummonDig"
                     || ab === "packFrenzy" || ab === "firstSummonAtk"
                     || ab === "firstSummonHp" || ab === "firstSummonWard")
@@ -2342,7 +2345,7 @@
                     if (d.lichRaise) s += 1.0; // dec131: Призрак 2/1 за каждое убийство
                     if (d.vampHeal) s += 0.5; // dec132: отхил после каждой атаки
                     if (d.exhuming) s += 1.2; // dec146: вторая жизнь
-                    if (d.summonDiscard) s -= 0.4; // dec146: платит картой при появлении
+                    if (d.summonDiscard) s -= 0.4 * d.summonDiscard; // dec146: платит картами при появлении
                     // dec147: аура Короля кормит своих скелетов на поле
                     if (d.skelKing) s += 1 + 0.5 * B.units.filter((v) =>
                         v.side === "e" && v.def.type === "unit"

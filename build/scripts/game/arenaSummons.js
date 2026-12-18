@@ -31,16 +31,10 @@
                 const cells = near.filter(([c2, r2]) => cellOk(pick.def, c2, r2));
                 const [col, row] = cells[(Math.random() * cells.length) | 0];
                 if (pick.def.type === "trap") armTrap(u.side, pick.id, col, row);
-                else addUnit(u.side, pick.id, col, row, { viaGoblin: u });
+                else addUnit(u.side, pick.id, col, row);
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 69, GAME_LOC.t(`card.${pick.id}.name`), 0x9fd489);
             };
-
-            // «Призыватель духов»: после призыва бесплатно разыгрывает случайного
-            // Гоблина из СБРОСА своей стороны (цена ≤ 3) на пустую соседнюю
-            // (верт/гориз) клетку — энергия не тратится (просил юзер). Карта
-            // уходит из сброса прямо на поле. Ловушка-гоблин (приманка) ставится
-            // как ловушка: клетка без своей ловушки (лимита ловушек нет).
 
             // «Призыватель духов»: после призыва бесплатно разыгрывает случайного
             // Гоблина из СБРОСА своей стороны (цена ≤ 3) на пустую соседнюю
@@ -66,7 +60,7 @@
                 const cells = near.filter(([c2, r2]) => cellOk(pick.def, c2, r2));
                 const [col, row] = cells[(Math.random() * cells.length) | 0];
                 if (pick.def.type === "trap") armTrap(u.side, pick.id, col, row);
-                else addUnit(u.side, pick.id, col, row, { viaGoblin: u });
+                else addUnit(u.side, pick.id, col, row);
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 69, GAME_LOC.t(`card.${pick.id}.name`), 0x9fd489);
             };

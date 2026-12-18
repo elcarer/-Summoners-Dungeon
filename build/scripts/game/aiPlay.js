@@ -17,6 +17,7 @@
                 B.turnSummons = { p: 0, e: 0 }; // новый ход — счётчик «шестерён» с нуля (wtGears)
                 B.lifeLost = { p: false, e: false }; // новый ход — «в этот ход жизни ещё не теряли» (dec329, W297)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
+                B.heroFlags.soulRiver = { p: false, e: false }; // «Река душ»: раз за ход снова
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97; W363: 3-я карта): счётчик сбросов за ход — с нуля
                 tokenPanelClose(); // панель «Управления временем» не переживает смену хода
                 tagPanelClose(); // панель «Экспериментов» не переживает смену хода (W79)
@@ -270,7 +271,7 @@
                         notePlay(side); // «Конвейер» + платит «Визуализатор»
                         logPlay(side, id, null); // W194: журнал (юнит/постройка — без цели)
                         B.playCtx = { side, cardId: id };
-                        addUnit(side, id, spot[0], spot[1]);
+                        addUnit(side, id, spot[0], spot[1], { directPlay: true });
                         B.playCtx = null;
                         discard.push(id);
                         noteDiscard(1, side, [id]);
@@ -508,7 +509,7 @@
                     // как у игрока (spendCard): свой Пиромант себя не бьёт
                     const burnCard = isBurn();
                     if (burnCard) burnOut();
-                    addUnit("e", cardId, col, row);
+                    addUnit("e", cardId, col, row, { directPlay: true });
                     // как у игрока: карта в сброс (иначе цикл «Трусливого
                     // гоблина» не работает)
                     if (!burnCard) discard();

@@ -397,8 +397,10 @@
             // «Река душ» (necSoulRiver, W82 — спека юзера; перечень путей
             // уточнён юзером: «покидание поля» — возврат в руку, удаление
             // из игры и прочие такие события): когда СУЩЕСТВО владельца
-            // покидает поле боя, случайная карта с руки сбрасывается и в
-            // освободившуюся клетку призывается Призрак 2/1 (жетон ghost).
+            // ПЕРВЫЙ РАЗ ЗА ХОД покидает поле боя, случайная карта с руки
+            // сбрасывается и в освободившуюся клетку призывается Призрак
+            // 2/1 (жетон ghost). Флаг heroFlags.soulRiver сбрасывается в
+            // начале каждого хода (playerTurnStart/enemyTurn).
             // Точки вызова — ВСЕ пути покидания поля существом:
             //   killUnit (гибель, включая изъятие «Проломом») — arenaDamage;
             //   bounceUnit (возврат в руку: «Ремонт», «Циклон», «Возврат N»,
@@ -419,6 +421,10 @@
                     || u.token) return;
                 const hd = heroDefOf(u.side);
                 if (!hd || hd.ability !== "soulRiver") return;
+                const hf = B.heroFlags.soulRiver
+                    || (B.heroFlags.soulRiver = { p: false, e: false });
+                if (hf[u.side]) return; // первый раз за ход
+                hf[u.side] = true;
                 const side = u.side, col = u.col, row = u.row;
                 const hand = side === "p" ? B.hand : B.eHand;
                 if (hand.length) {

@@ -16,8 +16,9 @@
     // startPlayTraps — разыгрывает карты ловушек из колоды в начале боя;
     // firstSpellDmg — первое уронное заклинание боя +1;
     // strengthSpellDmg — заклинания Силы наносят на 1 урон больше (любой
-    // цели, W333); goblinChainSummon —
-    // гоблин призвал гоблина из колоды → +1⚔ призванному; goblinDeathReplay
+    // цели, W333); nonPlaySummonAtk —
+    // существо пришло в игру не прямым розыгрышем своей карты призыва →
+    // +1⚔ ему; goblinDeathReplay
     // — первый погибший гоблин (не токен) возвращается картой в руку и
     // сразу разыгрывается на место; firstSpellEnergy — первое заклинание
     // боя (в тексте — «в игре») даёт владельцу +abilityVal⚡;
@@ -69,7 +70,7 @@
                    img: "5", ability: "strengthSpellDmg", abilityVal: 1 },
         gobElite: { id: "gobElite", rarity: "rare", baseHp: 14,
                     elems: ["strength"], starter: "strength",
-                    img: "6", ability: "goblinChainSummon", abilityVal: 1 },
+                    img: "6", ability: "nonPlaySummonAtk", abilityVal: 1 },
         gobMaster: { id: "gobMaster", rarity: "rare", baseHp: 15,
                      elems: ["strength"], starter: "strength",
                      img: "8", ability: "strengthSpellReplay" },
@@ -259,9 +260,9 @@
                      img: "82", ability: "secondSummonDig" },
         // W82 (спека юзера): «Река душ» — враг 2-го этажа «Некро-раскопок».
         // Герой 83 (18♥, редкая, способность soulRiver — хуки в killUnit/
-        // bounceUnit (arenaDamage): когда существо владельца покидает поле
-        // боя, случайная карта с руки сбрасывается, и в освободившуюся
-        // клетку призывается Призрак 2/1)
+        // bounceUnit (arenaDamage): когда существо владельца ПЕРВЫЙ РАЗ
+        // ЗА ХОД покидает поле боя, случайная карта с руки сбрасывается,
+        // и в освободившуюся клетку призывается Призрак 2/1)
         necSoulRiver: { id: "necSoulRiver", rarity: "rare", baseHp: 18,
                         elems: ["time", "decay"], starter: "necSoulRiver",
                         img: "83", ability: "soulRiver" },
@@ -413,13 +414,13 @@
         honRebels: { id: "honRebels", rarity: "common", baseHp: 10,
                      elems: ["honor"], starter: "honor",
                      img: "33", ability: "firstHonorDash", abilityVal: 1 },
-        // «Конница» (2-й этаж «Залов Чести», просил юзер): первое
-        // призванное стороной существо СО СВОЕЙ «Скоростью» (dash1)
-        // получает при призыве +1 к урону (firstSpeedAtk — до рывка,
-        // удар рывком уже усиленный). Спрайт — heroes/34.png
+        // «Конница» (2-й этаж «Залов Чести», просил юзер): КАЖДОЕ ваше
+        // существо СО СВОЕЙ «Скоростью» (dash1/dashN) получает при призыве
+        // +1 к урону (speedSummonAtk — до рывка, удар рывком уже усиленный).
+        // Спрайт — heroes/34.png
         honCavalry: { id: "honCavalry", rarity: "common", baseHp: 11,
                       elems: ["honor"], starter: "honor",
-                      img: "34", ability: "firstSpeedAtk", abilityVal: 1 },
+                      img: "34", ability: "speedSummonAtk", abilityVal: 1 },
         // «Укрепления» (3-й этаж «Залов Чести», просил юзер): Честь
         // (белая), 12♥, начиная бой берёт дополнительную случайную карту
         // ПОСТРОЙКИ из колоды (startDrawBuilding — heroStartDraw в
