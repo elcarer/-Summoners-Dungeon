@@ -37,7 +37,7 @@
 | Итог волны: новый ИИ против ИИ до волны, 4 сида-судьи + герои (W263) | `node for_work/ai_lab/wavegain.mjs` |
 | Скрининг геройских исключений «герой.ключ» (W263, не применялся) | `node for_work/ai_lab/herospec.mjs` |
 | Dev-копия ИИ для новых механизмов (W263) | `for_work/ai_dev/` — см. «Механизмы дерева розыгрыша» |
-| **Усреднённая лига на мозге (W350)** | `node for_work/league.mjs <имя> <сид>`, таблицы — `league_sum.mjs <имя>` |
+| **Усреднённая лига на мозге (W350)** | `& for_work/league/bg.ps1 'for_work/league/auto.mjs <имя> <сид> 5 11 1 <сравнить>'` (watchdog, таблицы, мета, разбор, досье, виджет, `READY.json`); статус — `node for_work/league/status.mjs <имя>`; вручную — `node for_work/league.mjs <имя> <сид>`, таблицы — `league_sum.mjs <имя>` |
 | **Лига с полным просчётом (W350)** — только когда юзер попросит именно её | `& for_work/league/bg.ps1 'for_work/league_deep.mjs'` — раздел «Лига с полным просчётом» |
 | **Проверка карт и героев для мозга (W350)** | `node for_work/ai_smart/check.mjs [id…]` |
 
