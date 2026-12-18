@@ -15,8 +15,63 @@
         const T = (text, size, fill, opts = {}) => new PIXI.Text({
             text, style: { fontFamily: "Kereru", fontSize: size, fill, ...opts },
         });
+        const fit = globalThis.GAME_UI.fit;
         function menuButton(texName, label, x, y, scale, onTap, fontSize = 45) {
             return globalThis.GAME_UI.button(ctx, { tex: texName, label, x, y, scale, onTap, fontSize });
+        }
+        // W370: запуск «Новой игры» с выбранной стартовой колодой героя:
+        // свежий забег (сейв с нуля), тёмный экран генерации мира и
+        // «огненное кольцо» поверх готового мира (W122/W94/W60 — вынесено
+        // из выбора героя, когда появился выбор колоды)
+        let startingNewGame = false;
+        async function startNewGame(heroId, deckKey) {
+            if (startingNewGame) return;
+            startingNewGame = true;
+            GAME_META.clearRun();
+            G.resetRun(heroId, deckKey);
+            G.saveRun(); // свежий забег сразу сохранён
+            const gen = new PIXI.Container();
+            const dark = new PIXI.Graphics()
+                .rect(-3000, -2000, 8000, 6000).fill(0x000000);
+            dark.eventMode = "static";
+            dark.hitArea = new PIXI.Rectangle(-3000, -2000, 8000, 6000);
+            gen.addChild(dark);
+            const genT = new PIXI.Text({
+                text: t("menu.genWorld"),
+                style: { fontFamily: "monospace", fontSize: 18,
+                    fill: 0xcfc4a6 },
+            });
+            genT.anchor.set(0.5);
+            genT.position.set(960, 540);
+            gen.addChild(genT);
+            ctx.ui.addChild(gen);
+            const frame = () =>
+                new Promise((r) => requestAnimationFrame(r));
+            await frame(); await frame(); // экран отрисован
+            scenes.go("world"); // генерация идёт за тёмным экраном
+            await frame();
+            // корень сцены мира добавился на ui ПОЗЖЕ экрана —
+            // HUD был бы поверх тёмного; поднимаем экран НАД HUD:
+            // чистый тёмный экран, как при загрузке ресурсов
+            // (просил юзер W122; тот же приём, что ringUp, W60)
+            ctx.ui.addChild(gen);
+            // «огненное кольцо» — двухфазный «прожиг» (W94/W60):
+            // первая половина сжигает экран генерации, вторая
+            // открывает мир. Бандл не загрузился — экран просто
+            // убирается
+            const FX = globalThis.GAME_FX;
+            const fx = FX && FX.available
+                ? FX.spawn(ctx.ui, "transitions/burn-away",
+                    { x: 0, y: 0, size: 1080 })
+                : null;
+            if (fx) {
+                G.world.ringUp = true; // вход мира поднимет
+                    // кольцо над своим HUD (как descentFx, W60)
+                setTimeout(() => gen.destroy({ children: true }),
+                    1250); // кольцо сузилось (CLOSE ≈ 1.2с эффекта)
+            } else {
+                gen.destroy({ children: true });
+            }
         }
         scenes.add("menu", {
             enter() {
@@ -230,6 +285,7 @@
         scenes.add("heroPick", {
             enter() {
                 gameMusic("menu");
+                startingNewGame = false; // «Назад» из выбора колоды — снова можно
                 epRoot = new PIXI.Container();
                 epRoot.eventMode = "static";
                 // фон выбора героя — картинка юзера images/ui/start_back.png
@@ -259,7 +315,6 @@
                 epRoot.addChild(sub);
 
                 const cards = [];
-                let launching = false; // переход уже запущен — повторные тапы мимо
                 // Сетка 3×2 (просил юзер): 5 стартовых героев + пустой слот
                 // под будущего героя следующей стихии. Панель 410×430,
                 // ряды y=400/855, колонны x=480/960/1440 — всё в кадре 1920×1080
@@ -313,69 +368,11 @@
                     c.addChild(glow);
                     c.on("pointerover", () => { glow.alpha = 1; });
                     c.on("pointerout", () => { glow.alpha = 0; });
-                    c.on("pointertap", async () => {
-                        if (launching) return;
-                        launching = true;
-                        epRoot.interactiveChildren = false; // кольцо жнёт
-                            // экран — ввод выбора героя закрыт (как
-                            // worldLock, W60): тапы по карточкам/«Назад» мимо
+                    // W370: после выбора героя — выбор стартовой колоды
+                    // (одна из трёх у героя); запуск игры — оттуда
+                    c.on("pointertap", () => {
                         if (ctx.sfx) ctx.sfx();
-                        GAME_META.clearRun();
-                        G.resetRun(id);
-                        G.saveRun(); // свежий забег сразу сохранён
-                        // W122 (юзер): сначала генерация карты мира — на тёмном
-                        // экране с текстом «что делается» (как при загрузке
-                        // ресурсов в начале), и только потом «огненное кольцо»,
-                        // открывающее вид мира. Раньше кольцо играло поверх
-                        // выбора героя (W94), и генерация замораживала его
-                        // середину. Экран живёт на ctx.ui — общей подложке
-                        // сцен — поэтому переживает смену и сжигается кольцом
-                        // поверх уже построенного мира; вид — как у #boot
-                        // (чёрный фон, приглушённый моно-текст по центру).
-                        // Тёмный узел eventMode "static" — клики в мир под
-                        // экраном молчат, пока горит кольцо
-                        const gen = new PIXI.Container();
-                        const dark = new PIXI.Graphics()
-                            .rect(-3000, -2000, 8000, 6000).fill(0x000000);
-                        dark.eventMode = "static";
-                        dark.hitArea = new PIXI.Rectangle(-3000, -2000, 8000, 6000);
-                        gen.addChild(dark);
-                        const genT = new PIXI.Text({
-                            text: t("menu.genWorld"),
-                            style: { fontFamily: "monospace", fontSize: 18,
-                                fill: 0xcfc4a6 },
-                        });
-                        genT.anchor.set(0.5);
-                        genT.position.set(960, 540);
-                        gen.addChild(genT);
-                        ctx.ui.addChild(gen);
-                        const frame = () =>
-                            new Promise((r) => requestAnimationFrame(r));
-                        await frame(); await frame(); // экран отрисован
-                        scenes.go("world"); // генерация идёт за тёмным экраном
-                        await frame();
-                        // корень сцены мира добавился на ui ПОЗЖЕ экрана —
-                        // HUD был бы поверх тёмного; поднимаем экран НАД HUD:
-                        // чистый тёмный экран, как при загрузке ресурсов
-                        // (просил юзер W122; тот же приём, что ringUp, W60)
-                        ctx.ui.addChild(gen);
-                        // «огненное кольцо» — двухфазный «прожиг» (W94/W60):
-                        // первая половина сжигает экран генерации, вторая
-                        // открывает мир. Бандл не загрузился — экран просто
-                        // убирается
-                        const FX = globalThis.GAME_FX;
-                        const fx = FX && FX.available
-                            ? FX.spawn(ctx.ui, "transitions/burn-away",
-                                { x: 0, y: 0, size: 1080 })
-                            : null;
-                        if (fx) {
-                            G.world.ringUp = true; // вход мира поднимет
-                                // кольцо над своим HUD (как descentFx, W60)
-                            setTimeout(() => gen.destroy({ children: true }),
-                                1250); // кольцо сузилось (CLOSE ≈ 1.2с эффекта)
-                        } else {
-                            gen.destroy({ children: true });
-                        }
+                        scenes.go("deckPick", id);
                     });
                     epRoot.addChild(c);
                     cards.push({ id, node: c, x: cx, y: cy });
@@ -419,6 +416,267 @@
             exit() {
                 window.__GAME.heroPick = null;
                 if (epRoot) { epRoot.destroy({ children: true }); epRoot = null; }
+            },
+        });
+
+        // ── Сцена «Выбор стартовой колоды» (W370) ─────────────────────────
+        // После выбора героя при «Новой игре»: три стартовые колоды героя.
+        // В панели колоды — название, описание и состав списком («2×» +
+        // имя карты). Наведение на название карты показывает её спрайт в
+        // полном размере (230×338, натуральный размер текстуры) в правой
+        // колонке; без наведения там лицо героя. Клик по колоде/кнопке —
+        // старт новой игры именно с её картами.
+        let dpRoot = null;
+        scenes.add("deckPick", {
+            enter(heroArg) {
+                gameMusic("menu");
+                startingNewGame = false;
+                const HEROES = GAME_DATA.HEROES;
+                const hero = HEROES[heroArg] || HEROES[GAME_DATA.HERO_ORDER[0]];
+                const deckKeys = (GAME_DATA.HERO_STARTER_DECKS || {})[hero.id] || [];
+                dpRoot = new PIXI.Container();
+                dpRoot.eventMode = "static";
+                const bg = new PIXI.Sprite(uiTex("start_back.png"));
+                const s = Math.max(1920 / bg.texture.width, 1080 / bg.texture.height);
+                bg.scale.set(s);
+                bg.position.set((1920 - bg.texture.width * s) / 2, (1080 - bg.texture.height * s) / 2);
+                dpRoot.addChild(bg);
+                const dim = new PIXI.Graphics();
+                dim.rect(-3000, -2000, 7920, 5080);
+                dim.fill({ color: 0x000000, alpha: 0.34 });
+                dpRoot.addChild(dim);
+
+                const title = T(t("menu.pickDeck"), 84, 0xf0c96a,
+                    { stroke: { color: 0x241505, width: 9 } });
+                title.anchor.set(0.5, 0);
+                title.position.set(960, 16);
+                title.eventMode = "none";
+                fit(title, 1450, 46);
+                dpRoot.addChild(title);
+                const sub = T(t("menu.pickDeckSub", { hero: t(`hero.${hero.id}.name`) }),
+                    30, 0xd8c79d, { stroke: { color: 0x1c1207, width: 7 } });
+                sub.anchor.set(0.5, 0);
+                sub.position.set(960, 112);
+                sub.eventMode = "none";
+                dpRoot.addChild(sub);
+
+                // правая колонка — витрина: лицо героя, при наведении на
+                // карту — её спрайт в полном размере (230×338, scale 1)
+                const PV_X = 1776, PV_Y = 492;
+                const pvPlate = new PIXI.Graphics();
+                pvPlate.roundRect(PV_X - 130, PV_Y - 192, 260, 384, 20);
+                pvPlate.fill({ color: 0x171310, alpha: 0.86 });
+                pvPlate.stroke({ width: 4, color: 0x6b5c40 });
+                pvPlate.eventMode = "none";
+                dpRoot.addChild(pvPlate);
+                const heroFace = new PIXI.Sprite(uiTex(`heroes/${hero.img}.png`));
+                heroFace.anchor.set(0.5);
+                heroFace.position.set(PV_X, PV_Y);
+                heroFace.eventMode = "none";
+                dpRoot.addChild(heroFace);
+                const preview = new PIXI.Sprite();
+                preview.anchor.set(0.5);
+                preview.position.set(PV_X, PV_Y);
+                preview.visible = false;
+                preview.eventMode = "none";
+                dpRoot.addChild(preview);
+                let previewId = null;
+                const showPreview = (id) => {
+                    const def = GAME_DATA.CARDS[id];
+                    if (!def || !def.img) return;
+                    preview.texture = uiTex(`cards/${def.img}.png`);
+                    preview.scale.set(1); // натуральный размер спрайта 230×338
+                    preview.visible = true;
+                    heroFace.visible = false;
+                    previewId = id;
+                };
+                const hidePreview = () => {
+                    preview.visible = false;
+                    heroFace.visible = true;
+                    previewId = null;
+                };
+                const hoverHint = T(t("menu.pickDeckHover"), 20, 0xbfae88,
+                    { wordWrap: true, wordWrapWidth: 236, align: "center" });
+                hoverHint.anchor.set(0.5, 0);
+                hoverHint.position.set(PV_X, PV_Y + 206);
+                hoverHint.eventMode = "none";
+                dpRoot.addChild(hoverHint);
+
+                const PW = 520, PH = 790, PANEL_Y = 578;
+                const COL_X = [284, 828, 1372];
+                const decks = [];
+                deckKeys.slice(0, 3).forEach((key, k) => {
+                    const deck = GAME_DATA.STARTER_DECKS[key] || [];
+                    const cx = COL_X[k];
+                    const c = new PIXI.Container();
+                    c.position.set(cx, PANEL_Y);
+                    const panel = new PIXI.Graphics();
+                    panel.roundRect(-PW / 2, -PH / 2, PW, PH, 22);
+                    panel.fill({ color: 0x171310, alpha: 0.94 });
+                    panel.stroke({ width: 4, color: 0x6b5c40 });
+                    c.addChild(panel);
+                    const nameT = T(t(`starter.${key}.name`), 38, 0xf0c96a,
+                        { stroke: { color: 0x241505, width: 6 } });
+                    nameT.anchor.set(0.5, 0);
+                    nameT.position.set(0, -PH / 2 + 22);
+                    nameT.eventMode = "none";
+                    fit(nameT, PW - 44, 22);
+                    c.addChild(nameT);
+                    const descT = T(t(`starter.${key}.desc`), 23, 0xd8c79d,
+                        { wordWrap: true, wordWrapWidth: PW - 56, align: "center" });
+                    descT.anchor.set(0.5, 0);
+                    descT.position.set(0, nameT.y + nameT.height + 6);
+                    descT.eventMode = "none";
+                    c.addChild(descT);
+                    const sepY = descT.y + descT.height + 12;
+                    const sep = new PIXI.Graphics();
+                    sep.moveTo(-PW / 2 + 26, sepY).lineTo(PW / 2 - 26, sepY);
+                    sep.stroke({ width: 2, color: 0x6b5c40 });
+                    sep.eventMode = "none";
+                    c.addChild(sep);
+                    // состав колоды: уникальные карты в порядке колоды, «2×» + имя
+                    const counts = new Map();
+                    for (const id of deck) counts.set(id, (counts.get(id) || 0) + 1);
+                    const rows = [];
+                    let ry = sepY + 16;
+                    for (const [id, n] of counts) {
+                        const row = new PIXI.Container();
+                        row.position.set(0, ry + 17);
+                        const bgRow = new PIXI.Graphics();
+                        bgRow.roundRect(-PW / 2 + 16, -17, PW - 32, 34, 8);
+                        bgRow.fill({ color: 0xffffff, alpha: 0.04 });
+                        bgRow.eventMode = "none";
+                        row.addChild(bgRow);
+                        const hlRow = new PIXI.Graphics();
+                        hlRow.roundRect(-PW / 2 + 16, -17, PW - 32, 34, 8);
+                        hlRow.fill({ color: 0xf0c96a, alpha: 0.16 });
+                        hlRow.visible = false;
+                        hlRow.eventMode = "none";
+                        row.addChild(hlRow);
+                        const cnt = T(n + "×", 23, 0xf0c96a);
+                        cnt.anchor.set(0, 0.5);
+                        cnt.position.set(-PW / 2 + 30, 0);
+                        cnt.eventMode = "none";
+                        row.addChild(cnt);
+                        const nm = T(t(`card.${id}.name`), 23, 0xf3e6c2);
+                        nm.anchor.set(0, 0.5);
+                        nm.position.set(-PW / 2 + 78, 0);
+                        nm.eventMode = "none";
+                        fit(nm, PW - 78 - 34, 15);
+                        row.addChild(nm);
+                        row.eventMode = "static";
+                        row.cursor = "pointer";
+                        row.hitArea = new PIXI.Rectangle(-PW / 2 + 16, -17, PW - 32, 34);
+                        row.on("pointerover", () => {
+                            hlRow.visible = true;
+                            showPreview(id);
+                        });
+                        row.on("pointerout", () => {
+                            hlRow.visible = false;
+                            if (previewId === id) hidePreview();
+                        });
+                        // клик по строке — только превью, игру не запускает
+                        row.on("pointertap", (e) => {
+                            if (e && e.stopPropagation) e.stopPropagation();
+                            showPreview(id);
+                        });
+                        c.addChild(row);
+                        rows.push({
+                            id, count: n, name: t(`card.${id}.name`),
+                            node: row, x: cx, y: PANEL_Y + row.position.y,
+                        });
+                        ry += 37;
+                    }
+                    const startBtn = globalThis.GAME_UI.button(ctx, {
+                        tex: "button_menu.png", label: t("menu.pickDeckStart"),
+                        x: 0, y: PH / 2 - 58, scale: 1,
+                        onTap: (e) => {
+                            if (e && e.stopPropagation) e.stopPropagation();
+                            startNewGame(hero.id, key);
+                        },
+                    });
+                    c.addChild(startBtn);
+                    // подсветка наведения — отдельная рамка с альфой
+                    const glow = new PIXI.Graphics();
+                    glow.roundRect(-PW / 2, -PH / 2, PW, PH, 22);
+                    glow.stroke({ width: 5, color: 0xf0c96a });
+                    glow.alpha = 0;
+                    glow.eventMode = "none";
+                    c.addChild(glow);
+                    c.eventMode = "static";
+                    c.on("pointerover", () => { glow.alpha = 1; });
+                    c.on("pointerout", () => { glow.alpha = 0; });
+                    c.on("pointertap", () => {
+                        if (ctx.sfx) ctx.sfx();
+                        startNewGame(hero.id, key);
+                    });
+                    dpRoot.addChild(c);
+                    decks.push({
+                        key, x: cx, y: PANEL_Y, node: c, rows, startBtn,
+                        name: t(`starter.${key}.name`),
+                        desc: t(`starter.${key}.desc`),
+                    });
+                });
+
+                const hint = T(t("menu.pickDeckHint"), 26, 0xd8c79d,
+                    { stroke: { color: 0x1c1207, width: 6 } });
+                hint.anchor.set(0.5);
+                hint.position.set(960, 1022);
+                hint.eventMode = "none";
+                dpRoot.addChild(hint);
+
+                const backBtn = menuButton("button_menu.png", t("settings.back"), 165, 78, 1,
+                    () => scenes.go("heroPick"));
+                dpRoot.addChild(backBtn);
+
+                window.__GAME.deckPick = {
+                    hero: () => hero.id,
+                    options: () => decks.map((d) => ({
+                        key: d.key, name: d.name, desc: d.desc,
+                        x: d.x, y: d.y,
+                        button: { x: d.x, y: d.y + PH / 2 - 58 },
+                        total: d.rows.reduce((n, r) => n + r.count, 0),
+                        cards: d.rows.map((r) => ({
+                            id: r.id, count: r.count, name: r.name, x: r.x, y: r.y,
+                        })),
+                    })),
+                    pick(key) {
+                        const d = decks.find((x) => x.key === key);
+                        if (d) d.node.emit("pointertap");
+                    },
+                    button(key) {
+                        const d = decks.find((x) => x.key === key);
+                        if (d) d.startBtn.emit("pointertap");
+                    },
+                    hover(key, cardId) {
+                        const d = decks.find((x) => x.key === key);
+                        const r = d && d.rows.find((x) => x.id === cardId);
+                        if (r) r.node.emit("pointerover");
+                        return !!r;
+                    },
+                    unhover(key, cardId) {
+                        const d = decks.find((x) => x.key === key);
+                        const r = d && d.rows.find((x) => x.id === cardId);
+                        if (r) r.node.emit("pointerout");
+                        return !!r;
+                    },
+                    preview: () => ({
+                        id: previewId,
+                        visible: preview.visible,
+                        w: preview.texture ? preview.texture.width : 0,
+                        h: preview.texture ? preview.texture.height : 0,
+                        scale: preview.scale.x,
+                        x: preview.x, y: preview.y,
+                        heroFace: heroFace.visible,
+                    }),
+                    back() { backBtn.emit("pointertap"); },
+                };
+                ui.addChild(dpRoot);
+                ctx.worldContainer.visible = false;
+            },
+            exit() {
+                window.__GAME.deckPick = null;
+                if (dpRoot) { dpRoot.destroy({ children: true }); dpRoot = null; }
             },
         });
         }

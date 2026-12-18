@@ -54,6 +54,8 @@
                     // должен оставаться в коллекции (баг: исчезал после
                     // переключения на завоёванного); у старых сейвов поля нет
                     starterId: raw.starterId || null,
+                    // W370: выбранная стартовая колода (ключ STARTER_DECKS)
+                    starterDeck: raw.starterDeck || null,
                 };
             }
         } catch (e) { /* дефолт ниже */ }
@@ -71,6 +73,7 @@
             captured: (extra && extra.captured) || undefined,
             activeHeroId: (extra && extra.activeHeroId) || undefined,
             starterId: (extra && extra.starterId) || undefined,
+            starterDeck: (extra && extra.starterDeck) || undefined,
         };
     }
     function saveMeta(collection, deck, extra) {

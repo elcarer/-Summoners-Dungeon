@@ -49,7 +49,7 @@
   показать в пробе, `?intro=0` — выключить в видимом браузере; состояние —
   `GAME_INTRO_VIDEO.info()`. Видимый браузер без `?intro=0`: `__GAME.ready`
   наступает под роликом, меню — только после него.
-- Тест-хуки: `window.__GAME` — `stats()`, `menu`, `heroPick`, `arenaApi`,
+- Тест-хуки: `window.__GAME` — `stats()`, `menu`, `heroPick`, `deckPick` (W370), `arenaApi`,
   `deckApi`, `rewardApi`, `settingsApi`, `draftApi`, `worldApi`, `dungeon`,
   `loc`, `audio`, `test` (setHeroPos/COMPONENTS); `window.__CARDSDB` —
   картотека; `window.__gameError` — ошибка страницы. «Тихие» ошибки в update

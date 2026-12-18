@@ -1164,7 +1164,7 @@
                         // минимум не набрать даже из коллекции — проигрыш:
                         // сейв снимается; новая игра с тем же стартовым героем
                         if (globalThis.GAME_META.clearRun) globalThis.GAME_META.clearRun();
-                        G.resetRun(G.starterId);
+                        G.resetRun(G.starterId, G.starterDeck);
                         scenes.go("menu");
                     } else {
                         // реванш (просил юзер): враг жив на месте, герой

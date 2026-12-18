@@ -514,6 +514,8 @@
                 // активный герой тоже переживает перезапуск (его меняют в «Героях»)
                 heroId: m && GAME_DATA.HEROES[m.activeHeroId] ? m.activeHeroId : "gorbag",
                 starterId: m && HERO_ORDER.includes(m.starterId) ? m.starterId : HERO_ORDER[0],
+                // W370: выбранная при «Новой игре» стартовая колода героя
+                starterDeck: m && typeof m.starterDeck === "string" ? m.starterDeck : null,
             };
         }
         const metaState = buildMetaState(savedMeta);
@@ -681,6 +683,7 @@
             run: { floor: 1, cave: "gob", floors: { gob: 1, grw: 1, wis: 1 } },
             heroId: metaState.heroId, // активный герой забега (можно сменить в «Героях»)
             starterId: metaState.starterId, // выбранный при «Новой игре» — не меняется
+            starterDeck: metaState.starterDeck, // W370: выбранная стартовая колода
             elem: "strength", // стихия забега — из героя, задаёт стартовую колоду
             settings,
             deck: metaState.deck,
@@ -733,6 +736,7 @@
                     captured: this.captured,
                     activeHeroId: this.heroId,
                     starterId: this.starterId,
+                    starterDeck: this.starterDeck,
                 };
             },
             // смена активного героя (вкладка «Герои», просил юзер): колода
@@ -749,7 +753,12 @@
                 // стихии, а не колода прошлого активного героя (миграция
                 // heroDecksOf отдала бы её при смене — просил юзер)
                 if (HERO_ORDER.includes(id) && !this.heroDecks[id]) {
-                    this.heroDecks[id] = [...globalThis.GAME_DATA.STARTER_DECKS[HEROES[id].starter]];
+                    // W370: у стартового героя без своей колоды — выбранная
+                    // при «Новой игре» колода (иначе — прежний starter)
+                    const key = id === this.starterId && this.starterDeck
+                        && globalThis.GAME_DATA.STARTER_DECKS[this.starterDeck]
+                        ? this.starterDeck : HEROES[id].starter;
+                    this.heroDecks[id] = [...globalThis.GAME_DATA.STARTER_DECKS[key]];
                 }
                 this.heroId = id;
                 this.elem = HEROES[id].elems[0];
@@ -770,7 +779,7 @@
                 this.persistMeta();
                 return true;
             },
-            resetRun(heroId) {
+            resetRun(heroId, deckKey) {
                 // новая игра — забег И коллекция/колода с нуля (просил юзер:
                 // после кнопки оставалась прокачанная коллекция). Герой
                 // задаёт стихию и стартовую колоду (выбор в «Новая игра»)
@@ -778,6 +787,10 @@
                 const h = HEROES[heroId] || HEROES.gorbag;
                 this.heroId = h.id;
                 this.starterId = h.id; // он же остаётся в «Героях» навсегда
+                // W370: стартовая колода из трёх у героя (выбор после
+                // выбора героя); без допустимого ключа — прежний starter
+                const keys = (globalThis.GAME_CARD_DATA.HERO_STARTER_DECKS || {})[h.id] || [];
+                this.starterDeck = deckKey && keys.includes(deckKey) ? deckKey : h.starter;
                 this.elem = h.elems[0];
                 this.live = true; // забег поднят в G — «Сохранить» берёт его
                 this.hero.hp = this.hero.maxHp;
@@ -837,8 +850,8 @@
                 this.draftBattle = false;
                 // сюжетная линия — с первого квеста (анонс при входе в мир)
                 this.quests = globalThis.GAME_QUESTS.fresh();
-                this.deck = [...globalThis.GAME_DATA.STARTER_DECKS[h.starter]];
-                this.collection = { ...globalThis.GAME_DATA.STARTER_COLLECTIONS[h.starter] };
+                this.deck = [...globalThis.GAME_DATA.STARTER_DECKS[this.starterDeck]];
+                this.collection = { ...globalThis.GAME_DATA.STARTER_COLLECTIONS[this.starterDeck] };
                 this.heroDecks = { [this.heroId]: this.deck }; // новая игра — колоды заново
                 this.captured = []; // завоёванные карты тоже с нуля
                 this.persistMeta();
@@ -856,6 +869,7 @@
                     floors: { ...this.run.floors },
                     heroId: this.heroId,
                     starterId: this.starterId, // стартовый герой не теряется
+                    starterDeck: this.starterDeck || null, // W370: выбранная колода
                     elem: this.elem,
                     hero: { hp: this.hero.hp, maxHp: this.hero.maxHp },
                     gold: this.gold,
@@ -1042,6 +1056,7 @@
                 this.captured = ms.captured;
                 this.heroId = ms.heroId;
                 this.starterId = ms.starterId;
+                this.starterDeck = ms.starterDeck;
                 applySavedRun(s.run);
                 return true;
             },
@@ -1230,6 +1245,7 @@
             G.elem = r.elem;
             G.heroId = r.heroId;
             G.starterId = r.starterId;
+            G.starterDeck = r.starterDeck || G.starterDeck || null;
             // этажи поднимаются как есть; архив адресуется «данж:этаж»
             G.dungeon = r.dungeon || null;
             G.dungeonStates = {};
@@ -1426,6 +1442,7 @@
                 scene: scenes.current,
                 hero: { ...G.hero }, floor: G.run.floor, gold: G.gold,
                 heroId: G.heroId, elem: G.elem, cave: G.run.cave,
+                starterId: G.starterId, starterDeck: G.starterDeck || null,
                 resources: { ...G.resources },
                 boosters: { ...G.boosters },
                 sideQuests: globalThis.GAME_SIDEQ

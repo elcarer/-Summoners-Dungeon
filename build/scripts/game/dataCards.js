@@ -4,7 +4,7 @@
 // Энкаунтеры и таблицы врагов — dataEncounters.js (грузится ДО этого
 // файла): сюда они приходят готовым каталогом GAME_ENCOUNTERS.
 (function () {
-    const { CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS,
+    const { CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS, HERO_STARTER_DECKS,
             DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap,
             ELEM_LOGO, MULTI_LOGO, HEROES, HERO_ORDER, HERO_FOE_ORDER } =
         globalThis.GAME_CARD_DATA;
@@ -56,6 +56,11 @@
     for (const id of ["dstr293", "dstr294", "dstr295",
         "dstr296", "dstr297", "dstr298", "dstr299", "dstr300"])
         STARTER_COLLECTIONS.decStr[id] = 0;
+    // W370: стартовые коллекции всех трёх колод каждого героя — та же
+    // схема (нули по каталогу + копии выбранной колоды)
+    for (const key of Object.keys(STARTER_DECKS))
+        if (!STARTER_COLLECTIONS[key])
+            STARTER_COLLECTIONS[key] = starterCollection(STARTER_DECKS[key]);
     const DEFAULT_COLLECTION = STARTER_COLLECTIONS.strength;
     // Актуальный минимум колоды НА этаже забега (просил юзер): этаж N
     // достигнут спуском с этажа N−1, требовавшим 12+(N−1) карт, — минимум
@@ -844,7 +849,8 @@
         FLOOR_MOBS_HONOR, FLOOR_MOBS_TIME,
         MOB_TABLES, ENEMY_FILL, ENEMY_FILLS, CAVES, WORLD_BOSSES,
         SECRET_HEROES,
-        STARTER_DECKS, STARTER_COLLECTIONS, HEROES, HERO_ORDER, HERO_FOE_ORDER,
+        STARTER_DECKS, STARTER_COLLECTIONS, HERO_STARTER_DECKS,
+        HEROES, HERO_ORDER, HERO_FOE_ORDER,
         caveDeckFor,
         enemyDeck, mobForFloor, ELEM_LOGO, MULTI_LOGO, SHOP_BUY, SHOP_SELL, rollLootCard,
         wildPool, wildPick, wildDeck, wildRareCard, WILD_WEIGHT,
