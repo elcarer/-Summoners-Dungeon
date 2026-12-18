@@ -6,7 +6,7 @@
     function createRewardScene(ctx) {
         const { scenes, G, ui, scheduler } = ctx;
         const { REWARD_POOL, CARDS } = globalThis.GAME_DATA;
-        const { T, cardFace, dimBg, button, cardZoomer } = globalThis.GAME_UI;
+        const { T, cardFace, button, cardZoomer } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
         let root = null, options = [], picked = null, draftMode = false, wonHero = null;
         let allMode = false; // W284: Таннар — сразу все шесть карт
@@ -61,15 +61,13 @@
             root.eventMode = "static";
             // W150 (юзер): фон — затенённый кадр игры (подземелье/открытый
             // мир на момент старта боя), а не спрайт из главного меню.
-            // Снимка нет (прямой заход из тестов) — штатный коридор
-            if (G.__rewardShot) {
-                root.addChild(new PIXI.Sprite(G.__rewardShot));
-                root.addChild(new PIXI.Graphics()
-                    .rect(0, 0, 1920, 1080)
-                    .fill({ color: 0x000000, alpha: 0.85 }));
-            } else {
-                root.addChild(dimBg(ctx, 0.85));
-            }
+            // W372 (баг юзера): снимка нет — бой поднят из сейва (RenderTexture
+            // не переживает перезапуск), — просто затемнение экрана, НЕ
+            // арт главного меню (dimBg показывал bg_corridor_1)
+            if (G.__rewardShot) root.addChild(new PIXI.Sprite(G.__rewardShot));
+            root.addChild(new PIXI.Graphics()
+                .rect(0, 0, 1920, 1080)
+                .fill({ color: 0x000000, alpha: 0.85 }));
             // «Колоды» доступна и здесь (просил юзер): перед выбором трофея
             // можно посмотреть колоду и коллекцию. Кнопка запоминает, откуда
             // вышли — тройка карт при возврате НЕ перекидывается заново.
@@ -218,6 +216,17 @@
             options: () => [...options],
             picked: () => picked,
             pick: choose,
+            // W372 (тесты): фон экрана — снимок боя ("shot") или чистое
+            // затемнение ("dim", бой поднят из сейва); спрайт-картинка
+            // фона допустима только у снимка (не арт главного меню)
+            bgState: () => {
+                if (!root) return null;
+                const first = root.children[0];
+                const spr = !!(first && first instanceof PIXI.Sprite);
+                return { mode: G.__rewardShot ? "shot" : "dim", sprite: spr,
+                    w: spr ? first.texture.width : null,
+                    h: spr ? first.texture.height : null };
+            },
             zoomState: () => zoomer.state(), // ховер-зум (тесты)
             // W233 (тесты): строка Лучевого компаса на экране трофея
             compass: () => (root && root.userData && root.userData.compass
