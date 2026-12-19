@@ -79,7 +79,7 @@
             // его на клетку дальше от себя, если та свободна (постройки не
             // оттолкнуть, умирающая цель не толкается). Втолкнули на чужую
             // ловушку — она срабатывает, как от шага.
-            // Ловушки на клетке: «Гоблинская мина» (взрыв 3+1 по соседям),
+            // Ловушки на клетке: «Гоблинская мина» (взрыв 3+2 по соседним врагам),
             // «Гоблинская засада» (выход гоблинов стороны-хозяйки), «Дух
             // предка» (явление Медведя перед ловушкой). Срабатывают, когда
             // вражеское существо призвано или переместилось на её клетку.
@@ -957,16 +957,17 @@
                     return;
                 }
                 if (trap.def.trap.effect === "tarKettles") {
-                    // «Котлы со смолой» (hon191): все СУЩЕСТВА впритык перед
-                    // базой ВЛАДЕЛЬЦА ловушки (ряд у базы: игрок — последний
-                    // ряд, противник — первый; обе стороны) получают 4 урона
+                    // «Котлы со смолой» (hon191): все ВРАГИ (W375: чужие
+                    // существа, свои не страдают) впритык перед базой
+                    // ВЛАДЕЛЬЦА ловушки (ряд у базы: игрок — последний
+                    // ряд, противник — первый) получают 4 урона
                     // (+ аура алтаря, как у клеточных уронных ловушек);
                     // постройки — не существа (W73: под «Лесным оплотом»
                     // считаются — effCreature)
                     const baseRow = side === "p" ? GRID - 1 : 0;
                     const dmg = (trap.def.trap.amount || 4) + altarBonus(side);
                     for (const v of B.units.slice()) {
-                        if (v.row !== baseRow || !effCreature(v)
+                        if (v.row !== baseRow || v.side === side || !effCreature(v)
                             || !B.units.includes(v)) continue;
                         damageUnit(v, dmg, null, "acid");
                     }
@@ -1017,8 +1018,9 @@
                     ? Math.min(u.curAtk, u.hp)
                     : trap.def.trap.amount + altarBonus(side);
                 damageUnit(u, dmg, null, "acid");
-                if (trap.def.trap.splash) for (const v of B.units.slice()) { // у ловушек без splash соседей не задевает
-                    if (v !== u && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1) {
+                if (trap.def.trap.splash) for (const v of B.units.slice()) { // у ловушек без splash соседей не задевает; W375: сплэш только по врагам (v.side !== side)
+                    if (v !== u && v.side !== side
+                        && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1) {
                         damageUnit(v, trap.def.trap.splash + altarBonus(side), null, "acid");
                     }
                 }
@@ -1082,7 +1084,7 @@
                 const hurts = ["cellDmg", "cellDmgAll", "cellDmgMin",
                     "cellDmgSides", "selfDmg", "baseSelfDmg", "cellDebuff",
                     "entangle", "confuse", "freezeSplash", "rowShift",
-                    "tarKettles", "alliesStrike", "realityRift", "ghostGrave",
+                    "alliesStrike", "realityRift", "ghostGrave",
                     "timeTrap", "magmaPool", "bldVolley", "sporeCurse"];
                 if (u && u.side === side && hurts.includes(tr.effect)) sc -= 6;
                 if (u && u.def && u.def.type === "unit") {

@@ -72,10 +72,10 @@
                   kind: "buff", // тип эффекта — по спеке юзера («Усиление»)
                   rarity: "common", elem: "honor",
                   color: 0xd8d3c8, img: "honor/170" },
-        // «Тракт» (hon171): постройка 4⚡/4♥ — существо владельца, вставшее
+        // «Тракт» (hon171): постройка 2⚡/4♥ — существо владельца, вставшее
         // после перемещения по соседству, едет вперёд до препятствия
         // (roadPush — roadPushAct в afterMoved)
-        hon171: { type: "building", cost: 4, atk: 0, hp: 4, roadPush: 1,
+        hon171: { type: "building", cost: 2, atk: 0, hp: 4, roadPush: 1,
                   rarity: "rare", elem: "honor",
                   color: 0xcfc7b0, img: "honor/171" },
         // «Арбалетчик» (hon172): Человек 4/2 с «Выстрелом 2» — после
@@ -225,11 +225,11 @@
                   rarity: "epic", elem: "honor",
                   color: 0xcfc7b0, img: "honor/190" },
         // «Котлы со смолой» (hon191): ловушка на пустую клетку — когда
-        // существо перемещается или призывается на эту клетку (любоё,
+        // существо перемещается или призывается на эту клетку (любое,
         // включая хозяина — нейтральная, как «Решётка с шипами»), все
-        // СУЩЕСТВА впритык перед базой владельца получают 4 урона
+        // ВРАГИ впритык перед базой владельца получают 4 урона
         // (tarKettles — applyCellTrap)
-        hon191: { type: "trap", cost: 3,
+        hon191: { type: "trap", cost: 2,
                   trap: { event: "onCell", effect: "tarKettles", amount: 4 },
                   kind: "damage", // тип эффекта — по спеке юзера
                   rarity: "common", elem: "honor",

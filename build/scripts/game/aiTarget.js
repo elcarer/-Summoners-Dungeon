@@ -515,22 +515,10 @@
                         + B.energy * AI_W.parleyEnergyK;
                     if (ownVal > foeVal - AI_W.parleySlack) return null;
                 }
-                // W175: «Котлы со смолой» (hon191) — 4 урона ВСЕМ существам
-                // в ряду у НАШЕЙ базы (свои тоже страдают). Ставим только на
-                // путь марша игрока и только если свой ряд не дороже чужого;
-                // пустой свой ряд — безопасная постановка (ловушка ждёт).
+                // W375: «Котлы со смолой» (hon191) — 4 урона ВРАГАМ в ряду у
+                // НАШЕЙ базы (свои не страдают). Ставим на путь марша игрока.
                 if (def.trap.effect === "tarKettles") {
                     if (!front.length) return null;
-                    const dmg = (def.trap.amount || 4) + altarBonus("e");
-                    let ownLoss = 0, foeGain = 0;
-                    for (const v of B.units) {
-                        if (v.row !== 0 || !effCreature(v)) continue;
-                        const k = v.hp <= dmg ? 1
-                            : 0.4 * (dmg / Math.max(1, v.hp));
-                        if (v.side === "p") foeGain += aiThreat(v) * k;
-                        else ownLoss += aiOwnValue(v) * AI_W.kettlesOwnK * k;
-                    }
-                    if (ownLoss > 0 && ownLoss >= foeGain) return null;
                     pool = front.slice();
                 }
                 // «Путь грибов»/«Опутывание корней» — на клетку следующего шага
@@ -563,15 +551,8 @@
                         fc === c2 && fr === r2));
                     if (!pool.length) return null;
                 }
-                // «Гоблинская мина»: сплэш задевает соседей клетки — рядом не
-                // должно быть своих убиваемых; совсем небезопасно — держим мину.
-                if (def.trap.effect === "cellDmg" && def.trap.splash) {
-                    const safe = pool.filter(([c2, r2]) => aiMineSafe(c2, r2));
-                    if (!safe.length) return null;
-                    const clean = safe.filter(([c2, r2]) => !B.units.some((v) =>
-                        v.side === "e" && Math.abs(v.col - c2) + Math.abs(v.row - r2) === 1));
-                    pool = clean.length ? clean : safe;
-                }
+                // W375: «Гоблинская мина» бьёт сплэшем только врагов —
+                // своих рядом она не задевает, отдельная проверка не нужна
                 // «Снежный ком»: 2 урона всему ряду (колонке клетки) — если в
                 // нём есть своё убиваемое существо, ловушку держим.
                 if (def.trap.effect === "rowShift") {

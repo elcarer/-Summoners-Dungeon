@@ -22,11 +22,11 @@
         str5: { type: "building", cost: 3, atk: 0, hp: 2, campAura: 1,
                 rarity: "rare", elem: "strength",
                 color: 0x8a5a3e, img: "strength/5" },
-        str6: { type: "trap", cost: 2, trap: { event: "onEnemyCell", effect: "cellDmg", amount: 3, splash: 1 },
+        str6: { type: "trap", cost: 2, trap: { event: "onEnemyCell", effect: "cellDmg", amount: 3, splash: 2 },
                 kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                 rarity: "epic", elem: "strength",
                 color: 0x6e4a2e, img: "strength/6" },
-        str7: { type: "unit", cost: 3, atk: 1, hp: 2, speed: 1,
+        str7: { type: "unit", cost: 3, atk: 2, hp: 3, speed: 1,
                 creature: "goblin", ability: "shaman",
                 subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                 rarity: "rare", elem: "strength",
@@ -63,7 +63,7 @@
                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "strength",
                  color: 0x9c4a3a, img: "strength/13" },
-        str14: { type: "unit", cost: 2, atk: 1, hp: 1, speed: 1,
+        str14: { type: "unit", cost: 2, atk: 2, hp: 2, speed: 1,
                  creature: "goblin", ability: "bombling",
                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "strength",
