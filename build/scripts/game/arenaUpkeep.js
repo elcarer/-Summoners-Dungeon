@@ -238,9 +238,11 @@
                 // возвращается в колоду — сразу после «начала хода» героя
                 heroBurnReturn(side);
                 // W374 «Шестиглавый» (baseSwapLow; легендарный шестицветный
-                // герой): в начале своего хода, если у ЕГО базы 10 жизней или
-                // меньше, базы меняются текущими жизнями с противником
-                // (максимум жизней не меняется)
+                // герой; W376 — правка юзера): ОДИН раз за игру, в начале
+                // своего хода, если у ЕГО базы 15 жизней или меньше и на
+                // поле боя есть его существо — случайное своё существо
+                // гибнет, затем базы меняются текущими жизнями с
+                // противником (максимум жизней не меняется)
                 heroSwapBaseLives(side);
                 // W347 «Счетовод» (costBan; СЕКРЕТНЫЙ герой подземелья
                 // Мудрости): в начале своего хода выбрать число 0..9 —
@@ -919,30 +921,48 @@
                 return true;
             };
 
-            // «Шестиглавый» (W374, спека юзера): baseSwapLow — в начале
-            // хода владельца, если у ЕГО базы 10 жизней или меньше (и она
-            // жива), текущие жизни баз меняются местами с противником;
-            // максимум жизней не меняется (лечение сверх максимума и так
-            // разрешено — см. healBase). Работает у ОБЕИХ сторон, как все
-            // способности героев. Обмен не обнуляет базы (своя жива >0), но
-            // checkEnd зовём — вдруг у противника база уже была не жива
-            // (прямой заход в upkeep в тестах)
+            // «Шестиглавый» (W374, спека юзера; W376 — правка юзера):
+            // baseSwapLow — ОДИН раз за игру, в начале хода владельца, если
+            // у ЕГО базы 0 < жизней ≤ 15 (она жива), база противника жива
+            // (foe > 0) и на поле боя есть его СУЩЕСТВО (unit; токены —
+            // тоже существа, постройки нет): случайное своё существо
+            // гибнет штатным killUnit (каскады смерти работают), после чего
+            // ТЕКУЩИЕ жизни баз (перечитаны ПОСЛЕ смерти — эффекты гибели
+            // могли их изменить) меняются местами с противником; максимум
+            // жизней не меняется (лечение сверх максимума и так разрешено —
+            // см. healBase). Работает у ОБЕИХ сторон, как все способности
+            // героев. Флаг «уже использовано за игру» — счётчик
+            // B.heroAbil[side].baseSwapLow (зеркалится и живёт в снимке
+            // боя, сброса в upkeep нет — в отличие от «раз за ход»).
+            // Обмен не урон (редиректы/loseLife не срабатывают) и не
+            // обнуляет базы; checkEnd зовём — вдруг гибель существа/база
+            // противника уже закончили бой (прямой заход в тестах)
             A.heroSwapBaseLives = function heroSwapBaseLives(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
                 const hd = heroDefOf(side);
                 if (!hd || hd.ability !== "baseSwapLow") return false;
+                if (B.heroAbil && B.heroAbil[side]
+                    && B.heroAbil[side].baseSwapLow) return false; // раз за игру
                 const own = side === "p" ? B.playerBase : B.enemyBase;
-                if (!(own > 0 && own <= 10)) return false;
+                if (!(own > 0 && own <= 15)) return false;
                 const foe = side === "p" ? B.enemyBase : B.playerBase;
                 if (!(foe > 0)) return false;
+                const mine = B.units.filter((u) => u.side === side
+                    && u.def.type === "unit");
+                if (!mine.length) return false;
+                const victim = mine[(Math.random() * mine.length) | 0];
+                heroAbilUse(side, "baseSwapLow"); // жертва и обмен — одна способность
+                killUnit(victim, null);
+                if (!B || B.stopped || B.phase === "over") return true;
+                const own2 = side === "p" ? B.playerBase : B.enemyBase;
+                const foe2 = side === "p" ? B.enemyBase : B.playerBase;
                 if (side === "p") {
-                    B.playerBase = foe; B.enemyBase = own;
+                    B.playerBase = foe2; B.enemyBase = own2;
                 } else {
-                    B.enemyBase = foe; B.playerBase = own;
+                    B.enemyBase = foe2; B.playerBase = own2;
                 }
-                heroAbilUse(side, "baseSwapLow");
                 floatText(960, side === "p" ? 840 : 240,
-                    `⇄ ${own} ↔ ${foe}`, 0x9fd489);
+                    `⇄ ${own2} ↔ ${foe2}`, 0x9fd489);
                 sfx("chpoc");
                 if (root && root.hud) punch(root.hud);
                 refreshHud();

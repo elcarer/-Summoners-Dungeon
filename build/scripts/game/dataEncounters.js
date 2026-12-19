@@ -1857,9 +1857,11 @@
         // турнирах реестром GAME_DATA.LEAGUE_HEROES (arenaCup.pool,
         // sim_fast). flatHp — ровно 50♥ без прибавки босса за этаж; сцена —
         // 6 (elem "multi6", как у Таннара). Ядро — ровно 60 карт спеки
-        // (копия STARTER_DECKS.sixHead). Способность baseSwapLow — в начале
-        // своего хода, если у базы 10 жизней или меньше, меняется жизнями
-        // баз с противником (arenaUpkeep.heroSwapBaseLives).
+        // (копия STARTER_DECKS.sixHead). Способность baseSwapLow (W376):
+        // один раз за игру, в начале своего хода, если у базы 15 жизней или
+        // меньше и на поле есть своё существо — своё случайное существо
+        // гибнет, затем базы меняются жизнями с противником
+        // (arenaUpkeep.heroSwapBaseLives).
         sixHead: { scene: 6, baseHp: 50, elem: "multi6", hero: "sixHead",
                    flatHp: true,
                    core: [
