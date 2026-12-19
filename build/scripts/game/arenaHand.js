@@ -749,6 +749,19 @@
             A.dragFx = null; // drag: {idx,card,node,homeX,homeY,sx,sy,moved,over}
             A.dragFxGlowNode = null; // тестам: слой свечения дуги (W66)
             let dragFxGlow = null; // слой свечения дуги под dragFx (W66)
+            // Зона клика по базе врага (геометрия baseZone в arenaBoard) — в неё
+            // можно СБРОСИТЬ прицельное заклинание (например «Негативный поток»)
+            // так же, как кликом (баг юзера: перетаскивание базу не брало)
+            const DROP_BASE = { x: 705, y: 42, w: 510, h: 54 };
+            const DROP_BASE_CENTER = { x: DROP_BASE.x + DROP_BASE.w / 2,
+                y: DROP_BASE.y + DROP_BASE.h / 2 };
+            // База сейчас прицеливаемая? Mirrors baseZone.eventMode="static"
+            // из redrawHighlight (столько целевых типов заклинаний открывают
+            // прицел на базу; ловушки/призывы для базы не активны)
+            A.baseTargetNow = function baseTargetNow() {
+                const bz = root && root.board && root.board.userData.baseZone;
+                return !!(B && B.spellTarget && bz && bz.eventMode === "static");
+            };
             // Глобальные экранные → координаты 1920×1080: мировая трансформация
             // ui-корня (letterbox) — полная цепочка от экрана.
             A.toDesign = (g) => {
@@ -916,6 +929,12 @@
                 drag.node.y = Math.min(p.y, 1035);
                 drag.node.scale.set(1.12); // перетаскиваемая карта — полноразмерная
                 drag.over = cellAt(p.x, p.y);
+                // баг юзера: «Негативный поток» и другие прицельные на базу
+                // заклинания не перетаскивались в зону жизней базы врага —
+                // cellAt там пуст, запоминаем зону базы отдельным флагом
+                drag.overBase = p.x >= DROP_BASE.x && p.x <= DROP_BASE.x + DROP_BASE.w
+                    && p.y >= DROP_BASE.y && p.y <= DROP_BASE.y + DROP_BASE.h
+                    && A.baseTargetNow();
                 drawDragFx();
             };
             A.drawDragFx = function drawDragFx() {
@@ -941,10 +960,10 @@
                 }
                 dragFx.clear();
                 if (dragFxGlow && !dragFxGlow.destroyed) dragFxGlow.clear();
-                if (!drag || !drag.moved || !drag.over) return;
-                const [c2, r2] = drag.over;
-                const target = cellXY(c2, r2);
-                const ok = canDropAt(drag.idx, c2, r2);
+                if (!drag || !drag.moved || (!drag.over && !drag.overBase)) return;
+                const [c2, r2] = drag.overBase ? [null, null] : drag.over;
+                const target = drag.overBase ? DROP_BASE_CENTER : cellXY(c2, r2);
+                const ok = drag.overBase ? true : canDropAt(drag.idx, c2, r2);
                 // кривая от домашнего слота карты к центру клетки (дуга набок)
                 const dx = target.x - drag.homeX, dy = target.y - drag.homeY;
                 const len = Math.hypot(dx, dy) || 1;
@@ -993,8 +1012,10 @@
                 dragFx.lineTo(aRx, aRy);
                 dragFx.closePath();
                 dragFx.fill({ color: col }); // сплошная стрелка (W90)
-                dragFx.poly(cellQuad(c2, r2, 6)); // трапеция клетки (W222)
-                dragFx.fill({ color: ok ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
+                if (drag.over) { // при цели-базе клетки нет — только стрелка
+                    dragFx.poly(cellQuad(c2, r2, 6)); // трапеция клетки (W222)
+                    dragFx.fill({ color: ok ? 0x7dc95e : 0xd05a3c, alpha: 0.4 });
+                }
             };
             A.endCardDrag = function endCardDrag(ev) {
                 window.removeEventListener("pointerup", endCardDrag);
@@ -1005,13 +1026,19 @@
                 if (dragFxGlow && !dragFxGlow.destroyed) dragFxGlow.clear();
                 if (!d.moved) { layoutHand(); return; } // короткий клик — выбор уже сыграл pointertap
                 let over = d.over;
+                let overBase = d.overBase;
                 if (ev && ev.clientX !== undefined) { // отпустили за пределами канваса — отмена
                     const r = ctx.app.canvas.getBoundingClientRect();
-                    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) over = null;
+                    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) {
+                        over = null;
+                        overBase = false;
+                    }
                 }
                 // W215 (баг юзера): на индексе уже другая карта — бросок
                 // отменяется, иначе сыгралась бы соседняя карта руки
-                if (over && B.hand[d.idx] === d.card && canDropAt(d.idx, over[0], over[1])) {
+                const sameCard = B.hand[d.idx] === d.card;
+                const baseOk = overBase && sameCard && A.baseTargetNow();
+                if (sameCard && ((over && canDropAt(d.idx, over[0], over[1])) || baseOk)) {
                     const def = CARDS[B.hand[d.idx]];
                     // заклинания без цели (W82) играются сразу — как клик по
                     // карте (onCardTap); остальные — розыгрыш через ту же
@@ -1019,6 +1046,9 @@
                     if (def && def.type === "spell"
                         && def.spell.target === "none") {
                         castSpell(d.idx);
+                    } else if (baseOk) {
+                        // сброс на зону базы врага — как клик по baseZone
+                        castSpell(d.idx, { base: true });
                     } else {
                         B.selected = d.idx;
                         B.spellTarget = !!def && def.type === "spell";

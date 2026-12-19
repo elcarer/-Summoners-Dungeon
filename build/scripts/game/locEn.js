@@ -687,7 +687,7 @@
             "card.tim220.name": "Realm Axeman",
             "card.tim220.desc": "Gnome 4/3. When it enters the field, it deals 1 damage to a random adjacent enemy creature. Return 2: 2 turns after being summoned, it goes back to its owner's hand",
             "card.tim221.name": "Doppelganger Strike",
-            "card.tim221.desc": "Trap on an empty cell: an enemy creature summoned or moved onto it deals damage to itself equal to its attack. Return 2: 2 turns after being set, it goes back to its owner's hand",
+            "card.tim221.desc": "Trap on an empty cell: an enemy creature summoned or moved onto it deals damage to itself equal to its attack, then return this trap to your hand. Return 3: 3 turns after being set, it goes back to its owner's hand",
             "card.tim222.name": "Hird",
             "card.tim222.desc": "Protection 1: damage dealt to a creature is reduced by 1. Creatures to the left and right of this building have Protection 1",
             "card.tim223.name": "Time Control",

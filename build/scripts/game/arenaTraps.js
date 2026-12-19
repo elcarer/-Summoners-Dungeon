@@ -627,12 +627,23 @@
                     // наносит САМО СЕБЕ урон, равный своему параметру
                     // урона. Это не «атака» — хуки атаки (лёд/яд/
                     // сокрушение/руна) не срабатывают; урон идёт через
-                    // damageUnit — «Защита 1» и кокон режут как обычно
+                    // damageUnit — «Защита 1» и кокон режут как обычно.
+                    // После урона ловушка ВОЗВРАЩАЕТСЯ в руку владельца
+                    // (юзер) — как и по «Возврату N» трап-тиком
                     const p2 = cellXY(u.col, u.row);
                     floatText(p2.x, p2.y - 84, "⚔↺", 0xe08cd0);
                     punch(u.node);
                     sfx("crash");
                     damageUnit(u, u.curAtk, null, "sword");
+                    if (!trap.retReturned) { // «Роща лоз»: повтор не копирует
+                        trap.retReturned = true;
+                        const tid = cardIdOf(trap.def);
+                        if (side === "p") { B.hand.push(tid); layoutHand(); }
+                        else B.eHand.push(tid);
+                        floatText(p2.x, p2.y - 112,
+                            "↩ " + GAME_LOC.t("status.return.name"), 0xc9a0ef);
+                        sfx("chpoc");
+                    }
                     refreshHud();
                     checkEnd();
                     return;
@@ -1282,7 +1293,7 @@
             A.armTrap = function armTrap(side, cardId, col, row, unit = null) {
                 if (CARDS[cardId] && CARDS[cardId].type === "trap"
                     && trapPlayCountered(side)) return false;
-                // «Удар двойника» (tim221): «Возврат 2» — спустя 2 хода
+                // «Удар двойника» (tim221): «Возврат 3» — спустя 3 хода
                 // после установки ловушка вернётся в руку (trapReturnTick)
                 const ret = CARDS[cardId] && CARDS[cardId].returnN || 0;
                 B.traps[side].push({ def: CARDS[cardId], col, row, unit, ret });
