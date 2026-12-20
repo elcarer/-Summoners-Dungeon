@@ -770,6 +770,11 @@
                         // считается ПО СТИХИЯМ КАЖДОГО существа — одноцветное
                         // +1/+1, двухцветное +2/+2, шестицветное +6/+6
                         const elemBonus = elemAura * A.elemCountOf(u.def);
+                        // «Король скелетов»: вклад его ауры в curAtk храним на
+                        // юните — «Армия тьмы» (armyOneAtk, W380) считает свой
+                        // 1⚔ ДО этой ауры и прибавляется поверх неё
+                        const skelAura = u.def.subtype === "skeleton" ? kings : 0;
+                        u.skelAuraAtk = skelAura;
                         // «Шипастые лозы» уводят бонус в минус — урон не ниже нуля;
                         // atkPenalty — постоянная убыль «Песчаного духа» (wis109);
                         // atkZero — «Ловушка-пузырь» (wis119): урон ровно 0
@@ -777,7 +782,7 @@
                             : Math.max(0, baseAtk + (u.bonusAtk || 0)
                                 + (u.atkPenalty || 0) + atk + elemBonus
                                 - tarDebuff(u)
-                                + (u.def.subtype === "skeleton" ? kings : 0)
+                                + skelAura
                                 - cerbHand);
                         if (u.curAtk !== newAtk) {
                             u.curAtk = newAtk;

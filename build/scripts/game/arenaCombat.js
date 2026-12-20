@@ -18,8 +18,9 @@
                 // «Армия тьмы» (decArmy, W363): существо с уроном 1 уже
                 // ударило по цели на 1 сильнее (damageUnit) — перелив
                 // «Сокрушения» считается от усиленного урона
+                // W380: тот же порядок, что в damageUnit — 1⚔ до ауры Короля
                 let hit = dmg;
-                if (attacker.def.type === "unit" && attacker.curAtk === 1) {
+                if (A.armyOneAtk(attacker)) {
                     const hdA = heroDefOf(attacker.side);
                     if (hdA && hdA.ability === "armyDmg")
                         hit += hdA.abilityVal || 1;

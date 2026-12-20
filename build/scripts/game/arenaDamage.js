@@ -13,6 +13,15 @@
             // на друге (damageUnit синхронен, счётчика глубины достаточно)
             let guardDeep = 0;
 
+            // W380 (юзер): «Армия тьмы» считает свой 1⚔ ДО ауры «Короля
+            // скелетов» (curAtk − skelAuraAtk === 1), а не по итоговому
+            // curAtk — так бонус героя прибавляется к бонусу Короля.
+            A.armyOneAtk = function armyOneAtk(v) {
+                if (!v || !v.def || v.def.type !== "unit") return false;
+                return Math.max(0, (v.curAtk || 0)
+                    - (v.skelAuraAtk || 0)) === 1;
+            };
+
             A.removeUnit = function removeUnit(u) {
                 const i = B.units.indexOf(u);
                 if (i >= 0) B.units.splice(i, 1);
@@ -856,8 +865,12 @@
                 // «Армия тьмы» (decArmy, W363): СВОИ существа с уроном 1
                 // наносят существам и постройкам противника на 1 урон больше
                 // (базу способность не усиливает — урон базе идёт мимо)
+                // W380 (юзер): бонус «Армии тьмы» прибавляется ДО бонуса
+                // «Короля скелетов» — свой урон 1 считается без его ауры
+                // (armyOneAtk: curAtk − skelAuraAtk === 1), иначе с живым
+                // Королём 1⚔-скелеты теряли бонус
                 if (amount > 0 && killer && killer.def
-                    && killer.def.type === "unit" && killer.curAtk === 1
+                    && A.armyOneAtk(killer)
                     && killer.side !== target.side
                     && (target.def.type === "unit"
                         || target.def.type === "building")) {
