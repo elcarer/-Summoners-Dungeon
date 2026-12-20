@@ -74,10 +74,12 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
   (18, и стартовая колода `STARTER_DECKS.honPure`); «Армия тьмы» +2 `dec347`
   (16); «Банда гоблинов» +2 `str7` (11). Пулы: награды (`dataCards.js`),
   `ENEMY_FILLS`; локали RU/EN. Проба `for_work/_w381_test.js` (inject в
-  `sim_fast`) — **37/0**; `check.mjs hon346 dec347` — 80 боёв, 6,1 %; смоук,
-  браузерная проба и лига не гонялись. Спрайт постройки
-  `build/images/structures/decay/347.png` отсутствует (224×240). Раздел —
-  `docs/journal.md` W381.
+  `sim_fast`) — **37/0**; браузерная проба `for_work/probe_w381.mjs`
+  (`mini.sh`, сервер 8174 + headless Chrome 9344, низкий приоритет) — **45/0**;
+  `check.mjs hon346 dec347 --forget=grwWild,decBlack` — 80 боёв, 0 сбоев,
+  6,1 %, `aiBrainModel.js` помечены `?grwWild`/`?decBlack`; смоук и лига не
+  гонялись. Спрайт постройки `build/images/structures/decay/347.png`
+  отсутствует (224×240). Раздел — `docs/journal.md` W381.
 - **W380 (поправка юзера, «Армия тьмы»)** — бонус героя `armyDmg` теперь
   считается ДО ауры «Короля скелетов»: `A.armyOneAtk` (arenaDamage.js) —
   `Math.max(0, curAtk − u.skelAuraAtk) === 1`, `u.skelAuraAtk` пишет
