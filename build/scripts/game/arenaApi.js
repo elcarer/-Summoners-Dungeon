@@ -4,6 +4,19 @@
 (function () {
     globalThis.GAME_ARENA.installApi = function installApi(A) {
         with (A) {
+            // W381: тест-хуки исполняют боевые действия синхронно (без
+            // очереди паузы 0.2с между тиками массового урона) — старые
+            // пробы и смоук читают состояние сразу после вызова
+            const testSync = (fn) => {
+                const prev = A.paceOff;
+                A.paceOff = true;
+                try { return fn(); } finally { A.paceOff = prev; }
+            };
+            const testSyncAsync = async (fn) => {
+                const prev = A.paceOff;
+                A.paceOff = true;
+                try { return await fn(); } finally { A.paceOff = prev; }
+            };
             A.api = {
                 // тест-хук W54: сам контекст арены (пробы патчат A.shuffle
                 // для детерминированной колоды — A пересоздаётся при буте,
@@ -93,18 +106,22 @@
                 discardPick(idx) { pickDiscard(idx); },
                 discardNeeded: () => (B ? Math.max(0, B.hand.length - handMax("p")) : 0),
                 playCardAt(handIdx, col, row) {
-                    B.selected = handIdx;
-                    B.spellTarget = false;
-                    onCellTap(col, row);
+                    testSync(() => {
+                        B.selected = handIdx;
+                        B.spellTarget = false;
+                        onCellTap(col, row);
+                    });
                 },
                 // клик по клетке как есть (бесплатный призыв «Глубокого путешествия»)
-                cellTap(col, row) { onCellTap(col, row); },
-                select(handIdx) { onCardTap(handIdx); },
-                castSpell,
+                cellTap(col, row) { testSync(() => onCellTap(col, row)); },
+                select(handIdx) { testSync(() => onCardTap(handIdx)); },
+                castSpell(...a) { return testSync(() => castSpell(...a)); },
                 playTrap(handIdx, col, row) { // мина — выбрать карту и пустую клетку
-                    B.selected = handIdx;
-                    B.spellTarget = false;
-                    onCellTap(col, row);
+                    testSync(() => {
+                        B.selected = handIdx;
+                        B.spellTarget = false;
+                        onCellTap(col, row);
+                    });
                 },
                 deployRows,
                 // оверлеи боя (настройки / колода-остаток / сброс)
@@ -206,9 +223,12 @@
                 firewalls: () => ({ list: B.firewalls.map((f) => ({ ...f })),
                     sprites: root.fireLayer.children.length }),
                 // тест-хук: тик стены костров (как в конце хода стороны)
-                _fwTick(side) { firewallTick(side); return B.firewalls.map((f) => ({ ...f })); },
+                _fwTick(side) {
+                    testSync(() => firewallTick(side));
+                    return B.firewalls.map((f) => ({ ...f }));
+                },
                 // тест-хук: тик ростков — конец хода стороны (+1 жизни постройкам)
-                _sproutTick(side) { sproutTick(side); return true; },
+                _sproutTick(side) { testSync(() => sproutTick(side)); return true; },
                 // «Поиск рун» (тесты): состав панели и выбор карты
                 runesState: () => ({ picking: !!B.picking, top: [...runesTop], want: runesWant }),
                 runesPick(idx) { pickRune(idx); },
@@ -262,10 +282,12 @@
                 // тест-хук: клеточные ловушки под юнитом (посадка/шаг — детерминированный
                 // триггер без марша ИИ; та же triggerCellTraps, что у шага и призывов)
                 _cellTrap(col, row) {
-                    const u = unitAt(col, row);
-                    if (!u) return false;
-                    triggerCellTraps(u);
-                    return true;
+                    return testSync(() => {
+                        const u = unitAt(col, row);
+                        if (!u) return false;
+                        triggerCellTraps(u);
+                        return true;
+                    });
                 },
                 // «Пень обряда» (тесты): панель и нажатия её кнопок
                 stumpState: () => ({ open: !!stumpPanel, picking: !!(B && B.picking),
@@ -452,20 +474,24 @@
                 },
                 // тест-хук: убить юнита с указанным «убийцей» (для проверки ловушки)
                 _kill(col, row, killerCol, killerRow) {
-                    const u = unitAt(col, row);
-                    if (!u) return false;
-                    const killer = (killerCol !== undefined && killerCol !== null) ? unitAt(killerCol, killerRow) : null;
-                    killUnit(u, killer || null);
-                    return true;
+                    return testSync(() => {
+                        const u = unitAt(col, row);
+                        if (!u) return false;
+                        const killer = (killerCol !== undefined && killerCol !== null) ? unitAt(killerCol, killerRow) : null;
+                        killUnit(u, killer || null);
+                        return true;
+                    });
                 },
                 // тест-хук: одно действие «Скорости N» — удар по существу ВПЕРЕДИ
                 // (или шаг на пустую клетку); полная ветка атаки — crushHit/
                 // всплески/яд/лёд как у рывка (проверка «Сокрушения», аур)
                 _dash(col, row) {
-                    const u = unitAt(col, row);
-                    if (!u) return false;
-                    summonDashN(u, 1);
-                    return true;
+                    return testSync(() => {
+                        const u = unitAt(col, row);
+                        if (!u) return false;
+                        summonDashN(u, 1);
+                        return true;
+                    });
                 },
                 // тест-хук: принудительный итог (бои с растущей шкалой длинные —
                 // смоук проверяет механики, а не ждёт органического финиша)
@@ -477,24 +503,30 @@
                 },
                 // тест-хук: разместить юнита любой стороны (героя не будит)
                 _spawn(side, cardId, col, row) {
-                    if (unitAt(col, row)) return false;
-                    return addUnit(side, cardId, col, row, { testSummon: true });
+                    return testSync(() => {
+                        if (unitAt(col, row)) return false;
+                        return addUnit(side, cardId, col, row, { testSummon: true });
+                    });
                 },
                 // тест-хук: взвести ловушку стороны (как розыгрыш карты ловушки);
                 // unitCol/unitRow — привязать к объекту на клетке («Засадный
                 // отряд» hon196 вешается на СВОЮ постройку, как руна)
                 _trap(side, cardId, col, row, unitCol, unitRow) {
-                    const u = unitCol === undefined ? null : unitAt(unitCol, unitRow);
-                    return armTrap(side, cardId, col, row, u);
+                    return testSync(() => {
+                        const u = unitCol === undefined ? null : unitAt(unitCol, unitRow);
+                        return armTrap(side, cardId, col, row, u);
+                    });
                 },
                 // тест-хук: розыгрыш заклинания из руки игрока (проба «Плена»
                 // hon197, «Воскрешения» hon200, «Ауры света» hon199)
-                _castSpell(handIdx, target = null) { return castSpell(handIdx, target); },
+                _castSpell(handIdx, target = null) {
+                    return testSync(() => castSpell(handIdx, target));
+                },
                 // тест-хук: тик конца хода стороны (проба «Ауры света» hon199)
-                _auraTick(side) { auraLightTick(side); return true; },
+                _auraTick(side) { testSync(() => auraLightTick(side)); return true; },
                 // тест-хук: клик по клетке поля (постановка journeySummon/
                 // resurrectSummon — бесплатный призыв «Воскрешения»)
-                _cellTap(col, row) { onCellTap(col, row); return true; },
+                _cellTap(col, row) { testSync(() => onCellTap(col, row)); return true; },
                 // тест-хук: урон базе стороны (проба «Неусыпного гарнизона»
                 // hon194 — триггер «ваша база получает урон» живёт в damageBase;
                 // обнуление базы завершает бой — как боевой урон по базе)
@@ -538,13 +570,13 @@
                 ogrePick(idx) { return pickOgre(idx); },
                 ogreEscape() { return ogreEscape(); },
                 // тест-хук: upkeep стороны (начало её хода: грибницы, костры)
-                _upkeep(side) { upkeep(side); return true; },
+                _upkeep(side) { testSync(() => upkeep(side)); return true; },
                 // тест-хук: честный эффект вражеского заклинания (проба
                 // «Добычи кристаллов» — прибавка энергии без хода ИИ)
                 _enemyCast(cardId) {
                     const d = CARDS[cardId];
                     if (!d || d.type !== "spell") return false;
-                    enemyCastSpellEffect(d);
+                    testSync(() => enemyCastSpellEffect(d));
                     return true;
                 },
                 // тест-хуки «Сдвига» (Время, просил юзер): состояние значков
@@ -557,9 +589,11 @@
                         cardId: e.cardId, col: e.col, row: e.row,
                         left: e.left, token: e.token, node: !!e.node })) : [],
                 }),
-                async _delayTick(side) { await delayArrive(side); return true; },
+                async _delayTick(side) {
+                    return testSyncAsync(async () => { await delayArrive(side); return true; });
+                },
                 // «Возврат» (тесты): тик счётчиков стороны
-                _retTick(side) { returnTick(side); return true; },
+                _retTick(side) { testSync(() => returnTick(side)); return true; },
                 // тест-хуки «Управления временем» (tim223): панель направления
                 tokenState: () => ({
                     pick: B && B.tokenPick ? { ...B.tokenPick } : null,
@@ -618,8 +652,10 @@
                 _sweepEnemyHand(n) { discardHandDraw("e", Math.max(1, n | 0)); return true; },
                 // тест-хуки боевых хуков атаки: марш одной стороны и тик яда
                 // (проба сокрушения/чащи/ядовитости без полного хода ИИ)
-                async _march(side) { await marchSide(side); return true; },
-                _poisonTick(side) { poisonTick(side); return true; },
+                async _march(side) {
+                    return testSyncAsync(async () => { await marchSide(side); return true; });
+                },
+                _poisonTick(side) { testSync(() => poisonTick(side)); return true; },
                 // тест-хук: единый сброс-хук (проба «Сброса разума» decMind)
                 _noteDiscard(n, side, ids) { noteDiscard(n, side, ids); return true; },
                 // W326: «Сожжение» и «Пиромант» — метки, сбросы и прямой
@@ -657,9 +693,11 @@
                 // установка ловушки стороной (проба опутывания без розыгрыша
                 // карты); существо на клетке — «нахождение», как у клика игрока
                 _armTrap(side, cardId, col, row) {
-                    armTrap(side, cardId, col, row);
-                    const u = unitAt(col, row);
-                    if (u) triggerCellTraps(u);
+                    testSync(() => {
+                        armTrap(side, cardId, col, row);
+                        const u = unitAt(col, row);
+                        if (u) triggerCellTraps(u);
+                    });
                     return true;
                 },
                 // итоговая цена карты (проба скидок: Вождь, шатун, древоброд)
@@ -681,7 +719,7 @@
                 // тест-хук: применить эффект заклинания стороны врага напрямую
                 _aiSpell(id, fromHand = false) {
                     if (!B || !CARDS[id] || CARDS[id].type !== "spell") return false;
-                    enemyCastSpellEffect(CARDS[id], true, null, !!fromHand);
+                    testSync(() => enemyCastSpellEffect(CARDS[id], true, null, !!fromHand));
                     refreshHud();
                     checkEnd();
                     return true;
@@ -723,8 +761,10 @@
                 _aiTrapSpot: (id) => (B && CARDS[id] ? aiTrapSpot(CARDS[id]) : null),
                 // «Гидроудар» (тесты): сдвиг цели к её базе напрямую
                 _hydro(col, row) {
-                    const u = unitAt(col, row);
-                    return u ? pushTowardBase(u) : false;
+                    return testSync(() => {
+                        const u = unitAt(col, row);
+                        return u ? pushTowardBase(u) : false;
+                    });
                 },
                 // поиск/гадание/путешествие: какую карту выбрал ИИ
                 _aiSearchSpell: (n) => {

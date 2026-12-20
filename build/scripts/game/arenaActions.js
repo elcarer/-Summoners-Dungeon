@@ -92,26 +92,33 @@
                 firewallTick("e"); // стена костров врага — конец хода врага
                 sproutTick("e");   // ростки врага подросли — конец его хода
                 auraLightTick("e"); // «Аура света» врага — конец его хода
+                if (A.paceSync()) await waitPace(); // W381: тики по целям доиграли
                 if (B.stopped || B.phase === "over") return;
                 banner(t("arena.yourTurn"));
                 fxEvent("turn", { side: "p", color: 0xffd98c });
                 await delay(0.4 / animK());
                 if (B.stopped) return;
                 regenTick("p"); // W254: зелье регенерации — +1 жизнь в начале хода
-                upkeep("p"); // грибницы игрока
+                if (A.paceOff) upkeep("p"); else await upkeep("p"); // грибницы игрока
                 // W299: «Спектр» может снять последнюю жизнь базе прямо в
                 // начале хода — бой окончен, дальше тики/марш не идут
                 if (B.stopped || B.phase === "over") return;
                 poisonTick("p"); // яд: до марша (просил юзер)
+                if (A.paceSync()) await waitPace(); // W381
                 trapReturnTick("p"); // «Возврат» ЛОВУШКИ (tim221): созревшая — в руку
                 summonTick("p"); // «Призыв» (W95): счётчик истёк — существо из колоды
+                if (A.paceSync()) await waitPace(); // W381: ловушки призыва
                 await delayArrive("p"); // «Сдвиг» (Время): созревшие являются
+                if (A.paceSync()) await waitPace(); // W381: ловушки прибытия
                 await marchSide("p");
                 timeCavePulse("p"); // «Пещера времени»: призыв после марша — значок не тает в этом же ходу
+                if (A.paceSync()) await waitPace(); // W381
                 if (B.stopped || B.phase === "over") return;
                 // «Возврат» (Время, W103 — юзер): ПОСЛЕ действия существа
                 // (движения/атаки), а не до
                 returnTick("p");
+                if (A.paceSync()) await waitPace(); // W381: «Большой бум»
+                if (B.stopped || B.phase === "over") return;
                 B.phase = "player";
                 layoutHand();
                 redrawHighlight();
@@ -1626,30 +1633,49 @@
                 const own = B.units.filter((v) => v.side === side
                     && v.def.type === "building" && B.units.includes(v));
                 if (!own.length) return 0;
-                let hits = 0;
-                for (const b of own) {
-                    if (!B.units.includes(b)) continue;
-                    b.hp += 2;
-                    const hn = b.node.getChildByName("hp");
-                    if (hn) hn.text = String(b.hp);
-                    const bp = cellXY(b.col, b.row);
-                    floatText(bp.x, bp.y - 75, "+2♥", 0x9fd489);
-                    fxEvent("buff", { x: bp.x, y: bp.y - 12, scale: 0.7 });
-                    punch(b.node);
-                    onBuff(b, 0, 2); // «Белая пуща» (W61)
-                    const foes = B.units.filter((v) => v.side !== side
-                        && B.units.includes(v)
-                        && Math.abs(v.col - b.col)
-                            + Math.abs(v.row - b.row) === 1);
-                    if (!foes.length) continue;
-                    const t = foes[(Math.random() * foes.length) | 0];
-                    damageUnit(t, 2, null, "dam");
-                    hits++;
-                }
-                if (hits || own.length) sfx("chpoc");
-                recalcAuras();
-                refreshHud();
-                checkEnd();
+                const ctx = { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide, src: A.curDmgSrc() };
+                let bi = 0, hits = 0;
+                // W381: удары по разным врагам (по одному на постройку) —
+                // с паузой 0.2с между разными целями
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (bi >= own.length) return null;
+                        const b = own[bi++];
+                        if (!B.units.includes(b)) continue;
+                        let step = null;
+                        A.paceHit(ctx, () => {
+                            b.hp += 2;
+                            const hn = b.node.getChildByName("hp");
+                            if (hn) hn.text = String(b.hp);
+                            const bp = cellXY(b.col, b.row);
+                            floatText(bp.x, bp.y - 75, "+2♥", 0x9fd489);
+                            fxEvent("buff", { x: bp.x, y: bp.y - 12, scale: 0.7 });
+                            punch(b.node);
+                            onBuff(b, 0, 2); // «Белая пуща» (W61)
+                            const foes = B.units.filter((v) => v.side !== side
+                                && B.units.includes(v)
+                                && Math.abs(v.col - b.col)
+                                    + Math.abs(v.row - b.row) === 1);
+                            if (!foes.length) return;
+                            const t = foes[(Math.random() * foes.length) | 0];
+                            step = { key: t, run: () => {
+                                if (!B.units.includes(t)) return;
+                                damageUnit(t, 2, null, "dam");
+                            } };
+                        });
+                        if (!step) continue;
+                        hits += 1;
+                        return step;
+                    }
+                }, { ctx, finishSync: () => { if (hits || own.length) sfx("chpoc"); },
+                    finish: () => {
+                        if (hits || own.length) sfx("chpoc");
+                        recalcAuras();
+                        refreshHud();
+                        checkEnd();
+                    } });
+                recalcAuras(); // буфф построек виден сразу (до тиков урона)
                 return own.length;
             };
 
@@ -1671,18 +1697,34 @@
                     if (B.stopped || B.phase === "over") return n;
                 }
                 if (n <= 0) return 0;
-                A.fxHint = "mass"; // массовый урон — Impact frame
-                try {
-                    for (const v of B.units.slice()) {
-                        if (v.side === side || !B.units.includes(v)) continue;
-                        damageUnit(v, n, null, "rocket");
-                        if (B.stopped || B.phase === "over") return n;
+                // W381: враги и база — с паузой 0.2с между разными целями
+                const list = B.units.slice().filter((v) => v.side !== side);
+                let li = 0, baseDone = false;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (li < list.length) {
+                            const v = list[li++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v, n, null, "rocket");
+                            } };
+                        }
+                        if (!baseDone) {
+                            baseDone = true;
+                            return { key: "base:" + foe, run: () => {
+                                if (!B || B.stopped || B.phase === "over")
+                                    return;
+                                damageBase(foe, n, foe === "p"
+                                    ? { x: 960, y: 840, fill: 0xff5f4e }
+                                    : { x: 960, y: 240, fill: 0xffb26e });
+                            } };
+                        }
+                        return null;
                     }
-                } finally { A.fxHint = null; }
-                damageBase(foe, n, foe === "p"
-                    ? { x: 960, y: 840, fill: 0xff5f4e }
-                    : { x: 960, y: 240, fill: 0xffb26e });
-                sfx("chpoc");
+                }, { ctx: { hint: "mass", spell: A.spellCasting,
+                    castSide: A.castSide, src: A.curDmgSrc() },
+                    finish: () => { sfx("chpoc"); } });
                 return n;
             };
 

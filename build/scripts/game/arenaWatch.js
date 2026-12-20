@@ -204,6 +204,7 @@
                 // кэши ИИ полухода (ключ turnNo:turnSide у ходящего всегда
                 // «e») — иначе второй герой читал бы расчёты первого;
                 // счётчик удержаний комбо — у каждого героя свой
+                if (A.paceReset) A.paceReset(); // W381: очередь тиков — с полухода
                 b.__pool = null; b.__pass = null; b.__combos = null;
                 b.__styleCtx = null; b.__stylePick = null; b.__dcCtx = null;
                 x = b.__comboHoldAge; b.__comboHoldAge = w.holdOther; w.holdOther = x;

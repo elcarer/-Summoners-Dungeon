@@ -315,7 +315,7 @@
                             )
                             return u.def.type === "unit";
                         return e === "cellDmg" || e === "cellDmgMin"
-                            || e === "ambush"
+                            || e === "ambush" || e === "honorAmbush"
                             || e === "confuse" || e === "cellDebuff"
                             || e === "ancestor" || e === "entangle";
                     };
@@ -447,15 +447,29 @@
                 }
                 // сдвиг — перемещение: чужие ловушки на новых клетках срабатывают
                 for (const v of moved) if (B.units.includes(v)) triggerCellTraps(v);
-                const dmg = (trap.def.trap.amount || 2) + altarBonus(side);
-                for (const v of list) {
-                    if (!B.units.includes(v)) continue;
-                    const p = cellXY(v.col, v.row);
-                    fxEvent("ice", { x: p.x, y: p.y - 8, scale: 0.72 });
-                    damageUnit(v, dmg, null, "acid");
-                }
-                refreshHud();
-                checkEnd();
+                // W381: урон ряду — по 0.2с между разными целями (по
+                // сдвинувшимся существам исходного столбца, как раньше)
+                const list2 = list.slice();
+                let si = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (si >= list2.length) return null;
+                        const v = list2[si++];
+                        if (!B.units.includes(v)) continue;
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            const p = cellXY(v.col, v.row);
+                            fxEvent("ice", { x: p.x, y: p.y - 8, scale: 0.72 });
+                            damageUnit(v,
+                                (trap.def.trap.amount || 2) + altarBonus(side),
+                                null, "acid");
+                        } };
+                    }
+                }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide }, finish: () => {
+                    refreshHud();
+                    checkEnd();
+                } });
             };
 
             // «Гидроудар» (wis99): сдвиг на 1 клетку БЛИЖЕ К СВОЕЙ базе
@@ -705,26 +719,38 @@
                         && v !== u && v.def.type === "unit"
                         && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1));
                     A.fxHint = null; // дальше атаки СУЩЕСТВ — Claw swipe, не урон ловушки
-                    for (const a of allies) {
-                        if (!B.units.includes(u)) break; // цель уже погибла
-                        if (!B.units.includes(a)) continue;
-                        const ap = cellXY(a.col, a.row);
-                        floatText(ap.x, ap.y - 60, "⚔", 0xffb26e);
-                        punch(a.node);
-                        sfx("crash");
-                        const hpBefore = u.hp;
-                        damageUnit(u, a.curAtk, a, "sword");
-                        crushHit(a, a.curAtk, hpBefore); // «Сокрушение»
-                        venomApply(a, u); // «Ядовитость»
-                        frostAttack(a, u); // «Снежный элементаль»: −1⚔ цели
-                        frostNeighbors(a); // «Старший ледовик»: лёд соседям
-                        afterAttackPush(a, u); // «Проросший кабан»
-                        vampireHeal(a); // «Вампир»: после атаки
-                        triggerAttackTraps(a); // руна: существо атаковало
-                        axeStrike(a); // «Лабрис основателя» (wt279, W81)
-                    }
-                    refreshHud();
-                    checkEnd();
+                    // W381: удары нескольких союзников по одной цели — тики
+                    // ловушки: пауза 0.2с (ключ — цель u, одна цель у серии)
+                    let ai = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (ai >= allies.length || !B.units.includes(u))
+                                return null;
+                            const a = allies[ai++];
+                            if (!B.units.includes(a)) continue;
+                            return { key: u, run: () => {
+                                if (!B.units.includes(u)
+                                    || !B.units.includes(a)) return;
+                                const ap = cellXY(a.col, a.row);
+                                floatText(ap.x, ap.y - 60, "⚔", 0xffb26e);
+                                punch(a.node);
+                                sfx("crash");
+                                const hpBefore = u.hp;
+                                damageUnit(u, a.curAtk, a, "sword");
+                                crushHit(a, a.curAtk, hpBefore); // «Сокрушение»
+                                venomApply(a, u); // «Ядовитость»
+                                frostAttack(a, u); // «Снежный элементаль»: −1⚔ цели
+                                frostNeighbors(a); // «Старший ледовик»: лёд соседям
+                                afterAttackPush(a, u); // «Проросший кабан»
+                                vampireHeal(a); // «Вампир»: после атаки
+                                triggerAttackTraps(a); // руна: существо атаковало
+                                axeStrike(a); // «Лабрис основателя» (wt279, W81)
+                            } };
+                        }
+                    }, { ctx: { hint: null }, finish: () => {
+                        refreshHud();
+                        checkEnd();
+                    } });
                     return;
                 }
                 if (trap.def.trap.effect === "bubble") {
@@ -967,6 +993,40 @@
                     checkEnd();
                     return;
                 }
+                if (trap.def.trap.effect === "honorAmbush") {
+                    // «Засадный отряд» (hon346, спека юзера): в пустую клетку
+                    // перед ловушкой (ближе к базе хозяина — как «Дух предка»)
+                    // призывается СЛУЧАЙНОЕ существо стоимостью ≤ 3 из КОЛОДЫ
+                    // хозяина (карта из колоды в сброс, призыв штатный addUnit)
+                    const dr = side === "p" ? 1 : -1;
+                    let spot = null;
+                    for (const c2 of [trap.col, trap.col - 1, trap.col + 1]) {
+                        if (c2 < 0 || c2 >= GRID) continue;
+                        for (let r2 = trap.row + dr; r2 >= 0 && r2 < GRID; r2 += dr) {
+                            if (!unitAt(c2, r2)) { spot = [c2, r2]; break; }
+                        }
+                        if (spot) break;
+                    }
+                    const deck = side === "p" ? B.deck : B.eDeck;
+                    const discard = side === "p" ? B.discard : B.eDiscard;
+                    const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                        .filter((x) => x.def && x.def.type === "unit"
+                            && (x.def.cost || 0) <= 3);
+                    if (spot && pool.length) {
+                        const pick = pool[(Math.random() * pool.length) | 0];
+                        deck.splice(deck.indexOf(pick.id), 1);
+                        discard.push(pick.id);
+                        noteDiscard(1, side, [pick.id]);
+                        addUnit(side, pick.id, spot[0], spot[1]);
+                        const p2 = cellXY(spot[0], spot[1]);
+                        floatText(p2.x, p2.y - 108,
+                            GAME_LOC.t(`card.${pick.id}.name`), 0xb7d0ef);
+                        sfx("chpoc");
+                    }
+                    refreshHud();
+                    checkEnd();
+                    return;
+                }
                 if (trap.def.trap.effect === "tarKettles") {
                     // «Котлы со смолой» (hon191): все ВРАГИ (W375: чужие
                     // существа, свои не страдают) впритык перед базой
@@ -976,14 +1036,27 @@
                     // постройки — не существа (W73: под «Лесным оплотом»
                     // считаются — effCreature)
                     const baseRow = side === "p" ? GRID - 1 : 0;
-                    const dmg = (trap.def.trap.amount || 4) + altarBonus(side);
-                    for (const v of B.units.slice()) {
-                        if (v.row !== baseRow || v.side === side || !effCreature(v)
-                            || !B.units.includes(v)) continue;
-                        damageUnit(v, dmg, null, "acid");
-                    }
-                    refreshHud();
-                    checkEnd();
+                    // W381: тики по разным врагам ряда — с паузой 0.2с
+                    const list = B.units.slice().filter((v) => v.row === baseRow
+                        && v.side !== side && effCreature(v));
+                    let idx = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (idx >= list.length) return null;
+                            const v = list[idx++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v,
+                                    (trap.def.trap.amount || 4) + altarBonus(side),
+                                    null, "acid");
+                            } };
+                        }
+                    }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                        castSide: A.castSide }, finish: () => {
+                        refreshHud();
+                        checkEnd();
+                    } });
                     return;
                 }
                 if (trap.def.trap.effect === "magmaPool") {
@@ -1009,34 +1082,76 @@
                     // ловушек). Соседи — только по горизонтали той же
                     // строки (col±1), обе стороны — в спеке «существа»
                     // без уточнения чьих
-                    const dmg = (trap.def.trap.amount || 1) + altarBonus(side);
-                    damageUnit(u, dmg, null, "acid");
-                    for (const v of B.units.slice()) {
-                        if (v !== u && v.row === u.row
-                            && Math.abs(v.col - u.col) === 1
-                            && B.units.includes(v)) {
-                            damageUnit(v, dmg, null, "acid");
+                    // W381: вошедшее существо, затем соседи — по 0.2с между
+                    // разными целями
+                    const dmg0 = (trap.def.trap.amount || 1);
+                    let first = true, list = null, idx = 0;
+                    A.paceSeries(() => {
+                        if (first) {
+                            first = false;
+                            list = B.units.slice().filter((v) => v !== u
+                                && v.row === u.row
+                                && Math.abs(v.col - u.col) === 1);
+                            return { key: u, run: () => {
+                                if (!B.units.includes(u)) return;
+                                damageUnit(u, dmg0 + altarBonus(side), null, "acid");
+                            } };
                         }
-                    }
-                    refreshHud();
-                    checkEnd();
+                        for (;;) {
+                            if (idx >= list.length) return null;
+                            const v = list[idx++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v, dmg0 + altarBonus(side), null, "acid");
+                            } };
+                        }
+                    }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                        castSide: A.castSide }, finish: () => {
+                        refreshHud();
+                        checkEnd();
+                    } });
                     return;
                 }
                 // «Яма-ловушка» (hon167): урон = МЕНЬШЕМУ из урона и жизней
                 // вошедшего существа (спека юзера) — сумму задаёт само
                 // существо, аура алтаря не добавляется
-                const dmg = trap.def.trap.effect === "cellDmgMin"
+                const dmg0 = trap.def.trap.effect === "cellDmgMin"
                     ? Math.min(u.curAtk, u.hp)
                     : trap.def.trap.amount + altarBonus(side);
-                damageUnit(u, dmg, null, "acid");
-                if (trap.def.trap.splash) for (const v of B.units.slice()) { // у ловушек без splash соседей не задевает; W375: сплэш только по врагам (v.side !== side)
-                    if (v !== u && v.side !== side
-                        && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1) {
-                        damageUnit(v, trap.def.trap.splash + altarBonus(side), null, "acid");
+                // W381: урон вошедшему, затем сплэш соседям — с паузой 0.2с
+                // между разными целями (у ловушек без splash соседей не
+                // задевает; W375: сплэш только по врагам)
+                let first = true, list = null, idx = 0;
+                A.paceSeries(() => {
+                    if (first) {
+                        first = false;
+                        list = trap.def.trap.splash
+                            ? B.units.slice().filter((v) => v !== u
+                                && v.side !== side
+                                && Math.abs(v.col - u.col)
+                                    + Math.abs(v.row - u.row) === 1)
+                            : [];
+                        return { key: u, run: () => {
+                            if (!B.units.includes(u)) return;
+                            damageUnit(u, dmg0, null, "acid");
+                        } };
                     }
-                }
-                refreshHud();
-                checkEnd();
+                    for (;;) {
+                        if (idx >= list.length) return null;
+                        const v = list[idx++];
+                        if (!B.units.includes(v)) continue;
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, trap.def.trap.splash + altarBonus(side),
+                                null, "acid");
+                        } };
+                    }
+                }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide }, finish: () => {
+                    refreshHud();
+                    checkEnd();
+                } });
             };
 
             // ── W235: «Гадание на колючках» (grw313) и «Тайны природы»
@@ -1125,7 +1240,8 @@
                         || tr.effect === "alliesStrike") {
                         sc += 1.2;
                     } else if (tr.effect === "ambush"
-                        || tr.effect === "ancestor") {
+                        || tr.effect === "ancestor"
+                        || tr.effect === "honorAmbush") {
                         sc += 1.0;
                     } else if (tr.effect === "castRandom") {
                         sc += 0.5;
@@ -1177,7 +1293,7 @@
                 const eventOnly = ["lure", "counterSpell", "counterSummon",
                     "counterBuilding", "counterTrap", "reflectSpell",
                     "ambushRise", "grandParley", "garrisonRise", "absGuard",
-                    "rowDmg"];
+                    "rowDmg", "honorAmbush"];
                 if (eventOnly.includes(tr.effect)) return false;
                 applyCellTrap(synth, side, u);
                 return true;
@@ -1428,15 +1544,32 @@
                 fxEvent("trap", { x: k.x, y: k.y - 8, scale: 0.9 });
                 if (trap.def.trap.effect === "rowDmg") {
                     const echo = trapEchoOnce(side);
-                    for (let n = 0; n < (echo ? 2 : 1); n++) {
-                        const amount = trap.def.trap.amount + altarBonus(side);
-                        const victims = B.units.filter((v) => v.side !== side && v.row === killer.row);
-                        for (const v of victims) {
-                            if (B.units.includes(v)) damageUnit(v, amount, null, "acid");
+                    const passes = echo ? 2 : 1;
+                    let pass = 0, list = [], idx = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (idx >= list.length) {
+                                if (pass >= passes) return null;
+                                pass += 1;
+                                list = B.units.filter((v) => v.side !== side
+                                    && v.row === killer.row);
+                                idx = 0;
+                                continue;
+                            }
+                            const v = list[idx++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v,
+                                    trap.def.trap.amount + altarBonus(side),
+                                    null, "acid");
+                            } };
                         }
-                    }
-                    refreshHud();
-                    checkEnd();
+                    }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                        castSide: A.castSide }, finish: () => {
+                        refreshHud();
+                        checkEnd();
+                    } });
                 }
             };
 

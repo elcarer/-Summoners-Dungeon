@@ -52,20 +52,30 @@
                     || !B.units.includes(attacker)) return;
                 // «Пастух росянок»: всплеск — способность Растения, бьёт дважды
                 const times = 1 + (attacker.def.plant ? plantEcho(attacker.side) : 0);
-                A.fxHint = "mass"; // массовый урон по соседям — Impact frame
-                try {
-                    for (let t = 0; t < times; t++) {
-                        for (const v of B.units.slice()) {
-                            if (v === attacker || v === target
-                                || !B.units.includes(v)) continue;
-                            if (Math.abs(v.col - attacker.col)
-                                + Math.abs(v.row - attacker.row) !== 1) continue;
-                            // «Отряд стрелков» (W72): всплеск — способность
+                const ctx = { hint: "mass" };
+                let round = 0, list = [], idx = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (round >= times) return null;
+                        if (idx >= list.length) {
+                            round++;
+                            if (round > times) return null;
+                            list = B.units.slice();
+                            idx = 0;
+                        }
+                        const v = list[idx++];
+                        if (v === attacker || v === target
+                            || !B.units.includes(v)) continue;
+                        if (Math.abs(v.col - attacker.col)
+                            + Math.abs(v.row - attacker.row) !== 1) continue;
+                        // «Отряд стрелков» (W72): всплеск — способность
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
                             damageUnit(v, abilDmgBump(attacker, attacker.curAtk),
                                 attacker, "sword");
-                        }
+                        } };
                     }
-                } finally { A.fxHint = null; }
+                }, { ctx });
             };
             // «Поджигатель» (tim238, просил юзер): при атаке существа или
             // постройки его урон получают ВСЕ существа и постройки по
@@ -75,18 +85,24 @@
             A.fireSplash = function fireSplash(attacker, target) {
                 if (!attacker || !attacker.def || !attacker.def.fireSplash
                     || !B.units.includes(attacker) || !target) return;
-                A.fxHint = "mass"; // массовый урон по соседям — Impact frame
-                try {
-                    for (const v of B.units.slice()) {
+                const list = B.units.slice();
+                let idx = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        const v = list[idx++];
+                        if (!v) return null;
                         if (v === attacker || v === target
                             || !B.units.includes(v)) continue;
                         if (Math.abs(v.col - target.col)
                             + Math.abs(v.row - target.row) !== 1) continue;
                         // «Отряд стрелков» (W72): всплеск — способность
-                        damageUnit(v, abilDmgBump(attacker, attacker.curAtk),
-                            attacker, "sword");
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, abilDmgBump(attacker, attacker.curAtk),
+                                attacker, "sword");
+                        } };
                     }
-                } finally { A.fxHint = null; }
+                }, { ctx: { hint: "mass" } });
             };
             // «Пламень N» (sth302 «Дары Матузорга», W137 — спека юзера):
             // атакуя существо или постройку, носитель наносит N урона ВСЕМ
@@ -102,31 +118,43 @@
                 const n = ((attacker.def && attacker.def.flameOnHit) || 0)
                     + (attacker.flameG || 0);
                 if (!n) return;
-                A.fxHint = "mass"; // массовый урон по ряду — Impact frame
-                try {
-                    for (const v of B.units.slice()) {
+                const list = B.units.slice();
+                let idx = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        const v = list[idx++];
+                        if (!v) return null;
                         if (v === attacker || v === target
                             || !B.units.includes(v)) continue;
                         if (v.row !== target.row) continue;
-                        damageUnit(v, abilDmgBump(attacker, n), attacker, "sword");
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, abilDmgBump(attacker, n), attacker, "sword");
+                        } };
                     }
-                } finally { A.fxHint = null; }
+                }, { ctx: { hint: "mass" } });
             };
             // «Круговая атака» (grw34): цель наносит 1 урон каждому соседу
             // (верт/гориз) — существам и постройкам обеих сторон (фикс 1,
             // аура алтаря не добавляется)
             A.novaSplash = function novaSplash(u) {
                 if (!u || !B.units.includes(u)) return;
-                A.fxHint = "mass"; // массовый урон по соседям — Impact frame
-                try {
-                    for (const v of B.units.slice()) {
+                const ctx = { hint: "mass", spell: A.spellCasting,
+                    castSide: A.castSide };
+                const list = B.units.slice();
+                let idx = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        const v = list[idx++];
+                        if (!v) return null;
                         if (v === u || !B.units.includes(v)) continue;
                         if (Math.abs(v.col - u.col) + Math.abs(v.row - u.row) !== 1) continue;
-                        damageUnit(v, 1, u, "dam");
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, 1, u, "dam");
+                        } };
                     }
-                } finally { A.fxHint = null; }
-                refreshHud();
-                checkEnd();
+                }, { ctx, finish: () => { refreshHud(); checkEnd(); } });
             };
             // «Ядовитость N» («Отравленные лезвия» grw29): атака по существу
             // противника вешает на него «Яд» N (свой яд не расплёскивается,
@@ -1276,27 +1304,53 @@
             // «Взрыв твари» (dec150): своё существо погибает, затем 1 урона
             // столько раз, какова была сумма его ⚔+♥; каждый удар — случайному
             // существу/постройке противника ИЛИ его базе (база в общем пуле)
+            // Один случайный удар серии (новая цель на каждый удар): существо
+            // или постройка стороны foe (равноправно с базой). Возвращает шаг
+            // { key, run } для paceSeries (W381). База — ключ "base:foe".
+            A.paceRandomFoeStep = function paceRandomFoeStep(foe, onUnit, onBase) {
+                const pool = B.units.filter((v) => v.side === foe
+                    && B.units.includes(v));
+                if (!pool.length
+                    || Math.random() * (pool.length + 1) >= pool.length) {
+                    const key = "base:" + foe;
+                    return { key, run: () => {
+                        if (!B || B.stopped || B.phase === "over") return;
+                        onBase();
+                    } };
+                }
+                const t = pool[(Math.random() * pool.length) | 0];
+                return { key: t, run: () => {
+                    if (!B || B.stopped || B.phase === "over") return;
+                    if (!B.units.includes(t)) return;
+                    onUnit(t);
+                } };
+            };
             A.beastBlastCast = function beastBlastCast(side, u) {
+                if (!B || !u || !B.units.includes(u)) return 0;
                 const n = (u.curAtk || 0) + (u.hp || 0);
                 const p = cellXY(u.col, u.row);
                 killUnit(u, null);
                 floatText(p.x, p.y - 45, "☠", 0xef9f8c);
                 floatText(p.x, p.y - 78, "💥" + (n > 1 ? `×${n}` : ""), 0xffb26e);
                 const foe = side === "p" ? "e" : "p";
-                for (let i = 0; i < n; i++) {
-                    const pool = B.units.filter((v) => v.side === foe);
-                    // база — равноправная цель в пуле с существами/постройками
-                    if (!pool.length
-                        || Math.random() * (pool.length + 1) >= pool.length) {
-                        damageBase(foe, 1, side === "p"
-                            ? { x: 960, y: 60, fill: 0xff8f6e }
-                            : { x: 960, y: 840, fill: 0xff5f4e });
-                    } else {
-                        const t = pool[(Math.random() * pool.length) | 0];
-                        damageUnit(t, 1, null, "rocket");
-                    }
-                }
-                sfx("chpoc");
+                const where = side === "p"
+                    ? { x: 960, y: 60, fill: 0xff8f6e }
+                    : { x: 960, y: 840, fill: 0xff5f4e };
+                const ctx = { src: A.curDmgSrc(), spell: A.spellCasting,
+                    castSide: A.castSide };
+                let left = n;
+                A.paceSeries(() => {
+                    if (left <= 0) return null;
+                    left -= 1;
+                    return paceRandomFoeStep(foe,
+                        (t) => damageUnit(t, 1, null, "rocket"),
+                        () => damageBase(foe, 1, where));
+                }, {
+                    ctx,
+                    finishSync: () => sfx("chpoc"),
+                    finish: () => { sfx("chpoc"); refreshHud(); checkEnd(); },
+                });
+                return n;
             };
             // «Залпы со стен» (hon315, спека юзера): выбранная СВОЯ
             // постройка бьёт 1 уроном столько раз, сколько у неё жизней;
@@ -1312,25 +1366,24 @@
                 const p0 = cellXY(b.col, b.row);
                 floatText(p0.x, p0.y - 84, `🏹 ×${n}`, 0xffe08c);
                 const foe = side === "p" ? "e" : "p";
-                let hits = 0;
-                for (let i = 0; i < n; i++) {
-                    if (B.stopped || B.phase === "over") break;
-                    const pool = B.units.filter((v) => v.side === foe
-                        && B.units.includes(v));
-                    if (!pool.length
-                        || Math.random() * (pool.length + 1) >= pool.length) {
-                        damageBase(foe, 1, side === "p"
-                            ? { x: 960, y: 60, fill: 0xff8f6e }
-                            : { x: 960, y: 840, fill: 0xff5f4e });
-                    } else {
-                        const t = pool[(Math.random() * pool.length) | 0];
-                        damageUnit(t, 1, null, "rocket");
-                    }
-                    hits++;
-                }
-                if (hits) sfx("chpoc");
-                refreshHud();
-                checkEnd();
+                const where = side === "p"
+                    ? { x: 960, y: 60, fill: 0xff8f6e }
+                    : { x: 960, y: 840, fill: 0xff5f4e };
+                const ctx = { src: A.curDmgSrc(), spell: A.spellCasting,
+                    castSide: A.castSide };
+                let left = n, hits = 0;
+                A.paceSeries(() => {
+                    if (left <= 0) return null;
+                    left -= 1;
+                    hits += 1;
+                    return paceRandomFoeStep(foe,
+                        (t) => damageUnit(t, 1, null, "rocket"),
+                        () => damageBase(foe, 1, where));
+                }, { ctx, finish: () => {
+                    if (hits) sfx("chpoc");
+                    refreshHud();
+                    checkEnd();
+                } });
                 return hits;
             };
             // «Прорыв аномалий» (tim345, W378 — спека юзера): 1 урон
@@ -1344,25 +1397,24 @@
                 if (!n) return 0;
                 floatText(960, side === "p" ? 640 : 300, `✹ ×${n}`, 0xc9a0ef);
                 const foe = side === "p" ? "e" : "p";
-                let hits = 0;
-                for (let i = 0; i < n; i++) {
-                    if (B.stopped || B.phase === "over") break;
-                    const pool = B.units.filter((v) => v.side === foe
-                        && B.units.includes(v));
-                    if (!pool.length
-                        || Math.random() * (pool.length + 1) >= pool.length) {
-                        damageBase(foe, 1, side === "p"
-                            ? { x: 960, y: 60, fill: 0xff8f6e }
-                            : { x: 960, y: 840, fill: 0xff5f4e });
-                    } else {
-                        const t = pool[(Math.random() * pool.length) | 0];
-                        damageUnit(t, 1, null, "rocket");
-                    }
-                    hits++;
-                }
-                if (hits) sfx("chpoc");
-                refreshHud();
-                checkEnd();
+                const where = side === "p"
+                    ? { x: 960, y: 60, fill: 0xff8f6e }
+                    : { x: 960, y: 840, fill: 0xff5f4e };
+                const ctx = { src: A.curDmgSrc(), spell: A.spellCasting,
+                    castSide: A.castSide };
+                let left = n, hits = 0;
+                A.paceSeries(() => {
+                    if (left <= 0) return null;
+                    left -= 1;
+                    hits += 1;
+                    return paceRandomFoeStep(foe,
+                        (t) => damageUnit(t, 1, null, "rocket"),
+                        () => damageBase(foe, 1, where));
+                }, { ctx, finish: () => {
+                    if (hits) sfx("chpoc");
+                    refreshHud();
+                    checkEnd();
+                } });
                 return hits;
             };
             // «Посох-реликвия» (wis304): существо с меткой staffRelic
@@ -1719,20 +1771,34 @@
             A.stormStrike = function stormStrike(side, cardId, free = false) {
                 const cost = free ? 0 : effCost(cardId, side);
                 const strikes = Math.max(0, (side === "p" ? B.energy : B.eEnergy) - cost);
-                A.fxHint = "mass"; // «Гроза» — массовый урон: Impact frame
-                try {
-                    for (let n = 0; n < strikes; n++) {
+                const ctx = { hint: "mass", spell: A.spellCasting,
+                    castSide: A.castSide, src: A.curDmgSrc() };
+                let left = strikes;
+                A.paceSeries(() => {
+                    if (left <= 0) return null;
+                    // цель — на каждый удар заново (умершие/защита от
+                    // заклинаний отсеиваются spellTargets под ctx удара)
+                    let step = null;
+                    A.paceHit(ctx, () => {
                         const targets = spellTargets(B.units.filter((v) => v.side !== side));
-                        if (!targets.length) break; // целей нет — энергия всё равно сгорает
+                        if (!targets.length) return;
                         const t = targets[(Math.random() * targets.length) | 0];
-                        const p = cellXY(t.col, t.row);
-                        punch(t.node);
-                        damageUnit(t, 2, null, "dam");
-                    }
-                } finally { A.fxHint = null; }
-                if (strikes > 0) sfx("chpoc");
-                refreshHud();
-                checkEnd();
+                        step = { key: t, run: () => {
+                            if (!B || B.stopped || B.phase === "over") return;
+                            if (!B.units.includes(t)) return;
+                            const p = cellXY(t.col, t.row);
+                            punch(t.node);
+                            damageUnit(t, 2, null, "dam");
+                        } };
+                    });
+                    if (!step) { left = 0; return null; }
+                    left -= 1;
+                    return step;
+                }, { ctx, finish: () => {
+                    if (strikes > 0) sfx("chpoc");
+                    refreshHud();
+                    checkEnd();
+                } });
                 return strikes;
             };
 

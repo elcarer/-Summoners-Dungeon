@@ -808,7 +808,96 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W345–W380, новые сверху)
+## Детали последних волн (W345–W381, новые сверху)
+
+## W381 (2026-12-20) — карты 346 «Засадный отряд» и 347 «Разрушенный курган», пауза 0.2 с между тиками урона по разным целям, способности «Буйная растительность» и «Чёрная магия», 6 колод
+
+**Задача юзера** (спека в `баги_заметки_поправки.txt`). Карта 346
+«Засадный отряд» — Честь, обычная, ловушка 2⚡, тип ловушки «Появление
+существ», цель — пустая клетка поля боя; срабатывает при перемещении/призыве
+существа на выбранную при установке клетку; эффект — в пустую клетку перед
+ловушкой (ближе к своей базе) призвать случайное существо стоимостью ≤3 из
+своей колоды. Карта 347 «Разрушенный курган» — Тлен, эпическая, постройка
+4⚡ 2♥: когда умирает ваше существо, все остальные ваши существа получают
++1/+1. Временной промежуток между тиками карт, наносящих урон в разные цели,
+— 0.2 с между целями (а не сразу). Способность «Буйная растительность»
+(`grwWild`): «Начиная бой, разыгрывает случайную карту Растения из колоды на
+случайную клетку поля боя» (`startPlayPlant`). Способность «Чёрная магия»
+(`decBlack`): «В начале вашего хода противник теряет 1 жизнь, а вы получаете
+1 жизнь» (`darkMagicDrain`). Колоды: «Буйная растительность» −1 «Отравленные
+лезвия» +1 «Старейший древоброд» (14 карт); «Мятежники» −1 «Котлы со смолой»
++2 «Разбойники» (22→23); «Непобеждённый» −1 «Луч света» −1 «Аура света»
++2 «Засадный отряд» (18); «Армия тьмы» +2 «Разрушенный курган» (16);
+«Банда гоблинов» +2 «Шаман гоблинов» (11).
+
+**Правки.** Карты: `cardsHonor.js` hon346 (`type:"trap"`, cost 2,
+`trap:{event:"onCell", effect:"honorAmbush"}`, `kind:"summon"`,
+`rarity:"common"`, `img:"honor/346"`); `cardsDecay.js` dec347
+(`type:"building"`, cost 4, hp 2, `ruinedBarrow:true`, `rarity:"epic"`,
+`img:"decay/347"`). `honorAmbush` — в `eventOnly` (`arenaTraps.js`),
+`ruinedBarrow` — в `CARD_EXTRA_KEYS` (`arenaCore.js`) и `HW_EFFECT_KEYS`
+(`arenaSpells.js`). Механики: `arenaTraps.js` `applyCellTrap` — ветка
+`honorAmbush` (пустая клетка «перед» ловушкой: сначала её колонка, затем
+соседние, по колонке к своей базе; случайное существо cost ≤3 из колоды → в
+сброс `noteDiscard`, призыв штатным `addUnit`; пустая колода/нет клетки —
+тихо); `honorAmbush` добавлен в белый список `cellEffect` в
+`triggerCellTraps` (без него ловушка не срабатывала — поймано тестом).
+`arenaDamage.js` `killUnit` — блок `ruinedBarrow`: при гибели своего СУЩЕСТВА
+(`wasOnField && def.type === "unit"`) каждая живая копия кургана той же
+стороны даёт +1/+1 остальным своим существам (постройки не усиливаются);
+гибель врага и самого кургана не триггерит; две копии — +2/+2.
+`arenaFlow.js` — `startPlayPlant` (+ вызов в `arenaScene.js` рядом со
+`startPlayAnimal`); `arenaUpkeep.js` — `heroDarkMagicDrain(side)` в начале
+`upkeep` (обе стороны); `heroesData.js` — `grwWild.ability="startPlayPlant"`,
+`decBlack.ability="darkMagicDrain"`; `aiValue.js` — синергия `startPlayPlant`,
+скоринг `honorAmbush`; локали RU/EN (`card.hon346.*`, `card.dec347.*`,
+`hero.grwWild.ability`, `hero.decBlack.ability`); пулы: `dataCards.js`
+(награды honor +hon346 ×3, decay +dec347), `dataEncounters.js` (`ENEMY_FILLS`:
+honor.common +hon346, decay.epic +dec347).
+
+Пауза 0.2 с (`arenaDamage.js`): очередь тиков `paceOff/paceQueue/paceActive/
+paceInHit/paceTimer/paceBusy/pacePending/paceWaiters/paceLockPlayer/paceGen`,
+хелперы `paceReset/paceBegin/paceEnd/paceResolve/waitPace/paceWait/paceSync/
+paceHit/paceSeries/paceStepOne/paceAbort/paceStart/pacePump`. `paceSeries(next,
+opts)` — серия ударов: первый сразу, следующий — через
+`scheduler.after(0.2 / animK())`, если `key` цели сменился; повторные по той
+же цели — без паузы; `opts.ctx` — контекст каста (`paceHit`), `opts.finish`/
+`finishSync`; в `paceOff` — синхронный цикл. На время очереди ввод игрока
+заблокирован (`B.phase: "player" → "anim" → "player"`, `paceLockPlayer`).
+Переведены массовые удары: `arenaCombat.js` (сплэши, beastBlast, wallVolley,
+anomalyBreak, stormStrike), `arenaUpkeep.js` (firewallTick/auraLightTick/некро-
+наросты/stormer/runeReshuffleTick), `arenaTraps.js` (tarKettles/splash/row/
+rowDmg/alliesStrike), `arenaSpells.js` (columnDmg/aoeDmg/sacrifice),
+`aiSpells.js` (+ `paceBegin/paceEnd` вокруг `enemyCastSpellEffectInner`),
+`arenaActions.js` (ancestorWrathCast/lavaTsunamiCast), `arenaBoard.js`
+(elemSplash), `arenaSummons.js` (summonFireElf), `arenaStatus.js` (poisonTick).
+`await waitPace()` в `playerTurnStart`, `enemyTurn`, `marchSide`, `aiPlayCard`,
+`delayArrive`, `upkeep` (стал async; вызовы `if (A.paceOff) upkeep("p"); else
+await upkeep("p")`). `paceReset()` в `arenaScene.js` enter/exit, `arenaSave.js`
+snapshotBattle, `arenaWatch.js` watchSwap. `aiBrain.js` — `A.paceOff = true`
+после `api.__A()`; `arenaApi.js` — `testSync`/`testSyncAsync` (старые пробы и
+смоук видят состояние сразу). `for_work/sim_fast.mjs` (вне git): обновлены
+`UI_FP_OK` (makeCardNode `a115be6f`, redrawHighlight `f5456357`) и
+`WATCHSWAP_FP` `8263465b`.
+
+**Проверка.** `node --check` — OK. `sim_fast --n=24 --perHero=1` — 24 боя,
+0 ошибок. `ai_smart/check.mjs hon346 dec347` — 80 боёв, 0 сбоев, 6,1 %
+изменённого (<20 % — переобучение не нужно). Стенд механик
+`for_work/_w381_test.js` (inject в `sim_fast`): **37/0** — данные/колоды/
+локализация/пулы/добор; «Засадный отряд» (взвод, срабатывание на врага,
+призыв ≤3⚡ из колоды в пустую клетку перед ловушкой, карта из колоды в
+сброс, дорогая `dec159` остаётся, пустая колода — тихо, занятая клетка —
+дальше по колонке к базе); «Разрушенный курган» (+1/+1 своим при гибели
+своего, чужие не усилены, гибель врага и самого кургана не триггерит, два
+кургана +2/+2); «Чёрная магия» (обе стороны: −1♥ противнику, +1♥ владельцу);
+«Буйная растительность» (Растение из колоды на поле, не-Растение остаётся);
+пауза 0.2 с (первый удар сразу, 2-й/3-й — после тиков `scheduler.update(250)`,
+фаза `anim`/`paceSync`, возврат фазы; повторные по одной цели — без паузы;
+`paceOff` — все удары синхронно; «Котлы со смолой», «Аура света», «Гроза» в
+`paceOff` синхронны). Браузерная проба, смоук и лига не гонялись. Арт 346/347
+закоммичен отдельными артовыми коммитами (`7f47f33`, `d282023`); спрайт
+постройки `build/images/structures/decay/347.png` ещё не нарисован (224×240,
+пайплайн `for_work/w348/build.py`).
 
 ## W380 (2026-12-20) — «Армия тьмы»: бонус героя прибавляется ДО бонуса «Короля скелетов» (1⚔-скелеты с Королём бьют на 3, а не на 2)
 

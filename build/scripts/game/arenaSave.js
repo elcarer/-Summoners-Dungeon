@@ -63,6 +63,7 @@
                 // открытые панели выбора — по семантике Escape: выбор
                 // отменяется, карта/эффект возвращаются (то же, что клик
                 // «назад»); снапшот снимается с уже отменённого состояния
+                if (A.paceReset) A.paceReset(); // W381: незавершённые тики брошены
                 if (deckPickPanel) closeDeckPickPanel(true); // W235: остаток — в колоду
                 if (journeyPanel) finishJourney(null);
                 if (stumpPanel) closeStumpPanel();
@@ -90,6 +91,10 @@
                 B.selected = null;
                 B.spellTarget = false;
                 B.islandPick = false;
+                // W381: очередь паузы (тики массового урона) в снимок не идёт
+                // — снимок снимается в руке/конце паузы, очередь при
+                // восстановлении начинается пустой
+                if (A.paceReset) A.paceReset();
                 drag = null;
                 const snap = {
                     v: 1, // версия формата снапшота

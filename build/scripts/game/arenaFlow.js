@@ -210,28 +210,21 @@
             };
 
             // ── Способность героя «начиная бой берёт дополнительную случайную
-            // карту … из колоды» (просил юзер): «Буйная растительность» —
-            // карту растения, «Укрепления» — карту постройки, «Чёрная магия»
-            // — заклинание стихии Тлен. (У «Лесных зверей» startPlayAnimal и
-            // «Банды гоблинов» startPlayGoblin — карта разыгрывается на поле,
-            // см. ниже.)
+            // карту … из колоды» (просил юзер): «Укрепления» — карту
+            // постройки. (W381: «Буйная растительность» теперь startPlayPlant,
+            // «Чёрная магия» — darkMagicDrain, см. ниже и arenaUpkeep.)
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
                 const hd = heroDefOf(side);
                 if (!hd) return;
-                const want = hd.ability === "startDrawPlant" ? "plant"
-                    : hd.ability === "startDrawDecaySpell" ? "decaySpell"
-                    : hd.ability === "startDrawBuilding" ? "building" : null;
+                const want = hd.ability === "startDrawBuilding" ? "building" : null;
                 if (!want) return;
                 heroAbilUse(side, hd.ability); // W124: лог способностей
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const hand = side === "p" ? B.hand : B.eHand;
                 const pool = deck.map((id, i) => ({ id, i, def: CARDS[id] }))
-                    .filter((x) => want === "decaySpell"
-                            ? x.def.type === "spell" && x.def.elem === "decay"
-                        : want === "building" ? x.def.type === "building"
-                            : !!x.def.plant); // растение — существо или постройка
+                    .filter((x) => x.def.type === "building");
                 if (!pool.length) return;
                 const pick = pool[(Math.random() * pool.length) | 0];
                 deck.splice(deck.indexOf(pick.id), 1);
@@ -378,6 +371,37 @@
                 const pool = deck.map((id) => ({ id, def: CARDS[id] }))
                     .filter((x) => x.def && x.def.type === "unit"
                         && x.def.creature === "animal");
+                const free = [];
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) free.push([c, r]);
+                if (!pool.length || !free.length) return;
+                const pick = pool[(Math.random() * pool.length) | 0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                deck.splice(deck.indexOf(pick.id), 1);
+                discard.push(pick.id);
+                noteDiscard(1, side, [pick.id]);
+                addUnit(side, pick.id, col, row);
+                const p = cellXY(col, row);
+                floatText(p.x, p.y - 108,
+                    GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                sfx("chpoc");
+            };
+
+            // ── «Буйная растительность» (startPlayPlant, W381 — правка юзера):
+            // в начале боя сторона РАЗЫГРЫВАЕТ случайную карту Растения
+            // (флаг def.plant — существо или постройка) из колоды на случайную
+            // свободную клетку поля боя без траты энергии. Розыгрыш полный:
+            // addUnit (портал явления, призывные эффекты), карта из колоды в
+            // сброс. Зовётся из enter() рядом с «Лесными зверями».
+            A.startPlayPlant = function startPlayPlant(side) {
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "startPlayPlant") return;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                heroAbilUse(side, "startPlayPlant"); // W124: лог способностей
+                const pool = deck.map((id) => ({ id, def: CARDS[id] }))
+                    .filter((x) => x.def && x.def.plant);
                 const free = [];
                 for (let r = 0; r < GRID; r++)
                     for (let c = 0; c < GRID; c++)
@@ -627,7 +651,11 @@
                 const dir = side === "p" ? -1 : 1;
                 // W366 (юзер): дополнительная пауза 0.3с между действиями существ
                 const actPause = async () => {
+                    // W381: тики урона по разным целям (всплески/ловушки/
+                    // выстрелы) доигрывают до следующего действия
+                    if (A.paceSync()) await waitPace();
                     if (!B.stopped && B.phase !== "over") await delay(0.3 / animK());
+                    if (A.paceSync()) await waitPace();
                 };
                 const order = B.units.filter((u) => u.side === side && u.def.type === "unit")
                     .sort((a, b) => (side === "p" ? a.row - b.row : b.row - a.row));
@@ -688,6 +716,7 @@
                             bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
                         axeStrike(u); // «Лабрис основателя» (wt279, W81)
                             staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
+                            if (A.paceSync()) await waitPace(); // W381: всплески
                             refreshHud();
                             if (checkEnd()) return;
                         }
@@ -708,6 +737,7 @@
                             const fp = cellXY(u.col, u.row);
                             floatText(fp.x, fp.y - 60, "⚔", 0xffb26e);
                             attackMarchTarget(u, fort);
+                            if (A.paceSync()) await waitPace(); // W381
                             refreshHud();
                             if (checkEnd()) return;
                             break;
@@ -729,6 +759,7 @@
                                 "attack");
                             baseHit(side, u);
                             triggerAttackTraps(u); // удар по базе — тоже атака (руна)
+                            if (A.paceSync()) await waitPace(); // W381: руна
                             axeStrike(u); // «Лабрис основателя» (wt279, W81)
                             removeUnit(u);
                             soulRiverLeave(u); // «Река душ» (W82): существо покинуло поле
@@ -767,6 +798,7 @@
                                     await delay(0.52 / animK()); // глиссада: полный шаг
                                     if (B.stopped) return;
                                     afterMoved(u, true); // марш-шаг (W65: не событие)
+                                    if (A.paceSync()) await waitPace(); // W381: ловушки шага
                                     siegeFollowAct(u, flyFromCol, flyFromRow);
                                     genMoveGain(u); // «Генерация» (W136): перелёт — перемещение
                                     if (checkEnd()) return;
@@ -791,6 +823,7 @@
                                 bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
                         axeStrike(u); // «Лабрис основателя» (wt279, W81)
                                 staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
+                                if (A.paceSync()) await waitPace(); // W381: всплески
                                 refreshHud();
                                 if (checkEnd()) return;
                             }
@@ -810,6 +843,7 @@
                         await delay(0.52 / animK()); // глиссада + пауза: полный шаг походки
                         if (B.stopped) return;
                         afterMoved(u, true); // марш-шаг: обычное перемещение начала хода (W65)
+                        if (A.paceSync()) await waitPace(); // W381: ловушки шага
                         siegeFollowAct(u, fromCol, fromRow); // башня едет следом и стреляет
                         genMoveGain(u); // «Генерация» (gwd301, W136): шаг марша
                         if (checkEnd()) return;
@@ -821,6 +855,7 @@
                     // ПРОШЛА, и только потом существо платит жизнью.
                     for (let k = 0; k < (u.berserk || 0); k++) {
                         if (B.stopped || !B.units.includes(u)) break;
+                        if (A.paceSync()) await waitPace(); // W381
                         await delay(0.3 / animK()); // отделяем доб. атаку от маршевой
                         if (B.stopped || !B.units.includes(u)) break;
                         // «Крепость» (hon176): доб. атаки берсерка — тоже
@@ -849,6 +884,7 @@
                             attackMarchTarget(u, occ);
                         }
                         }
+                        if (A.paceSync()) await waitPace(); // W381: всплески
                         refreshHud();
                         if (checkEnd()) return;
                         if (!B.units.includes(u)) break;

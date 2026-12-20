@@ -13,6 +13,201 @@
             // на друге (damageUnit синхронен, счётчика глубины достаточно)
             let guardDeep = 0;
 
+            // ── W381 (юзер): пауза 0.2с между тиками массового урона по
+            // РАЗНЫМ целям. Серия шагов (paceSeries) идёт через общую
+            // очередь: первый удар — сразу, следующий — через 0.2 / animK(),
+            // если цель другая (повтор по той же цели — без паузы). Вложенные
+            // серии (каскад) встают вперёд очереди — порядок как в синхронном
+            // коде. На время очереди ввод игрока заблокирован (фаза «player»
+            // → «anim» и обратно), async-потоки (ИИ/марш/тики) ждут waitPace().
+            // paceOff — просчёт мозга и тест-хуки: все шаги синхронно, как
+            // раньше.
+            A.paceOff = false;
+            A.paceQueue = [];
+            A.paceActive = false;
+            A.paceInHit = false;
+            A.paceTimer = null;
+            A.paceBusy = 0;
+            A.pacePending = 0;
+            A.paceWaiters = [];
+            A.paceLockPlayer = false;
+            A.paceGen = 0;
+            A.paceReset = function paceReset() {
+                A.paceGen += 1;
+                A.paceQueue.length = 0;
+                A.paceActive = false;
+                A.paceInHit = false;
+                A.paceTimer = null;
+                A.paceBusy = 0;
+                A.pacePending = 0;
+                A.paceWaiters.length = 0;
+                A.paceLockPlayer = false;
+            };
+            A.paceBegin = function paceBegin() {
+                if (A.paceOff) return;
+                if (A.paceBusy === 0 && B && B.phase === "player"
+                    && !B.watch) {
+                    A.paceLockPlayer = true;
+                    B.phase = "anim";
+                    refreshHud();
+                }
+                A.paceBusy += 1;
+            };
+            A.paceResolve = function paceResolve() {
+                if (A.paceBusy > 0 || A.pacePending > 0) return;
+                const ws = A.paceWaiters.splice(0);
+                for (const w of ws) w();
+            };
+            A.paceEnd = function paceEnd() {
+                if (A.paceOff) return;
+                A.paceBusy = Math.max(0, A.paceBusy - 1);
+                if (A.paceBusy > 0) return;
+                if (A.paceLockPlayer) {
+                    A.paceLockPlayer = false;
+                    if (B && !B.stopped && B.phase === "anim"
+                        && B.turnSide === "p") {
+                        B.phase = "player";
+                        layoutHand();
+                        redrawHighlight();
+                        refreshHud();
+                    }
+                }
+                A.paceResolve();
+            };
+            A.waitPace = function waitPace() {
+                if (A.paceOff || (A.paceBusy === 0 && A.pacePending === 0))
+                    return Promise.resolve();
+                return new Promise((res) => A.paceWaiters.push(res));
+            };
+            A.paceWait = function paceWait() {
+                if (A.paceOff || (A.paceBusy === 0 && A.pacePending === 0))
+                    return null;
+                return waitPace();
+            };
+            // Хелпер async-потоков: дождаться конца шагов паузы; sync — в
+            // paceOff (просчёт/тест-хуки) ничего не ждём и возвращаем false
+            A.paceSync = function paceSync() {
+                return !(A.paceOff || (A.paceBusy === 0 && A.pacePending === 0));
+            };
+            // Один удар серии с восстановлением контекста каста (источник
+            // Таннара, fxHint, spellCasting/castSide): в отложенном тике
+            // обёртка applySpellP уже снята.
+            A.paceHit = function paceHit(ctx, fn) {
+                if (!ctx) return fn();
+                const prevHint = A.fxHint;
+                const prevSpell = A.spellCasting;
+                const prevCast = A.castSide;
+                if (ctx.hint !== undefined) A.fxHint = ctx.hint;
+                if (ctx.spell) A.spellCasting = true;
+                if (ctx.castSide !== undefined) A.castSide = ctx.castSide;
+                if (ctx.src) A.dmgSrcStack.push(ctx.src);
+                try { return fn(); }
+                finally {
+                    if (ctx.src) A.dmgSrcStack.pop();
+                    A.fxHint = prevHint;
+                    A.spellCasting = prevSpell;
+                    A.castSide = prevCast;
+                }
+            };
+            // Серия шагов: next() возвращает { key, run } (цель и сам удар)
+            // или null — конец серии; opts.ctx — контекст каста (paceHit);
+            // opts.finish — финал серии (refreshHud/checkEnd/sfx). В paceOff
+            // исполняется синхронно, как прежний цикл.
+            A.paceSeries = function paceSeries(next, opts = {}) {
+                if (A.paceOff) {
+                    for (let guard = 0; guard < 500; guard++) {
+                        if (!B || B.stopped || B.phase === "over") break;
+                        const st = next();
+                        if (!st) break;
+                        st.run();
+                    }
+                    const fin = opts.finishSync || opts.finish;
+                    if (fin && B && !B.stopped
+                        && B.phase !== "over") fin();
+                    return;
+                }
+                const item = { next, finish: opts.finish || null,
+                    ctx: opts.ctx || null, last: undefined, pending: null };
+                A.pacePending += 1;
+                if (A.paceInHit) A.paceQueue.unshift(item);
+                else A.paceQueue.push(item);
+                if (!A.paceActive) A.paceStart();
+            };
+            A.paceStepOne = function paceStepOne() {
+                const cur = A.paceQueue[0];
+                if (!cur || !cur.pending) return;
+                const st = cur.pending;
+                cur.pending = null;
+                cur.last = st.key;
+                A.paceInHit = true;
+                try { A.paceHit(cur.ctx, st.run); }
+                finally { A.paceInHit = false; }
+            };
+            A.paceAbort = function paceAbort() {
+                A.pacePending = Math.max(0,
+                    A.pacePending - A.paceQueue.length);
+                A.paceQueue.length = 0;
+                A.paceActive = false;
+                A.paceTimer = null;
+                A.paceEnd();
+                A.paceResolve();
+            };
+            A.paceStart = function paceStart() {
+                if (A.paceActive) return;
+                if (!A.paceQueue.length) return;
+                A.paceActive = true;
+                A.paceBegin();
+                A.pacePump();
+            };
+            A.pacePump = function pacePump() {
+                if (!A.paceActive) return;
+                // gen — защита от таймера прошлого боя (reset/выход)
+                for (let guard = 0; guard < 2000; guard++) {
+                    if (!B || B.stopped || B.phase === "over") {
+                        A.paceAbort();
+                        return;
+                    }
+                    const cur = A.paceQueue[0];
+                    if (!cur) {
+                        A.paceActive = false;
+                        A.paceEnd();
+                        return;
+                    }
+                    if (!cur.pending) {
+                        const st = cur.next();
+                        if (!st) {
+                            A.paceQueue.shift();
+                            A.pacePending = Math.max(0, A.pacePending - 1);
+                            if (cur.finish) {
+                                try { cur.finish(); }
+                                catch (e) { if (console.error) console.error(e); }
+                            }
+                            A.paceResolve();
+                            continue;
+                        }
+                        cur.pending = st;
+                    }
+                    const st = cur.pending;
+                    const gap = cur.last !== undefined && st.key !== null
+                        && st.key !== undefined && st.key !== cur.last;
+                    if (gap) {
+                        const gen = A.paceGen;
+                        A.paceTimer = scheduler.after(0.2 / animK(), () => {
+                            A.paceTimer = null;
+                            if (!A.paceActive || gen !== A.paceGen) return;
+                            if (!B || B.stopped || B.phase === "over") {
+                                A.paceAbort();
+                                return;
+                            }
+                            A.paceStepOne();
+                            A.pacePump();
+                        });
+                        return;
+                    }
+                    A.paceStepOne();
+                }
+            };
+
             // W380 (юзер): «Армия тьмы» считает свой 1⚔ ДО ауры «Короля
             // скелетов» (curAtk − skelAuraAtk === 1), а не по итоговому
             // curAtk — так бонус героя прибавляется к бонусу Короля.
@@ -253,6 +448,36 @@
                     sfx("chpoc");
                     packFrenzy(v); // «Безумие стаи»: способность растения сработала
                     onBuff(v, k, k); // «Белая пуща» (W61)
+                }
+                // «Разрушенный курган» (dec347, спека юзера): когда умирает
+                // СВОЁ существо, все остальные свои существа (живые, не
+                // постройки) получают +1/+1. Несколько курганов — каждая
+                // копия срабатывает; сам курган — постройка, не существо
+                if (wasOnField && u.def.type === "unit") {
+                    for (const b of B.units.slice()) {
+                        if (!b.def.ruinedBarrow || b.side !== u.side
+                            || !B.units.includes(b)) continue;
+                        const bp = cellXY(b.col, b.row);
+                        floatText(bp.x, bp.y - 72,
+                            GAME_LOC.t("card.dec347.name"), 0x9fd489);
+                        sfx("chpoc");
+                        for (const v of B.units.slice()) {
+                            if (v === u || v.side !== u.side
+                                || v.def.type !== "unit"
+                                || !B.units.includes(v)) continue;
+                            v.bonusAtk = (v.bonusAtk || 0) + 1;
+                            v.hp += 1;
+                            recalcAuras();
+                            const an = v.node.getChildByName("atk");
+                            if (an) an.text = String(v.curAtk);
+                            const hn = v.node.getChildByName("hp");
+                            if (hn) hn.text = String(v.hp);
+                            const vp = cellXY(v.col, v.row);
+                            floatText(vp.x, vp.y - 66, "+1⚔ +1♥", 0x9fd489);
+                            punch(v.node);
+                            onBuff(v, 1, 1); // «Белая пуща» (W61)
+                        }
+                    }
                 }
                 // ловушки стороны погибшего: триггер «при гибели своего
                 // существа» (W340: не только ударом существа — «Устранение

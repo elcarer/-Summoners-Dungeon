@@ -110,6 +110,10 @@
 
             A.enemyCastSpellEffectInner = function enemyCastSpellEffectInner(def, free = false, focus = null, fromHand = false) {
                 const s = def.spell;
+                // W381: тики массового урона (пауза 0.2с) держат заклинание
+                // «в работе» до конца своей серии — waitPace в aiPlayCard
+                if (!A.paceOff) A.paceBegin();
+                try {
                 castTargetOff = 0;
                 // Журнал боя (W194): сброс цели перед эффектами; саму цель
                 // пишет aimOff ниже (единый хук всех веток одиночной цели)
@@ -910,15 +914,25 @@
                         if (col === null) return; // невыгодной колонки нет
                         const dmg = s.columnDmg + altarBonus("e");
                         const fs = heroSpellBonus(def, "e", false, true);
-                        A.fxHint = "mass"; // массовый урон — Impact frame
-                        try {
-                            for (const v of B.units.slice()) {
-                                if (v.col !== col || v.def.type !== "unit") continue;
-                                damageUnit(v, dmg + fs
-                                    + heroSpellBonus(def, "e", true), null, "rocket");
+                        // W381: удары по разным существам колонки — с паузой
+                        const list = B.units.slice().filter((v) =>
+                            v.col === col && v.def.type === "unit");
+                        let ci = 0;
+                        A.paceSeries(() => {
+                            for (;;) {
+                                if (ci >= list.length) return null;
+                                const v = list[ci++];
+                                if (!B.units.includes(v)) continue;
+                                return { key: v, run: () => {
+                                    if (!B.units.includes(v)) return;
+                                    damageUnit(v, dmg + fs
+                                        + heroSpellBonus(def, "e", true),
+                                        null, "rocket");
+                                } };
                             }
-                        } finally { A.fxHint = null; }
-                        sfx("chpoc");
+                        }, { ctx: { hint: "mass", spell: true, castSide: "e",
+                            src: A.curDmgSrc() }, finishSync: () => sfx("chpoc"),
+                            finish: () => { sfx("chpoc"); refreshHud(); checkEnd(); } });
                         return;
                     }
                     const row = aiFirewallRow();
@@ -1320,15 +1334,25 @@
                 if (s.aoeDmg) { // «Раскалённые обломки»: всем существам и постройкам игрока
                     const dmg = s.aoeDmg + altarBonus("e");
                     const fs = heroSpellBonus(def, "e", false, true); // первое уронное — всем ударам
-                    A.fxHint = "mass"; // массовый урон — Impact frame
-                    try {
-                        for (const v of B.units.slice()) if (v.side !== "e")
-                            damageUnit(v, dmg + fs
-                                + (v.def.type === "unit"
-                                    ? heroSpellBonus(def, "e", true) : 0),
-                                null, "rocket");
-                    } finally { A.fxHint = null; }
-                    sfx("chpoc");
+                    // W381: удары по разным целям — с паузой 0.2с
+                    const list = B.units.slice().filter((v) => v.side !== "e");
+                    let ai = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (ai >= list.length) return null;
+                            const v = list[ai++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v, dmg + fs
+                                    + (v.def.type === "unit"
+                                        ? heroSpellBonus(def, "e", true) : 0),
+                                    null, "rocket");
+                            } };
+                        }
+                    }, { ctx: { hint: "mass", spell: true, castSide: "e",
+                        src: A.curDmgSrc() }, finishSync: () => sfx("chpoc"),
+                        finish: () => { sfx("chpoc"); refreshHud(); checkEnd(); } });
                 }
                 if (s.buffAllAtk) { // «Поднять стяги!»: +1 урона всем своим существам
                     for (const v of B.units) if (v.side === "e" && v.def.type === "unit") {
@@ -1360,11 +1384,25 @@
                     if (u) {
                         aimOff(u);
                         const p = cellXY(u.col, u.row);
+                        const uc = u.col, ur = u.row;
                         killUnit(u, null);
                         floatText(p.x, p.y - 45, "☠", 0xef9f8c);
-                        for (const v of B.units.slice())
-                            if (Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1)
-                                damageUnit(v, s.dmg, null, "rocket");
+                        // W381: соседи жертвы — по 0.2с между разными целями
+                        const list = B.units.slice().filter((v) =>
+                            Math.abs(v.col - uc) + Math.abs(v.row - ur) === 1);
+                        let si = 0;
+                        A.paceSeries(() => {
+                            for (;;) {
+                                if (si >= list.length) return null;
+                                const v = list[si++];
+                                if (!B.units.includes(v)) continue;
+                                return { key: v, run: () => {
+                                    if (!B.units.includes(v)) return;
+                                    damageUnit(v, s.dmg, null, "rocket");
+                                } };
+                            }
+                        }, { ctx: { hint: A.fxHint, spell: true,
+                            castSide: "e", src: A.curDmgSrc() } });
                     }
                 }
                 if (s.beastBlast) { // «Взрыв твари» (dec150): жертва — жетон
@@ -1786,6 +1824,9 @@
                     }
                 }
                 if (s.brew) { B.brewCasts = (B.brewCasts || 0) + 1; refreshBrewBadges(); }
+                } finally {
+                    if (!A.paceOff) A.paceEnd();
+                }
             };
         }
     };

@@ -68,6 +68,7 @@
                 ctx.ui.addChild(root);
             };
             A.enter = function enter() {
+                if (A.paceReset) A.paceReset(); // W381: очередь тиков прошлого боя
                 // W256 (юзер, «Бои» Арены): бой двух героев турнира на глазах
                 // игрока — пара из очереди этапа G.watch (arenaCup.js);
                 // энкаунтер «cup» — верхний герой с ядром своей колоды
@@ -519,6 +520,11 @@
                 // клетку поля боя без траты энергии
                 if (eHeroDef && eHeroDef.ability === "startPlayAnimal") startPlayAnimal("e");
                 if (heroDef && heroDef.ability === "startPlayAnimal") startPlayAnimal("p");
+                // «Буйная растительность» (startPlayPlant, W381 — правка юзера):
+                // в начале боя разыгрывает случайную карту Растения из колоды
+                // на случайную клетку поля боя без траты энергии
+                if (eHeroDef && eHeroDef.ability === "startPlayPlant") startPlayPlant("e");
+                if (heroDef && heroDef.ability === "startPlayPlant") startPlayPlant("p");
                 // «Банда гоблинов» (startPlayGoblin, W369 — правка юзера):
                 // в начале боя разыгрывает случайную карту Гоблина из колоды
                 // на случайную клетку поля боя без траты энергии
@@ -562,6 +568,7 @@
             A.__snapOnUnload = function () { A.snapshotBattle(); };
 
             A.exit = function exit() {
+                if (A.paceReset) A.paceReset(); // W381: тики брошенного боя
                 if (B) B.stopped = true;
                 // снапшот ДО teardown (W140): незавершённый бой пишется в
                 // сейв; завершённый — snapshotBattle гасит хвост, чтобы

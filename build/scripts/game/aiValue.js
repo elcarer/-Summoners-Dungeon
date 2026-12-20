@@ -960,7 +960,8 @@
                     || ab === "packFrenzy" || ab === "firstSummonStats"
                     || ab === "firstSummonAnyCell")
                     && def.type === "unit") s += AI_W.synUnit;
-                if ((ab === "startDrawPlant" || ab === "plantEcho")
+                if ((ab === "startDrawPlant" || ab === "startPlayPlant"
+                    || ab === "plantEcho")
                     && (def.plant || def.creature === "plant")) s += AI_W.synPlant;
                 if ((ab === "startDrawBuilding" || ab === "firstBuildingGuard"
                     || ab === "bldUnits" || ab === "startBuildingPlay")

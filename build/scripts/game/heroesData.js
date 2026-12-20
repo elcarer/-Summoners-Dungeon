@@ -90,9 +90,12 @@
         grwGrove: { id: "grwGrove", rarity: "common", baseHp: 11,
                     elems: ["growth"], starter: "growth",
                     img: "10", ability: "trapEcho" },
+        // W381 (юзер): способность «Буйная растительность» — начиная бой
+        // разыгрывает случайную карту Растения из колоды на случайную
+        // клетку поля боя (startPlayPlant, arenaFlow.startPlayPlant)
         grwWild: { id: "grwWild", rarity: "common", baseHp: 12,
                    elems: ["growth"], starter: "growth",
-                   img: "11", ability: "startDrawPlant" },
+                   img: "11", ability: "startPlayPlant" },
         grwMagic: { id: "grwMagic", rarity: "common", baseHp: 13,
                     elems: ["growth"], starter: "growth",
                     img: "12", ability: "growthSpellDmg", abilityVal: 1 },
@@ -369,9 +372,12 @@
                     img: "25", ability: "startPlaySkeleton" },
         // 2-й этаж (арт heroes/26.png): Тлен, 11♥, начиная бой берёт
         // дополнительное случайное заклинание стихии Тлен из колоды
+        // W381 (юзер): способность «Чёрная магия» — в начале своего хода
+        // противник теряет 1 жизнь, а владелец получает 1 жизнь
+        // (darkMagicDrain в upkeep, arenaUpkeep.heroDarkMagicDrain)
         decBlack: { id: "decBlack", rarity: "common", baseHp: 11,
                     elems: ["decay"], starter: "decay",
-                    img: "26", ability: "startDrawDecaySpell" },
+                    img: "26", ability: "darkMagicDrain" },
         // 3-й этаж (арт heroes/27.png): Тлен, 12♥, при первом за бой
         // срабатывании своей способности «Выкапливание» берёт 1 карту
         // и получает 1 энергию

@@ -34,6 +34,7 @@
                 "campAura", "groveAura", "starTower", "cloudSpire",
                 "pillarEnergy", "aura",
                 "barkBeetle", "battleEnt", "anthar", // W309: карты 330–332
+                "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;
@@ -906,16 +907,26 @@
                         // по образцу aoeDmg)
                         const dmg = def.spell.columnDmg + altarBonus("p");
                         const fs = heroSpellBonus(def, "p", false, true);
-                        A.fxHint = "mass"; // массовый урон — Impact frame
-                        try {
-                            for (const v of B.units.slice()) {
-                                if (v.col !== target.col
-                                    || !effCreature(v)) continue;
-                                damageUnit(v, dmg + fs
-                                    + heroSpellBonus(def, "p", true), null, "rocket");
+                        // W381: удары по разным существам колонки — с паузой
+                        const list = B.units.slice().filter((v) =>
+                            v.col === target.col && effCreature(v));
+                        let ci = 0;
+                        const ctx = { hint: "mass", spell: true, castSide: "p",
+                            src: A.curDmgSrc() };
+                        A.paceSeries(() => {
+                            for (;;) {
+                                if (ci >= list.length) return null;
+                                const v = list[ci++];
+                                if (!B.units.includes(v)) continue;
+                                return { key: v, run: () => {
+                                    if (!B.units.includes(v)) return;
+                                    damageUnit(v, dmg + fs
+                                        + heroSpellBonus(def, "p", true),
+                                        null, "rocket");
+                                } };
                             }
-                        } finally { A.fxHint = null; }
-                        sfx("chpoc");
+                        }, { ctx, finishSync: () => sfx("chpoc"),
+                            finish: () => { sfx("chpoc"); refreshHud(); checkEnd(); } });
                         return true;
                     }
                     B.firewalls.push({ col: target.col, row: target.row, side: "p",
@@ -960,13 +971,25 @@
                     const u = unitAt(target.col, target.row);
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     const p = cellXY(u.col, u.row);
+                    const uc = u.col, ur = u.row;
                     killUnit(u, null);
                     floatText(p.x, p.y - 45, "☠", 0xef9f8c);
-                    for (const v of B.units.slice()) {
-                        if (Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1) {
-                            damageUnit(v, def.spell.dmg, null, "rocket");
+                    // W381: соседи жертвы — по 0.2с между разными целями
+                    const list = B.units.slice().filter((v) =>
+                        Math.abs(v.col - uc) + Math.abs(v.row - ur) === 1);
+                    let si = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (si >= list.length) return null;
+                            const v = list[si++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v, def.spell.dmg, null, "rocket");
+                            } };
                         }
-                    }
+                    }, { ctx: { hint: A.fxHint, spell: true, castSide: "p",
+                        src: A.curDmgSrc() } });
                 }
                 if (def.spell.target === "ownUnit" && def.spell.beastBlast) { // «Взрыв твари» (dec150): своё гибнет, серия случайных ударов
                     if (!target || target.col === undefined) return false;
@@ -1246,15 +1269,25 @@
                     // первое уронное заклинание — +1 ко ВСЕМ ударам этого каста;
                     // «Поджигатели» — +1 только существам (постройки не считаются)
                     const fs = heroSpellBonus(def, "p", false, true);
-                    A.fxHint = "mass"; // массовый урон — Impact frame
-                    try {
-                        for (const v of B.units.slice()) if (v.side !== "p")
-                            damageUnit(v, dmg + fs
-                                + (v.def.type === "unit"
-                                    ? heroSpellBonus(def, "p", true) : 0),
-                                null, "rocket");
-                    } finally { A.fxHint = null; }
-                    sfx("chpoc");
+                    // W381: удары по разным целям — с паузой 0.2с
+                    const list = B.units.slice().filter((v) => v.side !== "p");
+                    let ai = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (ai >= list.length) return null;
+                            const v = list[ai++];
+                            if (!B.units.includes(v)) continue;
+                            return { key: v, run: () => {
+                                if (!B.units.includes(v)) return;
+                                damageUnit(v, dmg + fs
+                                    + (v.def.type === "unit"
+                                        ? heroSpellBonus(def, "p", true) : 0),
+                                    null, "rocket");
+                            } };
+                        }
+                    }, { ctx: { hint: "mass", spell: true, castSide: "p",
+                        src: A.curDmgSrc() }, finishSync: () => sfx("chpoc"),
+                        finish: () => { sfx("chpoc"); refreshHud(); checkEnd(); } });
                 }
                 if (def.spell.buffAllAtk) { // «Поднять стяги!»: +1 урона всем своим существам
                     for (const v of B.units) if (v.side === "p" && v.def.type === "unit") {

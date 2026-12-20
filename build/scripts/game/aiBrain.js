@@ -182,6 +182,9 @@
             input: { wasPressed: () => false, isDown: () => false, isPressed: () => false },
             sfx() {}, music() {}, footstep() {}, heroHover() {},
         }).api.__A();
+        // W381: просчёт мозга — без пауз 0.2с между тиками массового урона
+        // (все удары синхронно, как раньше; пауза — только показ в игре)
+        A.paceOff = true;
         const NOHERO = { id: null, ability: null, elems: [], baseHp: 20 };
         // бой теневой арены — «бой Арены» в промотке (B.watch, arenaWatch.js):
         // ходящий всегда в «e», зеркало рассадки — штатный watchSwap,

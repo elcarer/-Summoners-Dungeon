@@ -220,20 +220,29 @@
             // по одной цели; соседей противника нет — способность молчит
             A.summonFireElf = function summonFireElf(u) {
                 if (!B.units.includes(u)) return false;
-                for (let n = 0; n < (u.def.fireSnipe || 2); n++) {
-                    if (!B.units.includes(u)) return false; // сам погиб при призыве
+                const shots = u.def.fireSnipe || 2;
+                let left = shots, fired = false;
+                const ctx = { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide, src: null };
+                A.paceSeries(() => {
+                    if (left <= 0 || !B.units.includes(u)) return null;
                     // соседние существа ПРОТИВНИКА (W73: под «Лесным
                     // оплотом» и постройки противника — цели)
                     const near = B.units.filter((v) => v.side !== u.side
                         && effCreature(v)
                         && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1);
-                    if (!near.length) return false;
+                    if (!near.length) { left = 0; return null; }
                     const v = near[(Math.random() * near.length) | 0];
-                    // «Отряд стрелков» (W72): урон способности — на 1 больше
-                    damageUnit(v, abilDmgBump(u, 1), u, "dam"); // W59: эффект сам
-                    sfx("chpoc");
-                }
-                return true;
+                    left -= 1;
+                    fired = true;
+                    return { key: v, run: () => {
+                        if (!B.units.includes(v)) return;
+                        // «Отряд стрелков» (W72): урон способности — на 1 больше
+                        damageUnit(v, abilDmgBump(u, 1), u, "dam");
+                        sfx("chpoc");
+                    } };
+                }, { ctx });
+                return fired || left > 0;
             };
 
             // «Эльф корней» (sg247, W56 спека юзера): после призыва этого

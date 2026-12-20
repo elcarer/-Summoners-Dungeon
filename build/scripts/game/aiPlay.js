@@ -31,28 +31,34 @@
                 firewallTick("p"); // стена костров игрока — конец хода игрока
                 sproutTick("p");   // ростки игрока подросли — конец его хода
                 auraLightTick("p"); // «Аура света» игрока — конец его хода
+                if (A.paceSync()) await waitPace(); // W381: тики по целям доиграли
                 if (B.stopped || B.phase === "over") return;
                 // W256: бой Арены — баннер с именем ходящего героя
                 banner(B.watch ? watchBanner() : t("arena.enemyTurn"));
                 fxEvent("turn", { side: "e", color: 0xff8a5e });
                 await delay(0.5 / animK());
                 if (B.stopped) return;
-                upkeep("e"); // грибницы врага
+                if (A.paceOff) upkeep("e"); else await upkeep("e"); // грибницы врага
                 // W299: «Спектр» может снять последнюю жизнь базе прямо в
                 // начале хода — бой окончен, дальше тики/марш не идут
                 if (B.stopped || B.phase === "over") return;
                 riteStumpTick("e"); // пень обряда врага подсмотрел и решил
                 portalMasterTick("e"); // «Мастер порталов»: ловушка с верха колоды — бесплатно
                 poisonTick("e"); // яд: до марша (просил юзер)
+                if (A.paceSync()) await waitPace(); // W381
                 trapReturnTick("e"); // «Возврат» ЛОВУШКИ (tim221): созревшая — в руку
                 summonTick("e"); // «Призыв» (W95): счётчик истёк — существо из колоды
+                if (A.paceSync()) await waitPace(); // W381: ловушки призыва
                 await delayArrive("e"); // «Сдвиг» (Время): созревшие являются
+                if (A.paceSync()) await waitPace(); // W381: ловушки прибытия
                 await marchSide("e");
+                if (A.paceSync()) await waitPace(); // W381: марш (всплески/выстрелы)
                 if (B.stopped || B.phase === "over") return;
                 // «Возврат» (Время, W103 — юзер): ПОСЛЕ действия существа
                 // (движения/атаки), а не до — юнит успевает походить/ударить
                 // и только тогда возвращается в руку
                 returnTick("e");
+                if (A.paceSync()) await waitPace(); // W381: «Большой бум»
                 timeCavePulse("e"); // «Пещера времени»: призыв после марша — значок не тает в этом же ходу
                 await aiPlay();
                 if (B.stopped || B.phase === "over") return;
@@ -518,6 +524,7 @@
                     if (!burnCard) discard();
                     cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                     B.playCtx = null;
+                    if (A.paceSync()) await waitPace(); // W381: ловушки/тики
                     hideEnemyCard();
                     return "played";
                 }
@@ -547,6 +554,7 @@
                         : armTrap("e", cardId, col, row);
                     afterTrapPlaced("e"); // «Элементаль молнии» (W77)
                     if (armed && under) triggerCellTraps(under);
+                    if (A.paceSync()) await waitPace(); // W381: тики ловушки
                     hideEnemyCard();
                     return "played";
                 }
@@ -607,6 +615,8 @@
                     } finally { A.aiAim = null; }
                 }
                 B.playCtx = null;
+                // W381: тики массового урона заклинания доиграли (пауза 0.2с)
+                if (A.paceSync()) await waitPace();
                 // indexOf: панельные эффекты кладут карты в руку —
                 // индексы могли сместиться
                 takeOut();

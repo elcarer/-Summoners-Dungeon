@@ -464,24 +464,37 @@
             // «Анчар» (grw332): пока постройка на поле, эффект яда в игре
             // срабатывает дважды — тик повторяется (урон и рост мощности)
             A.poisonTick = function poisonTick(side) {
-                for (const u of B.units.slice()) {
-                    if (u.side !== side || !(u.poison > 0)) continue;
-                    const reps = B.units.some((b) => b.def && b.def.anthar
-                        && B.units.includes(b)) ? 2 : 1;
-                    for (let k = 0; k < reps; k++) {
-                        if (!B.units.includes(u) || !(u.poison > 0)) break;
-                        const p = cellXY(u.col, u.row);
-                        floatText(p.x, p.y - 60, `☠ −${u.poison}`, 0xb7d178);
-                        damageUnit(u, u.poison, null, "poison");
-                        if (B.units.includes(u)) { // умерло от тика — маркер не трогаем
-                            u.poison += 1;
-                            const mark = u.node.getChildByName("poisonMark");
-                            if (mark) mark.getChildAt(1).text = String(u.poison);
+                // W381: тики по разным целям — с паузой 0.2с (повтор по той
+                // же цели из-за «Анчара» — без паузы)
+                const units = B.units.slice().filter((u) =>
+                    u.side === side && u.poison > 0);
+                let ui = 0, rep = 0, reps = 1;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (ui >= units.length) return null;
+                        const u = units[ui];
+                        if (!B.units.includes(u) || !(u.poison > 0)) {
+                            ui++; rep = 0; continue;
                         }
+                        if (rep === 0) {
+                            reps = B.units.some((b) => b.def && b.def.anthar
+                                && B.units.includes(b)) ? 2 : 1;
+                        }
+                        if (rep >= reps) { ui++; rep = 0; continue; }
+                        rep += 1;
+                        return { key: u, run: () => {
+                            if (!B.units.includes(u) || !(u.poison > 0)) return;
+                            const p = cellXY(u.col, u.row);
+                            floatText(p.x, p.y - 60, `☠ −${u.poison}`, 0xb7d178);
+                            damageUnit(u, u.poison, null, "poison");
+                            if (B.units.includes(u)) { // умерло — маркер не трогаем
+                                u.poison += 1;
+                                const mark = u.node.getChildByName("poisonMark");
+                                if (mark) mark.getChildAt(1).text = String(u.poison);
+                            }
+                        } };
                     }
-                }
-                refreshHud();
-                checkEnd();
+                }, { finish: () => { refreshHud(); checkEnd(); } });
             };
             // «Опутывание N» (grw35): корни держат существо на месте — оно
             // пропускает перемещение в начале своего хода, счётчик тает на 1;

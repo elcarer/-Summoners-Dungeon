@@ -107,6 +107,7 @@
         "ogreChoice", "painGrow", "portalBounce", "portalFeed", "portalMaster",
         "relicVault", "relicsBuff", "retLock", "retShield", "returnN",
         "roadPush", "rootGrab", "runeBurn", "runeMonolith", "runeReshuffle",
+        "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
         "seekGoblin", "selfSummonMark", "shotRetreat", "siegeFollow",
         "siegeShot", "skelKing", "slimeGain", "spellAura", "spellGrow",
         "sponge", "steamShot", "sulfurBurst", "summonDiscard", "sunsetMill",

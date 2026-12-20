@@ -372,5 +372,11 @@
                   kind: "draw", // тип эффекта — по спеке юзера (Добор карт)
                   rarity: "epic", elem: "decay",
                   color: 0x63424e, img: "decay/329" },
+        // «Разрушенный курган» (dec347, спека юзера): постройка 4⚡, 2♥ —
+        // когда умирает СВОЁ существо, все остальные свои существа
+        // получают +1/+1 (ruinedBarrow — хук в killUnit, arenaDamage)
+        dec347: { type: "building", cost: 4, atk: 0, hp: 2, ruinedBarrow: true,
+                  rarity: "epic", elem: "decay",
+                  color: 0x504048, img: "decay/347" },
     };
 })();

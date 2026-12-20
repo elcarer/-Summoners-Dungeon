@@ -177,7 +177,7 @@
             // «Походный костёр»: соседние с ним существа (обе стороны) получают
             // 1 жизнь, а сам костёр теряет 1 — лечит раньше, так что даже
             // погибая от собственного жара, он успевает согреть соседей.
-            A.upkeep = function upkeep(side) {
+            A.upkeep = async function upkeep(side) {
                 // W303: «Техномагия» — в новый ход стороны первое заклинание
                 // снова «первое» (флаг читает afterSpellPlayed в arenaCards)
                 B.heroFlags.spellTurn = B.heroFlags.spellTurn
@@ -195,6 +195,10 @@
                     if (A.refreshCostBanHud) A.refreshCostBanHud();
                 }
                 B.costBanPick = false;
+                // W381 «Чёрная магия» (decBlack): в начале своего хода
+                // противник теряет 1 жизнь, а владелец получает 1 жизнь
+                // (раньше — стартовая карта-заклинание Тлена в руку)
+                heroDarkMagicDrain(side);
                 // «Акралон» (мировой босс, W136 — спека юзера): в начале
                 // КАЖДОГО своего хода случайно выбирается одна из стихий
                 // его способности — карты этой стихии (включая мультицветные
@@ -218,6 +222,7 @@
                 // в случайную пустую клетку около своей базы (W355; первым —
                 // «начало хода»)
                 heroEmptyFieldSummon(side);
+                if (A.paceSync()) await waitPace(); // W381: тики-паузы призыва
                 // W299 «Спектр» (crowdDrain; порог 3 — правка W307, было 4):
                 // у противника на поле больше 3 существ и построек — он теряет
                 // 1 жизнь, владелец получает 1 за каждое превышение. Сразу
@@ -280,18 +285,33 @@
                 // саботаж: оно бьёт СВОИХ соседей. Штатный урон: режется
                 // «Защитой»/куполом, задваивается «Некрозом», у смертельной
                 // цели — каскады смерти
-                for (const g of B.units.slice()) {
-                    if (!(g.necroGrow > 0) || !B.units.includes(g)
-                        || (g.necroGrowSide || g.side) === side) continue;
-                    const foes = B.units.filter((o) => o.side === side
-                        && Math.abs(o.col - g.col)
-                        + Math.abs(o.row - g.row) === 1);
-                    for (let t = 0; t < g.necroGrow && foes.length; t++) {
-                        const alive = foes.filter((o) => B.units.includes(o));
-                        if (!alive.length) break;
-                        const o = alive[(Math.random() * alive.length) | 0];
-                        damageUnit(o, 1, g, "dam");
-                    }
+                // W381: тики наростов по разным целям — с паузой 0.2с (серия
+                // встаёт вперёд очереди: upkeep ещё синхронный, ждёт waitPace)
+                {
+                    const grows = B.units.slice().filter((g) => (g.necroGrow > 0)
+                        && (g.necroGrowSide || g.side) !== side);
+                    let gi = 0, g = null, left = 0;
+                    A.paceSeries(() => {
+                        for (;;) {
+                            if (left <= 0) {
+                                if (gi >= grows.length) return null;
+                                g = grows[gi++];
+                                if (!B.units.includes(g)) continue;
+                                left = g.necroGrow | 0;
+                            }
+                            const alive = B.units.filter((o) => o.side === side
+                                && Math.abs(o.col - g.col)
+                                + Math.abs(o.row - g.row) === 1);
+                            if (!alive.length) { left = 0; continue; }
+                            const o = alive[(Math.random() * alive.length) | 0];
+                            left -= 1;
+                            return { key: o, run: () => {
+                                if (!B.units.includes(o) || !B.units.includes(g))
+                                    return;
+                                damageUnit(o, 1, g, "dam");
+                            } };
+                        }
+                    });
                 }
                 refreshHud();
                 for (const b of B.units.slice()) {
@@ -432,12 +452,15 @@
                         sfx("chpoc");
                     }
                 }
+                // W381: шаги серий тиков (наросты, разметка построек) доиграли
+                if (A.paceSync()) await waitPace();
                 // «Весёлый штормовик» (wis110): в начале хода владельца —
                 // случайное заклинание из случайной колоды, без энергии.
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.stormer
                         || !B.units.includes(u)) continue;
                     staffRelicAct(u, () => stormerTick(u));
+                    if (A.paceSync()) await waitPace();
                 }
                 // «Торговец» (hon183): добор + сброс по выбору; способность
                 // существа Чести — герой-релей может разрешить её дважды
@@ -497,6 +520,8 @@
                     addPoison(blds[(Math.random() * blds.length) | 0], 1);
                     sfx("chpoc");
                 }
+                // W381: шаги серий тиков доиграли
+                if (A.paceSync()) await waitPace();
                 refreshHud();
             };
 
@@ -627,21 +652,38 @@
             // погибает; убийцы-существа нет — это не атака). Тик зовётся там
             // же, где «Стена костров»/«Росток» конца хода стороны
             A.auraLightTick = function auraLightTick(side) {
-                for (const u of B.units.slice()) {
-                    if (u.side !== side || !u.lightAura || !B.units.includes(u)) continue;
-                    // бьёт соседних СУЩЕСТВ противника (W73: под «Лесным
-                    // оплотом» и постройки — effCreature)
-                    const foes = B.units.filter((v) => v.side !== side
-                        && effCreature(v)
-                        && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1);
-                    for (const v of foes) {
+                // W381: тики по разным целям — с паузой 0.2с
+                const bearers = B.units.slice().filter((u) =>
+                    u.side === side && u.lightAura);
+                let bi = 0, list = [], idx = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (idx >= list.length) {
+                            if (bi >= bearers.length) return null;
+                            const u = bearers[bi++];
+                            if (!B.units.includes(u)) continue;
+                            // бьёт соседних СУЩЕСТВ противника (W73: под
+                            // «Лесным оплотом» и постройки — effCreature)
+                            list = B.units.filter((v) => v.side !== side
+                                && effCreature(v)
+                                && Math.abs(v.col - u.col)
+                                    + Math.abs(v.row - u.row) === 1);
+                            idx = 0;
+                            continue;
+                        }
+                        const v = list[idx++];
                         if (!B.units.includes(v)) continue;
-                        damageUnit(v, 2, null, "dam");
-                        recalcAuras();
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, 2, null, "dam");
+                            recalcAuras();
+                        } };
                     }
-                }
-                refreshHud();
-                checkEnd();
+                }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide }, finish: () => {
+                    refreshHud();
+                    checkEnd();
+                } });
             };
 
             // «Возврат N» (tim215/218/219/220, просил юзер): в начале хода
@@ -703,23 +745,45 @@
                         if (!killUnit(u, null)) continue;
                         const bp = cellXY(bc, br);
                         floatText(bp.x, bp.y - 96, "💥", 0xffa45e);
-                        for (const v of B.units.slice()) {
-                            if (v.side === side || !B.units.includes(v)) continue;
-                            if (Math.abs(v.col - bc) + Math.abs(v.row - br) !== 1)
-                                continue;
-                            // W284: взрыв — урон источника-постройки (Таннар
-                            // усиливает его счётчиком стихии Времени)
-                            A.withDmgSrc({ side, def: u.def },
-                                () => damageUnit(v, pw, null, "rocket"));
-                        }
-                        if (B.stopped || B.phase === "over") return;
                         const op = side === "p" ? "e" : "p";
-                        damageBase(op, pw,
-                            { x: 960, y: op === "p" ? 840 : 240, fill: 0xffa45e },
-                            u);
-                        refreshHud();
-                        sfx("chpoc");
-                        if (checkEnd()) return;
+                        // соседи и база — серия тиков с паузой 0.2с (W381)
+                        const list = B.units.slice().filter((v) =>
+                            v.side !== side
+                            && Math.abs(v.col - bc) + Math.abs(v.row - br) === 1);
+                        let idx = 0, baseDone = false;
+                        A.paceSeries(() => {
+                            for (;;) {
+                                if (idx < list.length) {
+                                    const v = list[idx++];
+                                    if (!B.units.includes(v)) continue;
+                                    return { key: v, run: () => {
+                                        if (!B.units.includes(v)) return;
+                                        // W284: взрыв — урон источника-
+                                        // постройки (Таннар усиливает его
+                                        // счётчиком стихии Времени)
+                                        A.withDmgSrc({ side, def: u.def }, () =>
+                                            damageUnit(v, pw, null, "rocket"));
+                                    } };
+                                }
+                                if (!baseDone) {
+                                    baseDone = true;
+                                    return { key: "base:" + op, run: () => {
+                                        if (!B || B.stopped
+                                            || B.phase === "over") return;
+                                        damageBase(op, pw,
+                                            { x: 960, y: op === "p" ? 840 : 240,
+                                                fill: 0xffa45e }, u);
+                                    } };
+                                }
+                                return null;
+                            }
+                        }, { ctx: { spell: A.spellCasting,
+                            castSide: A.castSide }, finish: () => {
+                            refreshHud();
+                            sfx("chpoc");
+                            checkEnd();
+                        } });
+                        if (B.stopped || B.phase === "over") return;
                         continue;
                     }
                     const p = cellXY(u.col, u.row);
@@ -795,6 +859,26 @@
                 floatText(960, side === "p" ? 300 : 700, `−${drain}♥`, 0xef9f8c);
                 loseLife(foe, drain);
                 healBase(side, gain);
+                sfx("chpoc");
+                punch(root.hud);
+                checkEnd();
+                return true;
+            };
+
+            // «Чёрная магия» (decBlack, W381 — правка юзера): в начале хода
+            // владельца (upkeep) ПРОТИВНИК теряет 1 жизнь, а владелец получает
+            // 1 жизнь. Потеря — штатный loseLife (не урон: мимо редиректов и
+            // брони; событие «Голодного духа»), лечение — healBase (без
+            // потолка, как всё лечение базы). Работает у ОБЕИХ сторон.
+            A.heroDarkMagicDrain = function heroDarkMagicDrain(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const hd = heroDefOf(side);
+                if (!hd || hd.ability !== "darkMagicDrain") return false;
+                const foe = side === "p" ? "e" : "p";
+                heroAbilUse(side, "darkMagicDrain"); // W124
+                floatText(960, side === "p" ? 300 : 700, "−1♥", 0xef9f8c);
+                loseLife(foe, 1);
+                healBase(side, 1);
                 sfx("chpoc");
                 punch(root.hud);
                 checkEnd();
@@ -1082,17 +1166,27 @@
                 if (!B || !B.units) return;
                 const runes = B.units.filter((v) => v.side === side
                     && v.def.runeReshuffle && B.units.includes(v));
-                for (const r of runes) {
-                    if (!B.units.includes(r)) continue;
-                    const foes = B.units.filter((v) => v.side !== side
-                        && v.def.type === "unit" && B.units.includes(v));
-                    if (!foes.length) continue;
-                    const rp = cellXY(r.col, r.row);
-                    floatText(rp.x, rp.y - 96, "✦", 0xc9a0ef);
-                    damageUnit(foes[(Math.random() * foes.length) | 0],
-                        3, null, "rocket");
-                    if (B.stopped || B.phase === "over") return;
-                }
+                // W381: удары руномагов — серия паузы (0.2с между разными
+                // целями); приходит из drawCards → сразу после — waitPace
+                let ri = 0;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (ri >= runes.length) return null;
+                        const r = runes[ri++];
+                        if (!B.units.includes(r)) continue;
+                        const foes = B.units.filter((v) => v.side !== side
+                            && v.def.type === "unit" && B.units.includes(v));
+                        if (!foes.length) continue;
+                        const t = foes[(Math.random() * foes.length) | 0];
+                        return { key: t, run: () => {
+                            if (!B.units.includes(r)) return;
+                            const rp = cellXY(r.col, r.row);
+                            floatText(rp.x, rp.y - 96, "✦", 0xc9a0ef);
+                            if (!B.units.includes(t)) return;
+                            damageUnit(t, 3, null, "rocket");
+                        } };
+                    }
+                });
             };
 
             // ── Ловушки ─────────────────────────────────────────────────────────
@@ -1142,25 +1236,43 @@
             };
             A.firewallTick = function firewallTick(side) {
                 if (!B.firewalls || !B.firewalls.length) return;
-                // стена — эффект заклинания: «Защита от заклинаний» бережёт
-                for (const f of B.firewalls) {
-                    if (f.side !== side) continue;
-                    A.spellCasting = true;
-                    // W284: урон стены — урон её карты (Таннар усиливает
-                    // счётчиком стихии Силы)
-                    A.withDmgSrc({ side, def: CARDS[f.cardId] || null }, () => {
-                        for (const v of B.units.slice()) {
-                            if (v.row !== f.row || !B.units.includes(v)) continue;
-                            damageUnit(v, f.dmg + altarBonus(side), null, "rocket");
+                // стена — эффект заклинания: «Защита от заклинаний» бережёт;
+                // W381: тики по разным существам ряда идут с паузой 0.2с
+                const fires = B.firewalls.filter((f) => f.side === side);
+                if (!fires.length) return;
+                const ctx = { src: null, spell: true, castSide: side };
+                let wi = 0, list = [], idx = 0, started = false;
+                A.paceSeries(() => {
+                    for (;;) {
+                        if (idx >= list.length) {
+                            if (started && wi > 0) fires[wi - 1].left -= 1;
+                            if (wi >= fires.length) return null;
+                            const f = fires[wi++];
+                            started = true;
+                            // W284: урон стены — урон её карты (Таннар
+                            // усиливает счётчиком стихии Силы)
+                            ctx.src = { side, def: CARDS[f.cardId] || null };
+                            list = B.units.slice().filter((v) => v.row === f.row);
+                            idx = 0;
+                            continue;
                         }
-                    });
-                    A.spellCasting = false;
-                    f.left -= 1;
-                }
-                const keep = B.firewalls.filter((f) => f.left > 0);
-                if (keep.length !== B.firewalls.length) { B.firewalls = keep; redrawFirewalls(); }
-                refreshHud();
-                checkEnd();
+                        const v = list[idx++];
+                        if (!B.units.includes(v)) continue;
+                        return { key: v, run: () => {
+                            if (!B.units.includes(v)) return;
+                            damageUnit(v, fires[wi - 1].dmg + altarBonus(side),
+                                null, "rocket");
+                        } };
+                    }
+                }, { ctx, finish: () => {
+                    const keep = B.firewalls.filter((f) => f.left > 0);
+                    if (keep.length !== B.firewalls.length) {
+                        B.firewalls = keep;
+                        redrawFirewalls();
+                    }
+                    refreshHud();
+                    checkEnd();
+                } });
             };
         }
     };

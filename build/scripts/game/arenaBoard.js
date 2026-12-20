@@ -165,6 +165,7 @@
                         { noDelay: true, token: e.token,
                           directPlay: e.directPlay,
                           skipDelayCurse: e.skipDelayCurse }); // ловушки клетки сработают
+                    if (A.paceSync()) await waitPace(); // W381: тики-паузы призыва
                     // «Часовой механизм» (tim205): пришедшее через «Сдвиг»
                     // СУЩЕСТВО получает «Скорость 1» — рывок после появления
                     // (постройкам «Сдвига» рывок не нужен — tim214)
@@ -184,6 +185,7 @@
                     // стоит на клетке хотя бы один ход противника
                     if (u && B.units.includes(u) && u.def.steamShot) {
                         archerShot(u);
+                        if (A.paceSync()) await waitPace(); // W381: выстрел
                         if (B.stopped || B.phase === "over") return;
                         const cell2 = { col: e.col, row: e.row };
                         const id2 = cardIdOf(u.def);
@@ -853,23 +855,40 @@
                 if (n <= 0) return 0;
                 heroAbilUse(side, "summonTypeBlast");
                 const foe = side === "p" ? "e" : "p";
-                for (let i = 0; i < n; i++) {
-                    if (B.stopped || B.phase === "over") break;
-                    const pool = B.units.filter((v) => v.side === foe
-                        && B.units.includes(v));
-                    const pick = (Math.random() * (pool.length + 1)) | 0;
-                    if (pick >= pool.length) {
-                        damageBase(foe, abilDmgBump(u, 1), foe === "p"
-                            ? { x: 960, y: 840, fill: 0xb7d0ef }
-                            : { x: 960, y: 240, fill: 0xb7d0ef }, u);
-                    } else {
-                        const t = pool[pick];
-                        damageUnit(t, abilDmgBump(u, 1), u, "dam");
-                    }
-                }
-                sfx("chpoc");
-                refreshHud();
-                checkEnd();
+                // W381: удары по разным целям — с паузой 0.2с
+                const ctx = { hint: A.fxHint, spell: A.spellCasting,
+                    castSide: A.castSide, src: A.curDmgSrc() };
+                let left = n;
+                A.paceSeries(() => {
+                    if (left <= 0) return null;
+                    let step = null;
+                    A.paceHit(ctx, () => {
+                        const pool = B.units.filter((v) => v.side === foe
+                            && B.units.includes(v));
+                        const pick = (Math.random() * (pool.length + 1)) | 0;
+                        if (pick >= pool.length) {
+                            step = { key: "base:" + foe, run: () => {
+                                if (!B || B.stopped || B.phase === "over")
+                                    return;
+                                damageBase(foe, abilDmgBump(u, 1), foe === "p"
+                                    ? { x: 960, y: 840, fill: 0xb7d0ef }
+                                    : { x: 960, y: 240, fill: 0xb7d0ef }, u);
+                            } };
+                        } else {
+                            const t = pool[pick];
+                            step = { key: t, run: () => {
+                                if (!B.units.includes(t)) return;
+                                damageUnit(t, abilDmgBump(u, 1), u, "dam");
+                            } };
+                        }
+                    });
+                    left -= 1;
+                    return step;
+                }, { ctx, finishSync: () => sfx("chpoc"), finish: () => {
+                    sfx("chpoc");
+                    refreshHud();
+                    checkEnd();
+                } });
                 return n;
             };
             // W264 (юзер): Жезл древних — удар по первому существу
@@ -1067,12 +1086,22 @@
                                 scale: 0.8 });
                         }
                         sfx("chpoc");
-                        for (const v of foes) {
-                            if (!B.units.includes(v)) continue; // пал от предыдущего
-                            damageUnit(v, abilDmgBump(u, def.elemSplash),
-                                u, "dam");
-                        }
-                        refreshHud();
+                        // W381: удары по разным врагам — с паузой 0.2с
+                        let fi = 0;
+                        A.paceSeries(() => {
+                            for (;;) {
+                                if (fi >= foes.length) return null;
+                                const v = foes[fi++];
+                                if (!B.units.includes(v)) continue; // пал от предыдущего
+                                return { key: v, run: () => {
+                                    if (!B.units.includes(v)) return;
+                                    damageUnit(v, abilDmgBump(u, def.elemSplash),
+                                        u, "dam");
+                                } };
+                            }
+                        }, { ctx: { hint: A.fxHint, spell: A.spellCasting,
+                            castSide: A.castSide, src: A.curDmgSrc() },
+                            finish: () => { refreshHud(); } });
                     });
                 }
                 // Второе существо стороны на этом ходу (B.turnSummons —
@@ -1965,7 +1994,12 @@
                 if (!B.units.includes(u)) return false; // мог умереть от мины при призыве
                 const dir = u.side === "p" ? -1 : 1;
                 let acted = false, moved = false;
+                const gen = A.paceGen;
                 for (let k = 0; k < n; k++) {
+                    // W381: предыдущий шаг (всплески соседям) мог поставить
+                    // паузу 0.2с — следующий шаг «Скорости» после неё
+                    // (таймер — по микрозадачам; sync вне промиса — как было)
+                    if (A.paceSync() && gen !== A.paceGen) break;
                     if (!B.units.includes(u)) break; // погиб от шипов Ответа
                     const ahead = u.row + dir;
                     if (ahead < 0 || ahead >= GRID) break;
