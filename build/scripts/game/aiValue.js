@@ -944,13 +944,15 @@
                 const ab = h && h.ability;
                 if (!ab) return 0;
                 let s = 0;
-                if ((ab === "firstSpellDmg" || ab === "strengthSpellDmg"
-                    || ab === "growthSpellDmg" || ab === "firstSpellEnergy")
+                if ((ab === "strengthSpellDmg"
+                    || ab === "growthSpellDmg" || ab === "firstSpellEnergy"
+                    || ab === "spellNearGoblin")
                     && def.type === "spell") s += AI_W.synSpell;
                 if ((ab === "trapEcho" || ab === "startPlayTraps"
-                    || ab === "firstTrapEnergy" || ab === "trapReplay")
+                    || ab === "firstTrapEnergy" || ab === "trapReplay"
+                    || ab === "spellNearGoblin")
                     && def.type === "trap") s += AI_W.synTrap;
-                if (ab === "startPlayGoblin"
+                if ((ab === "startPlayGoblin" || ab === "spellNearGoblin")
                     && (def.isGoblin || def.creature === "goblin"
                         || def.race === "goblin")) s += AI_W.synGoblin;
                 if (ab === "nonPlaySummonAtk" && def.type === "unit") s += AI_W.synUnit;

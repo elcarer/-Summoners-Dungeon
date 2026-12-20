@@ -181,7 +181,7 @@
                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "common", elem: "strength",
                  color: 0x6e4a2e, img: "strength/36" },
-        str37: { type: "unit", cost: 4, atk: 1, hp: 3, speed: 1,
+        str37: { type: "unit", cost: 4, atk: 3, hp: 4, speed: 1,
                  creature: "goblin", ability: "spiritSummoner",
                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "strength",

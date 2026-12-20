@@ -1103,6 +1103,34 @@
                     if (hdA && hdA.ability === "armyDmg")
                         amount += hdA.abilityVal || 1;
                 }
+                // «Гоблин-асассин» (str15, спека юзера): при атаке СУЩЕСТВА
+                // наносит на 2 урона больше (killer-существо; постройки
+                // и база — без бонуса)
+                if (amount > 0 && killer && killer.def
+                    && killer.def.ability === "assassin"
+                    && target.def && target.def.type === "unit"
+                    && killer.side !== target.side) {
+                    amount += 2;
+                }
+                // «Гоблины-мародёры» (spellNearGoblin, спека юзера): если
+                // ваше ЗАКЛИНАНИЕ или ЛОВУШКА наносит урон существу или
+                // постройке, СОСЕДНЕЙ с вашим Гоблином (isGoblin, верт/гориз),
+                // урон на 1 больше. Заклинания/ловушки бьют без killer-существа —
+                // источник это верх стека A.dmgSrcStack ({side, def}).
+                if (amount > 0 && !killer && dmgSrc && dmgSrc.def
+                    && (dmgSrc.def.type === "spell" || dmgSrc.def.type === "trap")
+                    && target.def && (target.def.type === "unit"
+                        || target.def.type === "building")) {
+                    const hdS = heroDefOf(dmgSrc.side);
+                    if (hdS && hdS.ability === "spellNearGoblin"
+                        && B.units.some((g) => g !== target
+                            && g.side === dmgSrc.side && B.units.includes(g)
+                            && g.def && A.isGoblin(g.def)
+                            && Math.abs(g.col - target.col)
+                                + Math.abs(g.row - target.row) === 1)) {
+                        amount += hdS.abilityVal || 1;
+                    }
+                }
                 // «Абсолютная защита» (hw267, W78 — спека юзера): гейт стоит
                 // ПЕРВЫМ — ход, «оглохший» после срабатывания ловушки, вообще
                 // не наносит урон (щиты/броня/услуги не важны). После него —
@@ -1212,8 +1240,7 @@
                 // и урон должен его убить, а жизней больше 1, — смерти нет:
                 // списывается ровно до 1 жизни (спека: «жизни становятся
                 // равными 1»). «Ответ» атакующему срабатывает, как при любой
-                // атаке; «Гоблин-асассин» добивание не делает — существо
-                // «не умирает» (undyingGuard ниже)
+                // атаке; существо «не умирает» (undyingGuard ниже)
                 let undyingGuard = false;
                 if (amt > 0 && target.def.undying && target.hp > 1
                     && killer && killer.def && killer.def.type === "unit"
@@ -1557,15 +1584,6 @@
                 // повторно (двойные триггеры смерти)
                 if (target.hp <= 0) {
                     if (B.units.includes(target)) killUnit(target, killer);
-                    return;
-                }
-                // «Гоблин-асассин»: существо, оставшееся после его урона
-                // с 1 жизнью, добивается; страж «Снизошедшего» добивания не
-                // даёт — существо «не умирает» (undyingGuard)
-                if (target.hp === 1 && !undyingGuard && target.def.type === "unit"
-                    && killer && killer.def.ability === "assassin") {
-                    floatText(p.x, p.y - 66, "☠", 0xef9f8c);
-                    killUnit(target, killer);
                     return;
                 }
                 // «Взбунтовавшийся мех» (tim240, просил юзер): пережив

@@ -196,7 +196,7 @@
                 }
                 B.costBanPick = false;
                 // W381 «Чёрная магия» (decBlack): в начале своего хода
-                // противник теряет 1 жизнь, а владелец получает 1 жизнь
+                // противник теряет 1 жизнь
                 // (раньше — стартовая карта-заклинание Тлена в руку)
                 heroDarkMagicDrain(side);
                 // «Акралон» (мировой босс, W136 — спека юзера): в начале
@@ -498,9 +498,9 @@
                 }
                 // «Полевой медик» (hon195): в начале хода владельца случайно
                 // выбирается ОДИН объект из «все его существа + база» (база
-                // наравне с каждым существом, спека юзера) и получает +1
-                // жизнь. Способность существа Чести — герой-релей («Отряд
-                // соседа») может разрешить её дважды
+                // наравне с каждым существом, спека юзера) и получает +2
+                // жизни (даже сверх максимума). Способность существа Чести —
+                // герой-релей («Отряд соседа») может разрешить её дважды
                 for (const u of B.units.slice()) {
                     if (u.side !== side || !u.def.medicHeal
                         || !B.units.includes(u)) continue;
@@ -532,15 +532,16 @@
             A.medicHealTick = function medicHealTick(u) {
                 if (!u || !B.units.includes(u)) return false;
                 const side = u.side;
+                const heal = u.def.medicHeal || 2;
                 // пул «все его существа + база» (W73: под «Лесным оплотом»
                 // постройки тоже в пуле)
                 const pool = B.units.filter((v) => v.side === side
                     && effCreature(v));
                 const pick = (Math.random() * (pool.length + 1)) | 0; // база — последний билет
                 if (pick >= pool.length) {
-                    healBase(side, 1);
+                    healBase(side, heal);
                 } else {
-                    healUnit(pool[pick], 1);
+                    healUnit(pool[pick], heal);
                 }
                 return true;
             };
@@ -866,10 +867,9 @@
             };
 
             // «Чёрная магия» (decBlack, W381 — правка юзера): в начале хода
-            // владельца (upkeep) ПРОТИВНИК теряет 1 жизнь, а владелец получает
-            // 1 жизнь. Потеря — штатный loseLife (не урон: мимо редиректов и
-            // брони; событие «Голодного духа»), лечение — healBase (без
-            // потолка, как всё лечение базы). Работает у ОБЕИХ сторон.
+            // владельца (upkeep) ПРОТИВНИК теряет 1 жизнь. Потеря — штатный
+            // loseLife (не урон: мимо редиректов и брони; событие «Голодного
+            // духа»). Работает у ОБЕИХ сторон.
             A.heroDarkMagicDrain = function heroDarkMagicDrain(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
                 const hd = heroDefOf(side);
@@ -878,7 +878,6 @@
                 heroAbilUse(side, "darkMagicDrain"); // W124
                 floatText(960, side === "p" ? 300 : 700, "−1♥", 0xef9f8c);
                 loseLife(foe, 1);
-                healBase(side, 1);
                 sfx("chpoc");
                 punch(root.hud);
                 checkEnd();

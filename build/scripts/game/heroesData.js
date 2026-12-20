@@ -15,7 +15,8 @@
     // картой. ability: startPlayGoblin — разыгрывает случайную карту
     // Гоблина из колоды на случайную клетку поля боя в начале боя;
     // startPlayTraps — разыгрывает карты ловушек из колоды в начале боя;
-    // firstSpellDmg — первое уронное заклинание боя +1;
+    // spellNearGoblin — заклинание/ловушка против существа или постройки,
+    // соседних с вашим Гоблином, наносит на 1 урон больше (damageUnit);
     // strengthSpellDmg — заклинания Силы наносят на 1 урон больше (любой
     // цели, W333); nonPlaySummonAtk —
     // существо пришло в игру не прямым розыгрышем своей карты призыва →
@@ -62,9 +63,13 @@
         gob: { id: "gob", rarity: "common", baseHp: 10,
                elems: ["strength"], starter: "strength",
                img: "2", ability: "startPlayGoblin" },
+        // «Гоблины-мародёры» (спека юзера): если ваше ЗАКЛИНАНИЕ или ЛОВУШКА
+        // наносит урон существу или постройке, СОСЕДНЕЙ с вашим Гоблином
+        // (isGoblin, верт/гориз), этот урон на 1 больше (spellNearGoblin —
+        // damageUnit по верху стека A.dmgSrcStack)
         gobBig: { id: "gobBig", rarity: "common", baseHp: 11,
                   elems: ["strength"], starter: "strength",
-                  img: "3", ability: "firstSpellDmg", abilityVal: 1 },
+                  img: "3", ability: "spellNearGoblin", abilityVal: 1 },
         // «Засада гоблинов» (W307, правка юзера): в начале боя разыгрывает
         // 3 случайные карты ловушек из колоды на случайные клетки поля боя
         // (без траты энергии) — startPlayTraps, см. arenaFlow.
@@ -373,8 +378,8 @@
         // 2-й этаж (арт heroes/26.png): Тлен, 11♥, начиная бой берёт
         // дополнительное случайное заклинание стихии Тлен из колоды
         // W381 (юзер): способность «Чёрная магия» — в начале своего хода
-        // противник теряет 1 жизнь, а владелец получает 1 жизнь
-        // (darkMagicDrain в upkeep, arenaUpkeep.heroDarkMagicDrain)
+        // противник теряет 1 жизнь (darkMagicDrain в upkeep,
+        // arenaUpkeep.heroDarkMagicDrain)
         decBlack: { id: "decBlack", rarity: "common", baseHp: 11,
                     elems: ["decay"], starter: "decay",
                     img: "26", ability: "darkMagicDrain" },

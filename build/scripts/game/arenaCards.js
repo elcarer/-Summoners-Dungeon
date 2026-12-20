@@ -407,14 +407,14 @@
                 return n;
             };
             // Бонус урона заклинаний от способности героя стороны:
-            // «Гоблины-мародёры» (firstSpellDmg) — ПЕРВОЕ уронное заклинание
-            // боя бьёт на 1 сильнее (флаг на бой, тратится при реальном уроне);
             // «Гоблины-поджигатели» (strengthSpellDmg) — заклинания стихии
             // «Сила» наносят на 1 урон больше (W333: ЛЮБОЙ цели — существа,
             // постройки, база; W335: и своей базе — саморозыгрыш
             // «Землетрясения» получает тот же бонус, исключений в тексте
             // способностей нет).
-            // consume=false — прикидка (выбор цели ИИ): флаг не тратится.
+            // «Гоблины-мародёры» (spellNearGoblin) — бонус по ЦЕЛИ (соседство
+            // с Гоблином) считает damageUnit по верху стека A.dmgSrcStack.
+            // consume — оставлен для совместимости вызовов (флагов «за бой» нет).
             A.spellDealsDmg = function spellDealsDmg(def) {
                 return !!(def && def.spell && (def.spell.dmg || def.spell.baseDmg
                     || def.spell.aoeDmg || def.spell.drainAll
@@ -424,11 +424,6 @@
                 const hd = heroDefOf(side);
                 if (!hd) return 0;
                 let b = 0;
-                if (hd.ability === "firstSpellDmg" && spellDealsDmg(def)
-                    && !B.heroFlags.firstSpell[side]) {
-                    if (consume) B.heroFlags.firstSpell[side] = true;
-                    b += 1;
-                }
                 if (hd.ability === "strengthSpellDmg" && def && def.elem === "strength")
                     b += hd.abilityVal || 1;
                 // «Лесная магия» (growthSpellDmg): заклинания стихии «Рост»

@@ -260,10 +260,10 @@
                   color: 0xd8d3c8, img: "honor/194" },
         // «Полевой медик» (hon195): Человек 1/3 — в начале хода владельца
         // случайно выбирается один объект из «все его существа + база»
-        // (база наравне с каждым существом) и получает +1 жизнь
-        // (medicHeal — medicHealTick в upkeep)
+        // (база наравне с каждым существом) и получает +2 жизни (даже
+        // сверх максимума; medicHeal — medicHealTick в upkeep)
         hon195: { type: "unit", cost: 3, atk: 1, hp: 3, speed: 1,
-                  creature: "human", sheet: "knight", medicHeal: 1,
+                  creature: "human", sheet: "knight", medicHeal: 2,
                   subtype: "human", // подтип — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "honor",
                   color: 0xcfc7b0, img: "honor/195" },
