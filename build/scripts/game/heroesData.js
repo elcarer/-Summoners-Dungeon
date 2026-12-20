@@ -441,10 +441,11 @@
         honZealot: { id: "honZealot", rarity: "common", baseHp: 13,
                      elems: ["honor"], starter: "honor",
                      img: "36", ability: "honorSpellAllyHeal" },
-        // «Отряд соседа» (5-й этаж «Залов Чести», просил юзер): первая за
-        // бой способность СУЩЕСТВА ЧЕСТИ стороны активируется дополнительный
-        // раз (honorRelay — honorRelayAct в arenaCards, образец «Безумный
-        // маг»). Спрайт — heroes/37.png
+        // «Отряд соседа» (5-й этаж «Залов Чести», просил юзер): способности
+        // СУЩЕСТВ ЧЕСТИ стороны активируются дополнительный раз, при этом эти
+        // существа получают 1 урон (W378, юзер; было: первая за бой — дважды).
+        // honorRelay — honorRelayAct в arenaCards, образец «Безумный маг».
+        // Спрайт — heroes/37.png
         honNeighbor: { id: "honNeighbor", rarity: "rare", baseHp: 14,
                        elems: ["honor"], starter: "honor",
                        img: "37", ability: "honorRelay" },

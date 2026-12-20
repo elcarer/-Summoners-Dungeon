@@ -856,6 +856,9 @@
                 // «Мозговой штурм» (tim206): полная смена руки +1 карта —
                 // окупается от трёх карт в руке (W144: порог holdBrainHand)
                 if (s.brainstorm && !free && B.eHand.length < AI_W.holdBrainHand) return false;
+                // «Прорыв аномалий» (tim345, W378): без своих «Сдвига»/
+                // «Возврата» урона нет — карту впустую не тратим
+                if (s.anomalyBreak && anomalyValue("e") < 1) return false;
                 // «Добыча кристаллов» (tim211) — W105 (юзер): держим, пока
                 // суммарный «Сдвиг» ждущих меньше ТРЁХ — раньше карта не
                 // окупается (энергия должна быть «за все сдвиги» сразу)
@@ -1275,7 +1278,7 @@
                     || s.drainAll || s.fireflies || s.growthHand
                     || s.wolfVolley || s.nova || s.baseHit || s.iceStrike
                     || s.iceSwarm || s.wallVolley || s.ancestorWrath
-                    || s.massPurge
+                    || s.massPurge || s.anomalyBreak
                     // dec327: повтор осмыслен, только пока на поле есть
                     // существо игрока с уроном 4+ (иначе эффект вхолостую)
                     || (s.crushGiant && B && B.units.some((u) => u.side === "p"

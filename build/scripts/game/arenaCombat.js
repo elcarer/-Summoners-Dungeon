@@ -1332,6 +1332,38 @@
                 checkEnd();
                 return hits;
             };
+            // «Прорыв аномалий» (tim345, W378 — спека юзера): 1 урон
+            // случайному врагу за каждую единицу своих «Сдвига» и «Возврата»
+            // (anomalyValue — arenaCards). Враг — существо/постройка
+            // противника или его база (база в общем пуле, новая цель на
+            // каждый удар, как у «Залпов со стен»/«Взрыва твари»). 1 урон
+            // точный, без бонусов алтаря/героя (счётный эффект).
+            A.anomalyBreakCast = function anomalyBreakCast(side) {
+                const n = anomalyValue(side);
+                if (!n) return 0;
+                floatText(960, side === "p" ? 640 : 300, `✹ ×${n}`, 0xc9a0ef);
+                const foe = side === "p" ? "e" : "p";
+                let hits = 0;
+                for (let i = 0; i < n; i++) {
+                    if (B.stopped || B.phase === "over") break;
+                    const pool = B.units.filter((v) => v.side === foe
+                        && B.units.includes(v));
+                    if (!pool.length
+                        || Math.random() * (pool.length + 1) >= pool.length) {
+                        damageBase(foe, 1, side === "p"
+                            ? { x: 960, y: 60, fill: 0xff8f6e }
+                            : { x: 960, y: 840, fill: 0xff5f4e });
+                    } else {
+                        const t = pool[(Math.random() * pool.length) | 0];
+                        damageUnit(t, 1, null, "rocket");
+                    }
+                    hits++;
+                }
+                if (hits) sfx("chpoc");
+                refreshHud();
+                checkEnd();
+                return hits;
+            };
             // «Посох-реликвия» (wis304): существо с меткой staffRelic
             // повторяет СРАБОТАВШУЮ способность ещё 1 раз. Обёртка по образцу
             // heroMageDouble: fn возвращает false, если эффект не разрешился

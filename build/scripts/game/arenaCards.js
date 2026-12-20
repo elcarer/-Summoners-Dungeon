@@ -599,30 +599,59 @@
                 fn();
                 return true;
             };
-            // «Отряд соседа» (honNeighbor, heroes/37, просил юзер): ПЕРВАЯ за
-            // бой реально сработавшая способность СУЩЕСТВА СТИХИИ Честь
-            // стороны разрешается дважды. Образец — «Безумный маг» выше:
-            // fn возвращает false, если эффект не разрешился (нет цели/
-            // соседей/карт) — тогда флаг не тратится. opts.dead — носитель
-            // уже удалён с поля («Нищий»: способность на смерть), позиция
-            // для надписи — у базы его стороны.
+            // «Отряд соседа» (honNeighbor, heroes/37, просил юзер; W378 —
+            // новая редакция): способности СУЩЕСТВ СТИХИИ Честь стороны
+            // активируются дополнительный раз (мультицветные — тоже: стихии
+            // по defElems), при этом эти существа получают 1 урон. Образец —
+            // «Безумный маг» выше: fn возвращает false, если эффект не
+            // разрешился (нет цели/соседей/карт) — тогда способность не
+            // активировалась: ни повтора, ни урона. opts.dead — носитель уже
+            // удалён с поля («Нищий»: способность на смерть), позиция для
+            // надписи — у базы его стороны; урона мёртвому нет. Урон — после
+            // дополнительной активации (как цена «Берсерка»: сначала виден
+            // эффект, потом расплата), штатный damageUnit без killer-источника.
             A.honorRelayAct = function honorRelayAct(u, fn, opts = {}) {
                 if (!B || !u || !u.def) return fn();
-                if (u.def.type !== "unit" || u.def.elem !== "honor") return fn();
+                if (u.def.type !== "unit" || !A.defElems(u.def).includes("honor"))
+                    return fn();
                 if (!opts.dead && !B.units.includes(u)) return fn();
                 const first = fn();
                 if (first === false) return false;
                 const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "honorRelay"
-                    || B.heroFlags.honorRelay[u.side]) return first;
-                B.heroFlags.honorRelay[u.side] = true;
+                if (!hd || hd.ability !== "honorRelay") return first;
                 heroAbilUse(u.side, "honorRelay"); // W124: лог способностей
+                // признак мозга (aiBrainEval ONCE): способность уже срабатывала
+                if (B.heroFlags.honorRelay) B.heroFlags.honorRelay[u.side] = true;
                 const p = opts.dead ? { x: 960, y: 0 } : cellXY(u.col, u.row);
                 floatText(p.x, (opts.dead ? (u.side === "p" ? 640 : 300)
                     : p.y - 96), "×2", 0xffd98c);
                 sfx("chpoc");
-                fn();
+                if (B.stopped || B.phase === "over") return first;
+                // дополнительная активация — если носитель ещё на поле
+                if (opts.dead || B.units.includes(u)) fn();
+                if (B.stopped || B.phase === "over") return first;
+                // «При этом эти существа получают 1 урон» (уже добитому этим
+                // же ударом существу второй раз не наносим — смерть обработает
+                // внешний damageUnit)
+                if (!opts.dead && B.units.includes(u) && u.hp > 0)
+                    damageUnit(u, 1, null, "dam");
                 return first;
+            };
+            // «Прорыв аномалий» (tim345, W378 — спека юзера): сумма ВСЕХ
+            // своих значений эффектов «Сдвиг» и «Возврат» — ждущие в «Сдвиге»
+            // карты стороны (значки-счётчики B.delayed), «Возврат» своих
+            // существ/построек (u.ret) и своих ловушек (trap.ret). Чужая
+            // сторона не считается; нулевые метки вклада не дают.
+            A.anomalyValue = function anomalyValue(side) {
+                if (!B) return 0;
+                let n = 0;
+                for (const e of (B.delayed ? B.delayed[side] : []))
+                    n += Math.max(0, e.left | 0);
+                for (const u of B.units)
+                    if (u.side === side && u.ret > 0) n += u.ret;
+                for (const t of (B.traps ? B.traps[side] : []))
+                    if (t.ret > 0) n += t.ret;
+                return n;
             };
             // Итоговый урон заклинания по цели: у «Роя светлячков» (grw30) он
             // равен числу СВОИХ существ на поле (+ аура алтаря), у «Выстрела
