@@ -941,9 +941,17 @@
                 if (!def) return 0;
                 let h = null;
                 try { h = heroDefOf(side || "e"); } catch (e) { return 0; }
-                const ab = h && h.ability;
-                if (!ab) return 0;
+                const abil = [];
+                if (h && h.ability) abil.push(h.ability);
+                // W391: скопированная способность героя противника
+                try {
+                    const cp = A.heroCopyDef ? A.heroCopyDef(side || "e") : null;
+                    if (cp && cp.ability && !abil.includes(cp.ability))
+                        abil.push(cp.ability);
+                } catch (e) { /* B не поднят — как раньше */ }
+                if (!abil.length) return 0;
                 let s = 0;
+                for (const ab of abil) {
                 if ((ab === "strengthSpellDmg"
                     || ab === "growthSpellDmg" || ab === "firstSpellEnergy"
                     || ab === "spellNearGoblin")
@@ -977,6 +985,7 @@
                     && (def.atk || 0) === 1) s += AI_W.synUnit;
                 if (ab === "honorSpellAllyHeal" && def.type === "spell"
                     && def.elem === "honor") s += AI_W.synSpell;
+                }
                 return s;
             };
             A.aiHeroSyn = function aiHeroSyn(def) {
@@ -1142,8 +1151,7 @@
                 // (от drawTo) одна добираемая карта меняется на 2 энергии
                 if (res === 1 && B.eHand.length >= AI_W.drawTo
                     && B.eEnergy === 0) {
-                    const hd = heroDefOf("e");
-                    if (hd && hd.ability === "energyOnlyBonus") return 0;
+                    if (heroAbilityDef("e", "energyOnlyBonus")) return 0;
                 }
                 return res;
             };
@@ -2895,11 +2903,10 @@
                 // «Коробка игрушек»: третья сброшенная за ход карта — добор;
                 // «Хозяин той стороны»: тик счётчика «Призыва» за карту
                 try {
-                    const hd = heroDefOf(side);
                     const was = (B.heroFlags.toyDiscards || { p: 0, e: 0 })[side] || 0;
-                    if (hd && hd.ability === "thirdDiscardDraw" && was < 3)
+                    if (heroAbilityDef(side, "thirdDiscardDraw") && was < 3)
                         r += AI_W.cDraw;
-                    if (hd && hd.ability === "discardSummonMinus") r += 0.3;
+                    if (heroAbilityDef(side, "discardSummonMinus")) r += 0.3;
                 } catch (e) { /* B не поднят — как раньше */ }
                 return r;
             };

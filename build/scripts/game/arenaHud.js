@@ -385,8 +385,13 @@
                 // («top»/«low»), а сторону элемент-счётчиков находит
                 // refreshElemHud по креслам.
                 const elemHuds = [];
-                const mkElemHud = (half, hero) => {
-                    if (!hero || hero.ability !== "elemCounters") return;
+                const mkElemHud = (half) => {
+                    if (elemHuds.some((w) => w.half === half)) return;
+                    const side = B.watch
+                        ? (B.watch.seats.p === (half === "top"
+                            ? B.watch.top : B.watch.low) ? "p" : "e")
+                        : (half === "top" ? "e" : "p");
+                    if (!heroAbilityDef(side, "elemCounters")) return;
                     const top = half === "top";
                     const wrap = new PIXI.Container();
                     wrap.position.set(top ? 1884 - EH_W : 25, top ? 536 : 486);
@@ -417,13 +422,8 @@
                     if (!top) pNodes.push(wrap); // W353: счётчики игрока — со своим HUD
                     elemHuds.push({ half, cells, title });
                 };
-                const topHero = B.watch ? HEROES[B.watch.top]
-                    : (ENCOUNTERS[B.encId] && ENCOUNTERS[B.encId].hero
-                        ? HEROES[ENCOUNTERS[B.encId].hero] : null);
-                const lowHero = B.watch ? HEROES[B.watch.low]
-                    : (HEROES[G.heroId] || HEROES.gorbag);
-                mkElemHud("top", topHero);
-                mkElemHud("low", lowHero);
+                mkElemHud("top");
+                mkElemHud("low");
 
                 const targetHint = T("", 24, 0xef9f8c, { stroke: { color: 0x1c1207, width: 6 } });
                 targetHint.anchor.set(0.5);
@@ -455,7 +455,7 @@
                     eDiscardFace, eLastDiscard: undefined,
                     endBtn, endLabel, banner, targetHint, banT, equipBtn,
                     belt, beltIcon, beltCnt, beltTip, beltId: undefined,
-                    elemHuds, playerHud: pNodes, sliderHint,
+                    elemHuds, mkElemHud, playerHud: pNodes, sliderHint,
                     slider: { wrap: slWrap, track: slTrack, thumb: slThumb },
                     gear, logBtn, logLabel };
                 // W256: бой Арены (зритель) — без управления игрока; имена
@@ -769,7 +769,17 @@
             // обычный бой — верх «e», низ «p»; бой Арены — место ищется в
             // креслах (карты мест «top»/«low» не меняются)
             A.refreshElemHud = function refreshElemHud(list) {
-                if (!B || !list || !list.length) return;
+                if (!B || !list) return;
+                // W391: скопированная «Обращением потока» способность
+                // «Таннара» (elemCounters) — ряд счётчиков появляется на своём
+                // месте, когда способность получена (или после снапшота)
+                if (root && root.hud && root.hud.userData.mkElemHud) {
+                    for (const side of ["p", "e"])
+                        if (heroAbilityDef(side, "elemCounters"))
+                            root.hud.userData.mkElemHud(
+                                lowSide(side) ? "low" : "top");
+                }
+                if (!list.length) return;
                 for (const w of list) {
                     const id = B.watch
                         ? (w.half === "top" ? B.watch.top : B.watch.low)

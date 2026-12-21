@@ -1584,6 +1584,9 @@
                     const u = focus && own.includes(focus) ? focus : own[0];
                     if (u) { aimOff(u); baseHit("e", u); triggerAttackTraps(u); }
                 }
+                // «Обращение потока» (grw350, W391): герой ИИ получает на бой
+                // способность героя игрока в дополнение к своей
+                if (s.copyHeroAbility) heroCopyAbilityAct("e");
                 if (s.draw) drawEnemy(s.draw);
                 if (s.drawPerElemDiscard) { // «Все знания» (all324, W280): 1 карта за каждую разную стихию других карт в сбросе ИИ
                     // карта в руке — в сбросе только другие карты (копии

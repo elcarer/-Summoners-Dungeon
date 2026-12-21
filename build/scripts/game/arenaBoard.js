@@ -30,10 +30,17 @@
             // существа стороны, его можно поставить в любую клетку поля
             A.summonAnyCellReady = function summonAnyCellReady(side) {
                 if (!B) return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "firstSummonAnyCell") return false;
-                return side === "p" ? !B.heroFirstSummon
-                    : B.eFirstSummon === false;
+                const own = A.heroDefOf(side);
+                const ownAny = own && own.ability === "firstSummonAnyCell";
+                const cp = A.heroCopyDef(side);
+                const cpAny = !ownAny && cp && cp.ability === "firstSummonAnyCell";
+                if (!ownAny && !cpAny) return false;
+                if (ownAny)
+                    return side === "p" ? !B.heroFirstSummon
+                        : B.eFirstSummon === false;
+                // скопированная способность: первое существо с начала боя
+                return !(B.heroFlags.summonedAny
+                    && B.heroFlags.summonedAny[side]);
             };
             // Ряды, доступные для призыва карты def стороной side
             A.summonRows = function summonRows(side, def) {
@@ -845,8 +852,7 @@
                 if (!B || !u || !u.def || !B.units.includes(u)) return 0;
                 if (B.stopped || B.phase === "over") return 0;
                 const side = u.side;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "summonTypeBlast") return 0;
+                if (!heroHasAbility(side, "summonTypeBlast")) return 0;
                 const sbt = B.heroFlags.summonBlastTurn
                     || (B.heroFlags.summonBlastTurn = { p: false, e: false });
                 if (sbt[side]) return 0;
@@ -920,8 +926,8 @@
                     // abilityN — сколько призывов ускоряется (3)
                     let dv = A.effDelayVal(def.delay, side);
                     if (dv > 0 && (B.heroFlags.delayMinus[side] || 0) < 3) {
-                        const hd = heroDefOf(side);
-                        if (hd && hd.ability === "firstDelayMinus") {
+                        const hd = heroAbilityDef(side, "firstDelayMinus");
+                        if (hd) {
                             B.heroFlags.delayMinus[side] =
                                 (B.heroFlags.delayMinus[side] || 0) + 1;
                             dv -= hd.abilityVal || 1;
@@ -942,9 +948,8 @@
                 if (def.type === "unit" && !opts.testSummon
                     && !opts.skipDelayCurse) {
                     const foeT = side === "p" ? "e" : "p";
-                    const hdT = heroDefOf(foeT);
-                    if (hdT && hdT.ability === "firstEnemyDelay"
-                        && (B.heroFlags.enemySummonDelay[foeT] || 0) < 2) {
+                    const hdT = heroAbilityDef(foeT, "firstEnemyDelay");
+                    if (hdT && (B.heroFlags.enemySummonDelay[foeT] || 0) < 2) {
                         B.heroFlags.enemySummonDelay[foeT] =
                             (B.heroFlags.enemySummonDelay[foeT] || 0) + 1;
                         heroAbilUse(foeT, "firstEnemyDelay"); // W124
@@ -1008,9 +1013,8 @@
                 if (def.type === "unit" && !opts.testSummon
                     && B.units.includes(u)) {
                     const foeM = side === "p" ? "e" : "p";
-                    const hdM = heroDefOf(foeM);
-                    if (hdM && hdM.ability === "firstSummonSlay"
-                        && !B.heroFlags.firstSummonSlay[foeM]) {
+                    const hdM = heroAbilityDef(foeM, "firstSummonSlay");
+                    if (hdM && !B.heroFlags.firstSummonSlay[foeM]) {
                         B.heroFlags.firstSummonSlay[foeM] = true;
                         heroAbilUse(foeM, "firstSummonSlay"); // W124
                         afterArrive(() => {
@@ -1112,11 +1116,10 @@
                 if (def.type === "unit") {
                     B.turnSummons[side] = (B.turnSummons[side] || 0) + 1;
                     if (B.turnSummons[side] === 2) {
-                        const hd2 = heroDefOf(side);
                         // «Бешеные шестерни» (wtGears, W79; W351 — поправка
                         // юзера: было «третье существо, +1 энергии»):
                         // +1 энергия и +1 карта
-                        if (hd2 && hd2.ability === "secondSummonGain") {
+                        if (heroAbilityDef(side, "secondSummonGain")) {
                             if (side === "p") { B.energy += 1; drawCards(1); }
                             else { B.eEnergy += 1; drawEnemy(1); }
                             heroAbilUse(side, "secondSummonGain"); // W124
@@ -1129,7 +1132,7 @@
                         // «Некро-стражи» (necGuards, W82 — спека юзера):
                         // ВТОРОЙ призыв владельца за ход получает
                         // «Выкапывание 1»
-                        if (hd2 && hd2.ability === "secondSummonDig"
+                        if (heroAbilityDef(side, "secondSummonDig")
                             && B.units.includes(u)) {
                             addExhuming(u, (u.exhuming || 0) + 1);
                             heroAbilUse(side, "secondSummonDig"); // W124
@@ -1149,8 +1152,7 @@
                 // 1, увеличен урон по врагу; существу/постройке; врагов на
                 // поле нет — удар уходит в базу, «последний билет»)
                 if (def.type === "unit") {
-                    const hdP = heroDefOf(side);
-                    if (hdP && hdP.ability === "summonPain" && B.units.includes(u)) {
+                    if (heroAbilityDef(side, "summonPain") && B.units.includes(u)) {
                         heroAbilUse(side, "summonPain"); // W124
                         const pp = cellXY(u.col, u.row);
                         floatText(pp.x, pp.y - 66, "−1♥", 0xef9f8c);
@@ -1204,8 +1206,8 @@
                     let rv = def.returnN;
                     // W99 (спека юзера): ПЕРВЫЕ ДВА призыва со «Возвратом»
                     if ((B.heroFlags.returnPlus[side] || 0) < 2) {
-                        const hdR = heroDefOf(side);
-                        if (hdR && hdR.ability === "firstReturnPlus") {
+                        const hdR = heroAbilityDef(side, "firstReturnPlus");
+                        if (hdR) {
                             B.heroFlags.returnPlus[side] =
                                 (B.heroFlags.returnPlus[side] || 0) + 1;
                             rv += hdR.abilityVal || 2;
@@ -1270,8 +1272,7 @@
                     // на постройку. Внутри всё остальное отсечено
                     // собственными def-гейтами (скорость/скелеты/жетоны)
                     || (def.type === "building"
-                        && heroDefOf(side)
-                        && heroDefOf(side).ability === "bldUnits")) {
+                        && heroHasAbility(side, "bldUnits"))) {
                     // «Отряд эльфов» (grw27): при призыве потратить ВСЮ
                     // оставшуюся энергию — существо получает столько урона и
                     // жизней. bonusAtk — его снимает «Извлечение духа», как
@@ -1513,8 +1514,7 @@
                     // (extraSub «mech») уже проставлен блоком выше, поэтому
                     // учитывается.
                     if (def.type === "unit" && B.units.includes(u)) {
-                        const hdTB = heroDefOf(side);
-                        if (hdTB && hdTB.ability === "summonTypeBlast")
+                        if (heroHasAbility(side, "summonTypeBlast"))
                             afterArrive(() => heroSummonTypeBlast(u));
                     }
                     // «Болото рождения» (dec151): призванное рядом (верт/гориз)
@@ -1565,8 +1565,8 @@
                     // героя не триггерит.
                     if (def.type === "unit" && unitDash(def) > 0
                         && !opts.testSummon) {
-                        const hdS = heroDefOf(side);
-                        if (hdS && hdS.ability === "speedSummonAtk") {
+                        const hdS = heroAbilityDef(side, "speedSummonAtk");
+                        if (hdS) {
                             heroAbilUse(side, "speedSummonAtk"); // W124
                             u.bonusAtk = (u.bonusAtk || 0) + (hdS.abilityVal || 1);
                             recalcAuras();
@@ -1590,8 +1590,8 @@
                     if (def.returnN && !u.token && def.type === "unit") {
                         let rv = def.returnN;
                         if ((B.heroFlags.returnPlus[side] || 0) < 2) {
-                            const hdR = heroDefOf(side);
-                            if (hdR && hdR.ability === "firstReturnPlus") {
+                            const hdR = heroAbilityDef(side, "firstReturnPlus");
+                            if (hdR) {
                                 B.heroFlags.returnPlus[side] =
                                     (B.heroFlags.returnPlus[side] || 0) + 1;
                                 rv += hdR.abilityVal || 2;
@@ -1698,15 +1698,25 @@
                     // ходящий ИИ сидит в «e» — его флаг B.eFirstSummon (false —
                     // ещё не сработала; в бою с игроком поля нет); зеркало
                     // рассадки меняет флаги
-                    const fsSide = side === "p" ? !B.heroFirstSummon
-                        : B.eFirstSummon === false;
-                    if (fsSide && !opts.testSummon) {
-                        const hd = heroDefOf(side)
-                            || globalThis.GAME_DATA.HEROES.gorbag;
-                        if (side === "p") B.heroFirstSummon = true;
-                        else B.eFirstSummon = true;
-                        const hp2 = cellXY(col, row);
-                        if (hd.ability === "firstSummonStats") {
+                    if (def.type === "unit" && !opts.testSummon) {
+                        const su = B.heroFlags.summonedAny
+                            || (B.heroFlags.summonedAny = { p: false, e: false });
+                        const firstSummonNow = !su[side];
+                        su[side] = true;
+                        const fsSide = side === "p" ? !B.heroFirstSummon
+                            : B.eFirstSummon === false;
+                        const ownHd = A.heroDefOf(side);
+                        const ownStats = !!(ownHd
+                            && ownHd.ability === "firstSummonStats");
+                        // W391: скопированная «первое существо» работает, если
+                        // существо ещё не призывалось с начала боя
+                        const hd = heroAbilityDef(side, "firstSummonStats");
+                        const takeStats = hd && (ownStats ? fsSide : firstSummonNow);
+                        if (fsSide) {
+                            if (side === "p") B.heroFirstSummon = true;
+                            else B.eFirstSummon = true;
+                        }
+                        if (takeStats) {
                             heroAbilUse(side, "firstSummonStats"); // W124
                             const nS = hd.abilityVal || 3;
                             u.bonusAtk += nS;
@@ -1716,6 +1726,7 @@
                             if (an) an.text = String(u.curAtk);
                             const hn = u.node.getChildByName("hp");
                             if (hn) hn.text = String(u.hp);
+                            const hp2 = cellXY(col, row);
                             floatText(hp2.x, hp2.y - 75,
                                 `+${nS}⚔ +${nS}♥`, 0x9fd489);
                             sfx("chpoc");
@@ -1732,8 +1743,7 @@
                     // героя не триггерит.
                     if (def.type === "unit" && !opts.testSummon
                         && (B.heroFlags.honorDash[side] || 0) < 3) {
-                        const hdD = heroDefOf(side);
-                        if (hdD && hdD.ability === "firstHonorDash") {
+                        if (heroAbilityDef(side, "firstHonorDash")) {
                             B.heroFlags.honorDash[side] =
                                 (B.heroFlags.honorDash[side] || 0) + 1;
                             heroAbilUse(side, "firstHonorDash"); // W124
@@ -1755,8 +1765,8 @@
                     // Тест-хук _spawn подстройку героя не триггерит.
                     if (def.type === "unit" && !opts.testSummon && !opts.directPlay
                         && B.units.includes(u)) {
-                        const hd = heroDefOf(side);
-                        if (hd && hd.ability === "nonPlaySummonAtk") {
+                        const hd = heroAbilityDef(side, "nonPlaySummonAtk");
+                        if (hd) {
                             heroAbilUse(side, "nonPlaySummonAtk"); // W124
                             u.bonusAtk += hd.abilityVal || 1;
                             recalcAuras();
@@ -1787,12 +1797,11 @@
                 // «Город мудрости» (firstBuildingDiscount): здесь же тратится
                 // флаг скидки — постройка уже на поле (энергия списана).
                 if (def.type === "building" && !u.token) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "firstBuildingDiscount") {
+                    if (heroAbilityDef(side, "firstBuildingDiscount")) {
                         B.heroFlags.firstBuilding[side] = true;
                         heroAbilUse(side, "firstBuildingDiscount"); // W124
                     }
-                    if (hd && hd.ability === "firstBuildingGuard"
+                    if (heroAbilityDef(side, "firstBuildingGuard")
                         && !B.heroFlags.builtGuard[side]) {
                         B.heroFlags.builtGuard[side] = true;
                         heroAbilUse(side, "firstBuildingGuard"); // W124

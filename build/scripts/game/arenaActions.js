@@ -241,8 +241,7 @@
             // пропускается), авто-цель — autoTargetFor/передний ряд.
             A.chaosPShould = function chaosPShould() {
                 if (!B || B.freePlayP) return false;
-                const hd = heroDefOf("p");
-                return !!(hd && hd.ability === "chaosPlay" && !B.chaosUsedP);
+                return !!(heroAbilityDef("p", "chaosPlay") && !B.chaosUsedP);
             };
             // Клетка для бесплатной карты игрока: существо — передний
             // ряд зоны призыва, постройка — тыл; ловушка — по типу

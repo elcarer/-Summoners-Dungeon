@@ -88,8 +88,7 @@
             // Возвращает true один раз за бой; флаг тратится на первом
             // срабатывании, даже если повторять эффект не по кому.
             A.trapEchoOnce = function trapEchoOnce(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "trapEcho"
+                if (!heroAbilityDef(side, "trapEcho")
                     || B.heroFlags.trapEcho[side]) return false;
                 B.heroFlags.trapEcho[side] = true;
                 return true;
@@ -1421,8 +1420,7 @@
                 // armTrap: «Битва умов» противника может съесть и повтор,
                 // а trapReplay-флаг уже потрачен — рекурсии нет.
                 if (!unit) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "trapReplay"
+                    if (heroAbilityDef(side, "trapReplay")
                         && !B.heroFlags.trapReplay[side]) {
                         B.heroFlags.trapReplay[side] = true;
                         heroAbilUse(side, "trapReplay"); // W124

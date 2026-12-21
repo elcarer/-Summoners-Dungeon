@@ -808,9 +808,56 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W345–W390, новые сверху)
+## Детали последних волн (W345–W391, новые сверху)
 
+## W391 (2026-12-21) — новая карта «Обращение потока» (grw350): способность героя противника на этот бой + «Сожжение»
 
+**Задача юзера** (дословно): ID 350, «Обращение потока», стихия Рост, редкость
+Эпическая, тип Заклинание, тип заклинания Контроль, цена 1, цель заклинания
+нету. Эффект: «Ваш герой получает на этот бой способность героя противника в
+дополнение к своей. Сожжение.»
+
+**Правки.** `cardsGrowth.js` — карта `grw350` (spell 1⚡, `kind: "control"`,
+эпическая, growth, `spell: { target: "none", copyHeroAbility: true }`,
+`burn: 1`, `img: "growth/350"`). `arenaCards.js` — `B.heroCopy` (`heroCopyDef`,
+`heroAbilityDef`, `heroAbilityDefIn`, `heroHasAbility`, `heroCopySourceOf`,
+`heroCopyAbilityAct`): копия способности героя противника (id донора),
+копировать нечего → false; `heroAbilUse` пишет ключ сработавшей способности;
+**все** проверки способностей героев в бою (`arenaCards/Board/Combat/Damage/
+Flow/Upkeep/Status/Summons/Traps/Actions`) переведены на хелперы — своя
+способность первой, затем скопированная (со своими `abilityVal/abilityNeed/
+elems`). Исключение — стартовые «в начале боя» (они уже сработали бы до каста).
+Скопированные `firstSummonStats`/`firstSummonAnyCell` — через `heroFlags.
+summonedAny` (первое существо с начала боя; своя способность — старые флаги
+`heroFirstSummon/eFirstSummon`); `arenaScene` — `heroCopy` и `summonedAny` в B.
+`arenaSpells` — ветка `applySpellPInner` (игрок); `aiSpells` — ветка
+`enemyCastSpellEffectInner` (ИИ); `aiTarget` — гейт `aiSpellPlayable`; `aiValue`
+— синергия обеих способностей (`aiHeroSynOf`) и хелперы; `aiBrain`/`aiPlay` —
+`chaosPlay`/`firstCardVoid`/`baseReflect` через хелперы; `arenaHud` — ряд
+счётчиков `elemCounters` для скопированной способности создаётся лениво
+(`mkElemHud` из `refreshElemHud`); `arenaWatch.watchSwap` + `for_work/sim_fast.
+mjs` swap — `B.heroCopy` вместе с креслами. Локали RU/EN: `card.grw350.name/
+desc` (дословно спека / «Burn.»), `arena.copyAbility`. Пулы: `dataCards.js`
+(`REWARD_POOLS.growth/strGro/groHon` — ×1) и `dataEncounters.js`
+(`ENEMY_FILLS.growth/strGro/groHon` — эпические). `aiBrainModel.js` не
+трогали (новая карта незнакома, судится по описанию). `docs/combat.md`.
+
+**Проверка.** `node --check` изменённых — OK. Сим-стенд `for_work/_w391_test.js`
+(inject в `sim_fast`, `--n=30 --brain=0 --only=1 --seed=20261691`) — **22/0**:
+данные/локали/пулы; реальный розыгрыш игроком (1⚡, карта сожжена — не в
+сбросе, в журнале сожжённых), обе способности активны (своя firstBaseDmg и
+чужая strengthSpellDmg реально усиливает заклинания Силы), лицо героя прежнее;
+повтор/та же способность/нет героя — карта и энергия целы; скопированные
+wis4SpellDiscount, darkMagicDrain, burnReturn, firstSummonStats (+3/+3 только
+первому существу), firstSummonAnyCell, elemCounters работают; гейт ИИ и ветка
+`enemyCastSpellEffectInner` (враг копирует способность игрока); источник копии
+— герой-карта противника. `node for_work/ai_smart/check.mjs grw350` — МОДЕЛЬ
+ЦЕЛА, 80 боёв, 0 сбоев/ошибок, карта сыграна 91 раз, мозг видит эффект.
+Браузерная проба `for_work/probe_w391.mjs` (`mini.sh`, сервер 8174 + headless
+Chrome 9344) — **12/0**: данные/локали/пулы, розыгрыш карты игроком (1⚡,
+сожжение — не в сбросе), копия способности Таннара (elemCounters), появление
+ряда счётчиков в HUD игрока и бонус к урону, консоль без ошибок. Смоук и лига
+не гонялись.
 
 ## W390 (2026-12-21) — правки юзера: «Ледяная суета» (frozenHurt) 1→2 урона за «Заморожен», колоды «Гоблины-мародёры»/«Свита вождя» (+Хобгоблин)
 

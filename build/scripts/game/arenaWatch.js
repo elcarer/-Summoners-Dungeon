@@ -185,6 +185,7 @@
                 if (b.elemCounters) pe(b.elemCounters); // W284: счётчики стихий Таннара
                 if (b.scorch) pe(b.scorch);
                 if (b.burnedCards) pe(b.burnedCards);
+                if (b.heroCopy) pe(b.heroCopy); // W391: копия способности
                 if (b.lastSpell) pe(b.lastSpell);
                 if (b.forge) pe(b.forge);
                 if (b.convey) pe(b.convey);

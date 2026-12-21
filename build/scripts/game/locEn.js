@@ -356,6 +356,8 @@
             "card.grw331.desc": "Plant 1/9. When your base takes damage, that damage is dealt to this creature instead of your base. When this creature takes damage, it performs an attack against a random adjacent enemy",
             "card.grw332.name": "Antiaris",
             "card.grw332.desc": "Building 2♥. When a creature attacks this building, it gains \"Poison 1\". The poison effect in the game triggers twice",
+            "card.grw350.name": "Reversal of the Flow",
+            "card.grw350.desc": "Your hero gains the enemy hero's ability for this battle in addition to their own. Burn.",
             "card.wis81.name": "Air Elemental",
             "card.wis81.desc": "Flight: if the cell behind the attacked creature is free, the elemental flies there instead of attacking",
             "card.wis82.name": "Water Elemental",
@@ -1775,6 +1777,7 @@
             "enc.sixHead.title": "The Six-Headed",
             "hero.sixHead.ability": "Once per game, if your base has 15 lives or less and you have a creature on the battlefield — kill your random creature and swap base life totals with the opponent. Minimum deck size is 60 cards",
             "arena.elemDisc": "Element of the turn: {elem} — cards cost 1⚡ less",
+            "arena.copyAbility": "Ability: {hero}",
             // W201: world.bossSpawn/world.bossLeft removed — the player
             // should not learn about world boss behavior
             // ── Element resources (W40): HUD and forge ───────────────────

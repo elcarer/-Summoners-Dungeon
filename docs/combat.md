@@ -738,6 +738,32 @@
   Клетка — без существа/постройки и без СВОЕЙ ловушки (чужая не мешает). Нет
   ловушки в руке или свободной клетки — тик сгорает. Работает у обеих сторон.
   Способность снимается `PURGE_DEF_KEYS` («Массовый психоз»/«Извлечение духа»).
+- **«Обращение потока» (grw350, copyHeroAbility, W391)**: Заклинание 1⚡,
+  Контроль, без цели, эпическое, Рост, `burn: 1` («Сожжение» — после
+  розыгрыша карта удаляется из боя, не в сброс, пишется `noteBurned`).
+  `heroCopyAbilityAct(side)` копирует СОБСТВЕННУЮ способность героя-карты
+  противника (`heroDefOf(foe)`) на этот бой в `B.heroCopy[side]` (id героя-
+  донора; `null` — копии нет). Копировать нечего (нет героя у врага, та же
+  способность, уже скопирована) — `false`: у игрока карта и энергия целы
+  (`applySpellPInner`), у ИИ гейт в `aiSpellPlayable` (`heroCopySourceOf`).
+  **ВСЕ** проверки способностей героев в бою идут через `heroAbilityDef(side,
+  key)` / `heroAbilityDefIn(side, keys)` / `heroHasAbility(side, key)`
+  (`arenaCards.js`): сначала своя способность, затем скопированная — каждая
+  со своими `abilityVal`/`abilityNeed`/`elems`; `heroDefOf` остаётся своим
+  героем (лицо, id, UI), `heroAbilUse` пишет ключ сработавшей способности.
+  Исключение — способности «в начале боя» (`startPlay*`, `startBuildingPlay`,
+  `startDrawBuilding`, `firstTurnEnergyDown`, `openTutor`, `tutorPick`,
+  `greatBattle`): они уже прошли до розыгрыша карты. Для скопированных
+  `firstSummonStats` / `firstSummonAnyCell` — флаг `heroFlags.summonedAny
+  { p, e }` (сторона уже призывала существо с начала боя): копия срабатывает
+  на первое существо, только если призывов ещё не было; своя способность
+  по-прежнему живёт на `heroFirstSummon`/`eFirstSummon`. `B.heroCopy`
+  переживает снапшот боя (`arenaSave`), зеркало Арены (`watchSwap`) и
+  `swap()` сима; ряд `elemCounters` скопированного «Таннара» создаётся
+  лениво в `refreshElemHud` (`mkElemHud` в `arenaHud`). ИИ: ветка
+  `enemyCastSpellEffectInner` (`aiSpells`), гейт в `aiTarget.aiSpellPlayable`,
+  синергия обеих способностей в `aiValue.aiHeroSynOf`, `chaosHold`/
+  `firstCardVoid`/`baseReflect` — через хелперы; модель мозга не менялась.
 - **«Песчаный дух» (wis109, sandDecay)**: в `upkeep` владельца (до марша)
   теряет 1⚔ (постоянная `atkPenalty`, а не `bonusAtk` — «Извлечение духа»
   убыль не отменяет) и 1♥ НАПРЯМУЮ (не входящий урон: защита не режет);

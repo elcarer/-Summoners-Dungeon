@@ -387,6 +387,11 @@
             A.applySpellPInner = function applySpellPInner(cardId, target, free = false, opts = null) {
                 const def = CARDS[cardId];
                 const tg = def.spell.target;
+                // «Обращение потока» (grw350, W391): герой получает на этот бой
+                // способность героя противника в дополнение к своей; копировать
+                // нечего — карта и энергия целы (false)
+                if (def.spell.copyHeroAbility)
+                    return heroCopyAbilityAct("p");
                 // «Защита от заклинаний» — ОДНА проверка на входе: заклинание,
                 // адресующее клетку с существом, не может выбрать ward-цель.
                 // Массовые и клеточные (none/anyCell/emptyCell) существо не

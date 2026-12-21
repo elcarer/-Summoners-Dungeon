@@ -101,8 +101,8 @@
                 if (!B || B.heroFlags.emptyHand[side]) return;
                 const hand = side === "p" ? B.hand : B.eHand;
                 if (hand.length) return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "emptyHandDraw") return;
+                const hd = heroAbilityDef(side, "emptyHandDraw");
+                if (!hd) return;
                 B.heroFlags.emptyHand[side] = true;
                 heroAbilUse(side, "emptyHandDraw"); // W124: лог способностей
                 const n = hd.abilityVal || 2;
@@ -121,8 +121,7 @@
                 if (!B || B.heroFlags.lastCard[side]) return;
                 const hand = side === "p" ? B.hand : B.eHand;
                 if (hand.length) return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "lastCardDraw") return;
+                if (!heroAbilityDef(side, "lastCardDraw")) return;
                 B.heroFlags.lastCard[side] = true;
                 heroAbilUse(side, "lastCardDraw"); // W124: лог способностей
                 if (side === "p") drawCards(1); else drawEnemy(1);
@@ -216,10 +215,8 @@
             // Вызывается в enter() ПОСЛЕ сборки root (всплывающий текст
             // рисуется в root.fx).
             A.heroStartDraw = function heroStartDraw(side) {
-                const hd = heroDefOf(side);
+                const hd = heroAbilityDef(side, "startDrawBuilding");
                 if (!hd) return;
-                const want = hd.ability === "startDrawBuilding" ? "building" : null;
-                if (!want) return;
                 heroAbilUse(side, hd.ability); // W124: лог способностей
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const hand = side === "p" ? B.hand : B.eHand;
@@ -299,8 +296,7 @@
             // из колоды в сброс. Зовётся из enter() перед «Засадой гоблинов»
             // (ловушки потом обходят занятые клетки).
             A.startPlaySkeleton = function startPlaySkeleton(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlaySkeleton") return;
+                if (!heroAbilityDef(side, "startPlaySkeleton")) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 heroAbilUse(side, "startPlaySkeleton"); // W124: лог способностей
@@ -331,8 +327,7 @@
             // карта уходит из колоды в сброс. Зовётся из enter() рядом с
             // «Живыми костями» и «Лесными зверями».
             A.startPlayGoblin = function startPlayGoblin(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlayGoblin") return;
+                if (!heroAbilityDef(side, "startPlayGoblin")) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 const pool = deck.map((id) => ({ id, def: CARDS[id] }))
@@ -363,8 +358,7 @@
             // (призывные эффекты, ауры), карта уходит из колоды в сброс.
             // Зовётся из enter() рядом с «Живыми костями».
             A.startPlayAnimal = function startPlayAnimal(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlayAnimal") return;
+                if (!heroAbilityDef(side, "startPlayAnimal")) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 heroAbilUse(side, "startPlayAnimal"); // W124: лог способностей
@@ -395,8 +389,7 @@
             // addUnit (портал явления, призывные эффекты), карта из колоды в
             // сброс. Зовётся из enter() рядом с «Лесными зверями».
             A.startPlayPlant = function startPlayPlant(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlayPlant") return;
+                if (!heroAbilityDef(side, "startPlayPlant")) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 heroAbilUse(side, "startPlayPlant"); // W124: лог способностей
@@ -426,8 +419,7 @@
             // поставит значок «Сдвига» (delayPlace), карта уйдёт из колоды
             // в сброс. Зовётся из enter() рядом с «Живыми костями».
             A.startPlayDelayed = function startPlayDelayed(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlayDelayed") return;
+                if (!heroAbilityDef(side, "startPlayDelayed")) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 heroAbilUse(side, "startPlayDelayed"); // W124: лог способностей
@@ -459,8 +451,8 @@
             // колоды на поле (как сыгранная ловушка), в сброс не кладётся.
             // Зовётся из enter() после сборки root (всплывающий текст).
             A.startPlayTraps = function startPlayTraps(side) {
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startPlayTraps") return;
+                const hd = heroAbilityDef(side, "startPlayTraps");
+                if (!hd) return;
                 const deck = side === "p" ? B.deck : B.eDeck;
                 heroAbilUse(side, "startPlayTraps"); // W124: лог способностей
                 const n = hd.abilityVal || 3;

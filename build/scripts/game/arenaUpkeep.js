@@ -246,8 +246,8 @@
                 // ДО тиков построек (карта стихии может разыграться дешевле
                 // в тот же ход); скидку читает effCost по метке {turn, elem} —
                 // прошлый ход сам перестаёт действовать, когда turnNo сдвинулся
-                const hdA = heroDefOf(side);
-                if (hdA && hdA.ability === "turnElemDiscount") {
+                const hdA = heroAbilityDef(side, "turnElemDiscount");
+                if (hdA) {
                     const pick = hdA.elems[(Math.random() * hdA.elems.length) | 0];
                     B.elemDisc = B.elemDisc || {};
                     B.elemDisc[side] = { turn: B.turnNo, elem: pick };
@@ -851,8 +851,7 @@
             // колоде нет или клетки заняты — ничего
             A.heroEmptyFieldSummon = function heroEmptyFieldSummon(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "emptyFieldSummon") return false;
+                if (!heroAbilityDef(side, "emptyFieldSummon")) return false;
                 if (B.units.some((u) => u.side === side && u.def.type === "unit"))
                     return false;
                 const deck = side === "p" ? B.deck : B.eDeck;
@@ -888,8 +887,8 @@
             // у игрока, враг-энкаунтер — у ИИ), как все способности героев
             A.heroCrowdDrain = function heroCrowdDrain(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "crowdDrain") return false;
+                const hd = heroAbilityDef(side, "crowdDrain");
+                if (!hd) return false;
                 const foe = side === "p" ? "e" : "p";
                 const n = B.units.filter((u) => u.side === foe
                     && (u.def.type === "unit" || u.def.type === "building")).length;
@@ -913,8 +912,7 @@
             // духа»). Работает у ОБЕИХ сторон.
             A.heroDarkMagicDrain = function heroDarkMagicDrain(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "darkMagicDrain") return false;
+                if (!heroAbilityDef(side, "darkMagicDrain")) return false;
                 const foe = side === "p" ? "e" : "p";
                 heroAbilUse(side, "darkMagicDrain"); // W124
                 floatText(960, side === "p" ? 300 : 700, "−1♥", 0xef9f8c);
@@ -944,8 +942,7 @@
             // правило, что у «Изменённого» W84). Работает у ОБЕИХ сторон.
             A.heroEffectHarvest = function heroEffectHarvest(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "effectHarvest") return false;
+                if (!heroAbilityDef(side, "effectHarvest")) return false;
                 const foe = side === "p" ? "e" : "p";
                 const foeUnits = B.units.filter((u) => u.side === foe
                     && (u.def.type === "unit" || u.def.type === "building"));
@@ -996,8 +993,8 @@
             // способности героев
             A.heroStartTurnProtect = function heroStartTurnProtect(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "startTurnProtect") return false;
+                const hd = heroAbilityDef(side, "startTurnProtect");
+                if (!hd) return false;
                 const own = B.units.filter((u) => u.side === side
                     && u.def.type === "unit");
                 if (!own.length) return false; // своих существ нет — некого
@@ -1030,8 +1027,7 @@
             // местами вместе с креслами
             A.heroBurnReturn = function heroBurnReturn(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "burnReturn") return false;
+                if (!heroAbilityDef(side, "burnReturn")) return false;
                 const log = B.burnedCards && B.burnedCards[side];
                 if (!log || !log.length) return false;
                 const id = log.splice((Math.random() * log.length) | 0, 1)[0];
@@ -1063,8 +1059,7 @@
             // противника уже закончили бой (прямой заход в тестах)
             A.heroSwapBaseLives = function heroSwapBaseLives(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "baseSwapLow") return false;
+                if (!heroAbilityDef(side, "baseSwapLow")) return false;
                 if (B.heroAbil && B.heroAbil[side]
                     && B.heroAbil[side].baseSwapLow) return false; // раз за игру
                 const own = side === "p" ? B.playerBase : B.enemyBase;
@@ -1104,8 +1099,7 @@
             // Работает у ОБЕИХ сторон.
             A.heroCostBan = function heroCostBan(side) {
                 if (!B || B.stopped || B.phase === "over") return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "costBan") return false;
+                if (!heroAbilityDef(side, "costBan")) return false;
                 // игрок выбирает число в панели после марша (как «Торговец»)
                 if (side === "p" && !(A.pIsAI && A.pIsAI())) {
                     B.costBanPick = true;

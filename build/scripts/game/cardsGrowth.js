@@ -300,5 +300,14 @@
         grw332: { type: "building", cost: 2, atk: 0, hp: 2, anthar: true,
                   rarity: "epic", elem: "growth",
                   color: 0x2e5a3e, img: "growth/332" },
+        // «Обращение потока» (grw350, спека юзера): Заклинание 1⚡,
+        // Контроль, без цели. Герой получает на этот бой способность героя
+        // противника в дополнение к своей (heroCopyAbilityAct — копия в
+        // B.heroCopy, все проверки способностей — через heroAbilityDef).
+        // «Сожжение» (burn: 1): после розыгрыша карта уходит из боя.
+        grw350: { type: "spell", cost: 1,
+                  spell: { target: "none", copyHeroAbility: true },
+                  kind: "control", rarity: "epic", elem: "growth",
+                  color: 0x4a8a3e, img: "growth/350", burn: 1 },
     };
 })();

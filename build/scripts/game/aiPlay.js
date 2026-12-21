@@ -840,7 +840,7 @@
                 // и весь полуход); платим за самую дешёвую карту, а дорогие
                 // (особенно существа) остаются на руке и выходят бесплатно
                 // случайным розыгрышем
-                const chaosHold = (heroDefOf("e") || {}).ability === "chaosPlay";
+                const chaosHold = heroHasAbility("e", "chaosPlay");
                 // «Бешеные шестерни» (secondSummonGain): W105 (юзер)
                 // сменил стратегию — БОЛЬШЕ НЕ ДЕРЖИМ тройку в руке:
                 // тяжёлые «Сдвиги» (Квадромех и т.п.) выходят сразу,
@@ -1087,9 +1087,10 @@
                     // Итерация сыграет только приманку — affordable
                     // переформируется, следующие карты пойдут как обычно
                     if (AI_W.foeOn && affordable.length > 1) {
-                        const fAb = (heroDefOf("p") || {}).ability;
+                        const fVoid = heroHasAbility("p", "firstCardVoid");
+                        const fReflect = heroHasAbility("p", "baseReflect");
                         let baitId = null;
-                        if (AI_W.foeVoidBait && fAb === "firstCardVoid"
+                        if (AI_W.foeVoidBait && fVoid
                                 && !B.heroFlags.firstCard.e) {
                             const bait = affordable
                                 .filter((x) => !(lethalSet && lethalSet.has(x.id)))
@@ -1100,7 +1101,7 @@
                             if (bait && B.eHand.some((id) =>
                                     effCost(id, "e") > effCost(bait.id, "e")))
                                 baitId = bait.id;
-                        } else if (AI_W.foeReflectBait && fAb === "baseReflect"
+                        } else if (AI_W.foeReflectBait && fReflect
                                 && !B.heroFlags.baseReflect.p && !lethalSet) {
                             const bd = affordable
                                 .filter((x) => x.def.spell

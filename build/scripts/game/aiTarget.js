@@ -633,6 +633,9 @@
             A.aiSpellPlayable = function aiSpellPlayable(def, forReplay = false, free = false) {
                 const s = def.spell;
                 if (s.copyLast) return aiReplayOk();
+                // «Обращение потока» (grw350, W391): копировать нечего —
+                // у героя противника нет новой способности для этой стороны
+                if (s.copyHeroAbility && !heroCopySourceOf("e")) return false;
                 // «Двойная магия» (hw265, W77): в руке нет другого заклинания
                 // или ловушки — карту переводить зря (эффекта не будет)
                 if (s.hwSpellPlay && !B.eHand.some((id) => {

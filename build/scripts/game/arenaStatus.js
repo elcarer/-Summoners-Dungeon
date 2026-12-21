@@ -18,9 +18,8 @@
                 if (!u || !B.units.includes(u) || u.def.type !== "unit") return;
                 let stacks = Math.max(1, n | 0);
                 if (side) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "frozenHurt"
-                        && B.units.includes(u) && u.hp > 0) {
+                    const hd = heroAbilityDef(side, "frozenHurt");
+                    if (hd && B.units.includes(u) && u.hp > 0) {
                         heroAbilUse(side, "frozenHurt"); // W124
                         damageUnit(u, hd.abilityVal || 1, null, "dam");
                         if (!B.units.includes(u)) return;
@@ -183,8 +182,7 @@
             // (+N⚔/+N♥) — не эффекты (см. спеку «Вихрей магии»)
             A.onEffectGain = function onEffectGain(u) {
                 if (!u || !B.units.includes(u) || !u.node) return;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "effectGrow") return;
+                if (!heroAbilityDef(u.side, "effectGrow")) return;
                 u.bonusAtk = (u.bonusAtk || 0) + 1;
                 u.hp += 1;
                 recalcAuras();

@@ -21,9 +21,8 @@
                 // W380: тот же порядок, что в damageUnit — 1⚔ до ауры Короля
                 let hit = dmg;
                 if (A.armyOneAtk(attacker)) {
-                    const hdA = heroDefOf(attacker.side);
-                    if (hdA && hdA.ability === "armyDmg")
-                        hit += hdA.abilityVal || 1;
+                    const hdA = heroAbilityDef(attacker.side, "armyDmg");
+                    if (hdA) hit += hdA.abilityVal || 1;
                 }
                 const raw = hit - hpBefore;
                 if (raw <= 0) return;
@@ -200,8 +199,7 @@
             // убивает — killUnit, как обычная гибель (checkEnd зовёт марш)
             A.flyCurse = function flyCurse(flyer, victim) {
                 if (!flyer || !B.units.includes(flyer)) return;
-                const hd = heroDefOf(flyer.side);
-                if (!hd || hd.ability !== "flyCurse") return;
+                if (!heroAbilityDef(flyer.side, "flyCurse")) return;
                 if (!victim || victim.def.type !== "unit"
                     || !B.units.includes(victim)) return;
                 victim.bonusAtk = (victim.bonusAtk || 0) - 1;
@@ -281,8 +279,8 @@
             A.bigStomp = function bigStomp(u) {
                 if (!u || !B.units.includes(u)) return;
                 if ((u.curAtk || 0) < 6) return;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "bigStomp") return;
+                const hd = heroAbilityDef(u.side, "bigStomp");
+                if (!hd) return;
                 heroAbilUse(u.side, "bigStomp"); // W124
                 const op = u.side === "p" ? "e" : "p";
                 damageBase(op, hd.abilityVal || 1,
@@ -305,8 +303,8 @@
             // за чужой призыв)
             A.packFrenzy = function packFrenzy(u) {
                 if (!u || u.def.type !== "unit" || !B.units.includes(u)) return;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "packFrenzy") return;
+                const hd = heroAbilityDef(u.side, "packFrenzy");
+                if (!hd) return;
                 heroAbilUse(u.side, "packFrenzy"); // W124
                 const op = u.side === "p" ? "e" : "p";
                 damageBase(op, hd.abilityVal || 1,
@@ -337,8 +335,8 @@
             A.reactShotPing = function reactShotPing(u, opts = {}) {
                 if (!u || !u.def) return;
                 if (!opts.dead && !B.units.includes(u)) return;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "reactShot") return;
+                const hd = heroAbilityDef(u.side, "reactShot");
+                if (!hd) return;
                 if (B.turnSide === u.side) return; // сработало на своём ходу
                 heroAbilUse(u.side, "reactShot"); // W124
                 const op = u.side === "p" ? "e" : "p";
@@ -460,8 +458,8 @@
                 // «Зелёные рыцари» (ghKnight — враг 1-го этажа «Белой пущи»):
                 // когда существо владельца получает усиление, его база
                 // лечится на 1 жизнь (healBase — единая точка лечения базы)
-                const hd = heroDefOf(side);
-                if (hd && hd.ability === "buffHeal") {
+                const hd = heroAbilityDef(side, "buffHeal");
+                if (hd) {
                     heroAbilUse(side, "buffHeal"); // W124
                     healBase(side, hd.abilityVal || 1);
                     sfx("chpoc");
@@ -641,8 +639,8 @@
             A.walkHealTick = function walkHealTick(u) {
                 if (!B || !u || !u.def || u.def.type !== "unit") return;
                 for (const side of ["p", "e"]) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "walkHeal") {
+                    const hd = heroAbilityDef(side, "walkHeal");
+                    if (hd) {
                         heroAbilUse(side, "walkHeal"); // W124
                         healBase(side, hd.abilityVal || 1);
                     }
@@ -1502,8 +1500,7 @@
                     const pc = B.playCtx;
                     const selfOut = ids.length === 1 && ids[0] === pc.cardId;
                     if (!selfOut && !B.heroFlags.discardReplay[pc.side]) {
-                        const hd = heroDefOf(pc.side);
-                        if (hd && hd.ability === "firstDiscardReplay") {
+                        if (heroAbilityDef(pc.side, "firstDiscardReplay")) {
                             B.heroFlags.discardReplay[pc.side] = true;
                             heroAbilUse(pc.side, "firstDiscardReplay"); // W124
                             B.discardReplay = { side: pc.side, id: pc.cardId };
@@ -1654,8 +1651,7 @@
                     // СБРОШЕННАЯ карта владельца за ход даёт добор (триггер
                     // один — на пересечении счётчиком тройки; потраченные
                     // карты сбросом не считаются)
-                    const hdT = heroDefOf(side);
-                    if (hdT && hdT.ability === "thirdDiscardDraw") {
+                    if (heroAbilityDef(side, "thirdDiscardDraw")) {
                         const was = B.heroFlags.toyDiscards[side] || 0;
                         B.heroFlags.toyDiscards[side] = was + ids.length;
                         if (was < 3 && B.heroFlags.toyDiscards[side] >= 3) {
@@ -1676,8 +1672,7 @@
                     // «Корме для портала» — на 2, summonDec) — обнуленный
                     // призовёт в начале его хода штатным summonTick. За каждую
                     // сброшенную карту — свой тик
-                    const hdM = heroDefOf(side);
-                    if (hdM && hdM.ability === "discardSummonMinus") {
+                    if (heroAbilityDef(side, "discardSummonMinus")) {
                         heroAbilUse(side, "discardSummonMinus"); // W124
                         for (let k = 0; k < ids.length; k++) {
                             const own = B.units.filter((u) => u.side === side

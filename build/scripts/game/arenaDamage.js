@@ -378,8 +378,8 @@
                     && killer.def.type === "unit" && killer.side !== u.side
                     && B.units.includes(killer)
                     && !B.heroFlags.killSnipe[killer.side]) {
-                    const hd = heroDefOf(killer.side);
-                    if (hd && hd.ability === "firstKillSnipe") {
+                    const hd = heroAbilityDef(killer.side, "firstKillSnipe");
+                    if (hd) {
                         B.heroFlags.killSnipe[killer.side] = true;
                         heroAbilUse(killer.side, "firstKillSnipe"); // W124
                         const foes = B.units.filter((v) =>
@@ -552,8 +552,7 @@
                 // «Жажда смерти» (decThirst, heroes/30): ПЕРВАЯ за бой гибель
                 // СВОЕГО существа лечит базу владельца на 3
                 if (u.def.type === "unit") {
-                    const hd = heroDefOf(u.side);
-                    if (hd && hd.ability === "firstDeathHeal"
+                    if (heroAbilityDef(u.side, "firstDeathHeal")
                         && !B.heroFlags.firstDeathHeal[u.side]) {
                         B.heroFlags.firstDeathHeal[u.side] = true;
                         heroAbilUse(u.side, "firstDeathHeal"); // W124
@@ -566,14 +565,11 @@
                 // «первого за бой») герой срабатывает — эффекты в
                 // guardDeathAct ниже
                 if (u.def.type === "unit") {
-                    const hd = heroDefOf(u.side);
+                    const hd = heroAbilityDefIn(u.side,
+                        ["elemDeathSnipe", "elemDeathHp", "elemDeathLoot",
+                         "elemDeathReturn", "elemDeathMend", "elemDeathDelay"]);
                     const he = hd && hd.elems && hd.elems[0];
-                    if (hd && he && u.def.elem === he
-                        && ["elemDeathSnipe", "elemDeathHp", "elemDeathLoot",
-                            "elemDeathReturn", "elemDeathMend", "elemDeathDelay"]
-                            .includes(hd.ability)) {
-                        guardDeathAct(u.side, hd);
-                    }
+                    if (hd && he && u.def.elem === he) guardDeathAct(u.side, hd);
                     // W238 «Учитель тлена» (deathPing): своё существо (и
                     // жетон) умерло — 1 урон случайному врагу
                     heroDeathPing(u);
@@ -636,8 +632,8 @@
                 // умирает — 1 урон базе противника (каждый раз, без «первого
                 // за бой»; спека юзера)
                 if (u.def.type === "building") {
-                    const hd = heroDefOf(u.side);
-                    if (hd && hd.ability === "burnDeath") {
+                    const hd = heroAbilityDef(u.side, "burnDeath");
+                    if (hd) {
                         heroAbilUse(u.side, "burnDeath"); // W124
                         const foe = u.side === "p" ? "e" : "p";
                         damageBase(foe, hd.abilityVal || 1, foe === "p"
@@ -686,8 +682,7 @@
             A.soulRiverLeave = function soulRiverLeave(u) {
                 if (!u || !B || !B.units || u.def.type !== "unit"
                     || u.token) return;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "soulRiver") return;
+                if (!heroAbilityDef(u.side, "soulRiver")) return;
                 const hf = B.heroFlags.soulRiver
                     || (B.heroFlags.soulRiver = { p: false, e: false });
                 if (hf[u.side]) return; // первый раз за ход
@@ -816,8 +811,8 @@
             // эффект), цепочка смертей штатная — каждый умерший бьёт сам
             A.heroDeathPing = function heroDeathPing(u) {
                 if (!B || B.stopped || B.phase === "over" || !u) return false;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "deathPing") return false;
+                const hd = heroAbilityDef(u.side, "deathPing");
+                if (!hd) return false;
                 // повторный killUnit того же (уже снятого) существа — без
                 // второго пинга: метка на единице поля (новый призыв —
                 // новый объект)
@@ -888,8 +883,7 @@
             A.heroBuildingReplay = function heroBuildingReplay(u) {
                 if (!u || u.def.type !== "building") return;
                 const side = u.side;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "buildingDeathReplay"
+                if (!heroAbilityDef(side, "buildingDeathReplay")
                     || B.heroFlags.buildReplay[side]) return;
                 B.heroFlags.buildReplay[side] = true;
                 const id = cardIdOf(u.def);
@@ -921,8 +915,7 @@
                 if (!u || u.def.type !== "unit" || u.token || !u.def.img
                     || !isGoblin(u.def)) return;
                 const side = u.side;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "goblinDeathReplay"
+                if (!heroAbilityDef(side, "goblinDeathReplay")
                     || B.heroFlags.deathReplay[side]) return;
                 B.heroFlags.deathReplay[side] = true;
                 const id = cardIdOf(u.def);
@@ -1132,9 +1125,8 @@
                     && killer.side !== target.side
                     && (target.def.type === "unit"
                         || target.def.type === "building")) {
-                    const hdA = heroDefOf(killer.side);
-                    if (hdA && hdA.ability === "armyDmg")
-                        amount += hdA.abilityVal || 1;
+                    const hdA = heroAbilityDef(killer.side, "armyDmg");
+                    if (hdA) amount += hdA.abilityVal || 1;
                 }
                 // «Гоблин-асассин» (str15, спека юзера): при атаке СУЩЕСТВА
                 // наносит на 2 урона больше (killer-существо; постройки
@@ -1154,8 +1146,8 @@
                     && (dmgSrc.def.type === "spell" || dmgSrc.def.type === "trap")
                     && target.def && (target.def.type === "unit"
                         || target.def.type === "building")) {
-                    const hdS = heroDefOf(dmgSrc.side);
-                    if (hdS && hdS.ability === "spellNearGoblin"
+                    const hdS = heroAbilityDef(dmgSrc.side, "spellNearGoblin");
+                    if (hdS
                         && B.units.some((g) => g !== target
                             && g.side === dmgSrc.side && B.units.includes(g)
                             && g.def && A.isGoblin(g.def)
@@ -1383,12 +1375,12 @@
                 // столько же урона (НЕ БОЛЬШЕ 2; реальное уменьшение —
                 // броня/купол, съевшие весь урон, жизней не трогают).
                 // База — не существо: отражённый урон дальше не отражается
+                const bioOpp = target.side === "p" ? "e" : "p";
                 if (amt > 0 && target.def.type === "unit"
-                    && !B.heroFlags.bioHit[target.side === "p" ? "e" : "p"]) {
-                    const hd = heroDefOf(target.side === "p" ? "e" : "p");
-                    if (hd && hd.ability === "bioReflect") {
-                        B.heroFlags.bioHit[target.side === "p" ? "e" : "p"] = true;
-                        heroAbilUse(target.side === "p" ? "e" : "p", "bioReflect"); // W124
+                    && !B.heroFlags.bioHit[bioOpp]) {
+                    if (heroAbilityDef(bioOpp, "bioReflect")) {
+                        B.heroFlags.bioHit[bioOpp] = true;
+                        heroAbilUse(bioOpp, "bioReflect"); // W124
                         damageBase(target.side, Math.min(amt, 2),
                             { x: 960, y: target.side === "p" ? 840 : 240,
                               fill: 0xb07ad5 });
@@ -1401,8 +1393,7 @@
                 // нет; броня/купол, съевшие весь урон, не считаются)
                 if (amt > 0 && target.def.type === "unit"
                     && !B.heroFlags.hurtReflect[target.side]) {
-                    const hdR = heroDefOf(target.side);
-                    if (hdR && hdR.ability === "firstHurtReflect") {
+                    if (heroAbilityDef(target.side, "firstHurtReflect")) {
                         B.heroFlags.hurtReflect[target.side] = true;
                         heroAbilUse(target.side, "firstHurtReflect"); // W124
                         const foeR = target.side === "p" ? "e" : "p";
@@ -1422,8 +1413,7 @@
                 // как при естественном тике (счётчик 0 не уходит в минус)
                 if (amt > 0 && target.def.type === "unit"
                     && target.summonN > 0) {
-                    const hdU = heroDefOf(target.side);
-                    if (hdU && hdU.ability === "hurtSummonMinus") {
+                    if (heroAbilityDef(target.side, "hurtSummonMinus")) {
                         heroAbilUse(target.side, "hurtSummonMinus"); // W124
                         target.summonN = Math.max(0,
                             target.summonN - summonDec(target.side));
@@ -1555,8 +1545,8 @@
                     // противника лечит 2♥ своей базе (атака состоялась —
                     // даже если цель от удара погибла)
                     if (!B.heroFlags.attackHeal[raiderSide]) {
-                        const hd = heroDefOf(raiderSide);
-                        if (hd && hd.ability === "firstAttackHeal") {
+                        const hd = heroAbilityDef(raiderSide, "firstAttackHeal");
+                        if (hd) {
                             B.heroFlags.attackHeal[raiderSide] = true;
                             heroAbilUse(raiderSide, "firstAttackHeal"); // W124
                             healBase(raiderSide, hd.abilityVal || 2);
@@ -1567,8 +1557,8 @@
                     // существу (W46, юзер — было «Возврат 1»; счётчик
                     // добавляется к уже висящему, метка пересоздаётся)
                     if (!B.heroFlags.dmgReturn[raiderSide]) {
-                        const hd = heroDefOf(raiderSide);
-                        if (hd && hd.ability === "firstDmgReturn") {
+                        const hd = heroAbilityDef(raiderSide, "firstDmgReturn");
+                        if (hd) {
                             B.heroFlags.dmgReturn[raiderSide] = true;
                             heroAbilUse(raiderSide, "firstDmgReturn"); // W124
                             const own = B.units.filter((v) =>
@@ -1649,8 +1639,8 @@
             // «Белая пуща»/«Изменённый»)
             A.heroFortifyBuildings = function heroFortifyBuildings(side) {
                 if (!B || B.phase === "over") return 0;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "buildingDeathFortify") return 0;
+                const hd = heroAbilityDef(side, "buildingDeathFortify");
+                if (!hd) return 0;
                 const n = hd.abilityVal || 1;
                 const own = B.units.filter((v) => v.side === side
                     && v.def.type === "building" && v.hp > 0);
@@ -1694,9 +1684,8 @@
             // жизней — «не выше максимума» (спека юзера); бонус трона тоже
             A.healBase = function healBase(side, n, cap = Infinity) {
                 if (!B || !(n > 0)) return;
-                const hd = heroDefOf(side);
                 const cur = side === "p" ? B.playerBase : B.enemyBase;
-                if (hd && hd.ability === "throneGuard") {
+                if (heroAbilityDef(side, "throneGuard")) {
                     if (cur < 10) {
                         n += 1;
                         heroAbilUse(side, "throneGuard"); // W124
@@ -1782,9 +1771,10 @@
                 // ПОЛУЧАТЕЛЬ урона, усиливает герой НАНОСЯЩЕЙ стороны
                 // (как firstBaseHitBuild: «разбирающий — противоположная
                 // сторона»); до редиректов («Дома на деревьях») и отражений
-                const hr = heroDefOf(side === "p" ? "e" : "p");
-                if (hr && hr.ability === "baseRage") {
-                    heroAbilUse(side === "p" ? "e" : "p", "baseRage"); // W124
+                const hrSide = side === "p" ? "e" : "p";
+                const hr = heroAbilityDef(hrSide, "baseRage");
+                if (hr) {
+                    heroAbilUse(hrSide, "baseRage"); // W124
                     amount += hr.abilityVal || 1;
                 }
                 // «Магическая губка» (wis343): урон, который должна получить
@@ -1825,8 +1815,8 @@
                 // дома) выше базе урона не наносят, флаг не тратится
                 const atkB = side === "p" ? "e" : "p";
                 if (!B.heroFlags.baseDmg[atkB]) {
-                    const hdB = heroDefOf(atkB);
-                    if (hdB && hdB.ability === "firstBaseDmg") {
+                    const hdB = heroAbilityDef(atkB, "firstBaseDmg");
+                    if (hdB) {
                         B.heroFlags.baseDmg[atkB] = true;
                         heroAbilUse(atkB, "firstBaseDmg"); // W124
                         const nB = hdB.abilityVal || 3;
@@ -1860,11 +1850,12 @@
                 // постройке противника. Разбирающий — сторона, ПРОТИВОПОЛОЖНАЯ
                 // получившей урон базе (само-урон своей базе способность
                 // «чужим» не считает)
-                if (!B.heroFlags.baseHitBuild[side === "p" ? "e" : "p"]) {
-                    const hd = heroDefOf(side === "p" ? "e" : "p");
-                    if (hd && hd.ability === "firstBaseHitBuild") {
-                        B.heroFlags.baseHitBuild[side === "p" ? "e" : "p"] = true;
-                        heroAbilUse(side === "p" ? "e" : "p", "firstBaseHitBuild"); // W124
+                const baseHitOpp = side === "p" ? "e" : "p";
+                if (!B.heroFlags.baseHitBuild[baseHitOpp]) {
+                    const hd = heroAbilityDef(baseHitOpp, "firstBaseHitBuild");
+                    if (hd) {
+                        B.heroFlags.baseHitBuild[baseHitOpp] = true;
+                        heroAbilUse(baseHitOpp, "firstBaseHitBuild"); // W124
                         const blds = B.units.filter((v) =>
                             v.side === side && v.def.type === "building");
                         if (blds.length) {
@@ -1881,8 +1872,7 @@
                 // отражения — рекурсии нет; редирект «Домами на деревьях»
                 // выше до сюда не доходит (база урона не получала)
                 if (!B.heroFlags.baseReflect[side]) {
-                    const hdr = heroDefOf(side);
-                    if (hdr && hdr.ability === "baseReflect") {
+                    if (heroAbilityDef(side, "baseReflect")) {
                         B.heroFlags.baseReflect[side] = true;
                         heroAbilUse(side, "baseReflect"); // W124
                         const op = side === "p" ? "e" : "p";

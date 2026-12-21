@@ -94,8 +94,8 @@
                 // «Мастер холода» (wisMaster): заклинания стихии «Мудрость»
                 // ценой 4 стоят на 1 энергию меньше (способность обеих сторон)
                 if (def.type === "spell" && def.elem === "wisdom" && def.cost === 4) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "wis4SpellDiscount") d += hd.abilityVal || 1;
+                    const hd = heroAbilityDef(side, "wis4SpellDiscount");
+                    if (hd) d += hd.abilityVal || 1;
                 }
                 // «Акралон» (мировой босс, W136): в начале хода владельца
                 // случайно выбранная стихия (roll в upkeep, метка
@@ -109,9 +109,8 @@
                         const hit = def.elem === ed.elem
                             || (def.multi && def.multi.includes(ed.elem));
                         if (hit) {
-                            const hd = heroDefOf(side);
-                            if (hd && hd.ability === "turnElemDiscount")
-                                d += hd.abilityVal || 1;
+                            const hd = heroAbilityDef(side, "turnElemDiscount");
+                            if (hd) d += hd.abilityVal || 1;
                         }
                     }
                 }
@@ -120,9 +119,9 @@
                 // addUnit (после реальной постановки), поэтому скидка видна
                 // и в тинте руки, и в расчётах ИИ.
                 if (def.type === "building" && B) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "firstBuildingDiscount"
-                        && !B.heroFlags.firstBuilding[side]) d += hd.abilityVal || 2;
+                    const hd = heroAbilityDef(side, "firstBuildingDiscount");
+                    if (hd && !B.heroFlags.firstBuilding[side])
+                        d += hd.abilityVal || 2;
                 }
                 // «Деревня» (hon173): все ПОСТРОЙКИ стороны на 1 энергию
                 // дешевле, пока их Деревня на поле (считаем по живым
@@ -149,9 +148,9 @@
                 // реальной оплаты (consumeEpicDiscount), поэтому скидка видна
                 // и в тинте руки, и в расчётах ИИ (зеркало «Города мудрости»)
                 if (def.rarity === "epic" && B) {
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "epicDiscount"
-                        && !B.heroFlags.epicDiscount[side]) d += hd.abilityVal || 2;
+                    const hd = heroAbilityDef(side, "epicDiscount");
+                    if (hd && !B.heroFlags.epicDiscount[side])
+                        d += hd.abilityVal || 2;
                 }
                 // «Озверевший шатун» (grw36): −1 за каждое СВОЁ Животное на поле
                 if (def.animalCost && B)
@@ -245,9 +244,8 @@
             A.consumeEpicDiscount = function consumeEpicDiscount(cardId, side) {
                 const def = CARDS[cardId];
                 if (!B || !def || def.rarity !== "epic") return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "epicDiscount"
-                    || B.heroFlags.epicDiscount[side]) return;
+                const hd = heroAbilityDef(side, "epicDiscount");
+                if (!hd || B.heroFlags.epicDiscount[side]) return;
                 B.heroFlags.epicDiscount[side] = true;
                 const n = hd.abilityVal || 2;
                 floatText(960, side === "p" ? 640 : 300, `−${n}⚡`, 0xc9a0ef);
@@ -280,6 +278,61 @@
                 if (side !== "e") return HEROES[G.heroId] || HEROES.gorbag;
                 const enc = ENCOUNTERS[B.encId] || ENCOUNTERS.gob;
                 return enc.hero && HEROES[enc.hero] ? HEROES[enc.hero] : null;
+            };
+            // ── W391 «Обращение потока» (grw350, спека юзера): ваш герой
+            // получает на этот бой способность героя противника В ДОПОЛНЕНИЕ
+            // к своей. B.heroCopy = { p: null, e: null } — id героя-донора
+            // стороны (null — копии нет; зеркалится рассадкой и переживает
+            // снапшот боя). heroDefOf остаётся «своим» героем (лицо, id, UI),
+            // а ВСЕ проверки способностей героев идут через heroAbilityDef /
+            // heroAbilityDefIn / heroHasAbility: своя способность первой,
+            // затем скопированная (каждая со своими abilityVal/abilityNeed/elems).
+            A.heroCopyDef = function heroCopyDef(side) {
+                if (!B || !B.heroCopy) return null;
+                const id = B.heroCopy[side];
+                return id && HEROES[id] ? HEROES[id] : null;
+            };
+            A.heroAbilityDef = function heroAbilityDef(side, key) {
+                const hd = A.heroDefOf(side);
+                if (hd && hd.ability === key) return hd;
+                const cp = A.heroCopyDef(side);
+                return cp && cp.ability === key ? cp : null;
+            };
+            A.heroAbilityDefIn = function heroAbilityDefIn(side, keys) {
+                const hd = A.heroDefOf(side);
+                if (hd && keys.includes(hd.ability)) return hd;
+                const cp = A.heroCopyDef(side);
+                return cp && keys.includes(cp.ability) ? cp : null;
+            };
+            A.heroHasAbility = function heroHasAbility(side, key) {
+                return !!A.heroAbilityDef(side, key);
+            };
+            // Есть ли что копировать: герой противника со способностью, которой
+            // у стороны ещё нет (ни своей, ни уже скопированной).
+            A.heroCopySourceOf = function heroCopySourceOf(side) {
+                const foe = side === "p" ? "e" : "p";
+                const src = A.heroDefOf(foe);
+                if (!src || !src.ability) return null;
+                if (A.heroHasAbility(side, src.ability)) return null;
+                return src;
+            };
+            // Эффект «Обращения потока»: копирует способность героя
+            // противника на этот бой. false — копировать нечего (карта и
+            // энергия целы; у ИИ тот же гейт в aiSpellPlayable).
+            A.heroCopyAbilityAct = function heroCopyAbilityAct(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const src = A.heroCopySourceOf(side);
+                if (!src) return false;
+                if (!B.heroCopy) B.heroCopy = { p: null, e: null };
+                B.heroCopy[side] = src.id;
+                floatText(960, side === "p" ? 760 : 300,
+                    "✦ " + GAME_LOC.t("arena.copyAbility", {
+                        hero: GAME_LOC.t(`hero.${src.id}.name`) }),
+                    0xffd98c);
+                sfx("chpoc");
+                if (root && root.hud && A.punch) punch(root.hud);
+                if (A.refreshHud) A.refreshHud();
+                return true;
             };
             // W343 «Клейтроник» (спека юзера; поправка: само существо не
             // сравнивается с собой): число ДРУГИХ существ и построек на
@@ -314,8 +367,10 @@
                 if (!B) return;
                 const ha = B.heroAbil || (B.heroAbil = { p: {}, e: {} });
                 const rec = ha[side] || (ha[side] = {});
-                const hd = heroDefOf(side);
-                const ab = (hd && hd.ability) || key;
+                // W391: ключ сработавшей способности (у скопированной — свой,
+                // а не способность своего героя)
+                const ab = key || ((A.heroDefOf(side) || {}).ability);
+                if (!ab) return;
                 rec[ab] = (rec[ab] || 0) + 1;
             };
             // ── Учителя «Пути звезды» (W238, спека юзера) ─────────────────
@@ -323,9 +378,8 @@
             // хода +abilityVal (7 → 9). ВСЕ проверки лимита руки (панель
             // сброса игрока, рука ИИ, план добора) идут через этот хелпер
             A.handMax = function handMax(side) {
-                const hd = B ? heroDefOf(side) : null;
-                return HAND_MAX + (hd && hd.ability === "handMaxPlus"
-                    ? (hd.abilityVal || 2) : 0);
+                const hd = B ? heroAbilityDef(side, "handMaxPlus") : null;
+                return HAND_MAX + (hd ? (hd.abilityVal || 2) : 0);
             };
             // «Учитель роста» (energyOnlyBonus, поправка W243): в конце хода
             // у стороны НЕ БЫЛО энергии (balance до прихода шкалы — 0) и
@@ -336,8 +390,8 @@
             // вызовы сима). Возвращает бонус
             A.heroEnergyOnly = function heroEnergyOnly(side, cards, energy, before) {
                 if (!B || cards > 0 || !(energy > 0)) return 0;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "energyOnlyBonus") return 0;
+                const hd = heroAbilityDef(side, "energyOnlyBonus");
+                if (!hd) return 0;
                 if (before === undefined)
                     before = (side === "p" ? B.energy : B.eEnergy) - energy;
                 if (before !== 0) return 0;
@@ -353,8 +407,8 @@
             // владельцу — без ограничения «первое за ход»
             A.heroReturnEnergy = function heroReturnEnergy(side) {
                 if (!B) return 0;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "returnEnergy") return 0;
+                const hd = heroAbilityDef(side, "returnEnergy");
+                if (!hd) return 0;
                 const n = hd.abilityVal || 1;
                 if (side === "p") B.energy += n; else B.eEnergy += n;
                 heroAbilUse(side, "returnEnergy");
@@ -421,15 +475,15 @@
                     || def.spell.fireflies || def.spell.growthHand));
             };
             A.heroSpellBonus = function heroSpellBonus(def, side, toUnit, consume = false) {
-                const hd = heroDefOf(side);
-                if (!hd) return 0;
                 let b = 0;
-                if (hd.ability === "strengthSpellDmg" && def && def.elem === "strength")
-                    b += hd.abilityVal || 1;
+                const sd = heroAbilityDef(side, "strengthSpellDmg");
+                if (sd && def && def.elem === "strength")
+                    b += sd.abilityVal || 1;
                 // «Лесная магия» (growthSpellDmg): заклинания стихии «Рост»
                 // бьют существ на 1 сильнее (постройки и базу — нет)
-                if (hd.ability === "growthSpellDmg" && def && def.elem === "growth"
-                    && toUnit) b += hd.abilityVal || 1;
+                const gd = heroAbilityDef(side, "growthSpellDmg");
+                if (gd && def && def.elem === "growth" && toUnit)
+                    b += gd.abilityVal || 1;
                 return b;
             };
             // «Отряд стрелков» (ghShoot, heroes/72, W72, спека юзера;
@@ -446,9 +500,8 @@
             A.abilDmgBump = function abilDmgBump(killer, amt) {
                 if (amt > 0 && killer && killer.def
                     && killer.def.type === "unit") {
-                    const hd = heroDefOf(killer.side);
-                    if (hd && hd.ability === "abilDmg")
-                        return amt + (hd.abilityVal || 1);
+                    const hd = heroAbilityDef(killer.side, "abilDmg");
+                    if (hd) return amt + (hd.abilityVal || 1);
                 }
                 return amt;
             };
@@ -469,8 +522,7 @@
                 if (!u || !u.def) return false;
                 if (u.def.type === "unit") return true;
                 if (u.def.type !== "building") return false;
-                const hd = heroDefOf(u.side);
-                return !!(hd && hd.ability === "bldUnits");
+                return heroHasAbility(u.side, "bldUnits");
             };
             A.spellDmg = function spellDmg(def, side = "p", toUnit = true, consume = false) {
                 return (def.spell.dmg || 0) + (def.spell.brew ? (B.brewCasts || 0) : 0)
@@ -505,8 +557,8 @@
                     || src.def.type !== "spell") return;
                 const side = src.side;
                 if (side !== "p" && side !== "e") return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "spellSixBase") return;
+                const hd = heroAbilityDef(side, "spellSixBase");
+                if (!hd) return;
                 const hf = B.heroFlags;
                 const six = hf.spellSix || (hf.spellSix = { p: false, e: false });
                 if (six[side]) return;
@@ -531,8 +583,7 @@
             A.honorSpellAllyHeal = function honorSpellAllyHeal(side, def) {
                 if (!B || !def || def.type !== "spell" || def.elem !== "honor")
                     return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "honorSpellAllyHeal") return false;
+                if (!heroAbilityDef(side, "honorSpellAllyHeal")) return false;
                 const pool = B.units.filter((v) => v.side === side
                     && B.units.includes(v));
                 const pick = (Math.random() * (pool.length + 1)) | 0;
@@ -546,8 +597,8 @@
             // карты из руки (касты рун и повторы бесплатные — не в счёт).
             A.heroFirstSpellEnergy = function heroFirstSpellEnergy(side) {
                 if (!B || B.heroFlags.spellEnergy[side]) return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "firstSpellEnergy") return;
+                const hd = heroAbilityDef(side, "firstSpellEnergy");
+                if (!hd) return;
                 B.heroFlags.spellEnergy[side] = true;
                 heroAbilUse(side, "firstSpellEnergy"); // W124: лог способностей
                 const n = hd.abilityVal || 1;
@@ -562,8 +613,8 @@
             // флаг сбрасывается в heroSpellTurnReset.
             A.heroFirstTrapEnergy = function heroFirstTrapEnergy(side) {
                 if (!B || B.heroFlags.trapEnergy[side]) return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "firstTrapEnergy") return;
+                const hd = heroAbilityDef(side, "firstTrapEnergy");
+                if (!hd) return;
                 B.heroFlags.trapEnergy[side] = true;
                 heroAbilUse(side, "firstTrapEnergy"); // W124: лог способностей
                 const n = hd.abilityVal || 1;
@@ -583,8 +634,8 @@
                 if (!B || !u || !u.def || u.def.subtype !== "elemental") return;
                 const side = u.side;
                 if (B.heroFlags.elementalDraw[side]) return;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "elementalEnergy") return;
+                const hd = heroAbilityDef(side, "elementalEnergy");
+                if (!hd) return;
                 B.heroFlags.elementalDraw[side] = true;
                 heroAbilUse(side, "elementalEnergy"); // W124: лог способностей
                 const n = hd.abilityVal || 1;
@@ -601,9 +652,8 @@
                 if (!B || !u || !B.units.includes(u)) return false;
                 const first = fn();
                 if (first === false) return false;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "firstMageDouble"
-                    || B.heroFlags.mageDouble[u.side]) return true;
+                const hd = heroAbilityDef(u.side, "firstMageDouble");
+                if (!hd || B.heroFlags.mageDouble[u.side]) return true;
                 B.heroFlags.mageDouble[u.side] = true;
                 heroAbilUse(u.side, "firstMageDouble"); // W124: лог способностей
                 const p = cellXY(u.col, u.row);
@@ -630,8 +680,7 @@
                 if (!opts.dead && !B.units.includes(u)) return fn();
                 const first = fn();
                 if (first === false) return false;
-                const hd = heroDefOf(u.side);
-                if (!hd || hd.ability !== "honorRelay") return first;
+                if (!heroAbilityDef(u.side, "honorRelay")) return first;
                 heroAbilUse(u.side, "honorRelay"); // W124: лог способностей
                 // признак мозга (aiBrainEval ONCE): способность уже срабатывала
                 if (B.heroFlags.honorRelay) B.heroFlags.honorRelay[u.side] = true;
@@ -777,10 +826,9 @@
                 // загадки» применяют эффект БЕЗ розыгрыша — Сервитора не
                 // зовут; «Высокая мощность» разыгрывает — зовут её место
                 if (side) {
-                    const hd = heroDefOf(side);
                     const st = B.heroFlags.spellTurn
                         || (B.heroFlags.spellTurn = { p: false, e: false });
-                    if (hd && hd.ability === "servitorOnSpell" && !st[side]) {
+                    if (heroAbilityDef(side, "servitorOnSpell") && !st[side]) {
                         st[side] = true;
                         servitorSummon(side);
                     }
@@ -875,8 +923,7 @@
             // — всех шести. Счётчики чужих героев не читаются.
             A.elemCounterBonus = function elemCounterBonus(side, def) {
                 if (!B || !B.elemCounters || !def) return 0;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "elemCounters") return 0;
+                if (!heroAbilityDef(side, "elemCounters")) return 0;
                 const c = B.elemCounters[side];
                 if (!c) return 0;
                 let n = 0;
@@ -910,8 +957,7 @@
             // Все счётчики стихий карты полны — карта играется.
             A.elemVoidCheck = function elemVoidCheck(side, cardId) {
                 if (!B || B.phase === "over" || !cardId) return false;
-                const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "elemCounters") return false;
+                if (!heroAbilityDef(side, "elemCounters")) return false;
                 const def = CARDS[cardId];
                 if (!def || !B.elemCounters) return false;
                 const c = B.elemCounters[side];
@@ -942,9 +988,9 @@
                 const wasFirst = !B.heroFlags.firstCard[side];
                 B.heroFlags.firstCard[side] = true;
                 let cancel = false;
-                const opp = heroDefOf(side === "p" ? "e" : "p");
-                if (wasFirst && opp && opp.ability === "firstCardVoid") {
-                    heroAbilUse(side === "p" ? "e" : "p", "firstCardVoid"); // W124
+                const oppSide = side === "p" ? "e" : "p";
+                if (wasFirst && heroAbilityDef(oppSide, "firstCardVoid")) {
+                    heroAbilUse(oppSide, "firstCardVoid"); // W124
                     cancel = true;
                 }
                 if (A.elemVoidCheck(side, cardId)) cancel = true;

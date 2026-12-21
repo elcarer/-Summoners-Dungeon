@@ -641,7 +641,7 @@
         function options() {
             const B = A.B = ROOT, out = [], seen = new Set();
             // «Искусственный маг»: первая карта хода — жертва без эффекта
-            const chaos = A.heroDefOf("e").ability === "chaosPlay" && !B.chaosUsed;
+            const chaos = A.heroHasAbility("e", "chaosPlay") && !B.chaosUsed;
             // клетку под своей меткой «Сдвига» не занимаем, пока есть другие.
             // Существу — можно, если до прихода ещё ход: оно успеет уйти
             const all = A.freeCells(A.deployRows("e"));

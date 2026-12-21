@@ -524,8 +524,7 @@
                     // «Смерть из-под земли» (firstDigReward, просил юзер):
                     // первое за бой срабатывание «Выкапливания» стороны —
                     // 1 карта и 1 энергия
-                    const hd = heroDefOf(side);
-                    if (hd && hd.ability === "firstDigReward"
+                    if (heroAbilityDef(side, "firstDigReward")
                         && !B.heroFlags.digReward[side]) {
                         B.heroFlags.digReward[side] = true;
                         heroAbilUse(side, "firstDigReward"); // W124

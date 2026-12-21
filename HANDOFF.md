@@ -50,6 +50,23 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-21)
 
+- **W391 (новая карта «Обращение потока», grw350)** — Заклинание 1⚡, Контроль,
+  эпическое, Рост, без цели, `copyHeroAbility` + «Сожжение» (`burn: 1`):
+  герой получает на этот бой способность героя противника в дополнение к
+  своей (`B.heroCopy[side]` — id донора; `heroCopyAbilityAct`). Все проверки
+  способностей героев переведены на `heroAbilityDef`/`heroAbilityDefIn`/
+  `heroHasAbility` (своя + скопированная); стартовые «в начале боя» — как
+  раньше; скопированные `firstSummon*` — через `heroFlags.summonedAny`;
+  `heroAbilUse` пишет ключ сработавшей. ИИ: ветка `enemyCastSpellEffectInner`,
+  гейт `aiSpellPlayable`, синергия `aiHeroSynOf`, хелперы в `aiBrain`/`aiPlay`;
+  модель мозга не менялась. `arenaHud` — ленивый ряд `elemCounters` для копии;
+  `watchSwap`/`swap()` — `heroCopy`. Локали RU/EN, пулы наград и добора
+  (growth/strGro/groHon), `docs/combat.md`. Стенд `for_work/_w391_test.js` —
+  **22/0**; `check.mjs grw350` — МОДЕЛЬ ЦЕЛА, 80 боёв, 0 сбоев/ошибок (карта
+  сыграна 91 раз); браузерная проба `probe_w391.mjs` (`mini.sh`) — **12/0**
+  (живой розыгрыш, сожжение, копия `elemCounters` + ряд счётчиков в HUD).
+  Смоук и лига не гонялись. Раздел — `docs/journal.md` W391. Арт
+  `cards/growth/350.png` — отдельным артовым коммитом.
 - **W390 (правки юзера)** — «Ледяная суета» (`wisFlurry`, `frozenHurt`):
   урон при накладывании «Заморожен» 1 → 2 (`abilityVal` в `heroesData.js`,
   тексты в locRu/locEn); колоды «Гоблины-мародёры» `gobBig` 11→13 (+«Хобгоблин»
