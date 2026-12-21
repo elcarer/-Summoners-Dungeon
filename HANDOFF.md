@@ -50,6 +50,12 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-21)
 
+- **W390 (правки юзера)** — «Ледяная суета» (`wisFlurry`, `frozenHurt`):
+  урон при накладывании «Заморожен» 1 → 2 (`abilityVal` в `heroesData.js`,
+  тексты в locRu/locEn); колоды «Гоблины-мародёры» `gobBig` 11→13 (+«Хобгоблин»
+  ×2) и «Свита вождя» `gobElite` 13→14 (+«Хобгоблин» ×1) в `dataEncounters.js`;
+  `docs/combat.md`. Проверка: node --check + сим 0 ошибок. Смоук/пробы/лига не
+  гонялись.
 - **W388 (фикс модели мозга; лига w388 списана)** — W387 добавил `"wis349"`
   в `model.cards` (`aiBrainModel.js`, 361 вместо 360) → в `aiBrainEval.js`
   `NM = model.cards.length + 1` (362 вместо 361) сдвинул чтение запечённых

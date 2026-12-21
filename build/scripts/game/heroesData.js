@@ -342,7 +342,7 @@
         // срабатывание способности своего элементаля даёт владельцу
         // 1 энергию (elementalEnergy; W386 — правка юзера).
         // 4-й этаж (арт heroes/20.png): Мудрость, 13♥, при накладывании
-        // «Заморожен» на существо оно получает 1 урон (frozenHurt; W386).
+        // «Заморожен» на существо оно получает 2 урона (frozenHurt; W386).
         // 5-й этаж (арт heroes/21.png): Мудрость, 14♥, ваши заклинания
         // Мудрости ценой 4 стоят на 1 энергию меньше (wis4SpellDiscount).
         // 6-й этаж (арт heroes/22.png): Мудрость, 15♥, первая ваша
@@ -359,7 +359,7 @@
                       img: "19", ability: "elementalEnergy", abilityVal: 1 },
         wisFlurry: { id: "wisFlurry", rarity: "common", baseHp: 13,
                      elems: ["wisdom"], starter: "wisdom",
-                     img: "20", ability: "frozenHurt", abilityVal: 1 },
+                     img: "20", ability: "frozenHurt", abilityVal: 2 },
         wisMaster: { id: "wisMaster", rarity: "rare", baseHp: 14,
                      elems: ["wisdom"], starter: "wisdom",
                      img: "21", ability: "wis4SpellDiscount", abilityVal: 1 },

@@ -1313,7 +1313,7 @@
             "hero.wisBreeze.ability": "The first spell you play in the game gives 2 energy",
             "hero.wisWater.ability": "The first time a trap of yours triggers each turn, gain 1 energy",
             "hero.wisSpirits.ability": "The first time an ability of your Elemental triggers each turn, gain 1 energy",
-            "hero.wisFlurry.ability": "When you apply Frozen to a creature, that creature takes 1 damage",
+            "hero.wisFlurry.ability": "When you apply Frozen to a creature, that creature takes 2 damage",
             "hero.wisMaster.ability": "Your Wisdom spells that cost 4 cost 1 less energy",
             "hero.wisCity.ability": "The first building you play in a battle costs 2 less energy",
             "hero.wisMad.ability": "The first ability of your Mage to trigger in a battle triggers twice",
