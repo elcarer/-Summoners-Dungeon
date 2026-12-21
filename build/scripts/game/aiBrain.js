@@ -255,7 +255,11 @@
         };
         const EV = NS.createEval(A);
         const model = cfg.model === undefined ? globalThis.GAME_BRAIN_MODEL : cfg.model;
-        if (model) EV.load(model); // null — только признаки (запись для обучения)
+        if (model) { // W388: модель, разошедшаяся со списками cards/heroes, не грузится
+            const bad = NS.brainModelProblem(model);
+            if (bad) throw new Error("модель мозга не согласована: " + bad);
+            EV.load(model); // null — только признаки (запись для обучения)
+        }
         // Вместо розыгрышей соперника — остановка: положение достигнуто
         // (там), его оценит judge. handOver — оценки не надо: положение (held)
         // заберёт просчёт вглубь

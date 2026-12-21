@@ -117,6 +117,30 @@
             .concat(ELEMS.map((e) => (el.includes(e) ? 1 : 0)));
     }
 
+    // W388: целостность модели до загрузки. Списки cards/heroes — разметка строк
+    // обученных весов (aiBrainModel.js генерирует bake9.py), а не список карт
+    // игры: длина списка входит в NM = cards.length + 1 / NH = heroes.length + 1.
+    // Ручная вставка новой карты/героя сдвигает веса всех строк после неё —
+    // мозг играет чужими весами без единого сбоя (W388: wis349 в списке,
+    // «Таннар» 810-0-0, Спирмен с прошлой лигой 0,668). Возвращает "" для
+    // исправной модели или причину отказа (строку) — тогда модель не грузим.
+    NS.brainModelProblem = function brainModelProblem(model) {
+        if (!model || !model.dims || !model.w || !Array.isArray(model.cards)
+            || !Array.isArray(model.heroes)) return "нет dims/w/cards/heroes";
+        const { H1, UD, CD } = model.dims, KIND = 4;
+        const NM = model.cards.length + 1, NH = model.heroes.length + 1;
+        const need = { cq: KIND * NM, ce: KIND * NM * H1, ct: 2 * NM * CD,
+            uq: 2 * NM, gq: 2 * NM, ue: 2 * NM * UD, ge: 2 * NM * UD, de: 2 * NM * H1,
+            oe: NH * H1, ae: NH * H1 };
+        const size = (p) => (p && p.n ? p.n.reduce((a, b) => a * b, 1) : -1);
+        for (const k in need) if (size(model.w[k]) !== need[k])
+            return `веса ${k}: ${size(model.w[k])}, а под списки (карт ${model.cards.length}, `
+                + `героев ${model.heroes.length}) нужно ${need[k]} — списки cards/heroes в `
+                + "aiBrainModel.js руками не правят: новая карта незнакома и судится по описанию, "
+                + "а в список попадает только переобучением (bake9.py, docs/ai_brain.md)";
+        return "";
+    };
+
     // A — контекст арены (arenaCore): живой бой или теневой (aiBrain.js)
     NS.createEval = function createEval(A) {
         const CARDS = A.CARDS;
