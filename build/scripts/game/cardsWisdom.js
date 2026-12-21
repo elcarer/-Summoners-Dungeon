@@ -334,5 +334,13 @@
                   spell: { target: "ownUnit", insight: true },
                   kind: ["resource", "draw"], rarity: "rare", elem: "wisdom",
                   color: 0x4a7ac0, img: "wisdom/344" },
+        // «Рунный рез» (wis349, спека юзера): Постройка 0/2 за 1⚡. В начале
+        // вашего хода разыгрывает СЛУЧАЙНУЮ Ловушку с вашей руки в
+        // случайную пустую клетку поля боя без траты энергии (runeSlash —
+        // тик в arenaUpkeep, по образцу «Круг стихий»/wis102). Руны/споры
+        // не играются — им нужна не пустая клетка.
+        wis349: { type: "building", cost: 1, atk: 0, hp: 2, runeSlash: true,
+                  rarity: "rare", elem: "wisdom",
+                  color: 0x2e4a72, img: "wisdom/349" },
     };
 })();

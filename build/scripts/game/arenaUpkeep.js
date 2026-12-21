@@ -47,6 +47,46 @@
                 sfx("chpoc");
             };
 
+            // «Рунный рез» (wis349, спека юзера): в начале хода владельца
+            // разыгрывает СЛУЧАЙНУЮ Ловушку с его руки в случайную пустую
+            // клетку поля боя без траты энергии (образец — «Круг стихий»/
+            // «Водный маг»). Берутся только клеточные ловушки: руны (и
+            // прочие castRandom/ambushRise) вешаются на существо/постройку —
+            // им пустая клетка не подходит. Клетка — без существа/постройки
+            // и без СВОЕЙ ловушки (как у авто-постановки waterMage/trapReplay).
+            // Карта уходит в сброс, «Битва умов» противника ловит постановку
+            // в armTrap, как обычную.
+            A.runeSlashTick = function runeSlashTick(b) {
+                if (!B.units.includes(b)) return;
+                const side = b.side;
+                const hand = side === "p" ? B.hand : B.eHand;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                const traps = side === "p" ? B.traps.p : B.traps.e;
+                const picks = [];
+                for (let i = 0; i < hand.length; i++) {
+                    const d = CARDS[hand[i]];
+                    if (d && d.type === "trap"
+                        && d.trap.effect !== "castRandom"
+                        && d.trap.effect !== "ambushRise"
+                        && !costBanned(hand[i])) picks.push(i);
+                }
+                const free = [];
+                for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++)
+                    if (!unitAt(c, r)
+                        && !traps.some((tr) => !tr.unit && tr.col === c && tr.row === r))
+                        free.push([c, r]);
+                if (!picks.length || !free.length) return;
+                const cardId = hand.splice(picks[(Math.random() * picks.length) | 0], 1)[0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                const p = cellXY(col, row);
+                discard.push(cardId);
+                noteDiscard(1, side, [cardId]);
+                multiFury(cardId, side); // «Ярость природы» (как у «Выросших духов»)
+                armTrap(side, cardId, col, row);
+                floatText(p.x, p.y - 60, GAME_LOC.t(`card.${cardId}.name`), 0xb7d0ef);
+                sfx("chpoc");
+            };
+
             // «Весёлый штормовик» (wis110): в начале хода владельца играет
             // случайное заклинание из СЛУЧАЙНОЙ колоды (игрока или врага)
             // без траты энергии. Каст идёт от хозяина выбранной колоды —
@@ -367,6 +407,7 @@
                         damageUnit(b, 1, null, "dam");
                     }
                     if (b.def.elementalCircle) elementalCircleTick(b);
+                    if (b.def.runeSlash) runeSlashTick(b); // «Рунный рез» (wis349)
                     // «Тёмный алтарь» (dec128): в начале хода владельца
                     // случайное существо противника теряет 1 жизнь — снятие
                     // жизни напрямую (не входящий урон, как у «Песчаного

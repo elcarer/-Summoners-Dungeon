@@ -109,6 +109,7 @@
         "roadPush", "rootGrab", "runeBurn", "runeMonolith", "runeReshuffle",
         "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
         "hobDeath", // W384: «Хобгоблин» (str348)
+        "runeSlash", // W387: «Рунный рез» (wis349)
         "seekGoblin", "selfSummonMark", "shotRetreat", "siegeFollow",
         "siegeShot", "skelKing", "slimeGain", "spellAura", "spellGrow",
         "sponge", "steamShot", "sulfurBurst", "summonDiscard", "sunsetMill",
