@@ -644,12 +644,18 @@
             const chaos = A.heroHasAbility("e", "chaosPlay") && !B.chaosUsed;
             // клетку под своей меткой «Сдвига» не занимаем, пока есть другие.
             // Существу — можно, если до прихода ещё ход: оно успеет уйти
-            const all = A.freeCells(A.deployRows("e"));
-            const cells = [1, 0].map((walks) => {
+            const spread = (all) => [1, 0].map((walks) => {
                 const ok = all.filter((c) => !B.delayed.e.some((d) => d.col === c[0]
                     && d.row === c[1] && !(walks && d.left > 1)));
                 return ok.length ? ok : all;
             });
+            const cells = spread(A.freeCells(A.deployRows("e")));
+            // «Мира» (firstSummonAnyCell — своя или взятая «Обращением
+            // потока»): первое существо боя встаёт в любую свободную клетку.
+            // До W392 мозг искал места только в своих рядах — способность
+            // пропадала даром
+            const anyCells = A.summonAnyCellReady("e")
+                ? spread(A.freeCells(A.summonRows("e", { type: "unit" }))) : null;
             for (const id of B.eHand) {
                 if (seen.has(id)) continue;
                 seen.add(id);
@@ -658,7 +664,8 @@
                 if (chaos) { out.push({ id, chaos: true }); continue; }
                 if (d.type === "unit" || d.type === "building") {
                     const walks = d.type === "unit" && d.speed > 0 && !d.delay;
-                    for (const c of cells[walks ? 0 : 1]) out.push({ id, sp: c });
+                    const at = d.type === "unit" && anyCells ? anyCells : cells;
+                    for (const c of at[walks ? 0 : 1]) out.push({ id, sp: c });
                 } else if (d.type === "trap") {
                     if (A.aiTrapOnUnit(d)) {
                         for (const u of B.units) {
@@ -752,7 +759,7 @@
                 return top(kinds(B.eDiscard.concat(B.discard), "spell"), 8).map((x) => [x]);
             if (s.resurrect) return top(kinds(B.eDiscard, "unit")
                 .filter((x) => !A.bubbleBlocked("e", x)), 4)
-                .flatMap((x) => A.freeCells(A.deployRows("e")).map((c) => [x, ...c]));
+                .flatMap((x) => A.freeCells(A.summonRows("e", CARDS[x])).map((c) => [x, ...c]));
             if (s.grim) return [...new Set(B.eDeck.map((x) => CARDS[x].type))].map((t) => [t]);
             if (s.summonPoints)
                 return Array.from({ length: s.summonPoints }, (_, i) => [i]);
