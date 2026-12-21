@@ -477,18 +477,22 @@
                     + altarBonus(side) + heroSpellBonus(def, side, toUnit, consume);
             };
             // «Мастера огня» (W384): новый ход — счётчик урона заклинаний и
-            // флаг «6+ уже сработало» с нуля для обеих сторон (как bioHit).
-            // Зовётся из playerTurnStart (arenaActions) и enemyTurn (aiPlay).
+            // флаг «порог уже сработало» с нуля для обеих сторон (как bioHit),
+            // а также флаги «первого за ход» ловушки («Путь воды») и
+            // элементаля («Сонм духов»). Зовётся из playerTurnStart
+            // (arenaActions) и enemyTurn (aiPlay).
             A.heroSpellTurnReset = function heroSpellTurnReset() {
                 if (!B || !B.heroFlags) return;
                 B.heroFlags.spellSix = { p: false, e: false };
                 B.heroFlags.spellDmgTurn = { p: 0, e: 0 };
+                B.heroFlags.trapEnergy = { p: false, e: false };
+                B.heroFlags.elementalDraw = { p: false, e: false };
             };
-            // «Мастера огня» (spellSixBase, W384 — юзер): когда сторона
-            // наносит ЗАКЛИНАНИЯМИ 6+ урона в одном ходу (сумма ФАКТИЧЕСКОГО
+            // «Мастера огня» (spellSixBase, W384; порог 10 — W386): когда сторона
+            // наносит ЗАКЛИНАНИЯМИ 10+ урона в одном ходу (сумма ФАКТИЧЕСКОГО
             // урона заклинаний за ход — B.heroFlags.spellDmgTurn; сброс в
             // playerTurnStart/enemyTurn, как bioHit), база противника получает
-            // 2 урона (abilityVal; порог — abilityNeed = 6). Раз за ход
+            // 2 урона (abilityVal; порог — abilityNeed = 10). Раз за ход
             // (флаг spellSix). Зовётся из damageUnit/damageBase ПОСЛЕ
             // фактического урона: src — запись источника { side, def } из
             // стека A.dmgSrcStack, считаются только def.type === "spell"
@@ -509,7 +513,7 @@
                 const acc = hf.spellDmgTurn
                     || (hf.spellDmgTurn = { p: 0, e: 0 });
                 acc[side] += dmg;
-                if (acc[side] < (hd.abilityNeed || 6)) return;
+                if (acc[side] < (hd.abilityNeed || 10)) return;
                 six[side] = true;
                 heroAbilUse(side, "spellSixBase"); // W124: лог способностей
                 const foe = side === "p" ? "e" : "p";
@@ -551,11 +555,11 @@
                 floatText(960, side === "p" ? 640 : 300, `+${n}⚡`, 0x8cd0ef);
                 sfx("chpoc");
             };
-            // «Путь воды» (firstTrapEnergy): первое срабатывание ЛЮБОЙ своей
-            // ловушки в бою (клеточная, отмена, приманка, руна, «при гибели»)
-            // даёт владельцу +abilityVal⚡ (W307 — 3, было 2). Зовётся из
-            // trapTriggered вместе с «Зимними духами» — один раз за бой, флаг
-            // тратится на первом срабатывании.
+            // «Путь воды» (firstTrapEnergy, W386 — правка юзера): первое ЗА ХОД
+            // срабатывание ЛЮБОЙ своей ловушки (клеточная, отмена, приманка,
+            // руна, «при гибели») даёт владельцу +abilityVal⚡ (1). Зовётся из
+            // trapTriggered вместе с «Зимними духами» — один раз за ход,
+            // флаг сбрасывается в heroSpellTurnReset.
             A.heroFirstTrapEnergy = function heroFirstTrapEnergy(side) {
                 if (!B || B.heroFlags.trapEnergy[side]) return;
                 const hd = heroDefOf(side);
@@ -568,30 +572,24 @@
                 sfx("chpoc");
                 refreshHud();
             };
-            // «Сонм духов» (firstElementalDraw): ПЕРВОЕ срабатывание
-            // способности СВОЕГО элементаля в бою даёт владельцу
-            // abilityVal карты (W317: 3, было 1).
-            // Зовётся из точек, где реально срабатывает способность:
-            // «Зимние духи» (trapGrow), «Снежный элементаль» (frostAttack),
-            // «Ледяной элементаль» (crush), «Старший ледовик» (frostNeighbors),
-            // «Выросшие духи» (trapOnMove), «Воздушный элементаль» (flyOver).
-            // Флаг на бой, как у остальных карт персонажей.
+            // «Сонм духов» (elementalEnergy, W386 — правка юзера): ПЕРВОЕ ЗА ХОД
+            // срабатывание способности СВОЕГО элементаля даёт владельцу
+            // +abilityVal⚡ (1). Зовётся из точек, где реально срабатывает
+            // способность: «Зимние духи» (trapGrow), «Снежный элементаль»
+            // (frostAttack), «Ледяной элементаль» (crush), «Старший ледовик»
+            // (frostNeighbors), «Выросшие духи» (trapOnMove), «Воздушный
+            // элементаль» (flyOver). Флаг сбрасывается в heroSpellTurnReset.
             A.heroElementalDraw = function heroElementalDraw(u) {
                 if (!B || !u || !u.def || u.def.subtype !== "elemental") return;
                 const side = u.side;
                 if (B.heroFlags.elementalDraw[side]) return;
                 const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "firstElementalDraw") return;
+                if (!hd || hd.ability !== "elementalEnergy") return;
                 B.heroFlags.elementalDraw[side] = true;
-                heroAbilUse(side, "firstElementalDraw"); // W124: лог способностей
+                heroAbilUse(side, "elementalEnergy"); // W124: лог способностей
                 const n = hd.abilityVal || 1;
-                const hand = side === "p" ? B.hand : B.eHand;
-                const before = hand.length;
-                if (side === "p") drawCards(n); else drawEnemy(n);
-                const drawn = hand.slice(before);
-                const names = drawn.map((id) => GAME_LOC.t(`card.${id}.name`));
-                floatText(960, side === "p" ? 640 : 300,
-                    `+ ${names.length ? names.join(", ") : "…"}`, 0x8cd0ef);
+                if (side === "p") B.energy += n; else B.eEnergy += n;
+                floatText(960, side === "p" ? 640 : 300, `+${n}⚡`, 0x8cd0ef);
                 sfx("chpoc");
                 refreshHud();
             };

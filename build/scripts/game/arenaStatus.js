@@ -11,22 +11,19 @@
             // И атаку в свой следующий ход, затем счётчик тает на 1; на нуле
             // эффект снимается. Счётчик складывается, метка — над головой.
             // side — сторона, НАКЛАДЫВАЮЩАЯ эффект (нужна способности героя
-            // «Ледяная суета», firstFrozenExtra): при первом накладывании
-            // в бою она добавляет abilityVal (2) к счётчику. Без side
-            // (тест-хуки, старые вызовы) способность не срабатывает.
+            // «Ледяная суета», frozenHurt — W386): при накладывании «Заморожен»
+            // на существо это существо получает abilityVal (1) урона.
+            // Без side (тест-хуки, старые вызовы) способность не срабатывает.
             A.addFrozen = function addFrozen(u, n = 1, side = null) {
                 if (!u || !B.units.includes(u) || u.def.type !== "unit") return;
                 let stacks = Math.max(1, n | 0);
-                if (side && !B.heroFlags.frozenExtra[side]) {
+                if (side) {
                     const hd = heroDefOf(side);
-                    if (hd && hd.ability === "firstFrozenExtra") {
-                        B.heroFlags.frozenExtra[side] = true;
-                        heroAbilUse(side, "firstFrozenExtra"); // W124
-                        const extra = hd.abilityVal || 2;
-                        stacks += extra;
-                        floatText(960, side === "p" ? 640 : 300,
-                            `❄ +${extra}`, 0x8cd0ef);
-                        sfx("chpoc");
+                    if (hd && hd.ability === "frozenHurt"
+                        && B.units.includes(u) && u.hp > 0) {
+                        heroAbilUse(side, "frozenHurt"); // W124
+                        damageUnit(u, hd.abilityVal || 1, null, "dam");
+                        if (!B.units.includes(u)) return;
                     }
                 }
                 u.frozen = (u.frozen || 0) + stacks;
@@ -133,8 +130,9 @@
             // отмена, руна, приманка, ряд), каждое живое существо с меткой
             // trapGrow получает +1 к урону навсегда. side — ХОЗЯИН ловушки:
             // по нему же «Путь воды» (firstTrapEnergy) даёт +1⚡ за первое
-            // срабатывание. Зовётся в точках, где ловушка снимается/тратится,
-            // — один раз на срабатывание, без повторов «Рощи лоз».
+            // за ход срабатывание. Зовётся в точках, где ловушка
+            // снимается/тратится, — один раз на срабатывание, без повторов
+            // «Рощи лоз».
 
             // «Призрачные споры» (grw15): проклятие вешается на существо врага —
             // когда оно наносит урон (существу, постройке, базе), СВОЯ база

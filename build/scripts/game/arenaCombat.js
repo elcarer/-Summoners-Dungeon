@@ -521,13 +521,34 @@
                 }
             };
 
+            // Принудительная атака существа по соседнему врагу (верт/гориз):
+            // урон атакующего и хуки атаки («Сокрушение», «Древоброд глухой
+            // чащи», «Ядовитость», «Снежный элементаль», вампиризм, «Лабрис
+            // основателя», «Посох-реликвия»), без шага-отката и толчка.
+            // Зовут «Боевой древоброд» (grw331) и «Хобгоблин» (str348, W385)
+            A.adjacentStrike = function adjacentStrike(u, victim) {
+                if (!u || !u.def || !victim || !B.units.includes(u)
+                    || !B.units.includes(victim) || victim.side === u.side) return;
+                const hpBefore = victim.hp;
+                logPlay(u.side, cardIdOf(u.def), // W195: журнал — атака
+                    { u: victim }, "attack");
+                damageUnit(victim, u.curAtk, u, "sword");
+                crushHit(u, u.curAtk, hpBefore); // «Сокрушение»
+                thicketSplash(u, victim); // «Древоброд глухой чащи»: всплеск
+                venomApply(u, victim); // «Ядовитость»
+                frostAttack(u, victim); // «Снежный элементаль»
+                vampireHeal(u); // «Вампир»
+                axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                staffAttackEcho(u, victim); // «Посох-реликвия»
+                refreshHud();
+                checkEnd();
+            };
             // «Боевой древоброд» (grw331, спека юзера): получив урон, существо
             // проводит атаку по случайному соседнему (верт/гориз) врагу —
             // существу или постройке. Набор хуков — как у принудительной
-            // атаки (урон атакующего, «Сокрушение», «Ядовитость», лёд, руна,
-            // вампиризм, посох), без шага-отката и толчка. Вложенные
-            // контратаки не размножаются (battleEntDeep): два древоброда
-            // рядом иначе бьют друг друга бесконечно
+            // атаки (adjacentStrike). Вложенные контратаки не размножаются
+            // (battleEntDeep): два древоброда рядом иначе бьют друг друга
+            // бесконечно
             A.battleEntStrike = function battleEntStrike(u) {
                 if (!u || !u.def || !B.units.includes(u) || A.battleEntDeep > 0) return;
                 const foes = B.units.filter((v) => v.side !== u.side
@@ -537,22 +558,10 @@
                 const victim = foes[(Math.random() * foes.length) | 0];
                 A.battleEntDeep = 1;
                 try {
-                    const hpBefore = victim.hp;
-                    logPlay(u.side, cardIdOf(u.def), // W195: журнал — атака
-                        { u: victim }, "attack");
-                    damageUnit(victim, u.curAtk, u, "sword");
-                    crushHit(u, u.curAtk, hpBefore); // «Сокрушение»
-                    thicketSplash(u, victim); // «Древоброд глухой чащи»: всплеск
-                    venomApply(u, victim); // «Ядовитость»
-                    frostAttack(u, victim); // «Снежный элементаль»
-                    vampireHeal(u); // «Вампир»
-                    axeStrike(u); // «Лабрис основателя» (wt279, W81)
-                    staffAttackEcho(u, victim); // «Посох-реликвия»
+                    A.adjacentStrike(u, victim);
                 } finally {
                     A.battleEntDeep = 0;
                 }
-                refreshHud();
-                checkEnd();
             };
 
             // «Шаман гоблинов»: после призыва бесплатно разыгрывает случайного

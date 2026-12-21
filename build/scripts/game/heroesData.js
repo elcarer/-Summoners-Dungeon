@@ -82,14 +82,14 @@
         gobElite: { id: "gobElite", rarity: "rare", baseHp: 14,
                     elems: ["strength"], starter: "strength",
                     img: "6", ability: "nonPlaySummonAtk", abilityVal: 1 },
-        // W384 (юзер): «Мастера огня» — когда сторона наносит ЗАКЛИНАНИЯМИ
-        // 6+ урона в одном ходу (abilityNeed), база противника получает 2
-        // урона (abilityVal) — spellSixBase, см. heroSpellSix (arenaCards)
-        // и вызовы из damageUnit/damageBase (arenaDamage)
+        // «Мастера огня» (W385; W386 — порог 10): когда сторона наносит
+        // ЗАКЛИНАНИЯМИ 10+ урона в одном ходу (abilityNeed), база противника
+        // получает 2 урона (abilityVal) — spellSixBase, см. heroSpellSix
+        // (arenaCards) и вызовы из damageUnit/damageBase (arenaDamage)
         gobMaster: { id: "gobMaster", rarity: "rare", baseHp: 15,
                      elems: ["strength"], starter: "strength",
                      img: "8", ability: "spellSixBase", abilityVal: 2,
-                     abilityNeed: 6 },
+                     abilityNeed: 10 },
         boss: { id: "boss", rarity: "epic", baseHp: 18,
                 elems: ["strength"], starter: "strength",
                 img: "7", ability: "goblinDeathReplay" },
@@ -335,14 +335,14 @@
         // ── «Подземные ключи»: карты персонажей врагов (просил юзер).
         // 1-й этаж (арт heroes/17.png): Мудрость, 10♥, первое заклинание
         // боя даёт владельцу 2 энергии (firstSpellEnergy);
-        // 2-й этаж (арт heroes/18.png): Мудрость, 11♥, первое срабатывание
-        // своей ловушки в бою даёт владельцу 3 энергии (firstTrapEnergy;
-        // W307 — правка юзера, было 2);
-        // 3-й этаж (арт heroes/19.png): Мудрость, 12♥, первое срабатывание
-        // способности своего элементаля в бою — добор карты
-        // (firstElementalDraw).
-        // 4-й этаж (арт heroes/20.png): Мудрость, 13♥, первое накладывание
-        // «Заморожен» в бою применяет эффект ещё 2 раза (firstFrozenExtra).
+        // 2-й этаж (арт heroes/18.png): Мудрость, 11♥, первое за ход
+        // срабатывание своей ловушки даёт владельцу 1 энергию
+        // (firstTrapEnergy; W386 — правка юзера);
+        // 3-й этаж (арт heroes/19.png): Мудрость, 12♥, первое за ход
+        // срабатывание способности своего элементаля даёт владельцу
+        // 1 энергию (elementalEnergy; W386 — правка юзера).
+        // 4-й этаж (арт heroes/20.png): Мудрость, 13♥, при накладывании
+        // «Заморожен» на существо оно получает 1 урон (frozenHurt; W386).
         // 5-й этаж (арт heroes/21.png): Мудрость, 14♥, ваши заклинания
         // Мудрости ценой 4 стоят на 1 энергию меньше (wis4SpellDiscount).
         // 6-й этаж (арт heroes/22.png): Мудрость, 15♥, первая ваша
@@ -353,13 +353,13 @@
                      img: "17", ability: "firstSpellEnergy", abilityVal: 2 },
         wisWater: { id: "wisWater", rarity: "common", baseHp: 11,
                     elems: ["wisdom"], starter: "wisdom",
-                    img: "18", ability: "firstTrapEnergy", abilityVal: 3 },
+                    img: "18", ability: "firstTrapEnergy", abilityVal: 1 },
         wisSpirits: { id: "wisSpirits", rarity: "common", baseHp: 12,
                       elems: ["wisdom"], starter: "wisdom",
-                      img: "19", ability: "firstElementalDraw", abilityVal: 3 },
+                      img: "19", ability: "elementalEnergy", abilityVal: 1 },
         wisFlurry: { id: "wisFlurry", rarity: "common", baseHp: 13,
                      elems: ["wisdom"], starter: "wisdom",
-                     img: "20", ability: "firstFrozenExtra", abilityVal: 2 },
+                     img: "20", ability: "frozenHurt", abilityVal: 1 },
         wisMaster: { id: "wisMaster", rarity: "rare", baseHp: 14,
                      elems: ["wisdom"], starter: "wisdom",
                      img: "21", ability: "wis4SpellDiscount", abilityVal: 1 },
