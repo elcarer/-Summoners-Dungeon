@@ -82,9 +82,14 @@
         gobElite: { id: "gobElite", rarity: "rare", baseHp: 14,
                     elems: ["strength"], starter: "strength",
                     img: "6", ability: "nonPlaySummonAtk", abilityVal: 1 },
+        // W384 (юзер): «Мастера огня» — когда сторона наносит ЗАКЛИНАНИЯМИ
+        // 6+ урона в одном ходу (abilityNeed), база противника получает 2
+        // урона (abilityVal) — spellSixBase, см. heroSpellSix (arenaCards)
+        // и вызовы из damageUnit/damageBase (arenaDamage)
         gobMaster: { id: "gobMaster", rarity: "rare", baseHp: 15,
                      elems: ["strength"], starter: "strength",
-                     img: "8", ability: "strengthSpellReplay" },
+                     img: "8", ability: "spellSixBase", abilityVal: 2,
+                     abilityNeed: 6 },
         boss: { id: "boss", rarity: "epic", baseHp: 18,
                 elems: ["strength"], starter: "strength",
                 img: "7", ability: "goblinDeathReplay" },

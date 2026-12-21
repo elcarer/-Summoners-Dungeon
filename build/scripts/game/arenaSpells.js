@@ -35,6 +35,7 @@
                 "pillarEnergy", "aura",
                 "barkBeetle", "battleEnt", "anthar", // W309: карты 330–332
                 "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
+                "hobDeath", // W384: «Хобгоблин» (str348)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;
@@ -1726,7 +1727,6 @@
                     spendCard(handIdx, aim); // W194: цель в журнал боя
                     consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     heroFirstSpellEnergy("p"); // «Дуновение опасности»
-                    heroStrReplay("p", cardId, def); // «Мастера огня»
                     B.lastSpell.p = "str25"; // повтор самой себя — бесконечная цепочка
                     replaySpell(last, origin);
                     afterSpellPlayed("p");
@@ -1779,7 +1779,6 @@
                     // добор = (рука сейчас) + 2, итого «столько же и ещё +1»
                     discardHandDraw("p", B.hand.length + 2);
                 heroFirstSpellEnergy("p"); // «Дуновение опасности»: +1⚡ за 1-е заклинание
-                heroStrReplay("p", cardId, def); // «Мастера огня»
                 honorSpellAllyHeal("p", def); // «Святость»: случайный союзник +1♥
                 B.lastSpell.p = cardId;
                 afterSpellPlayed("p"); // «Заклинатель клинков» и его соседи

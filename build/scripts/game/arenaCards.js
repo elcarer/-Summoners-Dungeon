@@ -476,27 +476,47 @@
                 return (def.spell.dmg || 0) + (def.spell.brew ? (B.brewCasts || 0) : 0)
                     + altarBonus(side) + heroSpellBonus(def, side, toUnit, consume);
             };
-            // «Мастера огня» (strengthSpellReplay): первое сыгранное стороной
-            // заклинание стихии «Сила» возвращается в её руку (энергия уже
-            // потрачена). Сожжённая «Сожжением» карта из боя уходит — флаг не
-            // тратим, способность ждёт следующего заклинания. Бесплатные касты
-            // (руна-ловушка, повторы «Горящих рун») способность не считают.
-            A.heroStrReplay = function heroStrReplay(side, cardId, def) {
-                if (!B || B.heroFlags.strReplay[side]) return;
+            // «Мастера огня» (W384): новый ход — счётчик урона заклинаний и
+            // флаг «6+ уже сработало» с нуля для обеих сторон (как bioHit).
+            // Зовётся из playerTurnStart (arenaActions) и enemyTurn (aiPlay).
+            A.heroSpellTurnReset = function heroSpellTurnReset() {
+                if (!B || !B.heroFlags) return;
+                B.heroFlags.spellSix = { p: false, e: false };
+                B.heroFlags.spellDmgTurn = { p: 0, e: 0 };
+            };
+            // «Мастера огня» (spellSixBase, W384 — юзер): когда сторона
+            // наносит ЗАКЛИНАНИЯМИ 6+ урона в одном ходу (сумма ФАКТИЧЕСКОГО
+            // урона заклинаний за ход — B.heroFlags.spellDmgTurn; сброс в
+            // playerTurnStart/enemyTurn, как bioHit), база противника получает
+            // 2 урона (abilityVal; порог — abilityNeed = 6). Раз за ход
+            // (флаг spellSix). Зовётся из damageUnit/damageBase ПОСЛЕ
+            // фактического урона: src — запись источника { side, def } из
+            // стека A.dmgSrcStack, считаются только def.type === "spell"
+            // (ловушки, существа, постройки — нет; тики «Стены костров» —
+            // да, их деф — карта-заклинание). Урон самой способности идёт
+            // мимо счётчика: флаг ставится ДО damageBase, вызов под null-источником.
+            A.heroSpellSix = function heroSpellSix(dmg, src) {
+                if (!B || B.stopped || B.phase === "over"
+                    || !(dmg > 0) || !src || !src.def
+                    || src.def.type !== "spell") return;
+                const side = src.side;
+                if (side !== "p" && side !== "e") return;
                 const hd = heroDefOf(side);
-                if (!hd || hd.ability !== "strengthSpellReplay") return;
-                if (!def || def.type !== "spell" || def.elem !== "strength") return;
-                const hand = side === "p" ? B.hand : B.eHand;
-                const discard = side === "p" ? B.discard : B.eDiscard;
-                if (discard[discard.length - 1] !== cardId) return; // сожжена
-                discard.pop();
-                hand.push(cardId);
-                markFlyFrom(cardId, side); // прилетит из сброса (анимации руки)
-                B.heroFlags.strReplay[side] = true;
-                heroAbilUse(side, "strengthSpellReplay"); // W124: лог способностей
-                floatText(960, side === "p" ? 640 : 300,
-                    `↩ ${GAME_LOC.t(`card.${cardId}.name`)}`, 0x9fd489);
+                if (!hd || hd.ability !== "spellSixBase") return;
+                const hf = B.heroFlags;
+                const six = hf.spellSix || (hf.spellSix = { p: false, e: false });
+                if (six[side]) return;
+                const acc = hf.spellDmgTurn
+                    || (hf.spellDmgTurn = { p: 0, e: 0 });
+                acc[side] += dmg;
+                if (acc[side] < (hd.abilityNeed || 6)) return;
+                six[side] = true;
+                heroAbilUse(side, "spellSixBase"); // W124: лог способностей
+                const foe = side === "p" ? "e" : "p";
+                const n = hd.abilityVal || 2;
                 sfx("chpoc");
+                A.withDmgSrc(null, () => damageBase(foe, n,
+                    { x: 960, y: foe === "p" ? 840 : 240, fill: 0xff8f6e }));
             };
             // «Святость» (honZealot, W369 — правка юзера): когда сторона
             // разыгрывает заклинание стихии Честь, случайный союзник — своё

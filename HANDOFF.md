@@ -50,6 +50,27 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-21)
 
+- **W384 (правки юзера: карта «Хобгоблин», колоды «Банда гоблинов» /
+  «Мастера огня», способность «Мастера огня»)** — новая карта `str348`
+  «Хобгоблин» (Сила, редкая, призыв-Гоблин 4⚡ 3/3, `hobDeath: true`):
+  когда умирает ваш Гоблин — Хобгобин +1/+1 и 1 урон случайному соседнему
+  (верт/гориз) врагу (хук в `killUnit`, `arenaDamage.js`; пинг под
+  `withDmgSrc(null)`). `hobDeath` — в `PURGE_DEF_KEYS`/`HW_EFFECT_KEYS`/
+  `COPY_UNIT_ABILITY_KEYS`. «Банда гоблинов»: −`str13` −2`str26` −`str3`
+  −`str2`, +1`str30` (×2) +2`str15` (×3) +2`str348` — 12 карт. «Мастера
+  огня» (`gobMaster`): старая `strengthSpellReplay` удалена, новая
+  `spellSixBase` (6+ урона заклинаниями за ход → 2 по базе противника раз
+  в ход; `heroSpellSix` в `arenaCards.js`, счётчик `heroFlags.spellDmgTurn`/
+  `spellSix`, сброс `heroSpellTurnReset` в playerTurnStart/enemyTurn, вызовы
+  из `damageUnit`/`damageBase` — только `def.type === "spell"`); колода:
+  −`str22` +`str19` (×3) — 14 карт. Локали RU/EN, пулы наград/добора,
+  `aiBrainModel.js` (`--forget=gobMaster`). Сим-стенд
+  `for_work/_w384_test.js` — **28/0**; сим-смоук с `gobMaster,gob` — 8
+  боёв, 0 ошибок; `check.mjs str348` — 80 боёв, 0 сбоев, 0 ошибок
+  (сыграна 535 раз); браузерная проба `for_work/probe_w384.mjs` — **20/0**
+  (включая реальную смену хода). Смоук и лига не гонялись. Раздел —
+  `docs/journal.md` W384, механика — `docs/combat.md`. Арт
+  (`cards/strength/348.png`, `heroes/8.png`) — отдельным артовым коммитом.
 - **W383 (фикс драйвера симулятора)** — 2 «повисших» боя лиги W382 (сид
   20261666 бой 6441 `claytronic` — `honPure`; сид 20261667 бой 2149 `decThirst`
   — `claytronic`) больше не виснут. Причина: бой заканчивался в кадре отложенным

@@ -78,6 +78,7 @@
                 B.lifeLost = { p: false, e: false }; // новый ход — «в этот ход жизни ещё не теряли» (dec329, W297)
                 B.heroFlags.bioHit = { p: false, e: false }; // новый ход — «Биоугроза» (W83) снова может отразить раз
                 B.heroFlags.soulRiver = { p: false, e: false }; // «Река душ»: раз за ход снова
+                heroSpellTurnReset(); // W384: «Мастера огня» — счётчик урона заклинаний за ход с нуля
                 B.heroFlags.lastCard = { p: false, e: false }; // «Предвратие» (W95): раз за ход снова
                 B.heroFlags.toyDiscards = { p: 0, e: 0 }; // «Коробка игрушек» (W97; W363: 3-я карта): счётчик сбросов за ход — с нуля
                 B.chaosUsedP = false; // W221: способность «Искусственного мага» — снова первая карта

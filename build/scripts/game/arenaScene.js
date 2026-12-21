@@ -189,7 +189,6 @@
                     eFirstSummon: W || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
                     // флаги способностей карт персонажей: первое уронное
                     // заклинание боя; возврат первого погибшего гоблина;
-                    // возврат первого Силового заклинания («Мастера огня»);
                     // «Защита 1» первому строению («Лесной город»); повторный
                     // эффект первой сработавшей ловушки («Роща лоз»); возврат
                     // первой погибшей постройки («Хранитель рощи»); +1⚡ за
@@ -226,7 +225,11 @@
                         frozenExtra: { p: false, e: false },
                         mageDouble: { p: false, e: false },
                         deathReplay: { p: false, e: false },
-                        strReplay: { p: false, e: false },
+                        // W384: «Мастера огня» — суммарный урон заклинаний за
+                        // ход (сброс — новый ход, как bioHit) и флаг «6+ уже
+                        // сработало в этом ходу»
+                        spellDmgTurn: { p: 0, e: 0 },
+                        spellSix: { p: false, e: false },
                         builtGuard: { p: false, e: false },
                         firstBuilding: { p: false, e: false },
                         trapEcho: { p: false, e: false },

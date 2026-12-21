@@ -249,5 +249,15 @@
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "strength",
                   color: 0x9c4a3a, img: "strength/338" },
+        // W384 (спека юзера): карта Силы 348 «Хобгоблин» — «Призыв»:
+        // Гоблин 3/3 за 4⚡. Когда умирает ваш Гоблин — это существо
+        // получает +1/+1 и наносит 1 урон случайному соседнему (верт/гориз)
+        // врагу (hobDeath — хук в killUnit, arenaDamage)
+        str348: { type: "unit", cost: 4, atk: 3, hp: 3, speed: 1,
+                  creature: "goblin", hobDeath: true,
+                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "strength",
+                  color: 0x9c4a3a, img: "strength/348" },
     };
 })();

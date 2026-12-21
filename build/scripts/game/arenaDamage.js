@@ -479,6 +479,38 @@
                         }
                     }
                 }
+                // «Хобгоблин» (str348, W384 — спека юзера): когда умирает ваш
+                // Гоблин (существо, включая жетоны; сам погибший уже снят с
+                // поля), каждая живая копия Хобгоблина той же стороны получает
+                // +1/+1 и наносит 1 урон случайному соседнему (верт/гориз)
+                // врагу — существу или постройке; соседей нет — только +1/+1
+                if (wasOnField && u.def.type === "unit" && isGoblin(u.def)) {
+                    for (const v of B.units.slice()) {
+                        if (v.side !== u.side || !v.def.hobDeath
+                            || !B.units.includes(v)) continue;
+                        v.bonusAtk = (v.bonusAtk || 0) + 1;
+                        v.hp += 1;
+                        recalcAuras();
+                        const an = v.node.getChildByName("atk");
+                        if (an) an.text = String(v.curAtk);
+                        const hn = v.node.getChildByName("hp");
+                        if (hn) hn.text = String(v.hp);
+                        const vp = cellXY(v.col, v.row);
+                        floatText(vp.x, vp.y - 66, "+1⚔ +1♥", 0x9fd489);
+                        punch(v.node);
+                        sfx("chpoc");
+                        onBuff(v, 1, 1); // «Белая пуща» (W61)
+                        const foes = B.units.filter((t) => t.side !== v.side
+                            && B.units.includes(t)
+                            && Math.abs(t.col - v.col)
+                                + Math.abs(t.row - v.row) === 1);
+                        if (!foes.length) continue;
+                        const t = foes[(Math.random() * foes.length) | 0];
+                        const tp = cellXY(t.col, t.row);
+                        floatText(tp.x, tp.y - 66, "1", 0xff8f6e);
+                        A.withDmgSrc(null, () => damageUnit(t, 1, null, "dam"));
+                    }
+                }
                 // ловушки стороны погибшего: триггер «при гибели своего
                 // существа» (W340: не только ударом существа — «Устранение
                 // аварии» tim340 ждёт ЛЮБОЙ гибели своего существа:
@@ -1272,6 +1304,9 @@
                     floatText(dp.x, dp.y - 78, "◈", 0x8cd0ef);
                 }
                 target.hp -= amt;
+                // «Мастера огня» (W384): фактический урон заклинаний стороны
+                // копится за ход; 6+ — 2 урона базе противника (heroSpellSix)
+                heroSpellSix(amt, dmgSrc);
                 // «Прозрение» (wis344): когда носитель получает ФАКТИЧЕСКИЙ
                 // урон (защита/купол, съевшие всё, уроном не считаются —
                 // amt 0), владелец получает 1⚡ и берёт 1 карту. Срабатывает
@@ -1800,6 +1835,9 @@
                     }
                 }
                 if (side === "p") B.playerBase -= amount; else B.enemyBase -= amount;
+                // «Мастера огня» (W384): фактический урон заклинаний по базе
+                // тоже копится в счётчик хода (способность — heroSpellSix)
+                heroSpellSix(amount, src || A.curDmgSrc());
                 // W358: урон по базе игрока — лёгкая тряска экрана
                 if (side === "p" && !B.watch && A.screenShake)
                     A.screenShake(4 + Math.min(5, amount), 0.28);
