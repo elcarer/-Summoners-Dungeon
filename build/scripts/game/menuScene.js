@@ -416,6 +416,8 @@
                 ui.addChild(epRoot);
                 ctx.worldContainer.visible = false;
             },
+            // Эскейп = «Назад», как в колоде и настройках (W398, юзер)
+            update() { if (ctx.input.wasPressed("Escape")) scenes.go("menu"); },
             exit() {
                 window.__GAME.heroPick = null;
                 if (epRoot) { epRoot.destroy({ children: true }); epRoot = null; }
@@ -498,8 +500,9 @@
                     heroFace.visible = true;
                     previewId = null;
                 };
-                const hoverHint = T(t("menu.pickDeckHover"), 20, 0xbfae88,
-                    { wordWrap: true, wordWrapWidth: 236, align: "center" });
+                const hoverHint = T(t("menu.pickDeckHover"), 20, 0xd8c79d,
+                    { wordWrap: true, wordWrapWidth: 236, align: "center",
+                        stroke: { color: 0x1c1207, width: 5 } }); // обводка — читается на облаках
                 hoverHint.anchor.set(0.5, 0);
                 hoverHint.position.set(PV_X, PV_Y + 206);
                 hoverHint.eventMode = "none";
@@ -676,6 +679,10 @@
                 };
                 ui.addChild(dpRoot);
                 ctx.worldContainer.visible = false;
+            },
+            // Эскейп = «Назад» (W398, юзер); новая игра уже запускается — молчит
+            update() {
+                if (ctx.input.wasPressed("Escape") && !startingNewGame) scenes.go("heroPick");
             },
             exit() {
                 window.__GAME.deckPick = null;

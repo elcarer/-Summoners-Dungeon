@@ -1260,7 +1260,7 @@
             "menu.pickDeck": "CHOOSE A STARTING DECK",
             "menu.pickDeckSub": "{hero} — choose one of three starting decks",
             "menu.pickDeckHint": "Click a deck to start the game",
-            "menu.pickDeckHover": "Hover over a card name to see it",
+            "menu.pickDeckHover": "Hover over a card name\nto see it",
             "menu.pickDeckStart": "Start Game",
             "starter.gorbagMany.name": "Strength in Numbers",
             "starter.gorbagMany.desc": "Many small creatures",
