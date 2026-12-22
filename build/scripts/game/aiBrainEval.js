@@ -100,14 +100,15 @@
     const STATS = 19;
     const DECKK = 4; // вес среднего по колоде (как в обучении)
     // флаги «первый раз за бой» (B.heroFlags): способность уже потрачена.
-    // Новый флаг без переобучения сюда не добавлять — сеть его не знает
+    // Менять список — только вместе с переобучением: сеть знает лишь эти имена
     const ONCE = ["firstSpell", "delayMinus", "returnPlus", "spellEnergy", "trapEnergy",
-        "elementalDraw", "frozenExtra", "mageDouble", "deathReplay", "strReplay",
-        "builtGuard", "firstBuilding", "trapEcho", "buildReplay", "skeletonDig",
-        "digReward", "discardReplay", "skeletonStrike", "firstDeathHeal", "honorGuard",
+        "elementalDraw", "mageDouble", "deathReplay", "builtGuard", "firstBuilding",
+        "trapEcho", "buildReplay", "digReward", "discardReplay", "firstDeathHeal",
         "honorDash", "honorRelay", "firstCard", "speedAtk", "epicDiscount",
         "baseReflect", "trapReplay", "killSnipe", "baseHitBuild", "attackHeal",
-        "dmgReturn", "emptyHand"];
+        "dmgReturn", "emptyHand",
+        // W400: «Горбаг», «Мортис», «Леон фон Орэ», «Тордин» (счётчик 0–2)
+        "baseDmg", "firstSummonSlay", "hurtReflect", "enemySummonDelay"];
     function cardStat(d) {
         const is = (t) => (d.type === t ? 1 : 0), n = (x) => (x === true ? 1 : +x || 0);
         const el = d.elem ? [].concat(d.elem) : [];
@@ -282,6 +283,13 @@
                 P(rec && t + ".elem", full);
                 const ban = B.costBans && B.costBans[side]; // «Счетовод»
                 P(rec && t + ".ban", ban === null || ban === undefined ? 0 : 1);
+                // W400: обмен жизнями баз потрачен («Шестиглавый»); взята
+                // способность чужого героя («Обращение потока»); сколько карт
+                // сожжено — их возвращает «Поджигатель»
+                const ab = B.heroAbil && B.heroAbil[side], burnt = B.burnedCards && B.burnedCards[side];
+                P(rec && t + ".swap", ab && ab.baseSwapLow ? 1 : 0);
+                P(rec && t + ".copy", B.heroCopy && B.heroCopy[side] ? 1 : 0);
+                P(rec && t + ".burn", burnt ? Math.min(10, burnt.length) : 0);
             }
         }
 
