@@ -41,6 +41,9 @@
 // окно нового задания (notice). Вход (Лестница звезды) world.js ставит в
 // случайную доступную точку мира, на мини-карте его нет — путь к нему
 // показывает Лучевой компас (награда за любого босса подземелья).
+// W396 (юзер): правда Таннара выслушана — открывается q10 «Победа над
+// Шестиглавым» (startSix): налёты, города и концовка — sixHead.js и world.js;
+// здесь — квест, стрелка к боссу и разговор с головами перед боем (sixTalk).
 (function () {
     // kind: "wild" — победы над БРОДЯЧИМИ отрядами открытого мира
     // (счётчик kills), "win" — победа над любым врагом подземелья своей
@@ -72,16 +75,21 @@
         // героем). Выдан — открыт спуск на 2-й этаж; выполнен — открыт
         // спуск к Таннару (3-й этаж — со спекой юзера)
         { id: "q9", kind: "starTrials", gold: 0 },
+        // W396 (юзер): финальный босс. Выдаёт правда Таннара (startSix),
+        // закрывает победа над Шестиглавым (finishSix)
+        { id: "q10", kind: "sixHead", gold: 0 },
     ];
     const FINAL = "q7";
     const STAR = "q8";
     const TRIALS = "q9";
+    const SIX = "q10";
     const nextOf = (id) => {
         const i = QUESTS.findIndex((q) => q.id === id);
         if (i < 0 || i + 1 >= QUESTS.length) return null;
         const next = QUESTS[i + 1].id;
-        // q7/q8 — не «следующие у Глома», а финальная линия от драконов
-        return next === FINAL || next === STAR ? null : next;
+        // q7/q8 — не «следующие у Глома», а финальная линия от драконов;
+        // q10 — от Таннара (W396)
+        return next === FINAL || next === STAR || next === SIX ? null : next;
     };
 
     // Состояние на новый забег: первый квест активен и ещё не взят —
@@ -162,6 +170,27 @@
         if (G.saveRun) G.saveRun();
         return true;
     }
+    // ── Шестиглавый (W396) ──────────────────────────────────────────────
+    // Правда Таннара выслушана: квест q10 и налёты (GAME_SIX.start). Место
+    // свободно всегда — к Таннару ведёт только закрытый q9
+    function startSix(G) {
+        globalThis.GAME_SIX.start(G);
+        const Q = G.quests;
+        if (!Q || Q.done[SIX] || Q.active === SIX) return false;
+        Q.active = SIX;
+        Q.announced = true;
+        Q.notice = SIX;
+        return true;
+    }
+    // победа над ним (GAME_SIX.win): квест закрыт без окна награды — её
+    // место занимает концовка игры
+    function finishSix(G) {
+        const Q = G.quests;
+        if (!Q) return;
+        Q.done[SIX] = true;
+        if (Q.active === SIX) Q.active = null;
+        if (Q.notice === SIX) Q.notice = null;
+    }
     // открыт ли «Путь звезды» (квест идёт или выполнен) — world.js ставит вход
     function starPathOpen(G) {
         return !!(G && G.quests && (G.quests.active === STAR
@@ -234,6 +263,11 @@
             v.n = all.filter((e) => won[e]).length;
             v.total = all.length;
             for (const e of all) v[e] = won[e] ? "+" : "-";
+        }
+        // W396: счёт сожжённых городов (всего — когда карта уже известна)
+        if (q.id === SIX) {
+            const n = globalThis.GAME_SIX.counts(G);
+            v.burned = GAME_LOC.t(n.total ? "six.count" : "six.countN", n);
         }
         return v;
     }
@@ -487,6 +521,12 @@
         // W238: испытания — внутри «Пути звезды», стрелки в мире нет
         if (q.kind === "dragonStar" || q.kind === "starPath"
             || q.kind === "starTrials") return null;
+        // W396: к Шестиглавому — пока он на карте (летит, жжёт, сидит у
+        // пепелища); между налётами цели нет
+        if (q.kind === "sixHead") {
+            const st = globalThis.GAME_SIX.onMap(G);
+            return st ? { x: st.x, y: st.y } : null;
+        }
         if (q.kind === "wild") {
             // (W45, юзер) стрелка — только к КОНКРЕТНОЙ цели квеста, а не
             // «к любому дикому»: q1 не имеет монстра-цели (победи любых 3),
@@ -631,7 +671,7 @@
     // две кнопки «В бой!» / «Отказаться». Прощание после победы — та же
     // сцена с одной кнопкой «Закрыть». ctx.questModal глушит мир, как у
     // диалогов Глома. cur — общий: второе окно поверх первого не встаёт.
-    function openDragonDialog(ctx, { enc, farewell, lines: script, onFight, onDecline, onDone }) {
+    function openDragonDialog(ctx, { enc, farewell, lines: script, decline, onFight, onDecline, onDone }) {
         if (!ctx || !ctx.G || cur) return false;
         const G = ctx.G;
         const node = new PIXI.Container();
@@ -683,6 +723,7 @@
             li: 0, shown: 0, typing: false, acc: 0,
             primary: null, escapeBtn: null, fightBtn: null,
             vn, npcSp: npc, heroSp: hero, nameL, body, hint, typer: null,
+            decline: decline || "dragon.decline", // подпись отказа (W396)
             onFight, onDecline, onDone,
         };
         node.on("pointertap", () => advance());
@@ -732,7 +773,7 @@
         if (cur.kind === "dragonAsk") {
             cur.fightBtn = mk(t("dragon.fight"), 960 - 200,
                 () => pick(cur.onFight));
-            cur.escapeBtn = mk(t("dragon.decline"), 960 + 200,
+            cur.escapeBtn = mk(t(cur.decline), 960 + 200,
                 () => pick(cur.onDecline));
         } else {
             cur.escapeBtn = mk(t("quest.close"), 960,
@@ -767,6 +808,29 @@
             lines, onDone });
     }
 
+    // W396: разговор с Шестиглавым — то же окно. Говорят головы, каждая
+    // своей стихии, и два голоса внутри него; строка — «кто|текст», кто —
+    // стихия (имя — six.head.<стихия>), akralon/matuzorg или hero. Весь
+    // разговор — один раз за забег, дальше — одна реплика случайной головы.
+    // Отказ — «Отступить»: он не улетает (world.js, sixTalk)
+    function sixTalk(ctx, onFight, onDecline) {
+        const S = globalThis.GAME_SIX, st = S.stateOf(ctx.G);
+        const raw = GAME_LOC.arr(st && st.talked ? "six.again" : "six.talk");
+        const pick = st && st.talked && raw.length
+            ? [raw[(Math.random() * raw.length) | 0]] : raw;
+        const lines = pick.map((s) => {
+            const i = s.indexOf("|"), who = s.slice(0, i);
+            return { who, text: s.slice(i + 1),
+                name: who === "hero" ? null
+                    : who === "akralon" || who === "matuzorg"
+                        ? GAME_LOC.t("six.voice." + who) : GAME_LOC.t("six.head." + who) };
+        });
+        const ok = openDragonDialog(ctx, { enc: S.ENC, decline: "six.retreat",
+            lines: lines.length ? lines : undefined, onFight, onDecline });
+        if (ok && st) st.talked = true;
+        return ok;
+    }
+
     // реплика: имя говорящего, текст, подсветка портрета, подсказка «далее»
     function startLine(i) {
         cur.li = i;
@@ -776,13 +840,14 @@
         cur.typing = full.length > 0;
         cur.acc = 0;
         cur.nameL.text = cur.dragonEnc && L.who !== "hero"
-            ? dragonTitle(cur.dragonEnc)
+            ? L.name || dragonTitle(cur.dragonEnc)
             : speakerName(cur.ctx.G, L.who);
         cur.body.text = "";
         cur.hint.visible = false;
-        // говорящий подсвечен, слушающий притушен (новелльный приём)
-        const left = cur.dragonEnc ? "dragon" : "glom";
-        cur.npcSp.alpha = L.who === left ? 1 : 0.4;
+        // говорящий подсвечен, слушающий притушен (новелльный приём). W396:
+        // слева — любой, кроме героя: Таннар (who "tannar") и раньше
+        // говорил притушенным
+        cur.npcSp.alpha = L.who === "hero" ? 0.4 : 1;
         cur.heroSp.alpha = L.who === "hero" ? 1 : 0.4;
     }
 
@@ -1103,7 +1168,10 @@
             tannarTruth(ctx, () => {
                 G.tannarTruth = false;
                 G.tannarTruthDone = true;
+                // W396 (юзер): следом — задание «Победа над Шестиглавым»
+                startSix(G);
                 if (G.saveRun) G.saveRun();
+                showNotice(ctx);
             });
         }
     }
@@ -1167,6 +1235,8 @@
         startFinalQuest, dragonTalk, dragonFarewell,
         // W287: правда Таннара после награды (пробный хук и вызов из сцены)
         tannarTruth,
+        // W396: Шестиглавый — квест q10 и разговор перед боем
+        startSix, finishSix, sixTalk,
         // W233: «Путь звезды» — окно нового задания, открыт ли вход
         showNotice, starPathOpen, dragonsDone,
         // W238: испытания «Пути звезды» — спуск с 1-го этажа (q9 выдан)
@@ -1190,13 +1260,13 @@
                     speaker: L ? L.who : null,
                     name: L && L.who === "hero"
                         ? speakerName(cur.ctx.G, "hero")
-                        : dragonTitle(cur.dragonEnc),
+                        : (L && L.name) || dragonTitle(cur.dragonEnc),
                     header: null,
                     text: cur.body ? cur.body.text : cur.lines[0].text,
                     buttons: cur.phase === "choice"
                         ? (cur.kind === "dragonAsk"
                             ? [GAME_LOC.t("dragon.fight"),
-                                GAME_LOC.t("dragon.decline")]
+                                GAME_LOC.t(cur.decline)]
                             : [GAME_LOC.t("quest.close")])
                         : [],
                     modal: (cur.ctx.questModal || 0) > 0,

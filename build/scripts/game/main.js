@@ -114,6 +114,8 @@
                 uiTextures[`cache/${n}.png`] = await assets.loadTexture(`./images/ui/cache/${n}.png`);
             }),
         ]);
+        // W396: картина поражения — Шестиглавый сжёг все города (sixHead.js)
+        uiTextures["six_lose.jpg"] = await assets.loadTexture("./images/ui/six_lose.jpg");
         // фоны арен с нарисованной сеткой поля
         uiTextures["scenes/1.png"] = await assets.loadTexture("./images/scenes/1.png");
         uiTextures["scenes/2.png"] = await assets.loadTexture("./images/scenes/2.png");
@@ -302,13 +304,16 @@
             "./images/objects/star_gate.png");
         // города мира: images/sities/<стихия>/{0,1}.png — спрайты юзера
         // (0.png — столица 192×160, 1.png — обычный город 192×128);
-        // стихии — ключи ELEM_LOGO (тот же канонический список)
+        // стихии — ключи ELEM_LOGO (тот же канонический список).
+        // W396: {0,1}_burnt.png — их пепелища (Flow, for_work/w396; размер
+        // и место на холсте — как у целого города)
         const cityTex = {};
-        for (const e of Object.keys(GAME_DATA.ELEM_LOGO))
-            cityTex[e] = {
-                cap: await assets.loadTexture(`./images/sities/${e}/0.png`),
-                town: await assets.loadTexture(`./images/sities/${e}/1.png`),
-            };
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
+            const [cap, town, capBurnt, townBurnt] = await Promise.all(
+                ["0", "1", "0_burnt", "1_burnt"].map((n) =>
+                    assets.loadTexture(`./images/sities/${e}/${n}.png`)));
+            cityTex[e] = { cap, town, capBurnt, townBurnt };
+        }));
         // деревья лесных массивов: images/tiles/trees/<n>.png — спрайты
         // юзера 96px (слой объектов над тайлами чащи, просил юзер)
         const treeTex = [];
@@ -482,6 +487,9 @@
             // spawnBossSquad выбирает по энкаунтеру)
             dragonA: await assets.loadCharacter("./images/sprites/dragonA_256"),
             dragonM: await assets.loadCharacter("./images/sprites/dragonM_256"),
+            // W396: Шестиглавый (ряды 1–2 — арт юзера, 3–4 — Flow; сборка —
+            // for_work/w396/build_six.py)
+            sixHead: await assets.loadCharacter("./images/sprites/sixHead_256"),
         };
 
         // ── UI-корень: базовое разрешение 1920×1080, вписывается в окно ────
@@ -909,6 +917,10 @@
                     worldBossKilled: this.world.bossKilled
                         ? { ...this.world.bossKilled } : null,
                     worldBossFarewell: this.world.bossFarewell || null,
+                    // W396: налёты Шестиглавого — сожжённые города, пожар,
+                    // победа/поражение (sixHead.js); сам он — в worldWander
+                    worldSix: this.world.six
+                        ? JSON.parse(JSON.stringify(this.world.six)) : null,
                     // W287: непоказанная правда Таннара переживает перезапуск
                     // (игрок мог выйти прямо на экране награды)
                     tannarTruth: !!this.tannarTruth,
@@ -1325,6 +1337,8 @@
                 // на карте до диалога после награды)
                 bossKilled: r.worldBossKilled || null,
                 bossFarewell: r.worldBossFarewell || null,
+                // W396: налёты Шестиглавого
+                six: r.worldSix || null,
                 // W233: вход «Путь звезды»
                 starGate: r.worldStarGate || null,
                 // стихия точки появления (W31): смена героя — перенос

@@ -69,6 +69,7 @@
     // GAME_CITYFX.PAL, W226). Числа — из нарезки арта
     // (for_work/twr/build.py печатает их таблицей)
     const CFX = globalThis.GAME_CITYFX; // живые города (worldCityFx.js, W226)
+    const SIX = globalThis.GAME_SIX; // Шестиглавый: налёты и пепелища (sixHead.js, W396)
     // W254 (юзер): Дом алхимика — подход ближе ALCH_NEAR клеток к футпринту
     // открывает окно «Алхимия»; снова — только после отхода дальше ALCH_FAR
     const ALCH_NEAR = 1.2, ALCH_FAR = 2.2;
@@ -113,6 +114,10 @@
     const OMEN_ALPHA = 0.5;
     const OMEN_BLUR = 2.5; // мягкий край, но силуэт (крылья, хвост) читается
     const OMEN_FPS = 8; // взмахи крыльев тени (лист — 12 к/с)
+    // W396: Шестиглавый — от середины города до точки, где он висит и жжёт
+    // (сбоку от спрайта 288 px); касание шире драконьего — по его росту
+    const SIX_SIDE = 214;
+    const SIX_REACH = TS * 0.85 * SIX.SCALE / BOSS_SCALE;
     const WAND_AGGRO = TS * 4.5;
     const WAND_LEASH = TS * 9;
     // W233 (юзер): вход в финальное подземелье «Путь звезды» — Лестница
@@ -157,7 +162,7 @@
         let moatStats = null; // статистика мостов moats.png (тесты)
         let objLayer = null; // общий y-sort слой: деревья/горы/POI/герой
         let fxLayer = null; // всплывающие надписи — ВСЕГДА на переднем плане
-        let skyLayer = null; // тени пролетающих драконов (W208): над объектами
+        let skyLayer = null; // тени пролетающих драконов (W208), Шестиглавый в воздухе (W396): над объектами
         let bossShadows = []; // живые тени: { enc, spr, frames, t, ax..by, tx/ty }
         let omenBlur = null; // общий BlurFilter теней (один на вход в мир)
         let chunkHolder = null; // контейнер активных чанков рендера
@@ -216,6 +221,10 @@
         let gateDenyAt = 0; // последняя надпись «пока закрыт» (кулдаун 2.5 с)
         let gateDenyCount = 0; // сколько раз вход сказал «пока закрыт» (тесты)
         let compassFx = null; // луч Лучевого компаса: { t, node } (W233)
+        // W396: горящий город сцены { poi, fx } (сам пожар — six.fire в
+        // забеге), пламя голов босса и последний отказ у пепелища
+        let burning = null, sixBreath = null, ruinDenyAt = 0, ruinDenyCount = 0;
+        let runLost = false; // все города сожжены: выход из мира снимает забег
 
         // карта мира живёт в забеге: генерится по сиду один раз и
         // переживает переходы сцены (сейв хранит только сид)
@@ -720,7 +729,8 @@
                 names.shown.add(poi);
                 const t = new PIXI.Text({ text: poi.name, style: {
                     fontFamily: "Kereru", fontSize: 13,
-                    fill: poi.kind === "capital" ? 0xffd76a : 0xf0e6c8,
+                    fill: SIX.burned(G, poi) ? 0x9c8577 // W396: сожжён
+                        : poi.kind === "capital" ? 0xffd76a : 0xf0e6c8,
                     stroke: { color: 0x1c1207, width: 3 } } });
                 t.eventMode = "none";
                 const px = poi.gx * MS + MS / 2,
@@ -854,6 +864,14 @@
             t.eventMode = "none";
             return t;
         }
+        // имя над городом; у пепелища — с пометкой, пепельным (W396)
+        function cityLabel(c, sp, poi, size, fill, yOff) {
+            const dead = SIX.ashes(G, poi);
+            const lb = label(dead ? GAME_LOC.t("six.ruin", { name: poi.name }) : poi.name,
+                size, dead ? 0xb8a294 : fill, yOff);
+            c.addChild(lb);
+            c.userData = { sp, label: lb };
+        }
         function makeTown(poi) {
             const c = new PIXI.Container();
             // спрайт юзера images/sities/<стихия>/1.png: 288×192 = 9×6
@@ -862,12 +880,13 @@
             // масштаб нормируется по ширине, итог 9×6 у всех (W42);
             // анкер — низ footprint (якорь-клетка нижняя средняя, перед
             // входом), как у пещеры данжа (W39, юзер)
-            const sp = new PIXI.Sprite(ctx.cityTex[poi.elem].town);
+            const kind = SIX.ashes(G, poi) ? "townBurnt" : "town"; // W396
+            const sp = new PIXI.Sprite(ctx.cityTex[poi.elem][kind]);
             sp.anchor.set(0.5, 1);
             sp.scale.set(288 / sp.texture.width);
             c.addChild(sp);
-            liven(c, sp, poi, "town");
-            c.addChild(label(poi.name, 16, 0xf3e6c2, -195));
+            liven(c, sp, poi, kind);
+            cityLabel(c, sp, poi, 16, 0xf3e6c2, -195);
             c.position.set((poi.gx + 0.5) * TS, (poi.gy + 1) * TS);
             c.zIndex = (poi.gy + 1) * TS; // низ footprint — y-sort общий
             return c;
@@ -878,12 +897,13 @@
             // клетки (W41, юзер: города крупнее); нормировка по ширине —
             // 288px арты scale 1, старые 192px — 1.5 (W42); анкер — низ
             // footprint, как у пещеры данжа (W39)
-            const sp = new PIXI.Sprite(ctx.cityTex[poi.elem].cap);
+            const kind = SIX.ashes(G, poi) ? "capBurnt" : "cap"; // W396
+            const sp = new PIXI.Sprite(ctx.cityTex[poi.elem][kind]);
             sp.anchor.set(0.5, 1);
             sp.scale.set(288 / sp.texture.width);
             c.addChild(sp);
-            liven(c, sp, poi, "cap");
-            c.addChild(label(poi.name, 20, 0xf0c96a, -243));
+            liven(c, sp, poi, kind);
+            cityLabel(c, sp, poi, 20, 0xf0c96a, -243);
             c.position.set((poi.gx + 0.5) * TS, (poi.gy + 1) * TS);
             c.zIndex = (poi.gy + 1) * TS; // низ footprint — y-sort общий
             return c;
@@ -1447,6 +1467,19 @@
         function dragonTalk(s) {
             const Q = globalThis.GAME_QUESTS;
             if (!Q || !Q.dragonTalk) { fightSquad(s); return; }
+            // W396: Шестиглавый говорит шестью головами; «Отступить» — он
+            // остаётся, но не гонится, пока герой не отойдёт далеко (calm),
+            // а новый разговор — когда герой отступит и вернётся (touch)
+            if (s.enc === SIX.ENC) {
+                Q.sixTalk(ctx, () => { fightSquad(s); }, () => {
+                    s.touch = true;
+                    s.st.calm = true;
+                    s.aggro = false;
+                    G.world.battleCool = performance.now() + 1500;
+                    if (G.saveRun) G.saveRun();
+                });
+                return;
+            }
             Q.dragonTalk(ctx, s.enc,
                 () => { fightSquad(s); },
                 () => { dragonRefuse(s); });
@@ -1528,7 +1561,9 @@
         // лист — СВОЙ у мировых боссов (арт юзера, W145: Акралон —
         // dragonA, Матузорг — dragonM); боссу без своего листа — по
         // ПЕРВОЙ стихии героя (Акралон — эльф/Рост, Матузорг — гоблин/Сила)
-        const BOSS_SHEETS = { akralon: "dragonA", matuzorg: "dragonM" };
+        const BOSS_SHEETS = { akralon: "dragonA", matuzorg: "dragonM",
+            sixHead: "sixHead" };
+        const bossScale = (enc) => (enc === SIX.ENC ? SIX.SCALE : BOSS_SCALE);
         function bossSheet(enc) {
             const hd = globalThis.GAME_DATA.HEROES[
                 globalThis.GAME_DATA.ENCOUNTERS[enc].hero];
@@ -1550,12 +1585,13 @@
             // свечением охотника
             const sheet = bossSheet(st.enc);
             const sprite = new PIXI.AnimatedSprite(sheet.animations.walk_front, false);
+            const k = bossScale(st.enc);
             sprite.anchor.set(0.5, 1);
-            sprite.scale.set(BOSS_SCALE);
+            sprite.scale.set(k);
             const shadow = new PIXI.Graphics(); // эллипс ставит placeShadow
             const glow = new PIXI.Sprite(sprite.texture);
             glow.anchor.set(0.5, 1);
-            glow.scale.set(BOSS_SCALE * 1.24);
+            glow.scale.set(k * (st.enc === SIX.ENC ? 1.14 : 1.24));
             glow.tint = 0xff4a30;
             glow.blendMode = "add";
             glow.alpha = 0.45;
@@ -1629,15 +1665,19 @@
             return !g || Math.abs(p.gx - g.gx) > GATE_HALF + 4
                 || p.gy < g.gy - 11 || p.gy > g.gy + 5;
         }
-        function spawnBoss(enc) {
-            const D = globalThis.GAME_DATA;
-            // точка края (прилетает из-за края карты) — та, к которой за
-            // OMEN_SEC до спавна пролетела его тень (W208); тени не было —
-            // новая случайная
+        // точка края (прилетает из-за края карты) — та, к которой за
+        // OMEN_SEC до спавна пролетела его тень (W208); тени не было —
+        // новая случайная
+        function bossEdge(enc) {
             const om = G.world.bossOmen;
             const pre = om && om.day === (G.days || 0) ? om.at[enc] : null;
             if (pre) delete om.at[enc];
-            const { gx, gy } = pre || bossEdgeCell();
+            return pre || bossEdgeCell();
+        }
+        function spawnBoss(enc) {
+            if (enc === SIX.ENC) { spawnSix(); return; }
+            const D = globalThis.GAME_DATA;
+            const { gx, gy } = bossEdge(enc);
             const stop = bossPickStop(gx, gy);
             if (!stop) return; // все 12 точек заняты (пока босс один — не бывает)
             const st = {
@@ -1675,8 +1715,10 @@
             if (bossDue(enc)) spawnBoss(enc);
         }
         function bossDayIs(day) { return day >= 10 && day % 10 === 0; }
-        // чей черёд в день цикла (W209): по кругу WORLD_BOSSES
+        // чей черёд в день цикла (W209): по кругу WORLD_BOSSES. W396: идёт
+        // квест на Шестиглавого — каждый цикл его (драконов в мире уже нет)
         function bossOfDay(day) {
+            if (SIX.active(G)) return SIX.ENC;
             const B = globalThis.GAME_DATA.WORLD_BOSSES;
             return B[(day / 10 - 1) % B.length];
         }
@@ -1685,6 +1727,178 @@
             if (G.world.bossKilled && G.world.bossKilled[enc]) return false;
             const cur = G.world.wander["boss:" + enc];
             return !(cur && cur.alive);
+        }
+
+        // ── НАЛЁТ ШЕСТИГЛАВОГО (W396, юзер; правила — sixHead.js) ─────────
+        // fly → (над городом) burn → fly (к месту отдыха у ворот) → sit →
+        // leave. Полёт, погоня за героем и уход за край — общие с драконами
+        function spawnSix() {
+            const { gx, gy } = bossEdge(SIX.ENC), poi = SIX.pickCity(G);
+            if (!poi) return; // целых городов нет
+            const st = {
+                alive: true, x: (gx + 0.5) * TS, y: (gy + 0.5) * TS,
+                enc: SIX.ENC, deck: [...globalThis.GAME_DATA.ENCOUNTERS[SIX.ENC].core],
+                phase: "fly", leaveDay: null,
+                born: G.days || 0,      // день вылета (срок ухода — STAY_MAX)
+                raid: SIX.PER_RAID,     // сколько городов ещё сжечь за налёт
+            };
+            sixAim(st, poi);
+            G.world.wander[SIX.KEY] = st;
+            spawnBossSquad(st, SIX.KEY);
+        }
+        // цель налёта: город, сторона (откуда подлетел; у края карты —
+        // другая), точка над его боком и клетка отдыха у ворот
+        function sixAim(st, poi) {
+            const cx = (poi.gx + 0.5) * TS, W = G.world.map.w * TS;
+            let side = st.x < cx ? -1 : 1;
+            if (cx + side * SIX_SIDE < TS * 3 || cx + side * SIX_SIDE > W - TS * 3)
+                side = -side;
+            st.city = SIX.keyOf(poi);
+            st.side = side;
+            st.stop = sixRest(poi, side);
+            st.tx = cx + side * SIX_SIDE;
+            st.ty = poi.gy * TS; // на клетку выше низа города — он в воздухе
+        }
+        // где он сядет: клетка сбоку от ворот, до которой от них можно дойти
+        // (заливка в окне ±9 клеток) — к нему должно быть откуда подойти
+        function sixRest(poi, side) {
+            const c = px(poi), from = freeCellNear(c.x, c.y), R = 9;
+            const sx = Math.floor(from.x / TS), sy = Math.floor(from.y / TS);
+            const seen = new Set([sx + ":" + sy]), q = [[sx, sy]];
+            let best = q[0], bs = Infinity;
+            for (let i = 0; i < q.length; i++) {
+                const [x, y] = q[i];
+                const d = Math.hypot(x - poi.gx - side * 4, (y - poi.gy - 3) * 1.4);
+                if (d < bs) { bs = d; best = q[i]; }
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const nx = x + dx, ny = y + dy, k = nx + ":" + ny;
+                    if (Math.abs(nx - sx) > R || Math.abs(ny - sy) > R
+                        || seen.has(k) || !walkable(nx, ny)) continue;
+                    seen.add(k);
+                    q.push([nx, ny]);
+                }
+            }
+            return { gx: best[0], gy: best[1] };
+        }
+        // в полёте и над горящим городом он выше гор и крон (skyLayer, под
+        // туманом войны), на отдыхе — в общем y-sort с миром
+        function sixLift(s) {
+            const to = s.st.phase === "sit" ? objLayer : skyLayer;
+            if (s.sprite.parent !== to)
+                to.addChild(s.shadow, s.glow, s.sprite, s.label);
+        }
+        // долетел до города: с этого мига город потерян — пожар, весть игроку
+        function sixArrive(s) {
+            const poi = SIX.cityOf(G, s.st.city);
+            if (!poi || !SIX.burn(G, poi)) { sixNext(s); return; }
+            s.st.phase = "burn";
+            lightCity(poi);
+            // камера стоит на герое: город выше него и на экране — лента внизу
+            const dx = (poi.gx + 0.5) * TS - COMPONENTS.positionX[heroId];
+            const dy = (poi.gy - 2) * TS - COMPONENTS.positionY[heroId];
+            SIX.tellBurn(ctx, uiHud, poi, Math.abs(dx) < 1000 && dy < 60 && dy > -640);
+            if (ctx.sfx) ctx.sfx("alert");
+            if (uiHud.userData.mini) setMiniMode(miniMode); // точка города гаснет
+            if (G.saveRun) G.saveRun();
+        }
+        // отплевался: к следующему городу налёта (PER_RAID) или на отдых
+        function sixNext(s) {
+            const st = s.st;
+            st.raid = Math.max(0, (st.raid || 1) - 1);
+            st.phase = "fly";
+            const poi = st.raid > 0 ? SIX.pickCity(G) : null;
+            if (poi) sixAim(st, poi);
+            else {
+                st.city = null;
+                st.tx = (st.stop.gx + 0.5) * TS;
+                st.ty = (st.stop.gy + 0.5) * TS;
+            }
+            s.d.route = [[st.stop.gx, st.stop.gy]]; // поводок погони — от стоянки
+        }
+        // висит сбоку от города, мордами к нему: пасти раскрыты, пока льётся
+        // пламя (кадр BREATH_FRAME его ряда), чуть покачивается
+        function sixBurnTick(s) {
+            const st = s.st, f = SIX.stateOf(G).fire;
+            s.aggro = s.hunt = false;
+            if (!f || f.key !== st.city || f.t > SIX.BREATH_SEC + 0.5) {
+                if (sixBreath) { sixBreath.destroy(); sixBreath = null; }
+                sixNext(s);
+                return;
+            }
+            const row = st.side < 0 ? "right" : "left";
+            const y = st.ty + 3 * Math.sin(f.t * 5);
+            bossAnim(s, row);
+            if (f.t < SIX.BREATH_SEC) {
+                s.sprite.gotoAndStop(SIX.BREATH_FRAME);
+                if (!sixBreath && skyLayer) {
+                    const poi = SIX.cityOf(G, f.key), k = SIX.SCALE;
+                    const half = poi.kind === "capital" ? 88 : 70; // полвысоты города
+                    sixBreath = SIX.breathFx(skyLayer, {
+                        mouths: SIX.MOUTHS[row].map((m) => ({ ...m,
+                            x: st.tx + (m.x - 128) * k, y: st.ty + (m.y - 256) * k })),
+                        aim: { x: (poi.gx + 0.5) * TS + st.side * 34,
+                            y: (poi.gy + 1) * TS - half - 10, rx: 92, ry: half * 0.8 },
+                    });
+                }
+                if (sixBreath) sixBreath.step(f.t);
+            }
+            COMPONENTS.positionX[s.id] = st.tx;
+            COMPONENTS.positionY[s.id] = y;
+            COMPONENTS.ctrlVI[s.id] = COMPONENTS.ctrlVJ[s.id] = 0;
+        }
+        // город загорелся (или герой вернулся в мир, когда он уже горит)
+        function lightCity(poi) {
+            const pn = poiNodes && poiNodes.find((q) => q.poi === poi);
+            if (!pn) return;
+            const u = pn.node.userData;
+            burning = { poi, fx: SIX.burnFx(pn.node, { sp: u.sp, label: u.label,
+                ruin: ctx.cityTex[poi.elem][poi.kind === "capital" ? "capBurnt" : "townBurnt"],
+                seed: poi.gx * 31 + poi.gy }) };
+        }
+        // кадр пожара; догорел — на месте города пепелище. Последний город
+        // мира — игрок проиграл
+        function tickFire(dt) {
+            const six = SIX.stateOf(G), f = six && six.fire;
+            if (!f) return;
+            const poi = SIX.cityOf(G, f.key);
+            if (poi && (!burning || burning.poi !== poi)) lightCity(poi);
+            f.t += dt;
+            if (poi && f.t < SIX.BURN_SEC) {
+                burning.fx.step(f.t);
+                return;
+            }
+            six.fire = null;
+            burning = null;
+            if (poi) ruinCity(poi);
+            if (SIX.active(G) && !SIX.intact(G).length) six.lost = true;
+            if (G.saveRun) G.saveRun();
+        }
+        // узел города пересобирается: спрайт пепелища, дым, подпись
+        function ruinCity(poi) {
+            const pn = poiNodes && poiNodes.find((q) => q.poi === poi);
+            if (!pn) return;
+            const old = pn.node;
+            cityFx = cityFx.filter((r) => r.node !== old);
+            pn.node = poi.kind === "capital" ? makeCapital(poi) : makeTown(poi);
+            pn.node.visible = old.visible;
+            objLayer.addChild(pn.node);
+            old.destroy({ children: true });
+        }
+        // концовка после победы (трофей уже взят) и поражение, когда сгорел
+        // последний город: забег снимается, игрок — в меню (как проигрыш в
+        // бою без карт, arenaFlow). Сбрасывает забег exit() — после своего
+        // сохранения
+        function maybeSixWindow() {
+            const six = SIX.stateOf(G);
+            if (!six || ctx.questModal || worldLock) return;
+            if (six.ending) SIX.showEnding(ctx, () => {
+                six.ending = false;
+                if (G.saveRun) G.saveRun();
+            });
+            else if (six.lost) SIX.showLoss(ctx, () => {
+                runLost = true;
+                scenes.go("menu");
+            });
         }
 
         // ── ТЕНЬ ДРАКОНА (W208, юзер) ───────────────────────────────────
@@ -1732,11 +1946,13 @@
             ux = tx - cx; uy = ty - cy;
             const vl = Math.hypot(ux, uy) || 1;
             ux /= vl; uy /= vl;
-            const reach = Math.hypot(x1 - x0, y1 - y0) / 2 + 128 * OMEN_SCALE;
+            // W396: тень Шестиглавого крупнее драконьей
+            const scale = OMEN_SCALE * (enc === SIX.ENC ? SIX.OMEN_K : 1);
+            const reach = Math.hypot(x1 - x0, y1 - y0) / 2 + 128 * scale;
             spr.rotation = Math.atan2(ux, -uy); // голова кадра «спиной» — вверх
-            spr.scale.set(OMEN_SCALE);
+            spr.scale.set(scale);
             spr.position.set(cx - ux * reach, cy - uy * reach);
-            bossShadows.push({ enc, spr, frames, t: 0,
+            bossShadows.push({ enc, spr, frames, t: 0, scale,
                 ax: cx - ux * reach, ay: cy - uy * reach,
                 bx: cx + ux * reach, by: cy + uy * reach, tx, ty });
         }
@@ -1756,7 +1972,7 @@
                 s.texture = b.frames[Math.floor(b.t * OMEN_FPS) % b.frames.length];
                 // взмахи: размах крыльев «дышит» поперёк полёта
                 const flap = 0.5 + 0.5 * Math.sin(b.t * Math.PI * 2 * 1.3);
-                s.scale.set(OMEN_SCALE * (1 - 0.1 * flap), OMEN_SCALE);
+                s.scale.set(b.scale * (1 - 0.1 * flap), b.scale);
                 // концы пути за краем экрана; растворение — на всякий случай
                 s.alpha = OMEN_ALPHA * Math.min(1, k / 0.12, (1 - k) / 0.12);
             }
@@ -2233,6 +2449,12 @@
                 const s = (poi.kind === "capital" ? 6
                     : poi.kind === "tower" ? 5 : 4) * MS;
                 p.rect(poi.gx * MS - s / 2 + MS / 2, poi.gy * MS - s / 2 + MS / 2, s, s);
+                if (SIX.burned(G, poi)) { // W396: пепелище — чёрное с углями
+                    p.fill(0x1d1310);
+                    p.rect(poi.gx * MS, poi.gy * MS, MS, MS);
+                    p.fill(0xff6a2a);
+                    continue;
+                }
                 p.fill(poi.kind === "dungeon" ? 0xffe9b0
                     : poi.kind === "capital" ? 0xffd76a
                     : poi.kind === "tower" ? 0xa8c4d8 : ROOF[poi.elem]);
@@ -2803,7 +3025,8 @@
                         (p.kind === "town" || p.kind === "capital")
                         && p.gx === G.world.startCity.gx
                         && p.gy === G.world.startCity.gy);
-                    const pn = tw && poiNodes.find((n) => n.poi === tw);
+                    const pn = tw && !SIX.burned(G, tw) // W396: сгорел — некуда звать
+                        && poiNodes.find((n) => n.poi === tw);
                     const sp = pn && pn.node.children[0];
                     // свечение ВОКРУГ спрайта (стиль W58): копия спрайта
                     // чуть больше ПОД спрайтом — светится только кромка
@@ -3050,6 +3273,9 @@
                 }
                 globalThis.GAME_QUESTS.forcedClose(ctx); // диалог не сиротеет
                 globalThis.GAME_EQUIP.close(); // окно снаряжения (W253) — тоже
+                SIX.close(true); // W396: поражение/концовка — покажет вход в мир
+                burning = null; // узлы пожара и пламени уходят со слоем сцены
+                sixBreath = null;
                 // забег сохраняется и из мира (вход в пещеру/меню/настройки)
                 if (G.saveRun) G.saveRun();
                 // неактивные чанки (лежат в кэше, но не в layer) — вручную,
@@ -3110,6 +3336,12 @@
                 floaties = [];
                 if (layer) { layer.destroy({ children: true }); layer = null; }
                 if (uiHud) { uiHud.destroy({ children: true }); uiHud = null; }
+                // W396: все города сожжены — забег снят, как после проигрыша
+                if (runLost) {
+                    runLost = false;
+                    globalThis.GAME_META.clearRun();
+                    G.resetRun(G.starterId, G.starterDeck);
+                }
                 // W176/W177: ссылки тумана сгоревшего слоя не держим;
                 // текстуры (мягкое покрытие и холст мини-карты) — в утиль,
                 // destroy слоя их не трогает
@@ -3366,6 +3598,7 @@
                     bossDayTick(); // мировые боссы: спавн раз в 10 дней по очереди, уход (W136/W209)
                 }
                 updateBossShadows(ticker.deltaMS / 1000);
+                tickFire(ticker.deltaMS / 1000); // W396: горящий город
                 tickTowerFlags(); // W225: флаги наблюдательных башен вьются
                 CFX.tick(cityFx); // W226: живые города (только видимые)
                 CFX.tick(caveFx); // W227: живые входы подземелий (только видимые)
@@ -3399,7 +3632,10 @@
                 // «поручение выполнено» (W54) — своей кнопкой, затем окно
                 // поручения (W45) — кнопкой «Уйти»
                 if (ctx.input.wasPressed("Escape") && (ctx.questModal || 0) > 0) {
-                    if (globalThis.GAME_ALCHEMY.close()) {
+                    if (SIX.close()) {
+                        // W396: поражение/концовка — как их кнопка
+                        if (heroId === null) return; // ушли в меню
+                    } else if (globalThis.GAME_ALCHEMY.close()) {
                         // окно «Алхимия» (W254) закрыто — как «Уйти»
                     } else if (globalThis.GAME_CACHE.close()) {
                         // окно тайника (W264) закрыто — как «Уйти»/«Забрать»
@@ -3492,6 +3728,7 @@
                 // W229: прощание дракона после победы — до контактов отрядов,
                 // чтобы диалог не перебивался новой встречей с тем же боссом
                 maybeDragonFarewell();
+                maybeSixWindow(); // W396: концовка или поражение
                 // W233: окно нового задания «Путь звезды» — после прощания
                 // второго дракона (и прочих окон), один раз
                 if (G.quests && G.quests.notice && !G.world.bossFarewell
@@ -3511,6 +3748,7 @@
                             sy = COMPONENTS.positionY[s.id];
                         s.st.x = sx; s.st.y = sy; // сейв-состояние живёт с ним
                         placeShadow(s.shadow, s.sprite, sx, sy);
+                        if (s.enc === SIX.ENC) sixLift(s); // W396
                         // красное свечение охотничьего монстра (W67, юзер):
                         // копия спрайта ВОКРУГ него — кадр анимации и позиция
                         // следом за спрайтом, альфа пульсирует. W257 (юзер):
@@ -3538,7 +3776,14 @@
                         // с противником в самом подземелье). После
                         // «Убежать»/поражения 3с бой не начинается
                         // (просил юзер волна 15 — успеть отбежать)
-                        if (dHero < TS * 0.85
+                        // W396: Шестиглавый крупнее — касание шире
+                        const six = s.enc === SIX.ENC;
+                        const reach = six ? SIX_REACH : TS * 0.85;
+                        if (six) {
+                            if (s.touch && dHero > reach + TS * 1.5) s.touch = false;
+                            if (s.st.calm && dHero > WAND_AGGRO * 2.6) s.st.calm = false;
+                        }
+                        if (dHero < reach && !s.touch
                             && performance.now() >= (G.world.battleCool || 0)) {
                             // W229: дракон сначала говорит, а не бьёт сразу;
                             // отказавший/прощающийся дракон (peaceful) больше
@@ -3554,6 +3799,11 @@
                         // напрямую (контроллер с осями 0 позицию не трогает);
                         // долетел — сел на точку (leaveDay = +5 дней) или
                         // улетел за край (alive:false, сцена снимет отряд)
+                        // W396: над горящим городом — свой кадр
+                        if (six && s.st.phase === "burn") {
+                            sixBurnTick(s);
+                            continue;
+                        }
                         if (s.kind === "boss"
                             && (s.st.phase === "fly" || s.st.phase === "leave")) {
                             s.aggro = false;
@@ -3565,7 +3815,8 @@
                             // — тоже: раньше он догонял героя, «долетал»
                             // до него и садился телепортом на свою точку,
                             // а улетающий исчезал прямо у героя
-                            const chase = !s.st.peaceful && dHero < WAND_AGGRO * 2
+                            const chase = !s.st.peaceful && !s.st.calm
+                                && dHero < WAND_AGGRO * 2
                                 && performance.now() >= (G.world.battleCool || 0);
                             s.hunt = chase;
                             const btx = chase ? hx : s.st.tx;
@@ -3576,9 +3827,15 @@
                                 * ticker.deltaMS / 1000, 1);
                             if (!chase && bd <= Math.max(step * 1.5, TS / 3)) {
                                 if (s.st.phase === "fly") {
-                                    s.st.phase = "sit";
-                                    s.st.leaveDay = (G.days || 0) + 5;
                                     s.st.x = s.st.tx; s.st.y = s.st.ty;
+                                    if (six && s.st.city) sixArrive(s);
+                                    else {
+                                        s.st.phase = "sit";
+                                        s.st.leaveDay = six
+                                            ? Math.min((G.days || 0) + SIX.REST,
+                                                s.st.born + SIX.STAY_MAX)
+                                            : (G.days || 0) + 5;
+                                    }
                                 } else {
                                     s.st.alive = false;
                                     s.gone = true;
@@ -3623,7 +3880,8 @@
                             ? WAND_AGGRO * 2 : WAND_AGGRO;
                         const hgx = Math.floor(hx / TS), hgy = Math.floor(hy / TS);
                         const sgx = Math.floor(sx / TS), sgy = Math.floor(sy / TS);
-                        const battleCool = performance.now() < (G.world.battleCool || 0);
+                        const battleCool = performance.now() < (G.world.battleCool || 0)
+                            || !!s.st.calm; // W396: «Отступить» — не гонится
                         const wasAggro = s.aggro;
                         if (!s.aggro && !battleCool && dHero < aggroR
                             && dRoute < WAND_LEASH
@@ -3749,6 +4007,7 @@
                     }
                 }
                 let bestPoi = null, bestKind = null, bestD = Infinity;
+                let ruin = null; // W396: у ворот сожжённого города
                 for (const p of G.world.map.pois) {
                     const c = px(p);
                     const d = Math.hypot(c.x - hx, c.y - hy);
@@ -3761,6 +4020,7 @@
                     // перед воротами (диагональ 45px ещё молчит)
                     if ((p.kind === "town" || p.kind === "capital")
                         && d < TS * 1.3) {
+                        if (SIX.burned(G, p)) { ruin = p; continue; }
                         // (W49, юзер) 3с после выхода вход в ЭТОТ же город
                         // закрыт — ворота можно спокойно пройти мимо; в
                         // другие города и после остывания вход как был
@@ -3773,6 +4033,15 @@
                         && (bestKind !== "city" || d <= bestD)) {
                         bestD = d; bestPoi = p; bestKind = "cave";
                     }
+                }
+                // W396 (юзер): в сожжённый город не войти — только надпись
+                // (кулдаун 2.5 с, как у закрытых арок)
+                if (ruin && !bestPoi && performance.now() - ruinDenyAt > 2500) {
+                    ruinDenyAt = performance.now();
+                    ruinDenyCount++;
+                    if (ctx.sfx) ctx.sfx();
+                    floatText(GAME_LOC.t(ruin.kind === "capital"
+                        ? "six.denyCap" : "six.denyTown"), hx, hy, 0xffa36a);
                 }
                 if (bestPoi) {
                     const p = bestPoi;
@@ -4257,6 +4526,50 @@
                     let n = 0;
                     for (const s of squads) if (s.kind !== "boss") { s.gone = true; n++; }
                     return n;
+                },
+                // W396 (тесты): Шестиглавый — забег, пожар, пламя, отказы; узел
+                // города key — какой спрайт и подпись. sixRaid(key, at) — налёт
+                // на этот город сейчас (at — откуда, мировые px); sixRaid()
+                // — на ближайший к герою, квест откроется сам: посмотреть
+                // босса без прохождения сюжета
+                six: (key) => {
+                    const poi = key && SIX.cityOf(G, key);
+                    const pn = poi && poiNodes && poiNodes.find((q) => q.poi === poi);
+                    return {
+                        state: SIX.stateOf(G) ? JSON.parse(JSON.stringify(SIX.stateOf(G))) : null,
+                        boss: G.world.wander && G.world.wander[SIX.KEY]
+                            ? { ...G.world.wander[SIX.KEY], deck: undefined } : null,
+                        counts: SIX.counts(G), left: SIX.intact(G).length,
+                        burning: burning ? { key: SIX.keyOf(burning.poi),
+                            flames: burning.fx.flames } : null,
+                        breath: !!sixBreath, deny: ruinDenyCount,
+                        banner: SIX.bannerInfo(), win: SIX.winInfo(),
+                        node: pn ? { label: pn.node.userData.label.text,
+                            kids: pn.node.children.map((q) => q.label || q.constructor.name),
+                            fx: cityFx.some((r) => r.node === pn.node && /Burnt$/.test(r.kind)),
+                        } : null,
+                    };
+                },
+                sixRaid: (key, at) => {
+                    if (!SIX.stateOf(G)) globalThis.GAME_QUESTS.startSix(G);
+                    const far = (p) => Math.hypot(px(p).x - COMPONENTS.positionX[heroId],
+                        px(p).y - COMPONENTS.positionY[heroId]);
+                    const poi = key ? SIX.cityOf(G, key)
+                        : SIX.intact(G).sort((a, b) => far(a) - far(b))[0];
+                    if (!poi) return false;
+                    if (!key) at = { x: px(poi).x - 900, y: px(poi).y - 300 };
+                    if (!G.world.wander[SIX.KEY] || !G.world.wander[SIX.KEY].alive) spawnSix();
+                    const s = squads.find((q) => q.enc === SIX.ENC);
+                    if (!s) return false;
+                    if (at) {
+                        COMPONENTS.positionX[s.id] = s.st.x = at.x;
+                        COMPONENTS.positionY[s.id] = s.st.y = at.y;
+                    }
+                    s.st.phase = "fly";
+                    s.st.raid = 1;
+                    sixAim(s.st, poi);
+                    s.d.route = [[s.st.stop.gx, s.st.stop.gy]];
+                    return { ...s.st, deck: undefined };
                 },
                 // живые города (тесты, W226): записи украшений
                 // GAME_CITYFX.decorate (узел, пламя, свет, флаги, частицы)

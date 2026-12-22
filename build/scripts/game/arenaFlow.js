@@ -1093,9 +1093,15 @@
                             if (G.activeEnemy.wander && G.world.wander
                                 && !G.activeEnemy.worldBoss)
                                 G.world.wander[G.activeEnemy.wander].alive = false;
+                            // W396: Шестиглавый — финальный босс: с карты
+                            // уходит сразу (без прощания), квест закрыт;
+                            // концовку покажет мир после трофея
+                            if (G.activeEnemy.worldBoss
+                                && G.activeEnemy.enc === globalThis.GAME_SIX.ENC)
+                                globalThis.GAME_SIX.win(G);
                             // мировой босс (W136): побеждён — больше
                             // никогда не появляется (реестр в сейве мира)
-                            if (G.activeEnemy.worldBoss && G.world) {
+                            else if (G.activeEnemy.worldBoss && G.world) {
                                 G.world.bossKilled = G.world.bossKilled || {};
                                 const enc = G.activeEnemy.enc;
                                 G.world.bossKilled[enc] = true;

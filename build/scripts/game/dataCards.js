@@ -666,8 +666,9 @@
     const SECRET_HEROES = { gob: "strFire", dec: "spectre", grw: "mycGrowth",
         hon: "honPure", tim: "claytronic", wis: "accountant" };
     // W374: герои, которые уже участвуют в лиге и турнирах (пул лиги —
-    // тот же, что у for_work/sim_fast.mjs), но ещё не спавнятся в мире:
-    // квест/энкаунтер Шестиглавого добавим позже. id энкаунтеров
+    // тот же, что у for_work/sim_fast.mjs), но в таблицах врагов мира и
+    // подземелий их нет: Шестиглавый — финальный босс (налёты на города,
+    // sixHead.js, W396). id энкаунтеров
     // (ENCOUNTERS.<id> — герой и ядро колоды); в HERO_FOE_ORDER — для
     // вкладки «Герои».
     const LEAGUE_HEROES = ["sixHead"];

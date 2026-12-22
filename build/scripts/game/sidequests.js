@@ -50,6 +50,13 @@
     function poiByKey(G, key) {
         return citiesOf(G).find((p) => keyOf(p) === key) || null;
     }
+    // W396: город сожжён Шестиглавым — войти в него уже нельзя
+    const burned = (G, poi) => !!(globalThis.GAME_SIX && globalThis.GAME_SIX.burned(G, poi));
+    // город есть на карте и цел — в нём можно закончить поручение
+    const liveCity = (G, key) => {
+        const p = poiByKey(G, key);
+        return p && !burned(G, p) ? p : null;
+    };
 
     // Тело города в открытом мире — препятствие (W42, юзер): спрайт
     // 9 клеток шириной (колонки gx-4..gx+4), высота 6 рядов у города
@@ -206,7 +213,8 @@
     // Город-адресат письма: случайный в ~2–3 экранах (110–200 клеток по
     // прямой, W49 юзер); кандидатов нет — из трёх самых дальних
     function letterTarget(G, fromPoi) {
-        const all = citiesOf(G).filter((p) => keyOf(p) !== keyOf(fromPoi));
+        const all = citiesOf(G).filter((p) => keyOf(p) !== keyOf(fromPoi)
+            && !burned(G, p)); // W396: в пепелище письмо не отдать
         if (!all.length) return null;
         const far = all.filter((p) => {
             const d = Math.hypot(p.gx - fromPoi.gx, p.gy - fromPoi.gy);
@@ -681,7 +689,8 @@
     // багом W60-шаблона очистки диких точек — ключ "wild:q<город>" был
     // неотличим от "wild:<стихия>:<индекс>" — или пересборкой мира);
     // письмо с адресатом, которого на карте больше нет, — новый город.
-    // Вызывается миром при входе (после ensureWander, до спавна отрядов)
+    // Вызывается миром при входе (после ensureWander, до спавна отрядов) и
+    // пожаром города (W396, GAME_SIX.burn)
     function repairQuests(G) {
         const sq = stateOf(G);
         if (!sq || !G.world || !G.world.map) return 0;
@@ -693,8 +702,9 @@
         for (const a of sq.active.slice()) {
             if (a.type === "rare") {
                 // редкость несётся в город-заказчик; город пропал (мир
-                // пересобран) — поиск сбрасывается (нести некому)
-                if (!poiByKey(G, a.city)) {
+                // пересобран) или сожжён (W396) — поиск сбрасывается
+                // (нести некому)
+                if (!liveCity(G, a.city)) {
                     sq.active.splice(sq.active.indexOf(a), 1);
                     n++;
                 }
@@ -715,9 +725,13 @@
                     a.elem = near.elem;
                 }
                 if (spawnHuntMob(G, a)) n++;
-            } else if (a.type === "letter" && !poiByKey(G, a.target)) {
+            } else if (a.type === "letter" && !liveCity(G, a.target)) {
+                // адресат пропал или сожжён (W396) — письмо идёт в другой
+                // город; целых не осталось — поручение снимается
                 const tgt = letterTarget(G, poiByKey(G, a.city) || heroCell());
-                if (tgt) { a.target = keyOf(tgt); n++; }
+                if (tgt) a.target = keyOf(tgt);
+                else sq.active.splice(sq.active.indexOf(a), 1);
+                n++;
             }
         }
         return n;
