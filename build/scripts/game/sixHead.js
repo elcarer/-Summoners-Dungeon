@@ -90,11 +90,6 @@
         if (globalThis.GAME_SIDEQ) globalThis.GAME_SIDEQ.repairQuests(G);
         return true;
     }
-    // живой босс на карте (состояние отряда) или null
-    function onMap(G) {
-        const st = G && G.world && G.world.wander && G.world.wander[KEY];
-        return st && st.alive ? st : null;
-    }
     // побеждён: с карты уходит навсегда, квест закрыт, мир ждёт концовку
     // (её откроет вход в мир после трофея)
     function win(G) {
@@ -584,7 +579,7 @@
         ENC, KEY, PER_RAID, REST, STAY_MAX, BURN_SEC, BREATH_SEC, SCALE, OMEN_K,
         BREATH_FRAME, MOUTHS,
         start, stateOf, active, keyOf, citiesOf, cityOf, burned, ashes, intact, pickCity,
-        counts, burn, onMap, win,
+        counts, burn, win,
         burnFx, breathFx, tellBurn, showLoss, showEnding, close,
         // пробы: что сейчас на экране
         bannerInfo: () => (ban && !ban.c.destroyed ? { title: ban.title, sub: ban.sub, low: ban.low } : null),
