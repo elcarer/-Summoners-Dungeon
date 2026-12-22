@@ -10,7 +10,7 @@
 //
 // Списки файлов синхронизированы с loadAssets() в cityEditor.html
 // (sheets/WALL_NAMES/LAIR_OF/CATALOG/ELEMS парсятся отсюда же, деревья 1..10
-// и горы 1..6 — как в циклах loadAssets; здания — по стихиям, W211).
+// и горы 1..16 по стихиям — как в циклах loadAssets; здания — по стихиям, W211).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -52,7 +52,9 @@ for (const n of sheets) files.push(`images/tiles/${n}.png`);
 files.push("images/tiles/moats_64.png");
 files.push("images/tiles/swamp_64.png"); // W257: болота городов Тлена
 for (let n = 1; n <= 10; n++) files.push(`images/tiles/trees/${n}.png`);
-for (let n = 1; n <= 6; n++) files.push(`images/tiles/montain/${n}.png`);
+// горы — по стихиям (W393): montain/<стихия>/1..16.png
+for (const e of elems)
+    for (let n = 1; n <= 16; n++) files.push(`images/tiles/montain/${e}/${n}.png`);
 for (const e of elems)
     for (const f of bldFiles) files.push(`images/buildings/${e}/${f}`);
 for (const lair of lairs) {

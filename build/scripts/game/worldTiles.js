@@ -455,11 +455,13 @@
         return { container: c, stats: st };
     }
 
-    // ── горы (просил юзер): спрайты montain/1..6.png вместо заглушки,
-    // ТОТ ЖЕ СЛОЙ ОБЪЕКТОВ, что деревья (общий y-sort сцены). ГУСТО
-    // (просил юзер: спрайтов больше, близко друг к другу — в хребте
-    // без просветов-дырок): ~75% горных клеток со спрайтом, БЕЗ
-    // прореживания — кроны 64–128px на шаге 32px смыкаются в массив.
+    // ── горы (просил юзер): спрайты вместо заглушки, ТОТ ЖЕ СЛОЙ
+    // ОБЪЕКТОВ, что деревья (общий y-sort сцены). ГУСТО (просил юзер:
+    // спрайтов больше, близко друг к другу — в хребте без просветов-
+    // дырок): ~75% горных клеток со спрайтом, БЕЗ прореживания — горы
+    // 70–135px на шаге 32px смыкаются в массив. W393 (юзер): набор — по
+    // стихии ЗОНЫ клетки (mtnTex[стихия], montain/<стихия>/1..16.png):
+    // хребет на стыке зон — наполовину снежный, наполовину песчаный.
     // Правило чисто хэшевое, чанковые границы не рвут раскладку
     function mountAnchor(map, seed, x, y) {
         const GEN = globalThis.GAME_WORLDGEN, T = GEN.T;
@@ -475,8 +477,10 @@
         const xe = Math.min(W, x0 + CHUNK), ye = Math.min(H, y0 + CHUNK);
         for (let j = y0; j < ye; j++) for (let i = x0; i < xe; i++) {
             if (!mountAnchor(map, seed, i, j)) continue;
-            const tex = mtnTex[(GEN.hash2(i, j, seed ^ 0x4d72)
-                * mtnTex.length) | 0];
+            const set = mtnTex[GEN.ELEMS[map.zone[j * W + i]]]
+                || mtnTex.strength;
+            const tex = set[(GEN.hash2(i, j, seed ^ 0x4d72)
+                * set.length) | 0];
             const spr = new PIXI.Sprite(tex);
             spr.anchor.set(0.5, 1);
             spr.scale.x = GEN.hash2(i, j, seed ^ 0x4d73) < 0.5 ? -1 : 1;

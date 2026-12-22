@@ -517,7 +517,7 @@
                 objs.push(...tr.sprites);
                 treeCount += tr.trees;
             }
-            if (ctx.mountainTex && ctx.mountainTex.length) {
+            if (ctx.mountainTex) {
                 const mt = globalThis.GAME_WORLDTILES.renderMountainsChunk(
                     map, ctx.mountainTex, TS, G.world.seed, x0, y0);
                 objs.push(...mt.sprites);

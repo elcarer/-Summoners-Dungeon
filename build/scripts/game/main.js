@@ -245,12 +245,17 @@
             }
             swampCitySheet = { textures, ts: 64 };
         } catch (e) { console.warn("swamp_64.png:", e && e.message); }
-        // горы: images/tiles/montain/<n>.png — спрайты юзера на слой
-        // объектов (общий y-sort с деревьями, просил юзер)
-        const mountainTex = [];
-        for (let n = 1; n <= 6; n++)
-            mountainTex.push(await assets.loadTexture(
-                `./images/tiles/montain/${n}.png`));
+        // горы: слой объектов (общий y-sort с деревьями, просил юзер).
+        // W393 (юзер): свой набор у каждой стихии — снежные у Времени,
+        // песчаник у Чести… images/tiles/montain/<стихия>/1..16.png (Flow,
+        // два листа: 1–4 и 9–12 большие, 5–8 и 13–16 малые);
+        // mountainTex[стихия] = [16 текстур]
+        const mountainTex = {};
+        const mountainNs = Array.from({ length: 16 }, (_, k) => k + 1);
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).map(async (e) => {
+            mountainTex[e] = await Promise.all(mountainNs.map(
+                (n) => assets.loadTexture(`./images/tiles/montain/${e}/${n}.png`)));
+        }));
         // входы подземелий (W210, юзер: у каждого данжа свой вход по
         // лору): images/objects/dungeons/<id данжа>.png — ширина ≤192
         // (6 клеток футпринта), проём внизу по центру; ключи — CAVES
@@ -1167,7 +1172,7 @@
             moatsTex,    // тайлы мостов images/tiles/moats.png (11 видов)
             moatsCityTex, // мосты городов moats_64.png (64px, 1:1)
             swampCitySheet, // болота городов Тлена swamp_64.png (64px, 1:1; W257)
-            mountainTex, // спрайты гор images/tiles/montain (слой объектов)
+            mountainTex, // горы images/tiles/montain/<стихия> (слой объектов, W393)
             caveTex,     // входы подземелий images/objects/dungeons/<id> (W210)
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
             alchTex,     // дома алхимика мира images/objects/alchemy/<стихия> (W254)
