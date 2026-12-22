@@ -281,6 +281,9 @@
         // Герой задаёт жизни базы в бою, стихии колоды (и стартовую
         // колоду) и особую способность (просил юзер). Карточки — полные
         // лица юзера images/heroes/<img>.png 230×338; подписи под ними.
+        // «Назад» здесь и в выборе колоды — внизу по центру, как в остальных
+        // меню (W398, юзер): место кнопки одно, панели кончаются над ней
+        const PICK_BACK = { x: 960, y: 1017 };
         let epRoot = null;
         scenes.add("heroPick", {
             enter() {
@@ -304,23 +307,23 @@
                 const title = T(t("menu.pickHero"), 96, 0xf0c96a,
                     { stroke: { color: 0x241505, width: 9 } });
                 title.anchor.set(0.5, 0);
-                title.position.set(960, 26);
+                title.position.set(960, 8);
                 title.eventMode = "none";
                 epRoot.addChild(title);
                 const sub = T(t("menu.pickHeroSub"), 30, 0xd8c79d,
                     { stroke: { color: 0x1c1207, width: 7 } }); // обводка — читается на пёстрой карте
                 sub.anchor.set(0.5, 0);
-                sub.position.set(960, 138);
+                sub.position.set(960, 112);
                 sub.eventMode = "none";
                 epRoot.addChild(sub);
 
                 const cards = [];
                 // Сетка 3×2 (просил юзер): 5 стартовых героев + пустой слот
-                // под будущего героя следующей стихии. Панель 410×430,
-                // ряды y=400/855, колонны x=480/960/1440 — всё в кадре 1920×1080
-                const PW = 410, PH = 430, GAPX = 70;
+                // под будущего героя следующей стихии. Панель 410×392,
+                // ряды y=356/770, колонны x=480/960/1440; низ — 966, ниже «Назад»
+                const PW = 410, PH = 392, GAPX = 70;
                 const colX = (k) => 960 + (k % 3 - 1) * (PW + GAPX);
-                const rowY = (k) => k < 3 ? 400 : 855;
+                const rowY = (k) => k < 3 ? 356 : 770;
                 GAME_DATA.HERO_ORDER.forEach((id, k) => {
                     const h = GAME_DATA.HEROES[id];
                     const cx = colX(k);
@@ -334,13 +337,13 @@
                     c.addChild(panel);
                     const face = new PIXI.Sprite(uiTex(`heroes/${h.img}.png`));
                     face.anchor.set(0.5, 0);
-                    face.scale.set(0.72); // 230×338 → ~166×244
-                    face.position.set(0, -200);
+                    face.scale.set(0.65); // 230×338 → ~150×220
+                    face.position.set(0, -183);
                     c.addChild(face);
                     const name = T(t(`hero.${id}.name`), 36, 0xf0c96a,
                         { stroke: { color: 0x241505, width: 6 } });
                     name.anchor.set(0.5, 0);
-                    name.position.set(0, 52);
+                    name.position.set(0, 44);
                     name.eventMode = "none";
                     c.addChild(name);
                     const statLine = T(
@@ -349,13 +352,13 @@
                         }`,
                         20, 0xd8c79d);
                     statLine.anchor.set(0.5, 0);
-                    statLine.position.set(0, 98);
+                    statLine.position.set(0, 90);
                     statLine.eventMode = "none";
                     c.addChild(statLine);
                     const abil = T(t("hero.abilityLabel", { text: t(`hero.${id}.ability`) }),
                         19, 0xbfd489, { wordWrap: true, wordWrapWidth: 372, align: "center" });
                     abil.anchor.set(0.5, 0);
-                    abil.position.set(0, 130);
+                    abil.position.set(0, 122);
                     abil.eventMode = "none";
                     c.addChild(abil);
                     c.eventMode = "static";
@@ -401,8 +404,8 @@
                     c.eventMode = "none";
                     epRoot.addChild(c);
                 }
-                epRoot.addChild(menuButton("button_menu.png", t("settings.back"), 165, 78, 1,
-                    () => scenes.go("menu")));
+                epRoot.addChild(menuButton("button_menu.png", t("settings.back"),
+                    PICK_BACK.x, PICK_BACK.y, 1, () => scenes.go("menu")));
                 window.__GAME.heroPick = {
                     options: () => cards.map((c) => ({ id: c.id, x: c.x, y: c.y })),
                     pick(heroId) {
@@ -502,7 +505,7 @@
                 hoverHint.eventMode = "none";
                 dpRoot.addChild(hoverHint);
 
-                const PW = 520, PH = 790, PANEL_Y = 578;
+                const PW = 520, PH = 742, PANEL_Y = 554; // низ — 925, ниже подсказка и «Назад»
                 const COL_X = [284, 828, 1372];
                 const decks = [];
                 deckKeys.slice(0, 3).forEach((key, k) => {
@@ -621,12 +624,12 @@
                 const hint = T(t("menu.pickDeckHint"), 26, 0xd8c79d,
                     { stroke: { color: 0x1c1207, width: 6 } });
                 hint.anchor.set(0.5);
-                hint.position.set(960, 1022);
+                hint.position.set(960, 951);
                 hint.eventMode = "none";
                 dpRoot.addChild(hint);
 
-                const backBtn = menuButton("button_menu.png", t("settings.back"), 165, 78, 1,
-                    () => scenes.go("heroPick"));
+                const backBtn = menuButton("button_menu.png", t("settings.back"),
+                    PICK_BACK.x, PICK_BACK.y, 1, () => scenes.go("heroPick"));
                 dpRoot.addChild(backBtn);
 
                 window.__GAME.deckPick = {
