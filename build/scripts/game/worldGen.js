@@ -216,6 +216,132 @@
     // звезды», который ставит мир (world.js): GAME_WORLDGEN.objFits(map, …)
     const OBJ_MASKS = new WeakMap();
 
+    // W395 (юзер): стыки дорог — тройники и перекрёстки, без «колец». A*
+    // охотно сливает пути (дорога 0.75), но у стыка трассы часто идут бок о
+    // бок клетку-другую (бывает и 8 клеток), а у ворот городов расходятся
+    // и тут же сходятся снова. Блок 2×2 клеток дороги рисуется четырьмя
+    // поворотами вокруг общей точки — колечко; петля вокруг 1–12 клеток —
+    // кольцо побольше. Чистка маски дорог и мостов: (1) дыры — 8-связные
+    // области не-дорог, не касающиеся края карты, площадью ≤ HOLE_FILL или
+    // шириной в клетку (две трассы через клетку) до HOLE_NARROW клеток —
+    // заливаются, если fillOk пускает каждую клетку; (2) из квадратов 2×2
+    // по одной снимаются «простые» клетки: дороги-соседи остаются 4-связны
+    // через кольцо 3×3 вокруг (сеть не рвётся, петли не появляются и не
+    // исчезают), первыми — углы (меньше соседей-дорог) и самые открытые,
+    // так от «бублика» остаётся тройник или крест. keep — клетки, которые
+    // не снимать (площади городов, арки данжей); снятой клетке — рельеф
+    // under(i), залитая и уцелевшая — дорога (над водой — мост)
+    const HOLE_FILL = 12, HOLE_NARROW = 60;
+    const RING8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+    function untangleRoads(ter, under, keep, fillOk) {
+        const N = W * H;
+        const R = new Uint8Array(N);
+        for (let i = 0; i < N; i++) R[i] = ter[i] === T_ROAD || ter[i] === T_BRIDGE ? 1 : 0;
+        const r = (x, y) => x >= 0 && y >= 0 && x < W && y < H && R[y * W + x] === 1;
+        if (fillOk) { // (1) мелкие и узкие петли
+            const seen = new Uint8Array(N);
+            for (let i0 = 0; i0 < N; i0++) {
+                if (seen[i0] || R[i0]) continue;
+                const q = [i0];
+                seen[i0] = 1;
+                let edge = false, narrow = true, ok = true;
+                for (let qi = 0; qi < q.length; qi++) {
+                    const c = q[qi], cx = c % W, cy = (c / W) | 0;
+                    if (cx === 0 || cy === 0 || cx === W - 1 || cy === H - 1) edge = true;
+                    if (!(r(cx - 1, cy) && r(cx + 1, cy)) && !(r(cx, cy - 1) && r(cx, cy + 1)))
+                        narrow = false;
+                    if (ok && !fillOk(c)) ok = false;
+                    for (const [dx, dy] of RING8) {
+                        const nx = cx + dx, ny = cy + dy;
+                        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                        const ni = ny * W + nx;
+                        if (!seen[ni] && !R[ni]) { seen[ni] = 1; q.push(ni); }
+                    }
+                }
+                if (!edge && ok && (q.length <= HOLE_FILL || (narrow && q.length <= HOLE_NARROW)))
+                    for (const c of q) R[c] = 1;
+            }
+        }
+        // (2) квадраты 2×2: кандидаты — их клетки (снятие новых не создаёт)
+        const sq = (x, y) => r(x, y) && r(x + 1, y) && r(x, y + 1) && r(x + 1, y + 1);
+        const cand = new Set();
+        for (let y = 0; y < H - 1; y++)
+            for (let x = 0; x < W - 1; x++)
+                if (sq(x, y))
+                    for (const i of [y * W + x, y * W + x + 1, (y + 1) * W + x, (y + 1) * W + x + 1])
+                        cand.add(i);
+        const cs = [...cand].sort((a, b) => a - b); // порядок — детерминизм сида
+        const on = new Array(8);
+        // клетку (x, y) квадрата можно снять — ключ очереди (меньше — раньше),
+        // нельзя — -1
+        const removeKey = (x, y) => {
+            if (!sq(x - 1, y - 1) && !sq(x, y - 1) && !sq(x - 1, y) && !sq(x, y)) return -1;
+            let free = 0, s = -1;
+            for (let k = 0; k < 8; k++) {
+                on[k] = r(x + RING8[k][0], y + RING8[k][1]);
+                if (!on[k]) { free++; s = k; }
+            }
+            if (!free) return -1; // середина блока 3×3 — снятие дало бы дыру
+            // серии подряд идущих дорог по кольцу (от пустой клетки s);
+            // серия с соседом по стороне (чётный k) — компонента
+            let runs = 0, deg = 0, inRun = false, has4 = false;
+            for (let t = 1; t <= 8; t++) {
+                const k = (s + t) % 8;
+                if (on[k]) {
+                    if (!inRun) { inRun = true; has4 = false; }
+                    if (!(k & 1)) { has4 = true; deg++; }
+                } else if (inRun) { inRun = false; if (has4) runs++; }
+            }
+            return runs === 1 ? deg * 10 - free : -1; // иначе соседи распались бы
+        };
+        // «вертушка»: у каждой клетки квадрата свой отвод в свою сторону —
+        // ни одну не снять. Отвод e клетки c переносится на соседку d по
+        // квадрату через диагональную клетку f (e–f–d вместо e–c–d), c
+        // снимается: вместо колечка — два тройника рядом. f — по fillOk, её
+        // соседи-дороги ровно e и d (новых петель и квадратов нет)
+        const D4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+        const bypass = () => {
+            for (const i of cs) {
+                const x = i % W, y = (i / W) | 0;
+                if (!sq(x, y)) continue;
+                for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+                    const c = cy * W + cx;
+                    if (keep[c]) continue;
+                    for (const [dx, dy] of D4) {
+                        const ex = cx + dx, ey = cy + dy;
+                        if (ex >= x && ex <= x + 1 && ey >= y && ey <= y + 1) continue;
+                        if (!r(ex, ey)) continue;
+                        const px = dx ? 0 : cx === x ? 1 : -1, py = dy ? 0 : cy === y ? 1 : -1;
+                        const fx = ex + px, fy = ey + py, f = fy * W + fx;
+                        if (fx < 0 || fy < 0 || fx >= W || fy >= H || R[f] || !fillOk(f)) continue;
+                        let nb = 0;
+                        for (const [ax, ay] of D4) if (r(fx + ax, fy + ay)) nb++;
+                        if (nb !== 2) continue; // ровно e и d
+                        R[f] = 1;
+                        if (removeKey(cx, cy) >= 0) { R[c] = 0; return true; }
+                        R[f] = 0;
+                    }
+                }
+            }
+            return false;
+        };
+        for (;;) {
+            let best = -1, bk = Infinity;
+            for (const i of cs) {
+                if (!R[i] || keep[i]) continue;
+                const key = removeKey(i % W, (i / W) | 0);
+                if (key >= 0 && key < bk) { bk = key; best = i; }
+            }
+            if (best >= 0) { R[best] = 0; continue; }
+            if (!fillOk || !bypass()) break;
+        }
+        for (let i = 0; i < N; i++) {
+            const was = ter[i] === T_ROAD || ter[i] === T_BRIDGE;
+            if (R[i] && !was) ter[i] = ter[i] === T_WATER ? T_BRIDGE : T_ROAD;
+            else if (!R[i] && was) ter[i] = under(i);
+        }
+    }
+
     function generate(seed) {
         seed = seed | 0;
         const rng = mulberry32(seed);
@@ -990,6 +1116,7 @@
                 }
             if (bp) edges.push(bp);
         }
+        const preRoad = ter.slice(); // рельеф под дорогами (W395: снятым клеткам)
         for (const [p, q] of edges) {
             // сперва в ОБХОД спрайтов городов; пути нет (город зажат) —
             // по-старому, сквозь (дорога рисуется под спрайтом, связность
@@ -1002,6 +1129,13 @@
                 ter[i] = ter[i] === T_WATER ? T_BRIDGE : T_ROAD;
             }
         }
+        // ── 6a. W395 (юзер): стыки дорог без «колец» (untangleRoads) —
+        // площади и арки не снимаются; петли заливаются только по суше вне
+        // стен и спрайтов (roadBan); снятой клетке — рельеф до дороги
+        const poiKeep = new Uint8Array(N);
+        for (const p of pois) poiKeep[p.gy * W + p.gx] = 1;
+        untangleRoads(ter, (i) => preRoad[i], poiKeep,
+            (i) => !blocked[i] && !roadBan[i] && ter[i] !== T_WATER);
 
         // ── 6b. финальный добор воды Мудрости — ПОСЛЕ дорог: мосты
         // превращали часть рек в T_BRIDGE, и «речность» зоны меряется
@@ -1261,6 +1395,14 @@
                         rows[cy] = rows[cy].slice(0, cx) + "." + rows[cy].slice(cx + 1);
                 }
                 growReach([start]);
+            }
+            // W395: и страховочная дорога — без «колец»; снятая клетка —
+            // земля (в rows она уже «.», heroReach не меняется), мосты
+            // не снимаются, петли не заливаются
+            if (gateFix) {
+                const keep2 = poiKeep.slice();
+                for (let i = 0; i < N; i++) if (ter[i] === T_BRIDGE) keep2[i] = 1;
+                untangleRoads(ter, () => T_GROUND, keep2, null);
             }
         }
 
