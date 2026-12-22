@@ -125,6 +125,9 @@
         S.holding = false;
     }
     const spawn = (gen) => { if (!gen.next().done) S.jobs.push(gen); };
+    // паузы между фразами, с: phrase — после фразы, side — до правой страницы,
+    // lead — рисунок проступает до пера, page — разворот дочитан
+    const PAUSE = { phrase: 0.15, side: 0.1, lead: 0.6, page: 0.8 };
 
     let S = null; // идущий показ
 
@@ -424,7 +427,7 @@
         S.log.push(block.text);
         for (const [n, row] of block.rows.entries()) {
             const to = p.map(row.x0, row.y - 5);
-            yield* handTo(to[0], to[1], n ? 0.24 : 0.5, n ? 0.35 : 0.8);
+            yield* handTo(to[0], to[1], n ? 0.24 : p.side === "r" ? 0.35 : 0.5, n ? 0.35 : 0.8);
             if (!n) say(key);
             let x = row.x0, i = 0;
             while (x < row.x1 || i < row.glyphs.length) {
@@ -541,14 +544,17 @@
     }
     function* handTo(x, y, sec, up = 1, rot = 0) {
         const h = S.hand, x0 = h.x, y0 = h.y, l0 = h.lift, r0 = h.rot;
+        const own = h.own = (h.own || 0) + 1; // новое движение отменяет прежнее
         h.follow = false;
         yield* tween(sec, (q) => {
+            if (h.own !== own) return;
             const b = Math.sin(q * Math.PI) * up;
             h.x = lerp(x0, x, q);
             h.y = lerp(y0, y, q) - b * 12;
             h.lift = lerp(l0, 0.05, q) + b * 0.7;
             h.rot = lerp(r0, rot, q);
         });
+        if (h.own !== own) return;
         h.tx = x;
         h.ty = y;
         h.follow = true;
@@ -610,7 +616,7 @@
         if (!v) return;
         while (S.now === v && !v.el.ended && v.left > 0) v.left -= yield;
         if (S.now === v) S.now = null;
-        yield* wait(0.25);
+        yield* wait(PAUSE.phrase);
     }
     // оборвать голос: быстро стихает (fadeVoice)
     function hush() {
@@ -952,13 +958,13 @@
         const b = makeBlock(r, { text: text(n + ".r"), y, style: TEXT, ink: NEW_INK });
         fade(l, a.cap, 1, 0.5, 0.5);
         spawn(drawIn(l, n + "_l", NEW_H));
-        yield* wait(0.95);
+        yield* wait(PAUSE.lead);
         yield* write(a, n + ".l");
         spawn(drawIn(r, n + "_r", NEW_H));
-        yield* wait(0.35);
+        yield* wait(PAUSE.side);
         yield* write(b, n + ".r");
         spawn(rest());
-        yield* hold(voiced() ? 1.4 : 2.3);
+        yield* hold(voiced() ? PAUSE.page : 2.3);
     }
     // последний разворот: рамка слева пуста — эта история ещё не написана;
     // справа рисунок во всю страницу, единственный цветной
@@ -972,7 +978,7 @@
         const a = makeBlock(l, { text: text("6"), y: FH + TEXT.top, style: TEXT, ink: NEW_INK, drop: true });
         fade(l, a.cap, 1, 0.5, 0.5);
         spawn(drawIn(r, "6_pencil", LAST_H, { sec: 2.4, pad: 9 }));
-        yield* wait(0.95);
+        yield* wait(PAUSE.lead);
         yield* write(a, "6");
         spawn(rest());
         yield* wait(0.5);
@@ -1049,9 +1055,9 @@
         S.phase = "book";
         const under = (b) => b.rows[b.rows.length - 1].y + NOTE.top;
         yield* appear(makeBlock(l, { text: text("book.l"), y: under(old), style: NOTE, ink: OLD_INK }), "book.l");
-        yield* wait(0.5);
+        yield* wait(0.35);
         yield* appear(makeBlock(r, { text: text("book.r"), y: under(oldR), style: NOTE, ink: OLD_INK }), "book.r");
-        yield* hold(voiced() ? 1.4 : 2.6);
+        yield* hold(voiced() ? PAUSE.page : 2.6);
         for (let n = 1; n <= 5; n++) yield* spread(n);
         yield* lastSpread();
         yield* closeBook();

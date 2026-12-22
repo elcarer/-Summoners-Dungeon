@@ -61,7 +61,7 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
   заменить файл и `python -P for_work/w397/mk_voice.py for_work/final_voises`.
   Перо беззвучно (скрип юзер попросил убрать). Посмотреть без прохождения —
   новая игра, в мире консоль: `__GAME.worldApi.ending()`. Проба `probe_w397.mjs`
-  — 33/33, голос (`PART=voice`, `PART=voicecut`) — 28/28, босс `probe_w396.mjs` —
+  — 33/33, голос (`PART=voice`, `PART=voicecut`) — 30/30, босс `probe_w396.mjs` —
   81/81; смоук не гонялся. Арт — Flow, пайплайн — `for_work/w397` (вне git).
   Раздел — `docs/journal.md` W397; канон и раскадровка —
   `docs/endings.md` (вне git).
