@@ -3,9 +3,9 @@
 // стол и та же книга, что в заставке: легенду писал Таннар, дописывает герой —
 // рука по его стихии (HANDS). Перо зачёркивает слово «исчезли», дальше на
 // страницах проступают рисунки и строки, как в заставке; рисунки карандашные,
-// цветным становится только последний. Рассказчик молчит: слышно перо и тихую
-// музыку. В конце рука закрывает книгу — на обложке название, под ней кнопка
-// «Играть дальше».
+// цветным становится только последний. Новые строки читает голос (VOICE), под
+// ним — перо и тихая музыка. В конце рука закрывает книгу — на обложке
+// название, под ней кнопка «Играть дальше».
 //
 // Устройство. Стол — картинка open.jpg; координаты сцены — «точки стола»
 // DW×DH (файл вдвое крупнее, CAM.*.s = 2 — пиксель в пиксель). Страница
@@ -421,15 +421,16 @@
 
     // герой пишет: перо идёт по строке, буквы остаются за ним
     const PEN_SPEED = 250;   // страничных единиц в секунду (≈20 букв)
-    function* write(block) {
-        const p = block.p, h = S.hand;
+    function* write(block, key) {
+        const p = block.p, h = S.hand, speed = pace(block, key, PEN_SPEED, 0.24);
         S.log.push(block.text);
         for (const [n, row] of block.rows.entries()) {
             const to = p.map(row.x0, row.y - 5);
             yield* handTo(to[0], to[1], n ? 0.24 : 0.5, n ? 0.35 : 0.8);
+            if (!n) say(key);
             let x = row.x0, i = 0, w = 0;
             while (x < row.x1 || i < row.glyphs.length) {
-                x += (yield) * PEN_SPEED;
+                x += (yield) * speed;
                 while (i < row.glyphs.length && row.glyphs[i].x <= x) letterIn(p, row.glyphs[i++]);
                 while (w < row.words.length && row.words[w].x <= x) scratch(row.words[w++].len);
                 // росчерк: кончик ходит вверх-вниз, как при письме
@@ -439,11 +440,13 @@
             }
         }
         S.words = 0;
+        yield* said();
     }
     // книга пишет сама, как в заставке: буквы загораются у бегущего огонька
-    function* appear(block, speed = 235) {
-        const p = block.p, g = S.spark;
+    function* appear(block, key) {
+        const p = block.p, g = S.spark, speed = pace(block, key, 235);
         S.log.push(block.text);
+        say(key);
         for (const row of block.rows) {
             let x = row.x0, i = 0;
             while (x < row.x1 || i < row.glyphs.length) {
@@ -455,6 +458,7 @@
             }
         }
         yield* tween(0.25, (q) => { g.alpha = 0.6 * (1 - q); });
+        yield* said();
     }
     // строки рассыпаются чернильной крошкой, рисунок уходит пятнами
     function* clearPage(p, rnd) {
@@ -570,11 +574,12 @@
     // перо: короткие записи по длине слова (quill_*.mp3); музыка мира играет
     // тише обычного — множитель поверх ползунка, в конце возвращается
     const SOUNDS = { s1: 1, s2: 1, m1: 1, m2: 1, l1: 1, l2: 1, cross: 1 };
-    const MUSIC_K = 0.5;
+    const MUSIC_K = 0.5, UNDER = { music: 0.3, quill: 0.5 }; // UNDER — под голосом
     function scratch(len) {
         if (S.rate > 3) return; // домотка — молча
         S.words = (S.words || 0) + 1;
-        play((len <= 3 ? "s" : len <= 7 ? "m" : "l") + (1 + S.words % 2), 0.5 + 0.12 * (S.words % 3));
+        play((len <= 3 ? "s" : len <= 7 ? "m" : "l") + (1 + S.words % 2),
+            (0.5 + 0.12 * (S.words % 3)) * (S.now ? UNDER.quill : 1));
     }
     function play(name, vol) {
         S.heard[name] = (S.heard[name] || 0) + 1;
@@ -583,6 +588,63 @@
     function musicLevel(k) {
         const st = S.ctx.G.settings;
         S.ctx.audio.setMusicVolume(((st && st.music) || 0) / 12 * k);
+    }
+
+    // ГОЛОС: строка → [номер файла sound/ending_N.mp3, секунды записи] — таблицу
+    // и файлы делает for_work/w397/mk_voice.py. Перо пишет строку, пока её
+    // читают, следующая ждёт конца фразы. Домотка и Escape голос обрывают.
+    // Запись русская: в английской игре книга молчит
+    const VOICE = {};
+    const voiced = () => GAME_LOC.lang === "ru" && Object.keys(VOICE).length > 0;
+    function loadVoice(s) {
+        for (const [key, [n]] of voiced() ? Object.entries(VOICE) : []) {
+            const file = `./sound/ending_${n}.mp3`;
+            fetch(file).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("HTTP " + r.status)))).then((b) => {
+                if (S !== s) return;
+                // тип — явно, как у заставки: сервер сборки может отдать без него
+                const url = URL.createObjectURL(new Blob([b], { type: "audio/mpeg" }));
+                s.voice[key] = new Audio(url);
+            }).catch((e) => console.error("Концовка: голос не загрузился", file, e));
+        }
+    }
+    function say(key) {
+        hush();
+        const el = S.voice[key];
+        if (!el || S.rate > 3) return;
+        const now = S.now = { key, el, left: VOICE[key][1] + 1 };
+        S.said.push(key);
+        el.volume = S.ctx.audio.volume;
+        el.playbackRate = S.speed; // пробы смотрят показ ускоренным
+        el.play().catch(() => { now.left = 0; });
+    }
+    // дождаться конца фразы (left — на случай, если запись встала)
+    function* said() {
+        const v = S.now;
+        if (!v) return;
+        while (S.now === v && !v.el.ended && v.left > 0) v.left -= yield;
+        if (S.now === v) S.now = null;
+        yield* wait(0.25);
+    }
+    // оборвать голос: быстро стихает (fadeVoice)
+    function hush() {
+        if (S.now) S.fading.push(S.now.el);
+        S.now = null;
+    }
+    function fadeVoice(dt) {
+        S.fading = S.fading.filter((el) => {
+            el.volume = Math.max(0, el.volume - dt * 7);
+            if (el.volume > 0) return true;
+            el.pause();
+            return false;
+        });
+    }
+    // скорость письма: строка кончается вместе с фразой; move — секунды на
+    // переход к следующей строке
+    function pace(block, key, speed, move = 0) {
+        if (!S.voice[key]) return speed;
+        const len = block.rows.reduce((sum, r) => sum + r.x1 - r.x0, 0);
+        const sec = VOICE[key][1] - move * (block.rows.length - 1) - 0.2;
+        return Math.max(110, Math.min(330, len / Math.max(0.4, sec)));
     }
 
     // ── КНИГА ЗАКРЫВАЕТСЯ ───────────────────────────────────────────────
@@ -905,12 +967,12 @@
         fade(l, a.cap, 1, 0.5, 0.5);
         spawn(drawIn(l, n + "_l", NEW_H));
         yield* wait(0.95);
-        yield* write(a);
+        yield* write(a, n + ".l");
         spawn(drawIn(r, n + "_r", NEW_H));
         yield* wait(0.35);
-        yield* write(b);
+        yield* write(b, n + ".r");
         spawn(rest());
-        yield* hold(2.3);
+        yield* hold(voiced() ? 1.4 : 2.3);
     }
     // последний разворот: рамка слева пуста — эта история ещё не написана;
     // справа рисунок во всю страницу, единственный цветной
@@ -925,7 +987,7 @@
         fade(l, a.cap, 1, 0.5, 0.5);
         spawn(drawIn(r, "6_pencil", LAST_H, { sec: 2.4, pad: 9 }));
         yield* wait(0.95);
-        yield* write(a);
+        yield* write(a, "6");
         spawn(rest());
         yield* wait(0.5);
         S.phase = "colour";
@@ -1000,10 +1062,10 @@
         yield* wait(0.6);
         S.phase = "book";
         const under = (b) => b.rows[b.rows.length - 1].y + NOTE.top;
-        yield* appear(makeBlock(l, { text: text("book.l"), y: under(old), style: NOTE, ink: OLD_INK }));
+        yield* appear(makeBlock(l, { text: text("book.l"), y: under(old), style: NOTE, ink: OLD_INK }), "book.l");
         yield* wait(0.5);
-        yield* appear(makeBlock(r, { text: text("book.r"), y: under(oldR), style: NOTE, ink: OLD_INK }));
-        yield* hold(2.6);
+        yield* appear(makeBlock(r, { text: text("book.r"), y: under(oldR), style: NOTE, ink: OLD_INK }), "book.r");
+        yield* hold(voiced() ? 1.4 : 2.6);
         for (let n = 1; n <= 5; n++) yield* spread(n);
         yield* lastSpread();
         yield* closeBook();
@@ -1011,6 +1073,7 @@
     }
     // Escape: сразу к закрытой книге
     function* jump() {
+        hush();
         const v0 = S.veil.alpha;
         yield* tween(0.35, (q) => { S.veil.alpha = lerp(v0, 1, q); });
         while (!S.tex) yield;
@@ -1021,6 +1084,7 @@
         yield* finale();
     }
     function* leave() {
+        hush();
         S.phase = "leave";
         const m = S.music;
         yield* tween(0.7, (q) => { S.root.alpha = 1 - q; S.music = lerp(m, 1, q); });
@@ -1125,6 +1189,8 @@
         }
         if (S !== s) return;
         musicLevel(s.music);
+        if (s.now && s.rate > 3) hush();
+        fadeVoice(dt);
         if (!s.desk) return;
         s.wind += dt;
         const c = s.cam, t = s.wind;
@@ -1174,11 +1240,13 @@
         const elem = HANDS[ctx.G.elem] ? ctx.G.elem : "wisdom";
         const s = S = { ctx, onDone, root, view, bars, veil, elem, tex: null, desk: null, button: null,
             own: [], frames: {}, jobs: [], fades: [], bits: [], eggs: [], log: [], heard: {},
-            cam: { ...CAM.start }, main: show(), time: 0, wind: 0, speed: 1, rate: 1, music: MUSIC_K,
+            cam: { ...CAM.start }, main: show(), time: 0, wind: 0, speed: 1, rate: 1, music: voiced() ? UNDER.music : MUSIC_K,
+            voice: {}, now: null, said: [], fading: [],
             skip: false, holding: false, phase: "load", fold: null, dusk: null };
         s.main.next();
         for (const name of Object.keys(SOUNDS)) ctx.audio.registerFile("quill_" + name, `./sound/quill_${name}.mp3`);
         ctx.audio.preload(Object.keys(SOUNDS).map((n) => "quill_" + n));
+        loadVoice(s);
         loadAll(elem).then((tex) => { if (S === s) { s.tex = tex; s.bars.alpha = 1; } else unload(s.elem); },
             (e) => { console.error("Концовка: картинки не загрузились", e); if (S === s) stop(true); });
         window.addEventListener("keydown", onKey);
@@ -1206,6 +1274,7 @@
         if (!s.root.destroyed) s.root.destroy({ children: true });
         if (s.pages) for (const p of Object.values(s.pages)) p.flat.destroy({ children: true });
         for (const t of s.own) t.destroy(true);
+        for (const el of Object.values(s.voice)) { el.pause(); URL.revokeObjectURL(el.src); }
         if (s.tex) unload(s.elem);
         if (done && s.onDone) s.onDone();
         return true;
@@ -1224,6 +1293,9 @@
         // пробы: что идёт сейчас, скорость показа
         info: () => (S ? { phase: S.phase, elem: S.elem, holding: S.holding, loaded: !!S.tex,
             log: S.log.slice(), heard: { ...S.heard }, button: !!S.button, music: S.music,
+            voice: { files: Object.keys(S.voice), said: S.said.slice(), now: S.now && S.now.key,
+                at: S.now ? S.now.el.currentTime : 0,
+                sounding: Object.values(S.voice).filter((el) => !el.paused).length },
             cam: { ...S.cam }, hand: S.hand ? { x: S.hand.x, y: S.hand.y, pose: S.hand.pose } : null } : null),
         speed: (k) => { if (S) S.speed = k; },
     };
