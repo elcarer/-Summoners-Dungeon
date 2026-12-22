@@ -3,8 +3,8 @@
 // стол и та же книга, что в заставке: легенду писал Таннар, дописывает герой —
 // рука по его стихии (HANDS). Перо зачёркивает слово «исчезли», дальше на
 // страницах проступают рисунки и строки, как в заставке; рисунки карандашные,
-// цветным становится только последний. Новые строки читает голос (VOICE), под
-// ним — перо и тихая музыка. В конце рука закрывает книгу — на обложке
+// цветным становится только последний. Новые строки читает голос (VOICE) под
+// тихую музыку, перо беззвучно. В конце рука закрывает книгу — на обложке
 // название, под ней кнопка «Играть дальше».
 //
 // Устройство. Стол — картинка open.jpg; координаты сцены — «точки стола»
@@ -366,13 +366,11 @@
         });
         const block = { p, node, text, rows: [], cap: null };
         rows.forEach((s, i) => {
-            const left = PAD + indent(i), row = { y: y + lh * i, glyphs: [], words: [] };
+            const left = PAD + indent(i), row = { y: y + lh * i, glyphs: [] };
             const top = Math.round((size + lh * i - lh + 11) * k), high = Math.round(lh * k);
             const at = [];
             for (let n = 0; n <= s.length; n++) at.push(left + widthOf(size, s.slice(0, n)));
             for (let n = 0; n < s.length; n++) {
-                if (n === 0 || s[n - 1] === " ")
-                    row.words.push({ x: x0 - PAD + at[n], len: (s.slice(n).match(/^[^ ]+/) || [""])[0].length });
                 if (s[n] === " ") continue;
                 const a = Math.floor((at[n] - (n === 0 ? 11 : 0)) * k);
                 const b = Math.floor((at[n + 1] + (n === s.length - 1 ? 9 : 0)) * k);
@@ -428,18 +426,16 @@
             const to = p.map(row.x0, row.y - 5);
             yield* handTo(to[0], to[1], n ? 0.24 : 0.5, n ? 0.35 : 0.8);
             if (!n) say(key);
-            let x = row.x0, i = 0, w = 0;
+            let x = row.x0, i = 0;
             while (x < row.x1 || i < row.glyphs.length) {
                 x += (yield) * speed;
                 while (i < row.glyphs.length && row.glyphs[i].x <= x) letterIn(p, row.glyphs[i++]);
-                while (w < row.words.length && row.words[w].x <= x) scratch(row.words[w++].len);
                 // росчерк: кончик ходит вверх-вниз, как при письме
                 const q = p.map(Math.min(x, row.x1), row.y - 6 + 5 * Math.sin(S.time * 41) + 2 * Math.sin(S.time * 67));
                 h.tx = q[0];
                 h.ty = q[1];
             }
         }
-        S.words = 0;
         yield* said();
     }
     // книга пишет сама, как в заставке: буквы загораются у бегущего огонька
@@ -571,20 +567,9 @@
     }
 
     // ── ЗВУК ────────────────────────────────────────────────────────────
-    // перо: короткие записи по длине слова (quill_*.mp3); музыка мира играет
-    // тише обычного — множитель поверх ползунка, в конце возвращается
-    const SOUNDS = { s1: 1, s2: 1, m1: 1, m2: 1, l1: 1, l2: 1, cross: 1 };
-    const MUSIC_K = 0.5, UNDER = { music: 0.3, quill: 0.5 }; // UNDER — под голосом
-    function scratch(len) {
-        if (S.rate > 3) return; // домотка — молча
-        S.words = (S.words || 0) + 1;
-        play((len <= 3 ? "s" : len <= 7 ? "m" : "l") + (1 + S.words % 2),
-            (0.5 + 0.12 * (S.words % 3)) * (S.now ? UNDER.quill : 1));
-    }
-    function play(name, vol) {
-        S.heard[name] = (S.heard[name] || 0) + 1;
-        S.ctx.audio.playFile("quill_" + name, vol);
-    }
+    // музыка мира играет тише обычного — множитель поверх ползунка, в конце
+    // возвращается. Перо беззвучно (юзер: скрип мешает голосу)
+    const MUSIC = { voice: 0.3, silent: 0.5 }; // под голосом и без него
     function musicLevel(k) {
         const st = S.ctx.G.settings;
         S.ctx.audio.setMusicVolume(((st && st.music) || 0) / 12 * k);
@@ -597,7 +582,7 @@
     const VOICE = { "book.l": [1, 7.05], "book.r": [2, 3.4], "1.l": [3, 7.01], "1.r": [4, 7.26], "2.l": [5, 5.3],
         "2.r": [6, 2.3], "3.l": [7, 2.25], "3.r": [8, 1.8], "4.l": [9, 2.99], "4.r": [10, 3.27],
         "5.l": [11, 2.38], "5.r": [12, 4.19], "6": [13, 10.4] };
-    const voiced = () => GAME_LOC.lang === "ru" && Object.keys(VOICE).length > 0;
+    const voiced = () => GAME_LOC.lang === "ru";
     function loadVoice(s) {
         for (const [key, [n]] of voiced() ? Object.entries(VOICE) : []) {
             const file = `./sound/ending_${n}.mp3`;
@@ -947,7 +932,6 @@
         const at = (q) => p.map(lerp(x0, x1, q), yAt(q));
         yield* handTo(...at(0), 1.3, 0.9);
         yield* wait(0.12);
-        play("cross", 0.9);
         S.phase = "strike";
         yield* tween(0.55, (q) => {
             [S.hand.tx, S.hand.ty] = at(q);
@@ -1241,13 +1225,11 @@
         ctx.questModal = (ctx.questModal || 0) + 1;
         const elem = HANDS[ctx.G.elem] ? ctx.G.elem : "wisdom";
         const s = S = { ctx, onDone, root, view, bars, veil, elem, tex: null, desk: null, button: null,
-            own: [], frames: {}, jobs: [], fades: [], bits: [], eggs: [], log: [], heard: {},
-            cam: { ...CAM.start }, main: show(), time: 0, wind: 0, speed: 1, rate: 1, music: voiced() ? UNDER.music : MUSIC_K,
+            own: [], frames: {}, jobs: [], fades: [], bits: [], eggs: [], log: [],
+            cam: { ...CAM.start }, main: show(), time: 0, wind: 0, speed: 1, rate: 1, music: voiced() ? MUSIC.voice : MUSIC.silent,
             voice: {}, now: null, said: [], fading: [],
             skip: false, holding: false, phase: "load", fold: null, dusk: null };
         s.main.next();
-        for (const name of Object.keys(SOUNDS)) ctx.audio.registerFile("quill_" + name, `./sound/quill_${name}.mp3`);
-        ctx.audio.preload(Object.keys(SOUNDS).map((n) => "quill_" + n));
         loadVoice(s);
         loadAll(elem).then((tex) => { if (S === s) { s.tex = tex; s.bars.alpha = 1; } else unload(s.elem); },
             (e) => { console.error("Концовка: картинки не загрузились", e); if (S === s) stop(true); });
@@ -1294,7 +1276,7 @@
         active: () => !!S,
         // пробы: что идёт сейчас, скорость показа
         info: () => (S ? { phase: S.phase, elem: S.elem, holding: S.holding, loaded: !!S.tex,
-            log: S.log.slice(), heard: { ...S.heard }, button: !!S.button, music: S.music,
+            log: S.log.slice(), button: !!S.button, music: S.music,
             voice: { files: Object.keys(S.voice), said: S.said.slice(), now: S.now && S.now.key,
                 at: S.now ? S.now.el.currentTime : 0,
                 sounding: Object.values(S.voice).filter((el) => !el.paused).length },
