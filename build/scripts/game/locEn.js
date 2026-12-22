@@ -1601,8 +1601,7 @@
             // q10 opens after Tannar's truth; {burned} is the six.count line.
             // six.talk — the heads before the first battle ("who|text", who is
             // the head's element, akralon/matuzorg or hero), six.again — one
-            // line on later meetings. six.win.* — a stub: the real ending
-            // comes in a separate wave
+            // line on later meetings. six.win.go — the button after the ending
             "quest.q10.name": "Defeat the Six-Headed",
             "quest.q10.text": "Tannar's seal is broken, and the brothers have grown back into the Six-Headed. Every ten days he flies in from the edge of the map, picks a city and burns it down. His shadow racing over the ground is your warning. After burning a city he stays by the ashes, but not for long: catch him there.",
             "quest.q10.goal": "Defeat the Six-Headed before he burns every city\n{burned}",
@@ -1646,10 +1645,29 @@
             "six.denyCap": "The capital has burned down — you cannot enter",
             "six.loss.title": "ERDA HAS BURNED",
             "six.loss.text": "The Six-Headed has burned the last city. There is no one left to save.",
-            "six.win.title": "THE SIX-HEADED IS DEFEATED",
-            "six.win.text": "The raids are over. Cities still standing: {left} of {total}.",
-            "six.win.stub": "The ending of the game will be here",
             "six.win.go": "Keep playing",
+            // W397 (user): the ending "Six Little Dragons" (ending.js). old —
+            // the last spread of the intro, strike — the word the hero crosses
+            // out; book — what the book adds; 1–5 — spreads (l — left page,
+            // r — right), 6 — the last entry; title — the name on the cover
+            "ending.old.l": "But a hundred years later\nthe dragons vanished,\nand no one was left to keep\nthe nations from enmity.",
+            "ending.old.r": "Once they were gone,\nwar between the elements\nflared up with new force...",
+            "ending.strike": "vanished",
+            "ending.book.l": "This legend was begun by Tannar. No one believed the truth about the dragons, so he simply wrote: “vanished”.",
+            "ending.book.r": "Now you know the truth. It is yours to finish.",
+            "ending.1.l": "The dragons did not vanish. Tannar, their pupil, locked them apart, lest they grow together into a monster.",
+            "ending.1.r": "Nine hundred years later they grew together all the same. The Six-Headed burned cities until he lost his last battle.",
+            "ending.2.l": "The Six-Headed left six eggs behind, one for each element.",
+            "ending.2.r": "The eggs are carried to the six capitals.",
+            "ending.3.l": "The goblins warm theirs in lava.",
+            "ending.3.r": "The elves wrap theirs in moss.",
+            "ending.4.l": "The mages argue over which side will crack first.",
+            "ending.4.r": "The knights stand guard and dare not breathe.",
+            "ending.5.l": "The gnomes have built a clockwork brood hen.",
+            "ending.5.r": "For the first time the necromancers await not a death, but a birth.",
+            "ending.6": "One day the eggs will hatch, and young dragons, descendants of the Six-Headed, will seek their own path in the world. But that story is not written yet.",
+            "ending.title.top": "THE UNFOLDED",
+            "ending.title.bottom": "WORLD",
             "city.name": "Town",
             "city.npcName": "Old Glom",
             "settings.title": "SETTINGS",

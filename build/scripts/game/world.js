@@ -70,6 +70,7 @@
     // (for_work/twr/build.py печатает их таблицей)
     const CFX = globalThis.GAME_CITYFX; // живые города (worldCityFx.js, W226)
     const SIX = globalThis.GAME_SIX; // Шестиглавый: налёты и пепелища (sixHead.js, W396)
+    const ENDING = globalThis.GAME_ENDING; // концовка игры (ending.js, W397)
     // W254 (юзер): Дом алхимика — подход ближе ALCH_NEAR клеток к футпринту
     // открывает окно «Алхимия»; снова — только после отхода дальше ALCH_FAR
     const ALCH_NEAR = 1.2, ALCH_FAR = 2.2;
@@ -1891,7 +1892,7 @@
         function maybeSixWindow() {
             const six = SIX.stateOf(G);
             if (!six || ctx.questModal || worldLock) return;
-            if (six.ending) SIX.showEnding(ctx, () => {
+            if (six.ending) ENDING.start(ctx, () => { // W397: «Шесть драконят»
                 six.ending = false;
                 if (G.saveRun) G.saveRun();
             });
@@ -3273,7 +3274,8 @@
                 }
                 globalThis.GAME_QUESTS.forcedClose(ctx); // диалог не сиротеет
                 globalThis.GAME_EQUIP.close(); // окно снаряжения (W253) — тоже
-                SIX.close(true); // W396: поражение/концовка — покажет вход в мир
+                SIX.close(true); // W396: поражение и концовку (W397) покажет
+                ENDING.stop();   // следующий вход в мир
                 burning = null; // узлы пожара и пламени уходят со слоем сцены
                 sixBreath = null;
                 // забег сохраняется и из мира (вход в пещеру/меню/настройки)
@@ -3632,8 +3634,10 @@
                 // «поручение выполнено» (W54) — своей кнопкой, затем окно
                 // поручения (W45) — кнопкой «Уйти»
                 if (ctx.input.wasPressed("Escape") && (ctx.questModal || 0) > 0) {
-                    if (SIX.close()) {
-                        // W396: поражение/концовка — как их кнопка
+                    if (ENDING.esc()) {
+                        // W397: концовка — сразу к закрытой книге, затем кнопка
+                    } else if (SIX.close()) {
+                        // W396: окно поражения — как его кнопка
                         if (heroId === null) return; // ушли в меню
                     } else if (globalThis.GAME_ALCHEMY.close()) {
                         // окно «Алхимия» (W254) закрыто — как «Уйти»
@@ -4570,6 +4574,11 @@
                     sixAim(s.st, poi);
                     s.d.route = [[s.st.stop.gx, s.st.stop.gy]];
                     return { ...s.st, deck: undefined };
+                },
+                // W397 (тесты): показать концовку, не побеждая Шестиглавого
+                ending: () => {
+                    SIX.start(G);
+                    G.world.six.done = G.world.six.ending = true;
                 },
                 // живые города (тесты, W226): записи украшений
                 // GAME_CITYFX.decorate (узел, пламя, свет, флаги, частицы)

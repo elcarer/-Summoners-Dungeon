@@ -6,12 +6,12 @@
 // городу и сжигает его. Сожжённый город остаётся пепелищем: войти в него
 // нельзя. Потом босс REST дней сидит у пепелища — там его и ловят — и
 // улетает за край до следующего налёта. Сгорели все города — игрок
-// проиграл; побеждён — концовка игры (пока заглушка, showEnding), после
-// неё можно играть дальше.
+// проиграл; побеждён — концовка игры (ending.js), после неё можно играть
+// дальше.
 //
 // Здесь: правила и состояние (G.world.six, в сейве — worldSix), горящий
-// город (burnFx), пламя шести глав (breathFx), весть и окна поражения и
-// концовки. Полёт, тень, бой и узлы городов — world.js; квест, стрелка и
+// город (burnFx), пламя шести глав (breathFx), весть и окно поражения.
+// Полёт, тень, бой и узлы городов — world.js; квест, стрелка и
 // разговор перед боем — quests.js; итог боя — arenaFlow.js; дым и угли
 // пепелищ — таблица RUIN ниже (движок живых городов GAME_CITYFX).
 (function () {
@@ -493,58 +493,44 @@
             GAME_LOC.t("six.left", { left: n.left, total: n.total }), low);
     }
 
-    // ── ОКНА: ПОРАЖЕНИЕ И КОНЦОВКА ──────────────────────────────────────
-    // Модальные (ctx.questModal — герой и мир стоят), одна кнопка; Escape
-    // нажимает её же (close). art — картина во весь экран
+    // ── ОКНО ПОРАЖЕНИЯ ──────────────────────────────────────────────────
+    // Все города сожжены — игрок проиграл: картина во весь экран и одна
+    // кнопка, Escape нажимает её же (close). Модально (ctx.questModal — герой
+    // и мир стоят). Концовка после победы — отдельный модуль, ending.js
     let win_ = null;
-    function openWin(ctx, { kind, art, title, text, note, btn, onClose }) {
+    function showLoss(ctx, onClose) {
         if (win_) return false;
         const node = new PIXI.Container();
         node.eventMode = "static";
         const dim = new PIXI.Graphics();
         dim.rect(-3000, -2000, 7920, 5080); // с запасом за 1920×1080
-        dim.fill({ color: 0x000000, alpha: art ? 1 : 0.72 });
-        node.addChild(dim);
-        let y = 400;
-        if (art) {
-            const pic = new PIXI.Sprite(ctx.uiTex(art));
-            pic.anchor.set(0.5);
-            pic.scale.set(1920 / pic.texture.width);
-            pic.position.set(960, 540);
-            node.addChild(pic);
-            const sh = new PIXI.Sprite(textures().shade);
-            sh.position.set(0, 560);
-            sh.width = 1920;
-            sh.height = 520;
-            node.addChild(sh);
-            y = 744;
-        } else {
-            const g = new PIXI.Graphics();
-            g.roundRect(960 - 450, 330, 900, 420, 18);
-            g.fill({ color: 0x171310, alpha: 0.96 });
-            g.stroke({ width: 4, color: 0x6b5c40 });
-            node.addChild(g);
-        }
-        const line = (s, size, fill, stroke) => {
-            const t = T(s, size, fill, { align: "center", wordWrap: true,
-                wordWrapWidth: art ? 1200 : 780,
-                ...(stroke ? { stroke: { color: 0x241005, width: stroke } } : {}) });
+        dim.fill({ color: 0x000000 });
+        const pic = new PIXI.Sprite(ctx.uiTex("six_lose.jpg"));
+        pic.anchor.set(0.5);
+        pic.scale.set(1920 / pic.texture.width);
+        pic.position.set(960, 540);
+        const sh = new PIXI.Sprite(textures().shade);
+        sh.position.set(0, 560);
+        sh.width = 1920;
+        sh.height = 520;
+        node.addChild(dim, pic, sh);
+        const title = GAME_LOC.t("six.loss.title"), text = GAME_LOC.t("six.loss.text");
+        const btn = GAME_LOC.t("arena.toMenu");
+        let y = 744;
+        for (const [s, size, fill, width] of [[title, 68, 0xffa05a, 10], [text, 28, 0xf3e6c2, 6]]) {
+            const t = T(s, size, fill, { align: "center", wordWrap: true, wordWrapWidth: 1200,
+                stroke: { color: 0x241005, width } });
             t.anchor.set(0.5, 0);
             t.position.set(960, y);
             t.eventMode = "none";
             node.addChild(t);
             y += t.height + 18;
-            return t;
-        };
-        line(title, art ? 68 : 48, art ? 0xffa05a : 0xf0c96a, 10);
-        line(text, 28, 0xf3e6c2, art ? 6 : 0);
-        if (note) line(note, 20, 0x8c7f60);
-        const b = globalThis.GAME_UI.button(ctx, { tex: "button_menu.png", label: btn,
-            x: 960, y: art ? 990 : 690, scale: 1, onTap: () => close() });
-        node.addChild(b);
+        }
+        node.addChild(globalThis.GAME_UI.button(ctx, { tex: "button_menu.png", label: btn,
+            x: 960, y: 990, scale: 1, onTap: () => close() }));
         ctx.ui.addChild(node);
         ctx.questModal = (ctx.questModal || 0) + 1;
-        win_ = { kind, ctx, node, title, text, note: note || null, btn, onClose };
+        win_ = { ctx, node, title, text, btn, onClose };
         return true;
     }
     // кнопка окна (она же — Escape); quiet — сцена уходит, действия не надо
@@ -557,33 +543,15 @@
         if (!quiet && w.onClose) w.onClose();
         return true;
     }
-    // все города сожжены — игрок проиграл
-    function showLoss(ctx, onClose) {
-        return openWin(ctx, { kind: "loss", art: "six_lose.jpg",
-            title: GAME_LOC.t("six.loss.title"), text: GAME_LOC.t("six.loss.text"),
-            btn: GAME_LOC.t("arena.toMenu"), onClose });
-    }
-    // КОНЦОВКА ИГРЫ — ЗАГЛУШКА: настоящую юзер сделает отдельной волной.
-    // Договор простой: показать финал и позвать onDone — дальше свободная
-    // игра (мир снимет флаг six.ending)
-    function showEnding(ctx, onDone) {
-        const n = counts(ctx.G);
-        return openWin(ctx, { kind: "ending",
-            title: GAME_LOC.t("six.win.title"),
-            text: GAME_LOC.t("six.win.text", { left: n.left, total: n.total }),
-            note: GAME_LOC.t("six.win.stub"),
-            btn: GAME_LOC.t("six.win.go"), onClose: onDone });
-    }
 
     globalThis.GAME_SIX = {
         ENC, KEY, PER_RAID, REST, STAY_MAX, BURN_SEC, BREATH_SEC, SCALE, OMEN_K,
         BREATH_FRAME, MOUTHS,
         start, stateOf, active, keyOf, citiesOf, cityOf, burned, ashes, intact, pickCity,
         counts, burn, win,
-        burnFx, breathFx, tellBurn, showLoss, showEnding, close,
+        burnFx, breathFx, tellBurn, showLoss, close,
         // пробы: что сейчас на экране
         bannerInfo: () => (ban && !ban.c.destroyed ? { title: ban.title, sub: ban.sub, low: ban.low } : null),
-        winInfo: () => (win_ ? { kind: win_.kind, title: win_.title, text: win_.text,
-            note: win_.note, btn: win_.btn } : null),
+        winInfo: () => (win_ ? { title: win_.title, text: win_.text, btn: win_.btn } : null),
     };
 })();
