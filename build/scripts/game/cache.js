@@ -9,7 +9,7 @@
 // ОСТАТКА списка GAME_EQUIP.CACHE_LOOT (найденное вычеркнуто — факт
 // G.world.caches["gx:gy"] = id, сейв worldCaches); артефакт — в свою
 // пустую ячейку куклы (надет сразу), занята — в сумку (GAME_EQUIP.place).
-// Окно показывает находку, «Забрать» закрывает. «Уйти»/✕/Escape — без
+// Окно показывает находку, «Забрать» закрывает. «Уйти»/Escape — без
 // жертвы (вернуться можно). Модально поверх мира (ctx.questModal).
 // Арт — Flow (for_work/cache): images/ui/cache/{window,slot,seal}.png,
 // иконки артефактов — images/items/art_*.png.
@@ -20,18 +20,20 @@
     // арта: плашка заголовка x 712..988, y 5..82; доска y 42..892; ниша —
     // каменная арка, внутри x 150..515, круг рун на стене — центр (325, 440),
     // r ≈ 150; верх алтаря y ≈ 700; правая панель x 645..1642, y 106..833 ──
-    const WIN = { w: 1700 }; // высота и позиция — по пропорции арта
+    const WIN = { w: 1700, y: 70 }; // высота — по пропорции арта, низ доски — 966
     // ниша: печать (потом — находка) в круге рун над алтарём
     const NICHE = { x: 328, sealY: 440, sealS: 240 };
     const PANEL = { x0: 645, x1: 1642, y0: 106, y1: 833 }; // правая панель
     const TITLE = { x: 850, y: 43, w: 230 }; // плашка заголовка
-    const CLOSE = { x: 1652, y: 80 }; // ✕ — на правом верхнем углу доски
+    // «Уйти» — под доской по центру (W398, юзер: выход из меню — кнопкой
+    // внизу); на экране (960, 1017), как «Назад» у колоды и журнала в бою
+    const EXIT = { x: 850, y: 947 };
     // ячейки жертвы — арт slot.png (264×347, проём x 42..224, y 46..302):
     // показ шириной SLOT.w; карта cardFace в проёме — масштаб CARD_IN
     const SLOT = { y: 264, w: 150, step: 172, x0: 752 };
     const CARD_IN = 0.295;
-    // кнопки «Открыть тайник» / «Уйти» — правее ячеек, подсказка — под ними
-    const BTN = { x: 1400, y1: 222, y2: 300, hintY: 342 };
+    // кнопка «Открыть» — правее ячеек, подсказка — под ней
+    const BTN = { x: 1400, y: 264, hintY: 316 };
     // строка над сеткой: «Карты коллекции…» слева, «Может выпасть» и
     // иконки остатка списка справа; сетка свободных карт (скролл-панель)
     const ROW = { y: 420, lootS: 44, lootStep: 50 };
@@ -134,7 +136,7 @@
         const artTex = ctx.uiTex("cache/window.png");
         const WH = Math.round(WIN.w * artTex.height / artTex.width);
         const win = new PIXI.Container();
-        win.position.set((1920 - WIN.w) / 2, Math.round((1080 - WH) / 2));
+        win.position.set((1920 - WIN.w) / 2, WIN.y);
         node.addChild(win);
         const art = new PIXI.Sprite(artTex);
         art.width = WIN.w;
@@ -151,16 +153,6 @@
         title.position.set(TITLE.x, TITLE.y);
         fit(title, TITLE.w, 20);
         win.addChild(title);
-        // ✕ — с жёлтым свечением при наведении (правило UI W22)
-        const closeBtn = new PIXI.Container();
-        closeBtn.position.set(CLOSE.x, CLOSE.y);
-        closeBtn.eventMode = "static";
-        const closeSp = new PIXI.Sprite(ctx.uiTex("btn_close.png"));
-        closeSp.anchor.set(0.5);
-        closeBtn.addChild(closeSp);
-        globalThis.GAME_UI.addGlow(ctx, closeBtn, closeSp);
-        closeBtn.on("pointertap", () => leave());
-        win.addChild(closeBtn);
         // ховер-зум карт (правило UI): копия в слое окна, координаты экрана
         const zoomer = cardZoomer(ctx, { host: node, yMin: 300, yMax: 780 });
         const toScreen = (x, y) => ({ x: win.x + x, y: win.y + y });
@@ -221,9 +213,9 @@
             slots.push(c);
         }
         const openBtn = button(ctx, { tex: "button_menu.png", label: t("cache.open"),
-            x: BTN.x, y: BTN.y1, scale: 0.85, fontSize: 38, onTap: () => doOpen() });
+            x: BTN.x, y: BTN.y, onTap: () => doOpen() });
         const leaveBtn = button(ctx, { tex: "button_menu.png", label: t("cache.leave"),
-            x: BTN.x, y: BTN.y2, scale: 0.85, fontSize: 38, onTap: () => leave() });
+            x: EXIT.x, y: EXIT.y, onTap: () => leave() });
         pick.addChild(openBtn, leaveBtn);
         const hintT = txt("", 21, 0xef9f8c, { wordWrap: true, wordWrapWidth: 330,
             breakWords: true, lineHeight: 26, align: "center" });
@@ -428,7 +420,6 @@
         }
         function leave() {
             if (dead) return;
-            if (ctx.sfx) ctx.sfx();
             if (opts.onClose) opts.onClose(h, found); // модальный show → close()
         }
 
@@ -507,7 +498,7 @@
                     loot: remaining(G), grid: gridCards.length, cols,
                     win: { x: win.x, y: win.y, w: WIN.w, h: WH } }),
                 buttons: () => ({ open: openBtn.getBounds(), leave: leaveBtn.getBounds(),
-                    close: closeBtn.getBounds(), take: takeBtn ? takeBtn.getBounds() : null,
+                    take: takeBtn ? takeBtn.getBounds() : null,
                     slots: slots.map((c) => c.getBounds()),
                     cards: gridCards.map((g) => g.card.getBounds()) }),
             },
@@ -529,7 +520,7 @@
         cur = { ctx, win, h, opts, res: null };
         return true;
     }
-    // закрыть: «Уйти»/«Забрать»/✕/Escape — onClose(h, находка|null);
+    // закрыть: «Уйти»/«Забрать»/Escape — onClose(h, находка|null);
     // silent — уход сцены (мир уже разбирается, надписи не нужны)
     function close(silent) {
         if (!cur) return false;

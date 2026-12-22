@@ -5,7 +5,7 @@
 // цена PRICE золота. «Сварить» — золото списывается, зелье ложится в
 // первую свободную ячейку сумки (GAME_EQUIP.give), дом отмечается в
 // G.world.alch["gx:gy"] (один крафт на дом, сейв worldAlch), окно
-// закрывается. «Уйти»/✕/Escape — без покупки: можно вернуться и сварить
+// закрывается. «Уйти»/Escape — без покупки: можно вернуться и сварить
 // позже. Модально поверх мира (ctx.questModal, как окно снаряжения).
 // Арт окна — Flow (for_work/alch): images/ui/alchemy/window.png.
 (function () {
@@ -22,7 +22,6 @@
     // колонка текста в правой панели (левый край, верх, ширина)
     const COL = { x: 560, y: 116, w: 770 };
     const TITLE = { x: 700, y: 37, w: 200 }; // плашка заголовка
-    const CLOSE = { x: 1336, y: 70 }; // ✕ — правый верхний угол доски
     const BTN_Y = 606; // ряд кнопок «Сварить» / «Уйти»
     // свечение за зельем — цвет по зелью
     const GLOW = {
@@ -103,17 +102,6 @@
         title.position.set(TITLE.x, TITLE.y);
         fit(title, TITLE.w, 20);
         win.addChild(title);
-
-        // ✕ — с жёлтым свечением при наведении (правило UI W22)
-        const closeBtn = new PIXI.Container();
-        closeBtn.position.set(CLOSE.x, CLOSE.y);
-        closeBtn.eventMode = "static";
-        const closeSp = new PIXI.Sprite(ctx.uiTex("btn_close.png"));
-        closeSp.anchor.set(0.5);
-        closeBtn.addChild(closeSp);
-        globalThis.GAME_UI.addGlow(ctx, closeBtn, closeSp);
-        closeBtn.on("pointertap", () => leave());
-        win.addChild(closeBtn);
 
         // зелье в нише: дышащий ореол его цвета и лёгкое покачивание
         const halo = new PIXI.Sprite(haloTex());
@@ -212,7 +200,6 @@
         }
         function leave() {
             if (dead) return;
-            if (ctx.sfx) ctx.sfx();
             if (opts.onClose) opts.onClose(h);
         }
 
@@ -244,8 +231,7 @@
                 state: () => ({ potion: h.potion, gx: h.gx, gy: h.gy, why: why(G),
                     hint, gold: G.gold, title: title.text, name: name.text,
                     craftAlpha: craftBtn.alpha }),
-                buttons: () => ({ craft: craftBtn.getBounds(), leave: leaveBtn.getBounds(),
-                    close: closeBtn.getBounds() }),
+                buttons: () => ({ craft: craftBtn.getBounds(), leave: leaveBtn.getBounds() }),
             },
         };
     }

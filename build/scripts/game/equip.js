@@ -131,17 +131,18 @@
     // показ 1:1. Замер арта (px окна): ниша куклы x 70..519, y 102..826
     // (кромка бронзы), силуэт x 172..409, y 234..760; правая доска — ниша
     // x 639..1641, y 102..826; плашка заголовка — центр (848, 43)
-    const WIN = { x: 112, y: 95, w: 1696, h: 890 };
+    // Низ доски — 966, под ней — «Назад» (EXIT)
+    const WIN = { x: 112, y: 78, w: 1696, h: 890 };
     const SLOT_S = 92, CELL_S = 104, CELL_GAP = 12;
     // ячейки куклы — на кромке ниши по бокам силуэта: слева доспех,
     // справа снаряжение; ряды — уровни головы, пояса, голеней
     const SLOT_POS = {
-        head: { x: 186, y: 320 }, body: { x: 186, y: 545 }, legs: { x: 186, y: 770 },
-        jewel: { x: 613, y: 320 }, hand: { x: 613, y: 545 }, belt: { x: 613, y: 770 },
+        head: { x: 186, y: 303 }, body: { x: 186, y: 528 }, legs: { x: 186, y: 753 },
+        jewel: { x: 613, y: 303 }, hand: { x: 613, y: 528 }, belt: { x: 613, y: 753 },
     };
-    const BAG = { x: 789, y: 268 }; // левый верх сетки сумки (5×4)
-    const INFO = { x: 1390, y: 268, w: 330 }; // колонка описания правее сумки
-    const FOOT = { x: 1252, y: 768, w: 930 }; // строки подсказок под сумкой
+    const BAG = { x: 789, y: 251 }; // левый верх сетки сумки (5×4)
+    const INFO = { x: 1390, y: 251, w: 330 }; // колонка описания правее сумки
+    const FOOT = { x: 1252, y: 751, w: 930 }; // строки подсказок под сумкой
     const bagXY = (i) => ({
         x: BAG.x + (i % BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
         y: BAG.y + Math.floor(i / BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
@@ -149,7 +150,7 @@
 
     // ── Окно ───────────────────────────────────────────────────────────
     // opts: battle — бой (только просмотр + «Выпить»); onClose — закрыть
-    // (кнопка ✕); drink() → true/ключ отказа — выпить зелье пояса (арена);
+    // (кнопка «Назад»); drink() → true/ключ отказа — выпить зелье пояса (арена);
     // canDrink() → null | ключ причины, почему нельзя сейчас.
     // W264: use — применение вещи из ячейки пояса (Карманный портал; только
     // открытый мир): { why(id) → null | ключ причины, run(id) → true | ключ }
@@ -193,16 +194,8 @@
         bagT.position.set(BAG.x + (BAG_COLS * (CELL_S + CELL_GAP) - CELL_GAP) / 2, BAG.y - 34);
         bagT.eventMode = "none";
         node.addChild(bagT);
-        // ✕ — с жёлтым свечением при наведении (правило UI W22)
-        const closeBtn = new PIXI.Container();
-        closeBtn.position.set(CLOSE.x, CLOSE.y);
-        closeBtn.eventMode = "static";
-        const closeSp = new PIXI.Sprite(tex("btn_close.png"));
-        closeSp.anchor.set(0.5);
-        closeBtn.addChild(closeSp);
-        globalThis.GAME_UI.addGlow(ctx, closeBtn, closeSp);
-        closeBtn.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); if (opts.onClose) opts.onClose(); });
-        node.addChild(closeBtn);
+        node.addChild(button(ctx, { tex: "button_menu.png", label: t("settings.back"),
+            x: EXIT.x, y: EXIT.y, onTap: () => { if (opts.onClose) opts.onClose(); } }));
 
         // ── ячейки куклы и сумки ──
         const cells = [];
@@ -618,12 +611,13 @@
         return c;
     }
 
-    // заголовок — на плашке арта, ✕ — на правом верхнем углу доски, кнопка
+    // заголовок — на плашке арта; «Назад» — под доской по центру (W398, юзер:
+    // выход из меню — кнопкой внизу, как у колоды и журнала в бою); кнопка
     // действия — внизу колонки описания
-    const TITLE = { x: 960, y: 138, w: 240 };
-    const CLOSE = { x: 1788, y: 152 };
+    const TITLE = { x: 960, y: 121, w: 240 };
+    const EXIT = { x: 960, y: 1017 };
     // y2/y3 (W264) — «Применить» и «Снять» столбиком у вещи с применением
-    const ACT = { x: INFO.x + INFO.w / 2, y: 682, y2: 640, y3: 712 };
+    const ACT = { x: INFO.x + INFO.w / 2, y: 690, y2: 623, y3: 695 };
 
     globalThis.GAME_EQUIP = {
         SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN, ALCH_POTIONS, CACHE_LOOT,
