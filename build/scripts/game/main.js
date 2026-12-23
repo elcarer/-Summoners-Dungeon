@@ -1428,6 +1428,9 @@
                 modal: () => (ctx.questModal || 0) > 0,
                 close: () => globalThis.GAME_QUESTS.forcedClose(ctx),
                 review: () => globalThis.GAME_QUESTS.showReview(ctx),
+                // W402: посмотреть речь хозяина подземелья без прохождения
+                // (gob|grw|wis|dec|hon|tim), из мира или подземелья
+                bossTalk: (cave) => globalThis.GAME_QUESTS.bossTalk(ctx, cave),
             },
             audio: {
                 track: () => audio.status().track,

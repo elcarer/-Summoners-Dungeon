@@ -1180,6 +1180,12 @@
                                 // на его клетке отдельным кодом (не из пула
                                 // генерации этажа); 64 — клетка данжа
                                 const cv = cvF;
+                                // W402 (юзер): хозяин ДНА одноцветного
+                                // подземелья после экрана трофея говорит с
+                                // героем (quests.js, bossTalk)
+                                if (!finalCave && cv && !cv.elems
+                                    && G.dungeon.floor === cv.maxFloor)
+                                    G.dungeon.bossTalk = true;
                                 if (!finalCave && cv && cv.boss
                                     && G.dungeon.floor === cv.maxFloor
                                     && !G.dungeon.objects.some((o) => o.type === "map")) {

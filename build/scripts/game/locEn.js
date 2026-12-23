@@ -1576,6 +1576,47 @@
             "dragon.fight": "To battle!",
             "dragon.decline": "Decline",
             "dragon.farewell": "You have proven your resolve! Take my gift, find the Star and set us free!",
+            // W402 (user): the masters of the six one-color dungeons speak after
+            // their defeat at the bottom (6th floor) and the trophy screen
+            // (GAME_QUESTS.bossTalk). Key — dungeon id, format "who|text"
+            // (boss|hero). Each gives up a ray and drops a hint of the story
+            "boss.talk.gob": [
+                "boss|All right, all right! Enough! Take your glowy thing, it only hurts my eyes anyway.",
+                "hero|Do you know what this is?",
+                "boss|A ray. Grandpa used to say they'd come for it when they set out to thrash Tannar. And he used to say: a thief won't sit in one spot for nine hundred years. A thief grabs and runs. But this one sits. Means he's guarding something.",
+                "boss|But Grandpa was a fool. Off you go.",
+            ],
+            "boss.talk.grw": [
+                "boss|You are stronger than you look, little sprout. The Ray of Growth is yours.",
+                "hero|Do you remember the dragons?",
+                "boss|I remember them soaring side by side above my crown. So close — and still they longed for each other, as roots long for rain. I did not understand that longing then. I fear I understand it now.",
+            ],
+            "boss.talk.wis": [
+                "boss|Ha! Lost! I lost! Now count along with me: how many heads does the dragon have?",
+                "hero|Which dragon?",
+                "boss|Both of them! Three and three make six! And six heads make one dragon! And one dragon is the end! I counted it all up — and went mad.",
+                "boss|Don't count, summoner. Take the ray and don't count!",
+            ],
+            "boss.talk.dec": [
+                "boss|Enough. Death knows how to wait — and so will my revenge. Take the ray.",
+                "hero|You are older than the Necropolis. Did you see the Era of Peace?",
+                "boss|I saw it end. On the night the dragons vanished, Tannar walked past my crypt. He was weeping. I have seen a great deal, summoner, but never once a thief who weeps over his loot.",
+            ],
+            "boss.talk.hon": [
+                "boss|Honor demands that I admit it: you are stronger. You will never see the throne, but the duel is yours. Take the ray.",
+                "hero|I have no need of your throne.",
+                "boss|Everyone needs a throne. Whoever frees the dragons will stand above any king. You are going to Tannar for glory, admit it.",
+                "hero|I am going for peace.",
+                "boss|Then you are more foolish than I thought. Or more honest — in the Citadel that is one and the same.",
+                "boss|And remember this at parting: they say Tannar once swore the dragons an oath. What oath, no one recalls. But his oaths, they say, he keeps.",
+            ],
+            "boss.talk.tim": [
+                "boss|I knew that I would lose. I saw it — as I see all that is to come. The ray is yours.",
+                "hero|If you can see the future, tell me: will Tannar fall?",
+                "boss|He will. And you will free those you seek.",
+                "hero|Then all will be well?",
+                "boss|I said that you will free them. I did not say that all will be well.",
+            ],
             // W287 (user spec): Tannar's truth — the dialogue AFTER claiming
             // the reward for beating him. Format "who|text" (tannar|hero);
             // why he locked the twins away, what their merging into the

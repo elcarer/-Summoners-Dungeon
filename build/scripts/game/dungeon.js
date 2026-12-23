@@ -1627,15 +1627,6 @@
                 camera.centerOn(st.heroPos.x, st.heroPos.y);
                 uiHud = buildHud();
                 ctx.ui.addChild(uiHud);
-                // W299: весть о секретном герое — один раз, когда игрок
-                // возвращается на этаж, где тот появился (после зачистки)
-                if (!st.city && st.secretNew && st.secretSpawned) {
-                    st.secretNew = false;
-                    showToast(GAME_LOC.t("dungeon.secretAppeared", {
-                        name: GAME_LOC.t("enc." + st.secretSpawned + ".title"),
-                    }));
-                    st.toastT = 4.5; // длинный текст — дольше
-                }
                 // W60 (юзер): «прожиг» экрана (transitions/burn-away)
                 // запускает сам ПЕРЕХОД — спуск из открытого мира
                 // (world.enterCave) и переходы между этажами по лестнице
@@ -1915,6 +1906,19 @@
                         if (o.cool) { if (d > coolD) o.cool = false; continue; }
                         if (d < openD) { openObject(o); break; }
                     }
+                }
+                // W299: весть о секретном герое — один раз, когда игрок
+                // возвращается на этаж, где тот появился (после зачистки).
+                // W402: ждёт, пока на экране нет окон, — последним врагом
+                // бывает хозяин дна, и за трофеем идут его речь, награда за
+                // задание и Карта сокровищ: под ними надпись гасла
+                if (st.secretNew && st.secretSpawned && !st.win
+                    && !(ctx.questModal > 0)) {
+                    st.secretNew = false;
+                    showToast(GAME_LOC.t("dungeon.secretAppeared", {
+                        name: GAME_LOC.t("enc." + st.secretSpawned + ".title"),
+                    }));
+                    st.toastT = 4.5; // длинный текст — дольше
                 }
                 // ── Глом у своего места (W34, юзер; W70 — только в
                 // стартовом городе героя): квестовая сценка ──────────────

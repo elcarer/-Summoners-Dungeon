@@ -44,6 +44,9 @@
 // W396 (юзер): правда Таннара выслушана — открывается q10 «Победа над
 // Шестиглавым» (startSix): налёты, города и концовка — sixHead.js и world.js;
 // здесь — квест и разговор с головами перед боем (sixTalk).
+// W402 (юзер): хозяева шести одноцветных подземелий, побеждённые на дне,
+// говорят с героем после экрана трофея (bossTalk) — намёки на правду о
+// Таннаре и драконах.
 (function () {
     // kind: "wild" — победы над БРОДЯЧИМИ отрядами открытого мира
     // (счётчик kills), "win" — победа над любым врагом подземелья своей
@@ -792,15 +795,26 @@
     // искал преемника. Судьба Эрды дальше — на игроке (финальный босс
     // появится отдельной волной).
     function tannarTruth(ctx, onDone) {
-        const raw = GAME_LOC.arr("tannar.truth");
-        const lines = raw.map((s) => {
-            const i = s.indexOf("|");
-            const who = i > 0 && s.slice(0, i) === "hero" ? "hero" : "tannar";
-            return { who, text: i >= 0 ? s.slice(i + 1) : s };
-        });
+        return speech(ctx, "tannar", "tannar.truth", onDone);
+    }
+    // W402 (юзер): хозяин одноцветного подземелья, побеждённый на ДНЕ,
+    // отдаёт луч и роняет обрывок правды о Таннаре и драконах — после экрана
+    // трофея, один раз (флаг bossTalk этажа ставит arenaFlow). На верхних
+    // этажах он лишь «уступает» (quest.q4) и молчит. Тексты —
+    // "boss.talk.<подземелье>", кто = boss|hero
+    function bossTalk(ctx, cave, onDone) {
+        return speech(ctx, globalThis.GAME_DATA.CAVES[cave].boss,
+            "boss.talk." + cave, onDone);
+    }
+    // речь побеждённого: loc-список «кто|текст» в новелльном окне с одной
+    // кнопкой «Закрыть»; говорят сам он (портрет и имя — энкаунтера) и hero
+    function speech(ctx, enc, key, onDone) {
+        const lines = GAME_LOC.arr(key).map((s) => ({
+            who: s.startsWith("hero|") ? "hero" : enc,
+            text: s.slice(s.indexOf("|") + 1),
+        }));
         if (!lines.length) return false;
-        return openDragonDialog(ctx, { enc: "tannar", farewell: true,
-            lines, onDone });
+        return openDragonDialog(ctx, { enc, farewell: true, lines, onDone });
     }
 
     // W396: разговор с Шестиглавым — то же окно. Говорят головы, каждая
@@ -1152,8 +1166,16 @@
     // (в т.ч. восстановление после перезапуска на экране трофея). Выдача
     // новых заданий — РАЗГОВОР С ГЛОМОМ в городе (talkTo)
     function onSceneEnter(ctx) {
-        const G = ctx.G;
+        const G = ctx.G, st = G.dungeon;
         if (!G.quests || cur) return;
+        // W402: побеждённый хозяин дна говорит первым, окно награды за
+        // задание (победа могла закрыть q2–q4) — следом. Флаг снимает
+        // «Закрыть»: ушёл из игры посреди речи — она начнётся заново
+        if (st && st.bossTalk && bossTalk(ctx, st.cave, () => {
+            st.bossTalk = false;
+            if (G.saveRun) G.saveRun();
+            onSceneEnter(ctx);
+        })) return;
         if (G.quests.pending) {
             openDialog(ctx, { kind: "reward", questId: G.quests.pending });
         } else if (G.tannarTruth && G.dungeon && G.dungeon.cave === "star") {
@@ -1230,6 +1252,8 @@
         startFinalQuest, dragonTalk, dragonFarewell,
         // W287: правда Таннара после награды (пробный хук и вызов из сцены)
         tannarTruth,
+        // W402: речь хозяина одноцветного подземелья (questApi.bossTalk)
+        bossTalk,
         // W396: Шестиглавый — квест q10 и разговор перед боем
         startSix, finishSix, sixTalk,
         // W233: «Путь звезды» — окно нового задания, открыт ли вход
