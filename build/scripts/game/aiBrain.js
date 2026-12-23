@@ -1248,10 +1248,15 @@
             // переносит) ведёт прежний ИИ — без просчёта и сети: игроки
             // жаловались, что и в мире бои стали тяжёлыми. Мозг — в
             // подземельях и на Арене столиц (игрок там не сражается); лига,
-            // симулятор и проверки worldFrom не ставят — у них мозг, как был
+            // симулятор и проверки worldFrom не ставят — у них мозг, как был.
+            // W401 (юзер): финальный босс — «Шестиглавый» (sixHead.js) — тоже
+            // мозг, хотя бой с ним идёт в мире; activeEnemy, как и worldFrom,
+            // лежит в снимке боя — после F5 играет он же
+            const finalBoss = () => !!G.activeEnemy
+                && G.activeEnemy.enc === globalThis.GAME_SIX.ENC;
             A.brainOn = function brainOn() {
                 const link = NS.brainLink;
-                return !!link && !!link.enabled && !G.worldFrom;
+                return !!link && !!link.enabled && (!G.worldFrom || finalBoss());
             };
             // журнал, кэши ИИ полухода и показ — в снимок для мозга не идут
             const DROP = new Set(["playLog", "watch", "eDeckBase", "aiPlan",
