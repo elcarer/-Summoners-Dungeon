@@ -553,7 +553,15 @@
                 }
                 for (let i = handFlights.length - 1; i >= 0; i--) {
                     const f = handFlights[i];
-                    if (!f.node || f.node.destroyed) { handFlights.splice(i, 1); continue; }
+                    if (!f.node || f.node.destroyed) {
+                        handFlights.splice(i, 1);
+                        // узел полёта снесён вне анимации (промотка боя Арены:
+                        // hideEnemyCard гасит летящую карту врага) — полёт
+                        // считается завершённым, иначе его промис (enemyFlyCard
+                        // в aiPlayCard) ждёт вечно и ход врага стоит
+                        if (f.done) f.done();
+                        continue;
+                    }
                     if (f.delay > 0 && !(B && B.stopped)) { f.delay -= dt; continue; }
                     if (B && B.stopped) f.life = 0;
                     f.life -= dt;
