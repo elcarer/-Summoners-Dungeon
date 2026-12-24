@@ -1857,7 +1857,7 @@
             // снят: флаг живёт на юните.
             A.bubbleBlocked = function bubbleBlocked(side, cardId) {
                 return B.units.some((v) => v.side === side && v.bubbleBlock
-                    && cardIdOf(v.def) === cardId);
+                    && (cardIdOf(v.def) === cardId || v.fromCard === cardId));
             };
             // Ловушки на клетке: «Гоблинская мина» (взрыв 3+2 по соседним врагам),
             // «Гоблинская засада» (выход гоблинов стороны-хозяйки), «Дух

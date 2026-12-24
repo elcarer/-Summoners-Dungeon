@@ -51,6 +51,18 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-24)
 
+- **W415 (юзер: карты ПРИЗЫВА — type «Призыв», а не spell)** — `sg247` «Эльф
+  корней», `sg249` «Огнелис», `sg250` «Огнемедведь», `gh252` «Белый волк»
+  переведены на `type: "unit"`; убраны `spell`, `kind`, `faceType`; добавлены
+  `summonToken` (sgrRootElf/sgrFox/sgrBear/ghWolf) и `summonPoints` (7/9).
+  Разыгрываются как призыв: выбор клетки зоны, карта в сброс, на поле —
+  существо-жетон через `summonTokenPlay` (`arenaActions.js`; игрок —
+  панель распределения для sg249/250, ИИ — `splitAtk` мозга/поровну);
+  `bubbleBlocked` учитывает `fromCard`; ИИ-пути (`aiPlay/aiBrain/aiValue/
+  aiSpells/aiTarget/aiTree/aiBrainEval`) адаптированы. Пробы
+  `probe_w415_summon_unit.mjs` — 19/0, `probe_w414_captivate.mjs` — 12/0;
+  сверка с cards.txt: типы/подтипы/kind — 0 расхождений; смоук не гонялся.
+  Раздел — `docs/journal.md` W415.
 - **W414 (баг юзера: «Плен» не кликался по «Элитному лучнику»; сверка типов карт)** —
   в `arenaPanels.js` `openCaptivatePanel` кликабельным картам не выставлялся
   `eventMode = "static"` (у `cardFace` по умолчанию passive) — pointertap не

@@ -496,7 +496,9 @@
                     || (def.type === "unit" && A.bubbleBlocked("e", id))) return false;
                 aim = null;
                 aimId = id;
-                why = await A.aiPlayCard(id, spot, sp ? c.tg || null : null);
+                // tg нужен и не-заклинаниям: у карт-призывов с жетоном
+                // (sg249/sg250) в нём клетка + распределение очков
+                why = await A.aiPlayCard(id, spot, c.tg || null);
                 aimId = null;
                 // названная цель карте не подходит — такого розыгрыша нет
                 if (sp && c.u && aim !== tu) return false;
@@ -670,9 +672,16 @@
                 if (!d || A.costBanned(id) || !canPay(id, d)) continue;
                 if (chaos) { out.push({ id, chaos: true }); continue; }
                 if (d.type === "unit" || d.type === "building") {
-                    const walks = d.type === "unit" && d.speed > 0 && !d.delay;
+                    // призыв с жетоном (sg249/sg250): клетка + сколько очков в урон
+                    const md = d.summonToken && CARDS[d.summonToken] ? CARDS[d.summonToken] : d;
+                    const walks = d.type === "unit" && md.speed > 0 && !md.delay;
                     const at = d.type === "unit" && anyCells ? anyCells : cells;
-                    for (const c of at[walks ? 0 : 1]) out.push({ id, sp: c });
+                    const pool = at[walks ? 0 : 1];
+                    if (d.type === "unit" && d.summonPoints) {
+                        for (const c of pool)
+                            for (let i = 0; i < d.summonPoints; i++)
+                                out.push({ id, sp: c, tg: [c[0], c[1], i] });
+                    } else for (const c of pool) out.push({ id, sp: c });
                 } else if (d.type === "trap") {
                     if (A.aiTrapOnUnit(d)) {
                         for (const u of B.units) {

@@ -176,7 +176,17 @@
                 if (def.type === "unit" && def.delay) {
                     acc.static += st(c.id); return true;
                 }
-                if (deployM(m, def)) return true;
+                // Карта-призыв с жетоном (sg247/sg249/sg250/gh252): на поле
+                // выходит существо-жетон (у «Огнелиса/Огнемедведя» — поровну)
+                const bd = def.type === "unit" && def.summonToken
+                    && CARDS[def.summonToken]
+                    ? (def.summonPoints
+                        ? { ...CARDS[def.summonToken],
+                            atk: Math.ceil(def.summonPoints / 2),
+                            hp: Math.floor(def.summonPoints / 2) }
+                        : CARDS[def.summonToken])
+                    : def;
+                if (deployM(m, bd)) return true;
                 acc.static += st(c.id); // некуда ставить — карта всё равно уйдёт
                 return true;
             }

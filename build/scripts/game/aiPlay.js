@@ -281,7 +281,9 @@
                         notePlay(side); // «Конвейер» + платит «Визуализатор»
                         logPlay(side, id, null); // W194: журнал (юнит/постройка — без цели)
                         B.playCtx = { side, cardId: id };
-                        addUnit(side, id, spot[0], spot[1], { directPlay: true });
+                        if (d.summonToken)
+                            summonTokenPlay(side, id, spot[0], spot[1]);
+                        else addUnit(side, id, spot[0], spot[1], { directPlay: true });
                         B.playCtx = null;
                         discard.push(id);
                         noteDiscard(1, side, [id]);
@@ -519,7 +521,13 @@
                     // как у игрока (spendCard): свой Пиромант себя не бьёт
                     const burnCard = isBurn();
                     if (burnCard) burnOut();
-                    addUnit("e", cardId, col, row, { directPlay: true });
+                    // карта-призыв с жетоном (sg247/sg249/sg250/gh252):
+                    // существо-жетон в клетку; у «Огнелиса/Огнемедведя»
+                    // распределение очков — tg[2] мозга или поровну
+                    if (def.summonToken)
+                        summonTokenPlay("e", cardId, col, row,
+                            tg && tg.length > 2 ? tg[2] : undefined);
+                    else addUnit("e", cardId, col, row, { directPlay: true });
                     // как у игрока: карта в сброс (иначе цикл «Трусливого
                     // гоблина» не работает)
                     if (!burnCard) discard();

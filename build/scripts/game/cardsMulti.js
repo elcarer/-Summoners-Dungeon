@@ -73,18 +73,14 @@
                    rarity: "common", elem: "strGro",
                    color: 0xd8824e },
         // ── W56 (спека юзера): карта 247, тоже только «Рыжий лес» ──────────
-        // «Эльф корней» (sg247): карта ПРИЗЫВА — Эльф 1/1 (жетон sgrRootElf)
-        // в выбранную пустую клетку своей зоны призыва (target summonCell —
-        // как обычный призыв; W411). Способность жетона rootGrab: после
-        // приезда случайное вражеское существо получает «Опутывание 1»
-        // (summonRootElf — arenaSummons)
-        sg247: { type: "spell", cost: 1,
-                 spell: { target: "summonCell", summonToken: "sgrRootElf",
-                          rootSummon: true },
-                 kind: "summon", // тип эффекта — по спеке юзера
-                 // на лице карты и в спеке юзера тип «Призыв» (ID 247),
-                 // а не «Заклинание»: фильтр типа коллекции читает faceType
-                 faceType: "unit",
+        // «Эльф корней» (sg247): карта ПРИЗЫВА — type: "unit" (Призыв, как
+        // на лице и в спеке ID 247); при розыгрыше в выбранную пустую клетку
+        // своей зоны призыва является жетон Эльфа 1/1 (summonToken: sgrRootElf)
+        // — summonTokenPlay (arenaActions), сама карта уходит в сброс.
+        // Способность жетона rootGrab: после приезда случайное вражеское
+        // существо получает «Опутывание 1» (summonRootElf — arenaSummons)
+        sg247: { type: "unit", cost: 1,
+                 summonToken: "sgrRootElf",
                  subtype: "elf", // подтип призываемого — по спеке юзера (Эльф)
                  rarity: "common", elem: "strGro",
                  multi: ["strength", "growth"],
@@ -111,25 +107,22 @@
                  rarity: "rare", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xb06a3e, img: "strength_growth/248" },
-        // «Огнелис» (sg249): карта ПРИЗЫВА — Животное (жетон sgrFox) в
-        // выбранную пустую клетку своей зоны призыва (target summonCell —
-        // как обычный призыв; W411); после призыва игрок распределяет
-        // 7 очков характеристик между уроном и жизнями (панель
-        // openSplitPanel — arenaPanels; ИИ — авто поровну)
-        sg249: { type: "spell", cost: 3,
-                 spell: { target: "summonCell", summonPoints: 7, summonToken: "sgrFox" },
-                 kind: "summon", // тип эффекта — по спеке юзера
-                 faceType: "unit", // на лице карты «Призыв» (ID 249)
+        // «Огнелис» (sg249): карта ПРИЗЫВА — type: "unit" (Призыв, спека
+        // ID 249); при розыгрыше в выбранную пустую клетку своей зоны
+        // призыва является Животное (жетон sgrFox) — summonTokenPlay;
+        // после призыва игрок распределяет 7 очков характеристик между
+        // уроном и жизнями (панель openSplitPanel — arenaPanels; ИИ — по
+        // выбору мозга/поровну)
+        sg249: { type: "unit", cost: 3,
+                 summonToken: "sgrFox", summonPoints: 7,
                  subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xd8824e, img: "strength_growth/249" },
         // «Огнемедведь» (sg250): то же, что «Огнелис», но 9 очков и жетон
-        // sgrBear (лист медведя)
-        sg250: { type: "spell", cost: 4,
-                 spell: { target: "summonCell", summonPoints: 9, summonToken: "sgrBear" },
-                 kind: "summon", // тип эффекта — по спеке юзера
-                 faceType: "unit", // на лице карты «Призыв» (ID 250)
+        // sgrBear (лист медведя); карта ПРИЗЫВА — type: "unit" (спека ID 250)
+        sg250: { type: "unit", cost: 4,
+                 summonToken: "sgrBear", summonPoints: 9,
                  subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
@@ -164,15 +157,12 @@
                  rarity: "rare", elem: "groHon",
                  multi: ["growth", "honor"],
                  color: 0x4e7a52, img: "growth_honor/251" },
-        // «Белый волк» (gh252): карта ПРИЗЫВА — Животное (жетон ghWolf) 2/3
-        // в выбранную пустую клетку своей зоны призыва (target summonCell —
-        // как обычный призыв; W411: раньше призывал в случайную клетку всего
-        // поля, из-за чего волк появлялся у чужой базы)
-        gh252: { type: "spell", cost: 3,
-                 spell: { target: "summonCell", summonToken: "ghWolf",
-                          wolfSummon: true },
-                 kind: "summon", // тип эффекта — по спеке юзера
-                 faceType: "unit", // на лице карты «Призыв» (ID 252)
+        // «Белый волк» (gh252): карта ПРИЗЫВА — type: "unit" (Призыв, спека
+        // ID 252); при розыгрыше в выбранную пустую клетку своей зоны
+        // призыва является Животное (жетон ghWolf) 2/3 — summonTokenPlay
+        // (раньше призывал в случайную клетку всего поля, W411)
+        gh252: { type: "unit", cost: 3,
+                 summonToken: "ghWolf",
                  subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "common", elem: "groHon",
                  multi: ["growth", "honor"],

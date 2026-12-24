@@ -1136,7 +1136,11 @@
                         floatText(jp.x, jp.y - 60,
                             "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                     } else {
-                        addUnit("p", cardId, col, row); // энергия не тратится
+                        // энергия не тратится; карта-призыв с жетоном
+                        // (sg247/sg249/sg250/gh252) разыгрывается жетоном
+                        if (CARDS[cardId].summonToken)
+                            summonTokenPlay("p", cardId, col, row);
+                        else addUnit("p", cardId, col, row);
                         // «Глубокое путешествие»: карта «превращается» в существо
                         // и из зон уходит; «Воскрешение»: разыгранная карта
                         // призыва возвращается в сброс (как любой розыгрыш)
@@ -1455,7 +1459,9 @@
                     // playCtx для «Сброса разума» (decMind): dec146 при
                     // появлении сбрасывает карту — эффект розыгрыша
                     B.playCtx = { side: "p", cardId };
-                    addUnit("p", cardId, col, row, { directPlay: true });
+                    if (CARDS[cardId].summonToken)
+                        summonTokenPlay("p", cardId, col, row);
+                    else addUnit("p", cardId, col, row, { directPlay: true });
                     // карта игрока выходит в сброс ДО эффекта dec146 —
                     // помеченную возвращаем явно (заклинания — в noteDiscard)
                     discardReplayReturn("p", cardId);
@@ -1614,6 +1620,43 @@
                 const p = cellXY(col, row);
                 floatText(p.x, p.y - 75, `${u.curAtk}⚔/${u.hp}♥`, 0xffb26e);
                 return true;
+            };
+
+            // Карты ПРИЗЫВА с жетоном (sg247 «Эльф корней», sg249 «Огнелис»,
+            // sg250 «Огнемедведь», gh252 «Белый волк» — type: "unit",
+            // summonToken/summonPoints): при розыгрыше карты в выбранную
+            // клетку зоны призыва выходит существо-жетон, а сама карта уже
+            // ушла в сброс (spendCard у игрока / takeOut+discard у ИИ).
+            // Особенности подземелий за двухцветную карту — по id карты (у
+            // жетона multi нет). splitAtk — сколько очков в урон: только ИИ
+            // (игрок распределяет панелью openSplitPanel). Возвращает true,
+            // если призвал.
+            A.summonTokenPlay = function summonTokenPlay(side, cardId, col, row, splitAtk) {
+                const def = CARDS[cardId];
+                if (!def || !def.summonToken) return false;
+                multiFury(cardId, side);
+                multiValor(cardId, side);
+                multiWeave(cardId, side);
+                multiStudy(cardId, side);
+                multiPlague(cardId, side);
+                multiPortal(cardId, side);
+                if (def.summonPoints) {
+                    if (side === "p") {
+                        openSplitPanel(def.summonToken, def.summonPoints,
+                            { col, row }, cardId);
+                        return true;
+                    }
+                    const frac = (A.AI_W && A.AI_W.panelSplitAtk) || 0.5;
+                    const aN = splitAtk != null ? splitAtk
+                        : Math.ceil(def.summonPoints * frac);
+                    return splitSpawn(side, def.summonToken, aN,
+                        def.summonPoints - aN, col, row, cardId);
+                }
+                if (def.summonToken === "sgrRootElf")
+                    return rootElfSpawn(side, col, row, cardId);
+                if (def.summonToken === "ghWolf")
+                    return wolfSpawn(side, col, row, cardId);
+                return false;
             };
 
             // Есть ли где призывать splitSpawn (жетон «Огнелиса/Огнемедведя»)

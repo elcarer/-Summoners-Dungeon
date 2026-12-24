@@ -2089,6 +2089,11 @@
             // теперь ещё ауры соседства и оценка боя. Возвращает лучшую клетку;
             // равные варианты перемешиваются, чтобы бои не были клонами.
             A.aiUnitSpot = function aiUnitSpot(def) {
+                // Карты-призывы с жетоном (sg247/sg249/sg250/gh252): клетку
+                // выбираем по существу-жетону, которое появится (у самой
+                // карты нет своих atk/hp/speed)
+                if (def && def.summonToken && CARDS[def.summonToken])
+                    def = CARDS[def.summonToken];
                 const rows = deployRows("e");
                 let free = freeCells(rows);
                 // «Мира» (firstSummonAnyCell): первое существо — в любую
@@ -2312,6 +2317,19 @@
                 let syn = 0;
                 try { syn = aiHeroSyn(d); } catch (e) { syn = 0; }
                 if (d.type === "unit") {
+                    // Карта-призыв с жетоном (sg247/sg249/sg250/gh252): сила
+                    // по существу-жетону (у карты нет своих atk/hp)
+                    if (d.summonToken && CARDS[d.summonToken]) {
+                        const t = CARDS[d.summonToken];
+                        let s = d.summonPoints
+                            ? Math.ceil(d.summonPoints / 2) * 1.25
+                                + Math.floor(d.summonPoints / 2)
+                            : (t.atk || 0) * 1.25 + (t.hp || 0);
+                        s += (d.cost || 0) * 0.15 + 0.5;
+                        if (t.wolfPack) s += 1.4; // «Белый волк»: аура усиления
+                        if (t.rootGrab) s += 0.5; // «Эльф корней»: опутывание
+                        return s + syn;
+                    }
                     let s = (d.atk || 0) * 1.25 + (d.hp || 0) + (d.cost || 0) * 0.15;
                     if (d.crush) s += 1.0;
                     if (d.sponge) s += 1.7; // wis343 (W346): принимает урон базы/постройки/существ

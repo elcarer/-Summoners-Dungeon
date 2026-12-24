@@ -632,6 +632,7 @@
             // «придержать до выгоды» (пороги hold*, «от двух целей» и т.п.) —
             // выгоду считает мозг (aiBrain.js), цель он называет сам
             A.aiSpellPlayable = function aiSpellPlayable(def, forReplay = false, free = false) {
+                if (!def || def.type !== "spell" || !def.spell) return false;
                 const s = def.spell;
                 if (s.copyLast) return aiReplayOk();
                 // «Обращение потока» (grw350, W391): копировать нечего —

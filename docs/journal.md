@@ -808,7 +808,54 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W345–W414, новые сверху)
+## Детали последних волн (W345–W415, новые сверху)
+
+## W415 (2026-12-24) — карты ПРИЗЫВА sg247/sg249/sg250/gh252 переведены на type: "unit" (Призыв)
+
+**Поручение юзера.** «Сделай им тип призыв, т.к. это призыв, а не spell» —
+`sg247` «Эльф корней», `sg249` «Огнелис», `sg250` «Огнемедведь», `gh252`
+«Белый волк» по спеке cards.txt и на лице — «Призыв», а в данных были
+`type: "spell"` + костыль `faceType: "unit"` (W405).
+
+**Правка данных (`cardsMulti.js`).** У всех четырёх `type: "unit"`;
+убраны `spell`-объект, `kind: "summon"` и `faceType`; добавлены верхнеуровневые
+`summonToken` (`sgrRootElf` / `sgrFox` / `sgrBear` / `ghWolf`) и `summonPoints`
+(7 у sg249, 9 у sg250). `subtype` (elf/animal) сохранён. Карты разыгрываются
+как обычный призыв (выбор клетки зоны призыва, drag/клик, `summonRows`).
+
+**Механика (карта уходит в сброс, на поле — существо-жетон).**
+- `arenaActions.js`: новый `summonTokenPlay(side, cardId, col, row, splitAtk)` —
+  общие особенности подземелий (`multi*` по id карты), затем жетон:
+  `rootElfSpawn` / `wolfSpawn` / `splitSpawn`; у игрока sg249/sg250 открывают
+  панель `openSplitPanel` (7/9 очков), у ИИ — `splitSpawn` с переданным
+  мозгом `splitAtk` или поровну. Вызван из `onCellTap`: обычный путь призыва
+  и бесплатный призыв (journey/resurrect). `spendCard`/отмены
+  (`counterSummon`/`heroVoidFirstCancel`) работают штатно.
+- `arenaCombat.js`: `bubbleBlocked` учитывает `v.fromCard === cardId` —
+  «Ловушка-пузырь» блокирует карту-источник жетона (sg247 и т.п.).
+- `aiPlay.js`: `aiPlayCard` (ветка unit) и `chaosFreePlay` зовут
+  `summonTokenPlay` вместо `addUnit`; `tg[2]` мозга — распределение очков.
+- `aiBrain.js`: `options()` для unit-карт с `summonPoints` перебирает
+  клетки × распределение; `play()` передаёт `tg` и не-заклинаниям;
+  `walks` у карты-призыва считается по скорости жетона.
+- `aiValue.js`: `aiUnitSpot` скорит клетку по дефу жетона; `aiCardPowerRaw`
+  оценивает карту-призыв по статам жетона/очкам (+ wolfPack/rootGrab).
+- `aiSpells.js`: resurrect и ritualTrade ИИ призывают жетон через
+  `summonTokenPlay`; `aiTarget.js` — `aiSpellPlayable` возвращает false для
+  не-заклинаний (страховка от `def.spell` undefined).
+- `aiTree.js`: модель ставит жетон (у sg249/sg250 — поровну); `aiBrainEval.js`
+  в статах руки учитывает жетон/очки.
+
+**Проверка.** `for_work/probe_w415_summon_unit.mjs` (`mini.sh`, headless
+Chrome) — **19/0**: данные (unit, без faceType/spell, summonToken/Points,
+subtype); sg247 — выбор клетки (чужая зона — отказ), жетон Эльфа 1/1,
+fromCard, 1⚡, карта в сброс; sg249 — панель 7 очков → жетон sgrFox
+(сумма статов 7), 3⚡; gh252 — жетон ghWolf 2/3, 3⚡; ИИ — `aiUnitSpot`,
+`aiSpellPlayable` false, `aiPlayCard("sg247")` → жетон, 1⚡, карта в сброс;
+ошибок консоли нет. Повторно `probe_w414_captivate.mjs` — **12/0**.
+Сверка с cards.txt (350 записей): TYPES/SUBTYPES/KINDS — **0 расхождений**
+(остались 14 цен, отстающих от устаревшей спеки — не тронуты). `node --check`
+изменённых файлов — OK. Смоук не гонялся. Раздел — W415.
 
 ## W414 (2026-12-24) — баг юзера: «Плен» (hon197) не давал кликнуть «Элитного лучника»; сверка типов карт
 

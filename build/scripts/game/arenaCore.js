@@ -217,11 +217,10 @@
             text, style: { fontFamily: "Kereru", fontSize: size, fill, ...opts },
         });
         A.isGoblin = (def) => !!def && (def.creature === "goblin" || def.race === "goblin");
-        // Карта призыва «как на лице»: у карт-призывов sg247/sg249/sg250/gh252
-        // боевой type: "spell" (разыгрываются как заклинание и ставят жетон),
-        // а в спеке и на лице — тип «Призыв» (faceType: "unit", W405; спека
-        // ID 247/249/250/252). Правила, где написано «карта призыва» (Плен,
-        // панель captivate), спрашивают этот помощник, а не type напрямую.
+        // Карта призыва: тип «как на лице» (faceType, если задан, иначе type).
+        // W415: sg247/sg249/sg250/gh252 переведены на type: "unit" (Призыв) —
+        // faceType больше не нужен, помощник остаётся единой точкой для правил
+        // «карта призыва» (Плен, панель captivate и зеркала ИИ).
         A.cardIsSummon = function cardIsSummon(id) {
             const d = CARDS[id];
             return !!d && (d.faceType || d.type) === "unit";

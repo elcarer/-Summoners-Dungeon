@@ -1140,7 +1140,11 @@
                     const bi = best ? B.eDiscard.indexOf(best) : -1;
                     if (best && bi >= 0 && !unitAt(cell.col, cell.row)) {
                         B.eDiscard.splice(bi, 1);
-                        addUnit("e", best, cell.col, cell.row);
+                        // карта-призыв с жетоном — через ту же точку, что и
+                        // обычный розыгрыш (addUnit на неё не годится)
+                        if (CARDS[best].summonToken)
+                            summonTokenPlay("e", best, cell.col, cell.row);
+                        else addUnit("e", best, cell.col, cell.row);
                         B.eDiscard.push(best);
                         const p = cellXY(cell.col, cell.row);
                         floatText(p.x, p.y - 96,
@@ -1170,7 +1174,9 @@
                         const off = spot && counterTrapConsume("p", "counterSummon");
                         if (off) floatText(p.x, p.y - 60, "✕ " + name, 0x8cd0ef);
                         else if (spot) {
-                            addUnit("e", best, spot[0], spot[1]);
+                            if (CARDS[best].summonToken)
+                                summonTokenPlay("e", best, spot[0], spot[1]);
+                            else addUnit("e", best, spot[0], spot[1]);
                             floatText(p.x, p.y - 108, name, 0xb7d0ef);
                             sfx("chpoc");
                         }

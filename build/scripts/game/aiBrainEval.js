@@ -185,7 +185,15 @@
                 const d = CARDS[id];
                 if (!d) continue;
                 hc += d.cost || 0;
-                if (d.type === "unit") { nu++; hv += (d.atk || 0) + (d.hp || 0); }
+                if (d.type === "unit") {
+                    nu++;
+                    // карта-призыв с жетоном (sg247/sg249/sg250/gh252): статы
+                    // будущего существа — по жетону / очкам распределения
+                    const td = d.summonToken && CARDS[d.summonToken];
+                    hv += d.summonPoints ? d.summonPoints
+                        : td ? (td.atk || 0) + (td.hp || 0)
+                        : (d.atk || 0) + (d.hp || 0);
+                }
                 else if (d.type === "spell") ns++;
                 else if (d.type === "trap") nt++;
                 else nb++;
