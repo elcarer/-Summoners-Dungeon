@@ -383,6 +383,7 @@
             t.position.set(0, -30);
             t.eventMode = "none";
             c.addChild(t);
+            c.enemyLabel = t; // тест-хук: подпись жетона
             c.pivot.set(0, 12);
             c.position.set(enemy.x, enemy.y + 6);
             c.zIndex = enemy.y + 1;
@@ -417,6 +418,27 @@
             return c;
         }
 
+        // W371-аналог: название врага над жетоном — как над отрядами в
+        // открытом мире: текст из локали по энкаунтеру, обычные — 14 px
+        // кремовым, боссы — 18 px золотом; подпись живёт в самом жетоне
+        // (общий y-sort слоя, качается и уходит вместе с ним)
+        function addEnemyLabel(c, enemy, y) {
+            const text = GAME_LOC.t("enc." + enemy.enc + ".title");
+            if (!text) return null;
+            const boss = !!enemy.boss;
+            const t = new PIXI.Text({
+                text,
+                style: { fontFamily: "Kereru", fontSize: boss ? 18 : 14,
+                    fill: boss ? 0xf0c96a : 0xffe9b0,
+                    stroke: { color: 0x1c1207, width: 3 } },
+            });
+            t.anchor.set(0.5, 1);
+            t.position.set(0, y);
+            t.eventMode = "none";
+            c.addChild(t);
+            return t;
+        }
+
         function makeToken(enemy) {
             if (enemy.trial) return makeTrialToken(enemy); // W238
             if (enemy.secret) return makeSecretToken(enemy); // W299
@@ -433,6 +455,10 @@
             sp.anchor.set(0.5);
             sp.scale.set(boss ? 0.62 : 0.5);
             c.addChild(sp);
+            // имя — на 4 px выше иконки (у босса — выше золотого кольца)
+            const lb = addEnemyLabel(c, enemy,
+                boss ? -33 : -(sp.height / 2) - 4);
+            if (lb) c.enemyLabel = lb; // тест-хук
             c.pivot.set(0, 12); // якорь чуть ниже центра — иконка «стоит» на клетке
             c.position.set(enemy.x, enemy.y + 6);
             c.zIndex = enemy.y + 1;
@@ -2272,6 +2298,22 @@
             tipZoomHide: () => { if (tip) tip.win.zoomer.hide(); return true; },
             tipZoomState: () => (tip ? tip.win.zoomer.state() : null),
             tipHide: () => hideTip(),
+            // подписи над жетонами врагов (как squadsList мира): текст,
+            // позиция в жетоне, размер/цвет, принадлежность y-sort слою
+            enemyLabels: () => tokens.map((t) => {
+                const lb = t.node.enemyLabel || null;
+                return {
+                    enc: t.enemy.enc, boss: !!t.enemy.boss,
+                    trial: !!t.enemy.trial, secret: !!t.enemy.secret,
+                    text: lb ? lb.text : null,
+                    x: lb ? lb.x : null, y: lb ? lb.y : null,
+                    zIndex: t.node.zIndex,
+                    fontSize: lb ? lb.style.fontSize : null,
+                    fill: lb ? lb.style.fill : null,
+                    onLayer: !!lb && lb.parent === t.node
+                        && t.node.parent === layer,
+                };
+            }),
             // ── объекты комнат (тесты): состояние, активное окно, действия ─
             objects: () => (G.dungeon && G.dungeon.objects
                 ? G.dungeon.objects.map((o) => ({
