@@ -1101,7 +1101,7 @@
                 if (s.captivate) { // «Плен» (hon197): карта призыва игрока
                     // удаляется ДО КОНЦА БОЯ (не в сброс) — самая ценная
                     const units = B.hand.map((id, i) => ({ id, i }))
-                        .filter((m) => CARDS[m.id] && CARDS[m.id].type === "unit")
+                        .filter((m) => cardIsSummon(m.id))
                         .sort((a, b) => (aiCardPower(CARDS[b.id], "p") - aiCardPower(CARDS[a.id], "p"))
                             || (b.i - a.i));
                     if (units.length) {

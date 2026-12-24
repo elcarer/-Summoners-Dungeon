@@ -933,8 +933,7 @@
                 // жетона/мелочи — удаляемое должно стоить 3+ энергии
                 // W144: порог стал ключом holdCaptivateCost
                 if (s.captivate) {
-                    const units = B.hand.filter((id) => CARDS[id]
-                        && CARDS[id].type === "unit");
+                    const units = B.hand.filter((id) => cardIsSummon(id));
                     if (free ? !B.hand.length : !units.some((id) => (CARDS[id].cost || 0)
                             >= AI_W.holdCaptivateCost
                         || CARDS[id].rarity === "epic")) return false;

@@ -130,7 +130,7 @@
         // (healPlayer — applySpellPInner/aiSpells)
         hon179: { type: "spell", cost: 1,
                   spell: { target: "anyUnit", buffHp: 1, healPlayer: 1 },
-                  kind: "heal", // тип эффекта — по спеке юзера («Усиление, Получение жизни»)
+                  kind: ["buff", "heal"], // тип эффекта — по спеке юзера («Усиление, Получение жизни»)
                   rarity: "common", elem: "honor",
                   color: 0xd8d3c8, img: "honor/179" },
         // «Испепеляющий луч» (hon180): заклинание 3⚡ — все СУЩЕСТВА в

@@ -85,6 +85,7 @@
                  // на лице карты и в спеке юзера тип «Призыв» (ID 247),
                  // а не «Заклинание»: фильтр типа коллекции читает faceType
                  faceType: "unit",
+                 subtype: "elf", // подтип призываемого — по спеке юзера (Эльф)
                  rarity: "common", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0x6f8a4e, img: "strength_growth/247" },
@@ -106,6 +107,7 @@
         // клетку поля (magmaPool/relocateMagma — arenaTraps)
         sg248: { type: "trap", cost: 2,
                  trap: { event: "onCell", effect: "magmaPool", amount: 1 },
+                 kind: "damage", // тип эффекта — по спеке юзера (Нанесение урона)
                  rarity: "rare", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xb06a3e, img: "strength_growth/248" },
@@ -118,6 +120,7 @@
                  spell: { target: "summonCell", summonPoints: 7, summonToken: "sgrFox" },
                  kind: "summon", // тип эффекта — по спеке юзера
                  faceType: "unit", // на лице карты «Призыв» (ID 249)
+                 subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xd8824e, img: "strength_growth/249" },
@@ -127,6 +130,7 @@
                  spell: { target: "summonCell", summonPoints: 9, summonToken: "sgrBear" },
                  kind: "summon", // тип эффекта — по спеке юзера
                  faceType: "unit", // на лице карты «Призыв» (ID 250)
+                 subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xc4763e, img: "strength_growth/250" },
@@ -169,6 +173,7 @@
                           wolfSummon: true },
                  kind: "summon", // тип эффекта — по спеке юзера
                  faceType: "unit", // на лице карты «Призыв» (ID 252)
+                 subtype: "animal", // подтип призываемого — по спеке юзера (Животное)
                  rarity: "common", elem: "groHon",
                  multi: ["growth", "honor"],
                  color: 0x8a9a7e, img: "growth_honor/252" },
@@ -266,7 +271,7 @@
         // с forced=1). Ловушка расходуется
         gh260: { type: "trap", cost: 1,
                  trap: { event: "onAnyCell", effect: "bldVolley" },
-                 kind: "damage", // тип эффекта — по спеке юзера
+                 kind: "move", // тип эффекта — по спеке юзера (Перемещение)
                  rarity: "epic", elem: "groHon",
                  multi: ["growth", "honor"],
                  color: 0x7e9e6e, img: "growth_honor/260" },
@@ -329,7 +334,7 @@
         // розыгрыша — applySpellPInner/aiSpells)
         hw265: { type: "spell", cost: 4,
                  spell: { target: "none", hwSpellPlay: true },
-                 kind: "play", // тип эффекта — по спеке юзера («Розыгрыш заклинаний»)
+                 kind: "castSpell", // тип эффекта — по спеке юзера («Розыгрыш заклинаний»)
                  rarity: "epic", elem: "honWis",
                  multi: ["honor", "wisdom"],
                  color: 0x9ecbe8, img: "honor_wisdom/265" },
@@ -352,7 +357,7 @@
         // флага — в начале каждого хода)
         hw267: { type: "trap", cost: 3,
                  trap: { event: "onEnemyTurnDamage", effect: "absGuard" },
-                 kind: "control", // тип эффекта — по спеке юзера (cards.txt)
+                 kind: "protect", // тип эффекта — по спеке юзера (Защита)
                  rarity: "epic", elem: "honWis",
                  multi: ["honor", "wisdom"],
                  color: 0x9ecbe8, img: "honor_wisdom/267" },

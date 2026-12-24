@@ -429,9 +429,10 @@
                 if (def.spell.mindTorture && !B.hand.length && !B.eHand.length) return false;
                 if (def.spell.shroudBreak && !B.hand.length && !B.eHand.length) return false; // «Пробой савана» (dec319)
                 // «Плен» (hon197): в руке противника нет карты призыва —
-                // выбирать нечего, заклинание не разыгрывается (как выше)
+                // выбирать нечего, заклинание не разыгрывается (как выше);
+                // карты призыва «как на лице» (faceType: "unit") тоже годятся
                 if (def.spell.captivate && !B.eHand.some((id) =>
-                    CARDS[id] && CARDS[id].type === "unit")) return false;
+                    cardIsSummon(id))) return false;
                 // «Воскрешение» (hon200): в своём сбросе нет карты призыва —
                 // воскрешать нечего (как у «Поднятия мёртвых»)
                 if (def.spell.resurrect && !unitsInDiscard("p").length) return false;

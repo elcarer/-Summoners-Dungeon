@@ -1231,7 +1231,7 @@
             };
             A.openCaptivatePanel = function openCaptivatePanel() {
                 closeCaptivatePanel();
-                if (!B.eHand.some((id) => CARDS[id] && CARDS[id].type === "unit")) {
+                if (!B.eHand.some((id) => cardIsSummon(id))) {
                     return; // страховка гейта applySpellPInner
                 }
                 B.picking = true;
@@ -1258,11 +1258,11 @@
                 const m = hand.length;
                 const spread = Math.min(210, 1260 / Math.max(1, m));
                 hand.forEach((cardId, idx) => {
-                    const ok = CARDS[cardId] && CARDS[cardId].type === "unit";
+                    const ok = cardIsSummon(cardId);
                     const c = globalThis.GAME_UI.cardFace(ctx, cardId, { scale: 0.66 });
                     c.position.set(960 + (idx - (m - 1) / 2) * spread, 545);
-                    if (!ok) c.alpha = 0.5; // не призвание — взять нельзя
-                    else c.on("pointertap", () => pickCaptivate(idx));
+                    if (!ok) { c.alpha = 0.5; c.eventMode = "none"; } // не призвание — взять нельзя
+                    else { c.eventMode = "static"; c.on("pointertap", () => pickCaptivate(idx)); }
                     node.addChild(c);
                 });
                 node.addChild(globalThis.GAME_UI.button(ctx, {
@@ -1276,7 +1276,7 @@
             A.pickCaptivate = function pickCaptivate(idx) { // idx — среди руки врага
                 if (!B || !B.picking || !captivatePanel) return;
                 const cardId = B.eHand[idx];
-                if (!cardId || !CARDS[cardId] || CARDS[cardId].type !== "unit") return;
+                if (!cardId || !cardIsSummon(cardId)) return;
                 B.eHand.splice(idx, 1); // удаление до конца боя: не в сброс, не в колоду
                 sfx("chpoc");
                 const p = cellXY(2, 0);
