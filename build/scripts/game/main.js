@@ -736,7 +736,14 @@
             // становится колодой активного героя
             heroDecksOf() {
                 if (!this.heroDecks) this.heroDecks = { [this.heroId]: this.deck };
-                if (!this.heroDecks[this.heroId]) this.heroDecks[this.heroId] = this.deck;
+                // активная колода и запись её героя — ВСЕГДА один массив
+                // (W407): после загрузки меты JSON.parse отдаёт deck и
+                // heroDecks[heroId] разными массивами с одинаковым
+                // содержимым — правки колоды шли в G.deck, а heroDecks
+                // героя оставался старым снимком (вкладка «Герои» показывала
+                // старый размер, смена героя туда-обратно теряла правки)
+                if (this.heroDecks[this.heroId] !== this.deck)
+                    this.heroDecks[this.heroId] = this.deck;
                 return this.heroDecks;
             },
             // мета (коллекция/колоды/герои) — единая точка записи
@@ -760,7 +767,7 @@
                 if (!HEROES[id]) return false;
                 const owned = HERO_ORDER.includes(id) || this.captured.includes(id);
                 if (!owned) return false;
-                if (!this.heroDecks) this.heroDecks = { [this.heroId]: this.deck };
+                this.heroDecksOf(); // колоду текущего активного — в его запись (W407)
                 // у стартового героя без своей колоды (Мира добавлена позже —
                 // старые сейвы её не знают) колода = стартовая колода ЕГО
                 // стихии, а не колода прошлого активного героя (миграция
@@ -773,9 +780,11 @@
                         ? this.starterDeck : HEROES[id].starter;
                     this.heroDecks[id] = [...globalThis.GAME_DATA.STARTER_DECKS[key]];
                 }
+                // записи нет (старая мета) — пустая колода завоёванному герою,
+                // а не колода предыдущего героя (W407)
+                if (!this.heroDecks[id]) this.heroDecks[id] = [];
                 this.heroId = id;
                 this.elem = HEROES[id].elems[0];
-                this.heroDecksOf();
                 this.deck = this.heroDecks[id];
                 this.persistMeta();
                 return true;
@@ -1075,6 +1084,7 @@
                 this.starterId = ms.starterId;
                 this.starterDeck = ms.starterDeck;
                 applySavedRun(s.run);
+                this.heroDecksOf(); // W407: G.deck и heroDecks[heroId] — один массив
                 return true;
             },
             // поражение в бою: случайная карта колоды теряется НАВСЕГДА
@@ -1113,6 +1123,7 @@
                 return reach ? "deck" : "newGame";
             },
         };
+        G.heroDecksOf(); // W407: после меты из JSON — deck и heroDecks[heroId] один массив
         // ── Ховер-увеличение карточки героя в HUD (просил юзер) ────────────
         // Зона наведения — исходное место карточки (hitArea держателя не
         // едет, нет дребезга на границе), сам спрайт плавно растёт до

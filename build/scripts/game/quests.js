@@ -447,7 +447,18 @@
     // только в КОЛЛЕКЦИЮ (колоду до гейта арки 16 игрок собирает сам в
     // редакторе); берём РАЗНЫЕ, сперва добавимые в колоду (копий в
     // колоде < DECK_COPIES) — иначе награда рискует стать мёртвым весом.
-    // q4 — редкая стихии: коллекция + сразу в колоду (как было)
+    // q4 — одна РЕДКАЯ стихии героя: тоже ТОЛЬКО в КОЛЛЕКЦИЮ (W407: было
+    // «сразу в колоду» — карта молча ложилась в боевую колоду, игрок видел
+    // её уже в руке; теперь её лицо показывается в окне награды, как у q1)
+    function rollRareCard(G) {
+        const D = globalThis.GAME_DATA;
+        const CD = globalThis.GAME_CARD_DATA;
+        const pool = Object.keys(CD.CARDS).filter((c) =>
+            CD.CARDS[c].elem === G.elem && CD.CARDS[c].rarity === "rare");
+        return pool.length
+            ? pool[(Math.random() * pool.length) | 0]
+            : D.rollLootCard(G.elem);
+    }
     function rollCommonCards(G, n) {
         const CD = globalThis.GAME_CARD_DATA;
         const D = globalThis.GAME_DATA;
@@ -478,23 +489,6 @@
     function grantToCollection(G, ids) {
         for (const id of ids || [])
             G.collection[id] = (G.collection[id] || 0) + 1;
-    }
-    function grantCards(G, n, rare) {
-        const D = globalThis.GAME_DATA;
-        const CD = globalThis.GAME_CARD_DATA;
-        for (let i = 0; i < n; i++) {
-            let id = null;
-            if (rare) {
-                const pool = Object.keys(CD.CARDS).filter((c) =>
-                    CD.CARDS[c].elem === G.elem && CD.CARDS[c].rarity === "rare");
-                id = pool.length
-                    ? pool[(Math.random() * pool.length) | 0]
-                    : D.rollLootCard(G.elem);
-            } else id = D.rollLootCard(G.elem);
-            if (!id) continue;
-            G.collection[id] = (G.collection[id] || 0) + 1;
-            if (G.deck.length < (D.DECK_MAX || 60)) G.deck.push(id);
-        }
     }
 
     // ── Цель активного задания (стрелка-указатель, W31) ─────────────────
@@ -891,8 +885,9 @@
         const { button, cardFace } = globalThis.GAME_UI;
         // W250 (юзер: «карты мелкие и нечитаемые»): наградные карты q1 — в
         // размер коллекции (0.5 эталона cardFace, ≈168×248); окно с рядом
-        // карт выше обычного — ряд целиком между строкой награды и кнопкой
-        const withCards = cur.kind === "reward" && !!q.cards;
+        // карт выше обычного — ряд целиком между строкой награды и кнопкой.
+        // W407: у q4 тоже показываем лицо награды — одну редкую карту
+        const withCards = cur.kind === "reward" && (!!q.cards || !!q.rare);
         const w = 900, h = withCards ? 664 : 640, top = 540 - h / 2, x0 = 960 - w / 2;
         const panel = new PIXI.Graphics();
         panel.roundRect(x0, top, w, h, 18);
@@ -953,7 +948,8 @@
         // ряд обычных карт награды q1 (W32, юзер): лица с ховер-зумом
         // «как и везде» (cardZoomer, W20); в коллекцию — кнопкой «Забрать»
         if (withCards) {
-            cur.rewardCards = rollCommonCards(G, q.cards);
+            cur.rewardCards = q.cards ? rollCommonCards(G, q.cards)
+                : [rollRareCard(G)];
             cur.cardUi = [];
             const sc = 0.5, hh = 495 * sc / 2; // полувысота лица cardFace
             const cw = 495 * 230 / 338 * sc; // ширина лица
@@ -1038,7 +1034,8 @@
                 // успеть построиться — тогда катаем на месте
                 if (q.cards) grantToCollection(G, cur.rewardCards
                     || rollCommonCards(G, q.cards));
-                if (q.rare) grantCards(G, 1, true);
+                if (q.rare) grantToCollection(G,
+                    cur.rewardCards || [rollRareCard(G)]);
                 G.quests.done[q.id] = true;
                 G.quests.pending = null;
                 // W229: если финальная «Звезда» уже открыта драконом, а

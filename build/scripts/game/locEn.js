@@ -1490,7 +1490,7 @@
                 "glom|And you got to play the faceless one? Heh-heh. Now they'll start calling you mad, too.",
                 "glom|Take this rare card of your element. I kept it for whoever reached the bottom.",
             ],
-            "quest.q4.reward": "Reward: a rare card and 50 gold",
+            "quest.q4.reward": "Reward: a rare card for your collection and 50 gold",
             // W92 (user): the chain continues past "The Bottom" — two-color
             // dungeons (24-card entry, boss on the 3rd floor)
             "quest.q5.name": "Two-Color Lands",
