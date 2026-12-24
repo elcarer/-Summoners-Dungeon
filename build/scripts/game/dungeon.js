@@ -1477,6 +1477,12 @@
                     G.dungeon = newDungeonState(G.run.cave, G.run.floor);
                 const st = G.dungeon;
                 myState = st;
+                // W410 (баг юзера): «Продолжить» в городе поднимает город
+                // без сцены мира — карты мира ещё нет; окнам города
+                // (ратуша/коллекционер) и поручениям нужны её POI
+                if (st.city && globalThis.GAME_WORLD
+                    && globalThis.GAME_WORLD.ensureMap)
+                    globalThis.GAME_WORLD.ensureMap(G);
                 MAPROWS = st.rows || ROWS; // активная раскладка этажа
                 W = MAPROWS[0].length; H = MAPROWS.length; // город шире/выше данжа
                 ctx.collide.rows = MAPROWS; // коллизии героя — по карте этажа

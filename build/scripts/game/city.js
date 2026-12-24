@@ -1177,8 +1177,12 @@
         // ховер-зум карты-заказа (как в магазине/кузнице — просил юзер);
         // копия кладётся в узел окна — при закрытии окна зум подчищается
         const zr = cardZoomer(ctx, { host: c });
-        // город, в котором герой: вход запомнил якорь (exitTown)
-        const map = G.world && G.world.map;
+        // город, в котором герой: вход запомнил якорь (exitTown).
+        // W410: карты мира может ещё не быть («Продолжить» в городе) —
+        // ensureMap строит её по сиду забега, иначе poi = null и окно
+        // писало «Все поручения этого города выполнены.»
+        const map = G.world && (globalThis.GAME_WORLD
+            ? globalThis.GAME_WORLD.ensureMap(G) : G.world.map);
         const et = G.dungeon.exitTown || null;
         const poi = map && et ? map.pois.find((p) =>
             (p.kind === "town" || p.kind === "capital")

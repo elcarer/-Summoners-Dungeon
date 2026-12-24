@@ -148,6 +148,23 @@
         decay: 0x2e2833, honor: 0x555440, time: 0x4a3f22,
     };
 
+    // Карта мира по сиду забега — общая для сцены мира и города (W410,
+    // баг юзера): «Продолжить» внутри города поднимает город сценой данжа
+    // БЕЗ мира (G.world.map ещё нет), а окнам города (ратуша/коллекционер)
+    // и поручениям нужны POI карты — без неё окно писало «Все поручения
+    // этого города выполнены.»
+    function ensureMapOf(G) {
+        const GEN = globalThis.GAME_WORLDGEN;
+        if (!G || !G.world) return null;
+        if (G.world.seed === undefined || G.world.seed === null)
+            G.world.seed = (Math.random() * 0x7fffffff) | 0;
+        if (!G.world.map || G.world.map.seed !== G.world.seed)
+            G.world.map = GEN.generate(G.world.seed);
+        if (G.world.map.lang !== GAME_LOC.lang)
+            GEN.namePois(G.world.map, GAME_LOC.lang);
+        return G.world.map;
+    }
+
     function createWorldScene(ctx) {
         const { COMPONENTS, camera, characters, charInput, ECS, world, scenes,
             G, worldContainer, uiTex } = ctx;
@@ -229,15 +246,7 @@
 
         // карта мира живёт в забеге: генерится по сиду один раз и
         // переживает переходы сцены (сейв хранит только сид)
-        function ensureMap() {
-            if (G.world.seed === undefined || G.world.seed === null)
-                G.world.seed = (Math.random() * 0x7fffffff) | 0;
-            if (!G.world.map || G.world.map.seed !== G.world.seed)
-                G.world.map = GEN.generate(G.world.seed);
-            if (G.world.map.lang !== GAME_LOC.lang)
-                GEN.namePois(G.world.map, GAME_LOC.lang);
-            return G.world.map;
-        }
+        function ensureMap() { return ensureMapOf(G); }
 
         // динамическое состояние отрядов (жив/мёртв, где стоит) живёт в
         // забеге — сейв хранит его рядом с сидом карты; геометрия и
@@ -4746,5 +4755,5 @@
         };
     }
 
-    globalThis.GAME_WORLD = { createWorldScene };
+    globalThis.GAME_WORLD = { createWorldScene, ensureMap: ensureMapOf };
 })();
