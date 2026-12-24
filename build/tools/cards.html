@@ -495,7 +495,7 @@
             if (!subtypeMatch(d)) return false;
             if (state.kind.size && !kindsOf(d).some((k) => state.kind.has(k))) return false;
             if (state.elem.size && !state.elem.has(d.elem)) return false;
-            if (state.type.size && !state.type.has(d.type)) return false;
+            if (state.type.size && !state.type.has(d.faceType || d.type)) return false;
             if (state.rarity.size && !state.rarity.has(d.rarity)) return false;
             if (!costMatch(d.cost)) return false;
             if (q && (nameOf(id).toLowerCase().indexOf(q) < 0
@@ -793,7 +793,7 @@
         const badges = document.createElement("div");
         badges.className = "badges";
         badges.append(
-            badgeLine(t("type." + d.type)),
+            badgeLine(t("type." + (d.faceType || d.type))),
             badgeLine(t("rarity." + d.rarity) + " · " + hex(D.RARITY_COLORS[d.rarity] || 0)),
             badgeLine(t("elem." + d.elem)),
             badgeLine("id: " + id),

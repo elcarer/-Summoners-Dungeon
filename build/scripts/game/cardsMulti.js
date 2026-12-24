@@ -80,6 +80,9 @@
         sg247: { type: "spell", cost: 1,
                  spell: { target: "none", rootSummon: true },
                  kind: "summon", // тип эффекта — по спеке юзера
+                 // на лице карты и в спеке юзера тип «Призыв» (ID 247),
+                 // а не «Заклинание»: фильтр типа коллекции читает faceType
+                 faceType: "unit",
                  rarity: "common", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0x6f8a4e, img: "strength_growth/247" },
@@ -111,6 +114,7 @@
         sg249: { type: "spell", cost: 3,
                  spell: { target: "none", summonPoints: 7, summonToken: "sgrFox" },
                  kind: "summon", // тип эффекта — по спеке юзера
+                 faceType: "unit", // на лице карты «Призыв» (ID 249)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xd8824e, img: "strength_growth/249" },
@@ -119,6 +123,7 @@
         sg250: { type: "spell", cost: 4,
                  spell: { target: "none", summonPoints: 9, summonToken: "sgrBear" },
                  kind: "summon", // тип эффекта — по спеке юзера
+                 faceType: "unit", // на лице карты «Призыв» (ID 250)
                  rarity: "epic", elem: "strGro",
                  multi: ["strength", "growth"],
                  color: 0xc4763e, img: "strength_growth/250" },
@@ -158,6 +163,7 @@
         gh252: { type: "spell", cost: 3,
                  spell: { target: "none", wolfSummon: true },
                  kind: "summon", // тип эффекта — по спеке юзера
+                 faceType: "unit", // на лице карты «Призыв» (ID 252)
                  rarity: "common", elem: "groHon",
                  multi: ["growth", "honor"],
                  color: 0x8a9a7e, img: "growth_honor/252" },

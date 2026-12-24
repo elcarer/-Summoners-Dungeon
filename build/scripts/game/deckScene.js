@@ -148,7 +148,12 @@
         function passes(id) {
             const def = CARDS[id];
             if (!def) return false;
-            if (filters.type.size && !filters.type.has(def.type)) return false;
+            // W405 (баг юзера): мультицветные призывы (sg247, sg249, sg250,
+            // gh252) в данных — заклинания с призывом жетона, но на лице
+            // карты у них «Призыв» (faceType): фильтр «ЗАК» их не показывает,
+            // они идут по типу «СУЩ» — как призывы
+            const type = def.faceType || def.type;
+            if (filters.type.size && !filters.type.has(type)) return false;
             if (filters.cost.size && !filters.cost.has(def.cost)) return false;
             if (filters.rarity.size && !filters.rarity.has(def.rarity)) return false;
             if (filters.elem.size && !filters.elem.has(def.elem)) return false;
