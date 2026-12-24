@@ -344,8 +344,12 @@
                     if (!n) return null;
                     const f = n.getChildByName("selframe");
                     if (!f) return null; // фолбэк-карта без свечения
+                    // W404: ореол — спрайт (не фильтр) и лежит НИЖЕ лица карты:
+                    // над ним могут быть только затемняющий dimglow/значки
+                    const face = n.getChildByName("face");
                     return { visible: !!f.visible, blurred: !!(f.filters && f.filters.length),
-                        behind: n.getChildIndex(f) === 0 };
+                        behind: face ? n.getChildIndex(f) < n.getChildIndex(face)
+                            : n.getChildIndex(f) === 0 };
                 },
                 overlayCards() {
                     if (!overlay || !overlay.grid) return null;

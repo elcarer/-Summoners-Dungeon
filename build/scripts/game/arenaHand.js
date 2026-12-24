@@ -288,6 +288,87 @@
                 const key = `card.${Object.keys(CARDS).find((k) => CARDS[k] === def)}.desc`;
                 return { text: GAME_LOC.t(key), small: true };
             };
+            // Золотой ореол выбора/наведения карты руки: мягкое свечение по
+            // контуру карты 230×338, ПОД её спрайтом (виден только вокруг
+            // краёв). W404: раньше это был Graphics с BlurFilter, который
+            // включался ровно на наведении, — фильтры в WebGPU дают артефакты
+            // рендера (см. W353/W358, с жетонов их уже убрали). Теперь ореол
+            // рисуется один раз на канвасе (blur там же) и переиспользуется
+            // спрайтом: фильтров у карт руки нет вообще.
+            const SELF_W = 230, SELF_H = 338, SELF_PAD = 20, SELF_R = 16;
+            let selframeTex = null;
+            function selframeTexture() {
+                if (selframeTex && !selframeTex.destroyed) return selframeTex;
+                const cv = document.createElement("canvas");
+                cv.width = SELF_W + SELF_PAD * 2;
+                cv.height = SELF_H + SELF_PAD * 2;
+                const g = cv.getContext("2d");
+                const draw = () => {
+                    g.beginPath();
+                    g.roundRect(SELF_PAD, SELF_PAD, SELF_W, SELF_H, SELF_R);
+                    g.fill();
+                };
+                if (typeof g.filter === "string") {
+                    g.filter = "blur(9px)"; // как прежний BlurFilter strength 9
+                    g.fillStyle = "rgba(240, 201, 106, 0.85)"; // 0xf0c96a, alpha 0.85
+                    draw();
+                    g.filter = "none";
+                } else {
+                    // канвас без filter (старые браузеры) — слоями: расширяющиеся
+                    // рамки с малой альфой дают тот же мягкий ореол
+                    g.fillStyle = "#f0c96a";
+                    g.globalAlpha = 0.085;
+                    for (let k = 9; k >= 0; k--) {
+                        const d = k * 2;
+                        g.beginPath();
+                        g.roundRect(SELF_PAD - d, SELF_PAD - d,
+                            SELF_W + d * 2, SELF_H + d * 2, SELF_R + d);
+                        g.fill();
+                    }
+                    g.globalAlpha = 1;
+                }
+                selframeTex = PIXI.Texture.from(cv);
+                selframeTex.source.scaleMode = "linear";
+                return selframeTex;
+            }
+            // W358/W360 (юзер): в ход противника карты не гаснут — вокруг
+            // каждой тёмное размытое свечение (шире карты на ~35–45px).
+            // W404: тоже спрайт-ореол с канваса (blur 24 там же), без
+            // BlurFilter: фильтров у карт руки не осталось совсем.
+            const DIM_W = 300, DIM_H = 426, DIM_PAD = 70, DIM_R = 28;
+            let dimglowTex = null;
+            function dimglowTexture() {
+                if (dimglowTex && !dimglowTex.destroyed) return dimglowTex;
+                const cv = document.createElement("canvas");
+                cv.width = DIM_W + DIM_PAD * 2;
+                cv.height = DIM_H + DIM_PAD * 2;
+                const g = cv.getContext("2d");
+                const draw = () => {
+                    g.beginPath();
+                    g.roundRect(DIM_PAD, DIM_PAD, DIM_W, DIM_H, DIM_R);
+                    g.fill();
+                };
+                if (typeof g.filter === "string") {
+                    g.filter = "blur(24px)"; // как прежний BlurFilter strength 24
+                    g.fillStyle = "rgba(3, 2, 8, 0.9)"; // 0x030208, alpha 0.9
+                    draw();
+                    g.filter = "none";
+                } else {
+                    g.fillStyle = "#030208";
+                    g.globalAlpha = 0.07;
+                    for (let k = 24; k >= 0; k -= 2) {
+                        const d = k * 2;
+                        g.beginPath();
+                        g.roundRect(DIM_PAD - d, DIM_PAD - d,
+                            DIM_W + d * 2, DIM_H + d * 2, DIM_R + d);
+                        g.fill();
+                    }
+                    g.globalAlpha = 1;
+                }
+                dimglowTex = PIXI.Texture.from(cv);
+                dimglowTex.source.scaleMode = "linear";
+                return dimglowTex;
+            }
             A.makeCardNode = function makeCardNode(card, idx) {
                 const def = CARDS[card];
                 const c = new PIXI.Container();
@@ -295,18 +376,15 @@
                 if (def.img) {
                     const face = new PIXI.Sprite(uiTex(`cards/${def.img}.png`));
                     face.anchor.set(0.5, 1); // оригинальный размер спрайта
+                    face.name = "face";
                     face.tint = effCost(card) > B.energy ? 0x9f9f9f : 0xffffff;
                     c.addChild(face);
                     // мягкое свечение выбора/наведения (просил юзер: жёсткая
-                    // обводка висела слишком далеко от края спрайта) — золотая
-                    // заливка РОВНО по границе карты, размытая блюром, ПОД
-                    // спрайтом: виден только мягкий ореол вокруг краёв
-                    const frame = new PIXI.Graphics();
-                    frame.roundRect(-115, -338, 230, 338, 16);
-                    frame.fill({ color: 0xf0c96a, alpha: 0.85 });
-                    const blur = new PIXI.BlurFilter({ strength: 9, quality: 3 });
-                    blur.padding = 18; // ореол не резать по границе фильтра
-                    frame.filters = [blur];
+                    // обводка висела слишком далеко от края спрайта) — готовый
+                    // спрайт-ореол по границе карты, БЕЗ фильтра (W404)
+                    const frame = new PIXI.Sprite(selframeTexture());
+                    frame.anchor.set(0.5);
+                    frame.position.set(0, -SELF_H / 2);
                     frame.visible = false;
                     frame.name = "selframe";
                     frame.eventMode = "none";
@@ -314,6 +392,7 @@
                 } else { // фолбэк без картинки: рубашка + подписи
                     const face = new PIXI.Sprite(uiTex("card_back_small.png"));
                     face.anchor.set(0.5, 1);
+                    face.name = "face";
                     face.tint = def.type === "unit" ? 0xffffff : (def.color || 0xffffff);
                     if (effCost(card) > B.energy) face.tint = (face.tint & 0x9f9f9f) >>> 0;
                     c.addChild(face);
@@ -379,14 +458,12 @@
                 }
                 // W358/W360 (юзер): в ход противника карты не гаснут — вокруг
                 // каждой тёмное размытое свечение; сделано шире и заметнее,
-                // чем в W358 (рамка выходит за карту на ~35–45px, блюр 24)
+                // чем в W358 (рамка выходит за карту на ~35–45px, блюр 24).
+                // W404: спрайт-ореол с канваса вместо Graphics+BlurFilter
                 {
-                    const glow = new PIXI.Graphics();
-                    glow.roundRect(-150, -384, 300, 426, 28);
-                    glow.fill({ color: 0x030208, alpha: 0.9 });
-                    const blur = new PIXI.BlurFilter({ strength: 24, quality: 4 });
-                    blur.padding = 70;
-                    glow.filters = [blur];
+                    const glow = new PIXI.Sprite(dimglowTexture());
+                    glow.anchor.set(0.5);
+                    glow.position.set(0, (-384 + 42) / 2); // центр рамки (-150..150, -384..42)
                     glow.visible = false;
                     glow.name = "dimglow";
                     glow.eventMode = "none";
