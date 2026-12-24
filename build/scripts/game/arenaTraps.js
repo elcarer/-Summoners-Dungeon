@@ -509,7 +509,7 @@
                     if (unitAt(nc, nr)) break; // препятствие — стоим перед ним
                     u.col = nc;
                     u.row = nr;
-                    u.node.zIndex = nr;
+                    u.node.zIndex = vRow(nr);
                     const p = cellXY(nc, nr);
                     glide(u, p.x, p.y);
                     setWalk(u, true,

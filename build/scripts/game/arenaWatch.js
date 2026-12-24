@@ -211,6 +211,11 @@
                 x = b.__comboHoldAge; b.__comboHoldAge = w.holdOther; w.holdOther = x;
                 pe(w.seats);
                 A.viewFlip = !A.viewFlip;
+                // W408: zIndex — по видимому ряду (vRow); после зеркала
+                // рассадки экранные места жетонов не меняются — пересчёт
+                // держит порядок согласованным с viewFlip
+                for (const u of b.units)
+                    if (u.node && !u.node.destroyed) u.node.zIndex = vRow(u.row);
                 recalcAuras();
                 redrawTraps();
                 refreshHud();

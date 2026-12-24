@@ -189,8 +189,8 @@
                 a.row = b.row;
                 b.col = ca;
                 b.row = ra;
-                a.node.zIndex = a.row;
-                b.node.zIndex = b.row;
+                a.node.zIndex = vRow(a.row);
+                b.node.zIndex = vRow(b.row);
                 glide(a, pb.x, pb.y); // a летит на место b и наоборот
                 glide(b, pa.x, pa.y);
                 floatText(pa.x, pa.y - 72, "⇄", 0xb7d0ef);
@@ -232,7 +232,7 @@
                     u.lastMoveDir = [dc, dr]; // W65: направление входа
                     u.col = c2;
                     u.row = r2;
-                    u.node.zIndex = r2;
+                    u.node.zIndex = vRow(r2);
                     glide(u, cellXY(c2, r2));
                     moved.push(u);
                 }

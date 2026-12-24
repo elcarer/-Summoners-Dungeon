@@ -613,7 +613,10 @@
             A.finishNode = function finishNode(c, u) {
                 const p = cellXY(u.col, u.row);
                 c.position.set(p.x, p.y);
-                c.zIndex = u.row; // общий z-order поля (см. unitsLayer)
+                // W408: z-order — по ВИДИМОМУ ряду (в бою Арены вид зеркальный,
+                // vRow); иначе в зеркальном бою верхние жетоны и их тени
+                // (обводка/свечение) ложатся поверх нижних существ
+                c.zIndex = vRow(u.row); // общий z-order поля (см. unitsLayer)
                 c.eventMode = "none"; // клики — всегда в клетки поля под жетоном
                 return c;
             };
@@ -1971,7 +1974,7 @@
                 A.markActiveUnit(u, dur + 0.08); // W353: подсветка идущего существа
                 const i = moves.findIndex((m) => m.u === u);
                 if (i >= 0) moves.splice(i, 1);
-                u.node.zIndex = u.row; // шагнул ниже по полю — поверх остальных
+                u.node.zIndex = vRow(u.row); // шагнул ниже по экрану — поверх остальных (W408: видимый ряд)
                 moves.push({ u, node: u.node, fx: u.node.x, fy: u.node.y, tx: x, ty: y, life: dur, total: dur });
             };
             // Походная анимация: on=true — играть цикл направления face (по умолчанию
@@ -2043,7 +2046,7 @@
                     u.lastMoveDir = [ddx, dest[1] - u.row]; // W65: направление входа
                     u.col = dest[0];
                     u.row = dest[1];
-                    u.node.zIndex = u.row;
+                    u.node.zIndex = vRow(u.row);
                     const p = cellXY(u.col, u.row);
                     glide(u, p.x, p.y);
                     setWalk(u, true, ddx < 0 ? "walk_left" : ddx > 0 ? "walk_right" : undefined);
@@ -2093,7 +2096,7 @@
                 const nr = b.row + dir;
                 if (nr < 0 || nr >= GRID || unitAt(b.col, nr)) return;
                 b.row = nr;
-                b.node.zIndex = b.row;
+                b.node.zIndex = vRow(b.row);
                 const p = cellXY(b.col, b.row);
                 glide(b, p.x, p.y);
                 sfx("step");

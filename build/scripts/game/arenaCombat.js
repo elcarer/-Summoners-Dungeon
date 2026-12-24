@@ -1980,7 +1980,7 @@
                 const back = u.row + (u.side === "p" ? 1 : -1);
                 if (back < 0 || back >= GRID || unitAt(u.col, back)) return;
                 u.row = back;
-                u.node.zIndex = u.row;
+                u.node.zIndex = vRow(u.row);
                 const p = cellXY(u.col, u.row);
                 glide(u, p.x, p.y);
                 setWalk(u, true);
