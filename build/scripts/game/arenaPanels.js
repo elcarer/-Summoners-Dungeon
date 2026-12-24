@@ -976,18 +976,22 @@
             A.splitToken = null;
             A.splitPoints = 0;
             A.splitAtk = 0;
+            A.splitCell = null; // W411: выбранная клетка призыва (target summonCell)
+            A.splitCard = null; // W411: карта-источник (ховер-подсказка токена)
             A.closeSplitPanel = function closeSplitPanel() {
                 if (!splitPanel) return;
                 splitPanel.destroy({ children: true });
                 splitPanel = null;
                 if (B) B.picking = false;
             };
-            A.openSplitPanel = function openSplitPanel(tokenId, points) {
+            A.openSplitPanel = function openSplitPanel(tokenId, points, cell = null, fromCard = null) {
                 closeSplitPanel();
                 B.picking = true;
                 splitToken = tokenId;
                 splitPoints = points;
                 splitAtk = Math.ceil(points / 2); // старт — поровну
+                splitCell = cell ? { col: cell.col, row: cell.row } : null;
+                splitCard = fromCard || null;
                 const node = new PIXI.Container();
                 node.eventMode = "static";
                 const dim = new PIXI.Graphics();
@@ -1061,9 +1065,13 @@
                 if (!splitPanel || !splitToken) return;
                 const tokenId = splitToken;
                 const atk = splitAtk, hp = splitPoints - splitAtk;
+                const cell = splitCell, fromCard = splitCard;
                 splitToken = null;
+                splitCell = null;
+                splitCard = null;
                 closeSplitPanel();
-                if (splitSpawn("p", tokenId, atk, hp)) sfx("aqua");
+                if (splitSpawn("p", tokenId, atk, hp,
+                    cell ? cell.col : undefined, cell ? cell.row : undefined, fromCard)) sfx("aqua");
                 else floatText(960, 540, t("split.full"), 0xef9f8c);
                 refreshHud();
             };

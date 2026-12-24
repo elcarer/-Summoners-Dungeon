@@ -1034,24 +1034,44 @@
                     ancestorWrathCast("e");
                     return;
                 }
+                // Карты ПРИЗЫВА (W411): клетка из aiAim (мозг перебирает
+                // свободные клетки своей зоны призыва), без неё — свободная
+                // клетка зоны призыва (summonZoneCell)
+                const aiSummonCell = () => {
+                    const aim = A.aiAim;
+                    if (Array.isArray(aim) && aim.length >= 2) {
+                        const c = aim[0], r = aim[1];
+                        if (Number.isInteger(c) && Number.isInteger(r)
+                            && c >= 0 && c < GRID && r >= 0 && r < GRID
+                            && !unitAt(c, r) && deployRows("e").includes(r))
+                            return [c, r];
+                    }
+                    return A.summonZoneCell("e");
+                };
                 if (s.rootSummon) { // «Эльф корней» (sg247): Эльф 1/1 +
                     // опутывание случайного существа игрока (summonRootElf)
-                    rootElfSpawn("e");
+                    const cell = aiSummonCell();
+                    if (cell) rootElfSpawn("e", cell[0], cell[1], cardIdOf(def));
                     return;
                 }
-                if (s.wolfSummon) { // «Белый волк» (gh252, W61): Животное 2/3
-                    // в случайную пустую клетку (wolfSpawn)
-                    wolfSpawn("e");
+                if (s.wolfSummon) { // «Белый волк» (gh252, W61/W411): Животное 2/3
+                    // в выбранную клетку своей зоны призыва (wolfSpawn)
+                    const cell = aiSummonCell();
+                    if (cell) wolfSpawn("e", cell[0], cell[1], cardIdOf(def));
                     sfx("aqua");
                     return;
                 }
                 if (s.summonPoints) { // «Огнелис»/«Огнемедведь» (sg249/250):
-                    // Животное в случайную пустую клетку; сколько очков — в
-                    // урон, решает мозг, без него — поровну
-                    const aN = A.aiAim ? A.aiAim[0] : Math.ceil(s.summonPoints
-                        * (AI_W.panelSplitAtk || 0.5));
-                    splitSpawn("e", s.summonToken,
-                        aN, s.summonPoints - aN);
+                    // Животное в выбранную клетку своей зоны призыва; сколько
+                    // очков — в урон, решает мозг, без него — поровну
+                    const aim = A.aiAim;
+                    const aN = Array.isArray(aim) && aim.length >= 3
+                        && Number.isInteger(aim[2])
+                        ? aim[2] : (A.aiAim ? A.aiAim[0] : Math.ceil(s.summonPoints
+                            * (AI_W.panelSplitAtk || 0.5)));
+                    const cell = aiSummonCell();
+                    if (cell) splitSpawn("e", s.summonToken,
+                        aN, s.summonPoints - aN, cell[0], cell[1], cardIdOf(def));
                     sfx("aqua");
                     return;
                 }

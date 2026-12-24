@@ -265,11 +265,17 @@
                 if (!u) { unitCardHide(); return; }
                 if (unitCard && unitCard.unit === u) return;
                 unitCardHide();
-                const node = globalThis.GAME_UI.cardFace(ctx, cardIdOf(u.def), { scale: 0.75 });
+                // W411: существо-жетон, призванное картой ПРИЗЫВА (Белый
+                // волк, эльф корней, огнелис/огнемедведь), при наведении
+                // показывает СВОЮ КАРТУ-источник (с лицом и описанием), а не
+                // служебную карточку токена без лица
+                const hoverId = u.fromCard && CARDS[u.fromCard]
+                    ? u.fromCard : cardIdOf(u.def);
+                const node = globalThis.GAME_UI.cardFace(ctx, hoverId, { scale: 0.75 });
                 node.eventMode = "none";
                 node.position.set(430, 420); // свободная полоса между героем и полем
                 root.addChild(node);
-                unitCard = { unit: u, node };
+                unitCard = { unit: u, cardId: hoverId, node };
             };
 
             // ── Карты в руке ────────────────────────────────────────────────────
@@ -884,6 +890,10 @@
                 // зеркало проверок прицела onCellTap (зелёная дуга)
                 const sdef = def;
                 if (sdef.spell.target === "none") return true;
+                // карты ПРИЗЫВА (W411): только пустая клетка своей зоны призыва
+                if (sdef.spell.target === "summonCell") {
+                    return summonRows("p", sdef).includes(row) && !unitAt(col, row);
+                }
                 const u = unitAt(col, row);
                 if (sdef.spell.swap) return !!u && spellAimable(u);
                 if (sdef.spell.target === "anyCell") return true;

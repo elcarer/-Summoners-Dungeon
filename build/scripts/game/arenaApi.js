@@ -130,7 +130,9 @@
                 panel: () => (overlay && overlay.name) || null,
                 // карта-подсказка на жетон (тесты): что показано + наведение по клетке
                 unitCardState: () => (unitCard
-                    ? { id: cardIdOf(unitCard.unit.def), side: unitCard.unit.side,
+                    ? { id: cardIdOf(unitCard.unit.def),
+                        cardId: unitCard.cardId || cardIdOf(unitCard.unit.def),
+                        side: unitCard.unit.side,
                         col: unitCard.unit.col, row: unitCard.unit.row }
                     : null),
                 // карта, разыгранная врагом (тесты): что показано слева;

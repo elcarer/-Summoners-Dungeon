@@ -481,6 +481,13 @@
                 const sp = def.type === "spell";
                 if (sp) {
                     if (!A.aiSpellPlayable(def, false, true)) return false;
+                    // карты ПРИЗЫВА (W411): клетка — только свободная в
+                    // СВОЕЙ зоне призыва (варианты spellOptions)
+                    if (def.spell.target === "summonCell") {
+                        const c0 = c.tg && c.tg[0], r0 = c.tg && c.tg[1];
+                        if (!Array.isArray(c.tg) || !A.deployRows("e").includes(r0)
+                            || A.unitAt(c0, r0)) return false;
+                    }
                     if (c.u) tu = A.unitAt(c.tg[0], c.tg[1]);
                 } else if (def.type === "trap" && A.aiTrapOnUnit(def)) {
                     spot = A.aiTrapUnit(def, c.tg);
@@ -704,6 +711,14 @@
         }
         function spellOptions(B, id, s, out) {
             const T = s.target, us = B.units, N = A.GRID;
+            if (T === "summonCell") { // карты ПРИЗЫВА (W411): свободная клетка своей зоны
+                const cells = spread(A.freeCells(A.deployRows("e")))[0];
+                const picks = s.summonPoints
+                    ? Array.from({ length: s.summonPoints }, (_, i) => i) : [null];
+                for (const c of cells) for (const i of picks)
+                    out.push({ id, tg: i === null ? [c[0], c[1]] : [c[0], c[1], i] });
+                return;
+            }
             if (T === "anyCell") { // ряд «Стены костров», колонка «Луча»
                 for (let i = 0; i < N; i++) {
                     if (s.firewall) out.push({ id, tg: [0, i] });

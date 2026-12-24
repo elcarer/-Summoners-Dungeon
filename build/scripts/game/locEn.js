@@ -766,16 +766,16 @@
             "card.sgrElem.desc": "Appears from Phoenix Birth: an Elemental with Flight",
             // W56: карта 247 «Рыжего леса» (спека юзера)
             "card.sg247.name": "Root Elf",
-            "card.sg247.desc": "Summons a 1/1 Elf in a random empty battlefield cell. After this unit is summoned, a random enemy unit gains Entangle 1: it skips its movement at the start of its turn, the counter drops by 1 each turn and the effect ends at zero",
+            "card.sg247.desc": "Summons a 1/1 Elf into a chosen empty cell of your deploy zone. After this unit is summoned, a random enemy unit gains Entangle 1: it skips its movement at the start of its turn, the counter drops by 1 each turn and the effect ends at zero",
             "card.sgrRootElf.name": "Root Elf",
             "card.sgrRootElf.desc": "Appears from Root Elf: after this unit is summoned, a random enemy unit gains Entangle 1",
             // W57: карты 248–250 «Рыжего леса» (спека юзера)
             "card.sg248.name": "Magma Pools",
             "card.sg248.desc": "A trap for an empty battlefield cell. An enemy unit arriving at this cell by move or summon takes 1 damage. If it survives, the trap does not vanish but moves to a random empty battlefield cell",
             "card.sg249.name": "Fire Fox",
-            "card.sg249.desc": "Summons a Fire Fox — an Animal — in a random empty battlefield cell. After this unit is summoned you gain 7 stat points: distribute them yourself between this unit's attack and health",
+            "card.sg249.desc": "Summons a Fire Fox — an Animal — into a chosen empty cell of your deploy zone. After this unit is summoned you gain 7 stat points: distribute them yourself between this unit's attack and health",
             "card.sg250.name": "Fire Bear",
-            "card.sg250.desc": "Summons a Fire Bear — an Animal — in a random empty battlefield cell. After this unit is summoned you gain 9 stat points: distribute them yourself between this unit's attack and health",
+            "card.sg250.desc": "Summons a Fire Bear — an Animal — into a chosen empty cell of your deploy zone. After this unit is summoned you gain 9 stat points: distribute them yourself between this unit's attack and health",
             "card.sgrFox.name": "Fire Fox",
             "card.sgrFox.desc": "Appears from Fire Fox: its 7 stat points are distributed between attack and health on summon",
             "card.sgrBear.name": "Fire Bear",
@@ -784,7 +784,7 @@
             "card.gh251.name": "Crown of the Forest",
             "card.gh251.desc": "Whenever your unit receives a buff, it receives that buff one more time",
             "card.gh252.name": "White Wolf",
-            "card.gh252.desc": "Summons a White Wolf — a 2/3 Animal — at a random empty cell. Whenever this unit receives a buff, all your adjacent units gain +1 attack and +1 health",
+            "card.gh252.desc": "Summons a White Wolf — a 2/3 Animal — into a chosen empty cell of your deploy zone. Whenever this unit receives a buff, all your adjacent units gain +1 attack and +1 health",
             "card.ghWolf.name": "White Wolf",
             "card.ghWolf.desc": "Appears from White Wolf: whenever this unit receives a buff, all your adjacent units gain +1 attack and +1 health",
             // W61: враг 1-го этажа «Белой пущи»

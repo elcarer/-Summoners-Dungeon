@@ -397,6 +397,7 @@
                 // Массовые и клеточные (none/anyCell/emptyCell) существо не
                 // адресуют — им эта проверка не нужна.
                 if (tg !== "none" && tg !== "anyCell" && tg !== "emptyCell"
+                    && tg !== "summonCell"
                     && target && target.col !== undefined) {
                     const aimed = unitAt(target.col, target.row);
                     if (aimed && !spellAimable(aimed)) return false;
@@ -409,6 +410,17 @@
                 if (def.spell.stormAll) { // «Гроза»: вся оставшаяся энергия — удары по 2
                     stormStrike("p", cardId, free);
                     return true;
+                }
+                // Карты ПРИЗЫВА (sg247/249/250, gh252; W411: target summonCell):
+                // только свободная клетка СВОЕЙ зоны призыва — как у обычного
+                // призыва. Клетка занята/вне зоны — карта не разыгрывается
+                // (false: ни энергии, ни сброса)
+                if (tg === "summonCell") {
+                    if (!target || target.col === undefined || target.row === undefined
+                        || target.col < 0 || target.col >= GRID
+                        || target.row < 0 || target.row >= GRID
+                        || unitAt(target.col, target.row)
+                        || !summonRows("p", def).includes(target.row)) return false;
                 }
                 // «Поднятие мёртвых» (dec124): в своём сбросе нет существ —
                 // заклинание не разыгрывается (карта и энергия целы)
@@ -1229,17 +1241,17 @@
                 if (def.spell.laySummon) { // «Молебен»: Человек 2/2 на случайную пустую клетку
                     if (laySummonSpawn("p")) sfx("aqua");
                 }
-                if (def.spell.rootSummon) { // «Эльф корней»: Эльф 1/1 на случайную пустую клетку
-                    if (rootElfSpawn("p")) sfx("aqua");
+                if (def.spell.rootSummon) { // «Эльф корней»: Эльф 1/1 в выбранную клетку (W411)
+                    if (rootElfSpawn("p", target.col, target.row, cardId)) sfx("aqua");
                 }
-                if (def.spell.wolfSummon) { // «Белый волк» (gh252, W61): Животное 2/3 на случайную пустую клетку
-                    if (wolfSpawn("p")) sfx("aqua");
+                if (def.spell.wolfSummon) { // «Белый волк» (gh252, W61/W411): Животное 2/3 в выбранную клетку
+                    if (wolfSpawn("p", target.col, target.row, cardId)) sfx("aqua");
                 }
                 if (def.spell.summonPoints) { // «Огнелис»/«Огнемедведь» (sg249/250):
-                    // Животное в случайную пустую клетку — очки характеристик
-                    // распределяет игрок (панель); поле забито — не призывается
-                    if (splitSpawnable())
-                        openSplitPanel(def.spell.summonToken, def.spell.summonPoints);
+                    // Животное в выбранную клетку (W411) — очки характеристик
+                    // распределяет игрок (панель) на этой же клетке
+                    openSplitPanel(def.spell.summonToken, def.spell.summonPoints,
+                        { col: target.col, row: target.row }, cardId);
                 }
                 if (def.spell.rebalance) { // «Снабжение» (hon170): у всех своих
                     // существ меньшая из характеристик ⚔/♥ становится равной
@@ -1593,6 +1605,10 @@
                     const pool = kills.length ? kills : targets;
                     const best = pool.slice().sort((a, b) => (b.curAtk - a.curAtk) || (a.row - b.row))[0];
                     return best ? { col: best.col, row: best.row } : { base: true };
+                }
+                if (tg === "summonCell") { // карты ПРИЗЫВА (W411): свободная клетка своей зоны призыва
+                    const cell = A.summonZoneCell("p");
+                    return cell ? { col: cell[0], row: cell[1] } : null;
                 }
                 if (tg === "anyCell") { // стена костров — ряд, где больше врагов
                     const counts = [0, 0, 0, 0, 0];

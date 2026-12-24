@@ -686,11 +686,12 @@
                         || tagVal(u, "counterSpike") > 0)
                     && !(B.delayed.p || []).length && !(B.delayed.e || []).length)
                     return false;
-                // «Эльф корней» (sg247): на 5×5 поле нет пустой клетки —
-                // карту переводить зря (призыв некуда)
-                if (s.rootSummon && B.units.length >= 25) return false;
-                // «Белый волк» (gh252, W61): то же — призыв некуда
-                if (s.wolfSummon && B.units.length >= 25) return false;
+                // Карты ПРИЗЫВА (W411): «Эльф корней» (sg247), «Белый волк»
+                // (gh252), «Огнелис»/«Огнемедведь» (sg249/250) — существо
+                // встаёт в выбранную пустую клетку СВОЕЙ зоны призыва; нет
+                // свободной клетки зоны — карту переводить зря (призыв некуда)
+                if ((s.rootSummon || s.wolfSummon || s.summonPoints)
+                    && !A.freeCells(A.deployRows("e")).length) return false;
                 // «Рождение феникса» (sg244, W60 юзер): ИИ играет её ЧАЩЕ —
                 // уже от 3 построек на поле (свои + чужие): жертв меньше
                 // трёх — карта бесполезна, держим до подходящего поля
@@ -699,8 +700,7 @@
                     && B.units.filter((v) => v.def.type === "building")
                         .length < (free ? 1 : AI_W.holdPhoenixBld))
                     return false;
-                // «Огнелис»/«Огнемедведь» (sg249/250): то же — некуда призывать
-                if (s.summonPoints && B.units.length >= 25) return false;
+
                 // «Огнедухи» (str336, W326): поле забито — призывать некуда
                 if (s.fireSpirits && B.units.length >= 25) return false;
                 // «Горящая рукопись» (str337, W326): в руке ИИ нет другого

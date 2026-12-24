@@ -1206,6 +1206,15 @@
                     const sdef = CARDS[B.hand[B.selected]];
                     const u = unitAt(col, row);
                     const tg = sdef.spell.target;
+                    // Карты ПРИЗЫВА (sg247/249/250, gh252, W411): существо
+                    // встаёт в ВЫБРАННУЮ пустую клетку своей зоны призыва —
+                    // как обычный призыв, а не в случайную клетку поля
+                    if (tg === "summonCell") {
+                        if (!unitAt(col, row) && summonRows("p", sdef).includes(row))
+                            castSpell(B.selected, { col, row });
+                        else deselect();
+                        return;
+                    }
                     if (sdef.spell.swap) { // «Перемена мест» (gh254, W65):
                         // две цели выбираются ПООЧЕРЁДНО — единственное в
                         // игре заклинание со второй целью. Первая ждёт в
@@ -1521,65 +1530,89 @@
                 return true;
             };
 
-            // «Эльф корней» (sg247, W56): призывает Эльфа 1/1 (жетон
-            // sgrRootElf) на СЛУЧАЙНУЮ пустую клетку поля боя (не только
-            // своей зоны призыва). Поле забито — существо не призывается.
-            // Способность жетона («Опутывание 1» случайному вражескому
-            // существу) срабатывает в addUnit через summonRootElf.
+            // Свободная клетка зоны призыва стороны — автоцель карт
+            // ПРИЗЫВА (W411), когда конкретная клетка не выбрана (ИИ,
+            // повторы, провокаторы): передний ряд зоны, ближе к центру.
+            A.summonZoneCell = function summonZoneCell(side) {
+                const rows = deployRows(side);
+                const free = freeCells(rows);
+                if (!free.length) return null;
+                const front = side === "p" ? Math.min(...rows) : Math.max(...rows);
+                const pool = free.filter(([, r]) => r === front);
+                const use = pool.length ? pool : free;
+                use.sort((a, b) => Math.abs(a[0] - 2) - Math.abs(b[0] - 2));
+                return use[0] || null;
+            };
+
+            // «Эльф корней» (sg247, W56; W411): призывает Эльфа 1/1 (жетон
+            // sgrRootElf) в ВЫБРАННУЮ пустую клетку своей зоны призыва
+            // (как обычный призыв). Без клетки — свободная клетка зоны
+            // призыва (summonZoneCell). Клетка занята/вне зоны — false,
+            // существо не призывается. Способность жетона («Опутывание 1»
+            // случайному вражескому существу) срабатывает в addUnit через
+            // summonRootElf. fromCard — карта-источник (ховер-подсказка).
             // Возвращает true, если призвал
-            A.rootElfSpawn = function rootElfSpawn(side) {
-                const empty = [];
-                for (let row = 0; row < GRID; row++)
-                    for (let col = 0; col < GRID; col++)
-                        if (!unitAt(col, row)) empty.push([col, row]);
-                if (!empty.length) return false;
-                const [col, row] = empty[(Math.random() * empty.length) | 0];
-                addUnit(side, "sgrRootElf", col, row, { token: true });
-                return true;
-            };
-
-            // «Белый волк» (gh252, W61): призыв Животного (жетон ghWolf)
-            // 2/3 в случайную пустую клетку поля боя. Поле забито — волка
-            // нет. Способность жетона («соседи +1⚔/+1♥ при его усилении»)
-            // срабатывает из onBuff (arenaCombat). Возвращает true, если
-            // призвал
-            A.wolfSpawn = function wolfSpawn(side) {
-                const empty = [];
-                for (let row = 0; row < GRID; row++)
-                    for (let col = 0; col < GRID; col++)
-                        if (!unitAt(col, row)) empty.push([col, row]);
-                if (!empty.length) return false;
-                const [col, row] = empty[(Math.random() * empty.length) | 0];
-                addUnit(side, "ghWolf", col, row, { token: true });
-                return true;
-            };
-
-            // «Огнелис»/«Огнемедведь» (sg249/250, W57): призыв Животного
-            // (жетон sgrFox/sgrBear) в СЛУЧАЙНУЮ пустую клетку поля боя с
-            // распределёнными очками характеристик. База жетона в каталоге =
-            // авто-распределению поровну (4/4 и 5/4); выбранные статы
-            // накладываются поверх, как в phoenixRise. Возвращает true, если
-            // призвал
-            A.splitSpawn = function splitSpawn(side, tokenId, atk, hp) {
-                const empty = [];
-                for (let row = 0; row < GRID; row++)
-                    for (let col = 0; col < GRID; col++)
-                        if (!unitAt(col, row)) empty.push([col, row]);
-                if (!empty.length) return false;
-                const [col, row] = empty[(Math.random() * empty.length) | 0];
-                const u = addUnit(side, tokenId, col, row, { token: true });
-                if (u) {
-                    const dAtk = atk - u.curAtk, dHp = hp - u.hp;
-                    if (dAtk) u.bonusAtk += dAtk;
-                    if (dHp) u.hp += dHp;
-                    recalcAuras();
-                    const an = u.node.getChildByName("atk");
-                    if (an) an.text = String(u.curAtk);
-                    const hn = u.node.getChildByName("hp");
-                    if (hn) hn.text = String(u.hp);
-                    const p = cellXY(col, row);
-                    floatText(p.x, p.y - 75, `${u.curAtk}⚔/${u.hp}♥`, 0xffb26e);
+            A.rootElfSpawn = function rootElfSpawn(side, col, row, fromCard) {
+                if (col === undefined || row === undefined) {
+                    const cell = A.summonZoneCell(side);
+                    if (!cell) return false;
+                    [col, row] = cell;
                 }
+                if (col < 0 || col >= GRID || row < 0 || row >= GRID
+                    || unitAt(col, row)) return false;
+                addUnit(side, "sgrRootElf", col, row,
+                    { token: true, fromCard: fromCard || "sg247" });
+                return true;
+            };
+
+            // «Белый волк» (gh252, W61; W411): призыв Животного (жетон
+            // ghWolf) 2/3 в ВЫБРАННУЮ пустую клетку своей зоны призыва
+            // (как обычный призыв; раньше — случайная клетка всего поля,
+            // из-за чего волк появлялся у чужой базы). Без клетки — клетка
+            // зоны призыва (summonZoneCell). Занято/вне зоны — false.
+            // Способность жетона («соседи +1⚔/+1♥ при его усилении»)
+            // срабатывает из onBuff (arenaCombat).
+            A.wolfSpawn = function wolfSpawn(side, col, row, fromCard) {
+                if (col === undefined || row === undefined) {
+                    const cell = A.summonZoneCell(side);
+                    if (!cell) return false;
+                    [col, row] = cell;
+                }
+                if (col < 0 || col >= GRID || row < 0 || row >= GRID
+                    || unitAt(col, row)) return false;
+                addUnit(side, "ghWolf", col, row,
+                    { token: true, fromCard: fromCard || "gh252" });
+                return true;
+            };
+
+            // «Огнелис»/«Огнемедведь» (sg249/250, W57; W411): призыв
+            // Животного (жетон sgrFox/sgrBear) в ВЫБРАННУЮ пустую клетку
+            // своей зоны призыва с распределёнными очками характеристик.
+            // База жетона в каталоге = авто-распределению поровну (4/4 и
+            // 5/4); выбранные статы накладываются поверх, как в phoenixRise.
+            // Без клетки — клетка зоны призыва (summonZoneCell).
+            // Возвращает true, если призвал
+            A.splitSpawn = function splitSpawn(side, tokenId, atk, hp, col, row, fromCard) {
+                if (col === undefined || row === undefined) {
+                    const cell = A.summonZoneCell(side);
+                    if (!cell) return false;
+                    [col, row] = cell;
+                }
+                if (col < 0 || col >= GRID || row < 0 || row >= GRID
+                    || unitAt(col, row)) return false;
+                const u = addUnit(side, tokenId, col, row,
+                    { token: true, fromCard: fromCard || null });
+                if (!u) return false;
+                const dAtk = atk - u.curAtk, dHp = hp - u.hp;
+                if (dAtk) u.bonusAtk += dAtk;
+                if (dHp) u.hp += dHp;
+                recalcAuras();
+                const an = u.node.getChildByName("atk");
+                if (an) an.text = String(u.curAtk);
+                const hn = u.node.getChildByName("hp");
+                if (hn) hn.text = String(u.hp);
+                const p = cellXY(col, row);
+                floatText(p.x, p.y - 75, `${u.curAtk}⚔/${u.hp}♥`, 0xffb26e);
                 return true;
             };
 

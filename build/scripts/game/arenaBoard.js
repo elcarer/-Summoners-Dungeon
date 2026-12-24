@@ -292,6 +292,14 @@
                         root.board.userData.baseZone.eventMode = "none";
                         return;
                     }
+                    if (tg === "summonCell") { // карты ПРИЗЫВА (W411): своя зона призыва
+                        root.board.userData.baseZone.eventMode = "none";
+                        for (const [col, r] of freeCells(summonRows("p", def))) {
+                            cell(col, r);
+                            hi.fill({ color: 0x7dc95e, alpha: 0.28 });
+                        }
+                        return;
+                    }
                     if (tg === "anyCell") { // стена костров — годится любая клетка
                         root.board.userData.baseZone.eventMode = "none";
                         for (let r = 0; r < GRID; r++) for (let col = 0; col < GRID; col++) {
@@ -968,7 +976,10 @@
                     bornTurn: B.turnNo,
                     // жетон — существо без карты призыва (засада, культ, дух
                     // предка, волки): «Гоблин-вождь» такие не возвращает
-                    token: !!opts.token };
+                    token: !!opts.token,
+                    // W411: карта-источник (для ховер-подсказки: токен
+                    // призыва показывает карту, которая его призвала)
+                    fromCard: opts.fromCard || null };
                 const node = makeUnitNode(u);
                 u.node = node;
                 node.scale.set(0.2);
