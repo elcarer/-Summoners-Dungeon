@@ -225,7 +225,7 @@
                  color: 0x3f6d3a, img: "growth/76" },
         // «Заклятый древоброд»: заклинания, выбравшие его целью, — на 1
         // энергию дешевле (для любого кастующего, просил юзер)
-        grw37: { type: "unit", cost: 5, atk: 5, hp: 5, speed: 1,
+        grw37: { type: "unit", cost: 5, atk: 3, hp: 7, speed: 1,
                  creature: "goblin", sheet: "ent", plant: true, targetDiscount: true,
                  subtype: "plant", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "growth",
