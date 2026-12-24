@@ -850,9 +850,6 @@
                     // W220: открытые двухцветные подземелья (ключ — id
                     // данжа): первый вход забирает ресурсы, дальше — нет
                     cavesOpen: {},
-                    // стихия, под которую выбрана точка появления: смена
-                    // героя («Герои») переносит его в зону новой стихии
-                    startElem: h.elems[0],
                 };
                 this.worldFrom = false;
                 this.dungeonStates = {};
@@ -943,9 +940,6 @@
                     // усиливают всех — W29); составы колод — в worldWander
                     worldWild: this.world.wildLevel
                         ? JSON.parse(JSON.stringify(this.world.wildLevel)) : null,
-                    // стихия точки появления (W31): смена героя —
-                    // перенос в зону новой стихии (world.enter)
-                    worldStartElem: this.world.startElem || null,
                     // стартовый город новой игры и вход в него (W67, юзер):
                     // жёлтое свечение — пока герой не зайдёт в него
                     worldStartCity: this.world.startCity || null,
@@ -1352,9 +1346,6 @@
                 six: r.worldSix || null,
                 // W233: вход «Путь звезды»
                 starGate: r.worldStarGate || null,
-                // стихия точки появления (W31): смена героя — перенос
-                // в зону новой стихии (world.enter)
-                startElem: r.worldStartElem || null,
                 // стартовый город новой игры и вход в него (W67, юзер):
                 // старые сейвы поля не имеют (null) — свечение им не показывается
                 startCity: r.worldStartCity || null,
