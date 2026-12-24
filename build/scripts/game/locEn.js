@@ -381,7 +381,7 @@
             "card.wis91.name": "Comet Core",
             "card.wis91.desc": "Target creature takes 4 damage. If it survives, it gets Frozen 1: it skips movement and attack on its next turn",
             "card.wis92.name": "Ice Strike",
-            "card.wis92.desc": "Target creature attacks another random adjacent creature, dealing damage equal to its attack. The attacked creature gets Frozen 1: it skips movement and attack on its next turn",
+            "card.wis92.desc": "Target creature attacks another random adjacent enemy creature, dealing damage equal to its attack. The attacked creature gets Frozen 1: it skips movement and attack on its next turn",
             "card.wis93.name": "Ice Elemental",
             "card.wis93.desc": "Crush. After dealing damage, the excess damage — the difference between this creature's attack and the target's health — is dealt to the enemy base",
             "card.wis94.name": "Search for Knowledge",
@@ -391,7 +391,7 @@
             "card.wis96.name": "Grown Spirits",
             "card.wis96.desc": "After moving, plays a trap from your hand onto an empty adjacent cell without spending energy",
             "card.wis97.name": "Ice Shackles",
-            "card.wis97.desc": "A trap placed on an empty battlefield cell. A creature summoned or moving onto that cell and all creatures adjacent to it get Frozen 1: they skip movement and attack on their next turn",
+            "card.wis97.desc": "A trap placed on an empty battlefield cell. A creature summoned or moving onto that cell and all adjacent enemy creatures get Frozen 2: they skip movement and attack on their next turn",
             "card.wis98.name": "Snowball",
             "card.wis98.desc": "A trap placed on an empty battlefield cell. When a creature is summoned or moves onto that cell, every creature in that vertical row shifts to a random adjacent empty cell and takes 2 damage",
             "card.wis99.name": "Hydro Punch",
@@ -1538,7 +1538,7 @@
             // final dungeon, the Star Path (not on the minimap; the Ray
             // Compass from dungeon masters points the way)
             "quest.q8.name": "The Star Path",
-            "quest.q8.text": "Both dragons have acknowledged your resolve, and their gifts have answered: somewhere in the world the Star Stairway has come down from the sky — the way onto the Star Path. No map will show it. A Ray Compass will point the way: every defeated dungeon master leaves one behind.",
+            "quest.q8.text": "Both dragons have acknowledged your resolve, and their gifts have answered: somewhere in the world the Star Stairway has come down from the sky — the way onto the Star Path. No map will show it. A Ray Compass will point the way: a dungeon master defeated on the last floor leaves one behind.",
             "quest.q8.goal": "Find the entrance to the Star Path dungeon",
             "quest.q8.reward": "Reward: the road to the Star",
             // W238: Glom in the Star Path antechamber — Tannar and the six trials
@@ -1567,7 +1567,7 @@
             "world.compass.idle": "The compass is silent: the Star Path is not open yet",
             "world.compass.busy": "The compass is already pointing the way",
             "dungeon.compassWorld": "The compass only works in the open world",
-            "hud.compassTip": "Ray Compass ({n}). Click it in the open world: for 5 seconds a ray points the way to the Star Stairway. Single use; every defeated dungeon master leaves a new one.",
+            "hud.compassTip": "Ray Compass ({n}). Click it in the open world: for 5 seconds a ray points the way to the Star Stairway. Single use; a dungeon master defeated on the last floor leaves a new one.",
             "hud.daysTip": "Days passed.",
             "reward.compass": "Ray Compass",
             "reward.compassGot": "+{n} (total: {total})",

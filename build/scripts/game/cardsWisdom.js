@@ -77,8 +77,8 @@
                  rarity: "rare", elem: "wisdom",
                  color: 0x4a7ac0, img: "wisdom/91" },
         // «Ледяной удар»: выбранное существо атакует другое случайное
-        // существо по соседству (урон своей атаки); атакованное получает
-        // «Заморожен 1»
+        // вражеское существо по соседству (урон своей атаки); атакованное
+        // получает «Заморожен 1»
         wis92: { type: "spell", cost: 2,
                  spell: { target: "anyUnit", iceStrike: true, freeze: 1 },
                  kind: ["damage", "control"], // тип эффекта — по спеке юзера (cards.txt)
@@ -113,10 +113,10 @@
                  rarity: "epic", elem: "wisdom",
                  color: 0x3a6ea8, img: "wisdom/96" },
         // «Ледяные кандалы»: ловушка на пустую клетку; существо врага,
-        // призванное или шагнувшее на неё, и все существа по соседству
-        // (верт/гориз) получают «Заморожен 1»
+        // призванное или шагнувшее на неё, и все вражеские существа по
+        // соседству (верт/гориз) получают «Заморожен 2»
         wis97: { type: "trap", cost: 1,
-                 trap: { event: "onEnemyCell", effect: "freezeSplash", freeze: 1 },
+                 trap: { event: "onEnemyCell", effect: "freezeSplash", freeze: 2 },
                  kind: "control", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "common", elem: "wisdom",
                  color: 0x2e4a72, img: "wisdom/97" },

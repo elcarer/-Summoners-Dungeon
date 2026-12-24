@@ -780,6 +780,7 @@
                                 u.row = over;
                                 flyCurse(u, occ); // «Кружащая стая» (hwSwarm, W75): перелёт — −1/−1
                                 heroElementalDraw(u); // «Сонм духов»: способность элементаля (Полёт)
+                                packFrenzy(u); // «Безумие стаи»: способность «Полёт» сработала
                                 const p = cellXY(u.col, u.row);
                                 // W59 (юзер): полёт существа — Leaf storm
                                 fxEvent("fly", { x: p.x, y: p.y - 14,
@@ -1167,10 +1168,13 @@
                                 const cvF = G.dungeon && G.dungeon.cave
                                     ? globalThis.GAME_DATA.CAVES[G.dungeon.cave] : null;
                                 const finalCave = !!(cvF && cvF.final);
-                                // W233 (юзер): любой побеждённый хозяин
-                                // подземелья оставляет Лучевой компас
-                                // (копятся с начала игры; трофей покажет +1)
-                                if (!finalCave) {
+                                // W233 (юзер): Лучевой компас — только за
+                                // победу над боссом на ПОСЛЕДНЕМ этаже
+                                // подземелья (на промежуточных этажах не
+                                // даётся; копятся с начала игры, трофей
+                                // покажет +1)
+                                if (!finalCave && cvF
+                                    && G.dungeon.floor === cvF.maxFloor) {
                                     G.compass = (G.compass || 0) + 1;
                                     G.compassGain = (G.compassGain || 0) + 1;
                                 }

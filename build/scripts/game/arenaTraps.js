@@ -391,16 +391,17 @@
             };
 
             // «Ледяные кандалы» (wis97): активировавшее существо и все
-            // существа по соседству (верт/гориз) получают «Заморожен 1»;
-            // постройки addFrozen пропускает сам. side — хозяин ловушки:
-            // его способность героя «Ледяная суета» (frozenHurt) наносит
-            // каждому замороженному существу 1 урон.
-            A.freezeSplash = function freezeSplash(u, side = null) {
+            // ВРАЖЕСКИЕ хозяину ловушки существа по соседству (верт/гориз)
+            // получают «Заморожен 2»; постройки addFrozen пропускает сам.
+            // side — хозяин ловушки: его способность героя «Ледяная суета»
+            // (frozenHurt) наносит каждому замороженному существу 1 урон.
+            A.freezeSplash = function freezeSplash(u, side = null, n = 2) {
                 if (!u || !B.units.includes(u)) return;
                 const victims = [u, ...B.units.filter((v) => v !== u
                     && v.def.type === "unit"
+                    && (side ? v.side !== side : v.side === u.side)
                     && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1)];
-                for (const v of victims) if (B.units.includes(v)) addFrozen(v, 1, side);
+                for (const v of victims) if (B.units.includes(v)) addFrozen(v, n, side);
             };
 
             // «Снежный ком» (wis98): каждое существо в ВЕРТИКАЛЬНОМ ряду
@@ -763,8 +764,8 @@
                     return;
                 }
                 if (trap.def.trap.effect === "freezeSplash") {
-                    // «Ледяные кандалы»: существо и соседи (верт/гориз)
-                    freezeSplash(u, side);
+                    // «Ледяные кандалы»: существо и соседи-враги (верт/гориз)
+                    freezeSplash(u, side, trap.def.trap.freeze || 2);
                     refreshHud();
                     checkEnd();
                     return;
