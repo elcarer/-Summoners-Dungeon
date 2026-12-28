@@ -266,7 +266,9 @@ const SpatialHashGrid = {
     freeArrays: [],
     // Очистка сетки каждый кадр перед заполнением
     clear: function() {
-        this._coarse.fill(0);
+        // W422: грубый уровень выключен (useCoarse=false) — не заливаем 1 МБ
+        // _coarse каждый кадр впустую (было ~0.8% кадра в мире)
+        if (this.useCoarse) this._coarse.fill(0);
         for (const cellArray of this.cells.values()) {
             cellArray.length = 0;
             this.freeArrays.push(cellArray);
@@ -291,9 +293,11 @@ const SpatialHashGrid = {
     insert: function(id, x, y) {
         const cellId = this.getCellKey(x, y);
         COMPONENTS.gridCellId[id] = cellId;
-        const cc = Math.floor(x / this.coarseSize) + this._COARSE_OFFSET;
-        const cr = Math.floor(y / this.coarseSize) + this._COARSE_OFFSET;
-        if (cc >= 0 && cc < 1024 && cr >= 0 && cr < 1024) this._coarse[cc * 1024 + cr] = 1;
+        if (this.useCoarse) {
+            const cc = Math.floor(x / this.coarseSize) + this._COARSE_OFFSET;
+            const cr = Math.floor(y / this.coarseSize) + this._COARSE_OFFSET;
+            if (cc >= 0 && cc < 1024 && cr >= 0 && cr < 1024) this._coarse[cc * 1024 + cr] = 1;
+        }
         let cellArray = this.cells.get(cellId);
         if (!cellArray) {
             cellArray = this.freeArrays.pop() || [];

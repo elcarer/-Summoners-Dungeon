@@ -94,8 +94,18 @@
     // Общий тик всех эффектов: обновили симуляцию, перерисовали кадр в
     // canvas, сказали текстуре перечитать его. Мёртвый контейнер сцены
     // уносит спрайт с собой — вычищаем по destroyed.
+    // W422 (тормоза): эффекты обновляются не чаще ~30 раз/с, а не каждый
+    // кадр (в headless 144 Гц): на каждый живой эффект в кадр приходились
+    // putImageData + composite по пикселям + загрузка канваса в GPU
+    // (copyExternalImageToTexture). В городе 4 костра/факела съедали до
+    // ~45% CPU кадра (glow 265 мс + Pr 151 + rh 71 + copy 26 на 1.5 с).
+    const FX_TICK_MS = 1000 / 30;
+    let fxAcc = 0;
     PIXI.Ticker.shared.add(function pixelfxTick(tk) {
-        const dt = Math.min(tk.deltaMS / 1000, 0.1);
+        fxAcc += Math.min(tk.deltaMS, 200);
+        if (fxAcc < FX_TICK_MS) return;
+        const dt = Math.min(fxAcc / 1000, 0.1);
+        fxAcc = 0;
         for (let i = FX.live.length - 1; i >= 0; i--) {
             const h = FX.live[i];
             if (h.sprite.destroyed || !h.sprite.parent) {

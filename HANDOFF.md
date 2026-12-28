@@ -52,6 +52,19 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-28)
 
+- **W419 (тормоза в мире/городе)** — смена дня сама не тормозит (замер: 0.2 мс
+  загрузка текста, ровный кадр). Реальные причины: (1) `objLayer`
+  (`sortableChildren`) держит ~1300 детей, движущиеся отряды/метки/тени каждый
+  кадр меняют `zIndex` → `parentRenderGroup.structureDidChange` → Pixi
+  пересобирал инструкции всего stage (`collectRenderablesSimple` 224 мс/1.5 с,
+  `break` 125, `addRenderable` 57) — теперь `objLayer.isRenderGroup = true` и
+  `chunkHolder.isRenderGroup = true` (`world.js`), стало 23–27 / 36–58 / 16–20 мс;
+  (2) `pixelfx.js` каждый кадр перерисовывал канвас и грузил его в GPU на каждый
+  живой эффект (город: 630+ мс/1.5 с, ~155 загрузок/с на эффект) — троттлинг
+  тика до ~30 раз/с, стало 156 мс и ~29/с; (3) `SpatialHashGrid.clear` не заливает
+  1 МБ `_coarse` при `useCoarse=false`. Проба
+  `for_work/probe_w423_perf_fix.mjs` — **11/0** (профиль, ходьба, город,
+  скриншоты, ошибок нет); смоук не гонялся. Раздел — `docs/journal.md` W419.
 - **W418 (баг юзера: чёрный экран, `CreateDescriptorHeap failed with
   E_OUTOFMEMORY`)** — рендерер PixiJS 8.19 WebGPU копил GPUBindGroup в
   `renderer.bindGroup._hash` без вытеснения (каждый новый набор ресурсов шейдера,

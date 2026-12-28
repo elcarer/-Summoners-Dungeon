@@ -2910,6 +2910,9 @@
                 chunkRect = "";
                 chunkHolder = new PIXI.Container();
                 chunkHolder.zIndex = -99;
+                // W422 (тормоза в мире): свой RenderGroup у чанков — добавление/
+                // снятие чанка не пересобирает инструкции всего stage
+                chunkHolder.isRenderGroup = true;
                 zone.zIndex = -100;
                 layer.addChild(chunkHolder);
                 mapFrame = buildMapFrame(map);
@@ -2920,6 +2923,13 @@
                 objLayer = new PIXI.Container();
                 objLayer.sortableChildren = true;
                 objLayer.zIndex = -96; // над чанками и рамкой
+                // W422 (тормоза в мире): свой RenderGroup. Отряды/метки/тени
+                // двигаются — zIndex каждого меняется каждый кадр →
+                // depthOfChildModified взводит structureDidChange группы.
+                // Без своего RenderGroup Pixi пересобирал инструкции ВСЕГО
+                // stage каждый кадр (collectRenderablesSimple 224→23 мс / 1.5 с,
+                // break 125→58, packQuadAttributes 62→14, addRenderable 57→~2)
+                objLayer.isRenderGroup = true;
                 layer.addChild(objLayer);
                 // W208: тени пролетающих драконов — над объектами мира
                 // (тень ложится и на деревья/героя), под туманом войны

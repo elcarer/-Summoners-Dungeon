@@ -808,7 +808,52 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W345–W418, новые сверху)
+## Детали последних волн (W345–W419, новые сверху)
+
+## W419 (2026-12-28) — тормоза в мире и городе: пересборка инструкций рендера Pixi каждый кадр и загрузка канвасов pixelfx в GPU каждый кадр
+
+**Жалоба юзера.** «Когда сменяется день — игра подтормаживает; ищи другие
+причины тормозов кроме смены дня». Замер смены дня (обновление текста
+`dayT.text`): `copyExternalImageToTexture` 16×32 — 0.2 мс, кадр вокруг смены
+≈ 7 мс (ровный) — сама смена дня не тормозит. Профиль CDP (headless WebGPU,
+150 мкс) выявил два реальных пожирателя кадра:
+
+**1) Мир: `structureDidChange` всего stage каждый кадр.** `objLayer`
+(`sortableChildren = true`) держит 1200–1400 детей (деревья/горы/POI/отряды).
+Движущиеся отряды, их метки (`syncSquadLabel`, `label.zIndex = y + 0.5`) и
+тени (`placeShadow`, `g.zIndex = y - 0.5`) каждый кадр меняют `zIndex` →
+`depthOfChildModified()` взводит `parentRenderGroup.structureDidChange = true`
+→ Pixi v8 заново собирает инструкции рендера всего дерева:
+`collectRenderablesSimple` **224 мс**, `break` **125 мс**,
+`packQuadAttributes` 62 мс, `addRenderable` 57 мс на 1.5 с профиля (при
+стоящих отрядах `wanderFreeze` — 9 мс).
+
+**Правка (`world.js`, enter мира):** `objLayer.isRenderGroup = true` (свой
+RenderGroup — пересборка ограничена слоем) и `chunkHolder.isRenderGroup = true`
+(добавление/снятие чанка не пересобирает stage).
+После: `collectRenderablesSimple` **23–27 мс**, `break` 36–58 мс,
+`addRenderable` 16–20 мс, `packQuadAttributes` 13–25 мс / 1.5 с.
+
+**2) Город: pixelfx перерисовывал канвас и грузил его в GPU каждый кадр.**
+`pixelfx.js` (`PIXI.Ticker.shared`) на каждый живой эффект каждый кадр делал
+`update → draw → composite → putImageData → texture.source.update()`
+(`copyExternalImageToTexture`). В городе 4 живых огня/факела: 630+ мс/1.5 с
+(`glow` 265, `Pr` 151, `rh` 71, …), ~155 загрузок канваса/с на эффект.
+**Правка:** троттлинг тика до ~30 раз/с (`FX_TICK_MS = 1000/30`, накопление
+`fxAcc`, `dt = min(fxAcc/1000, 0.1)`) — симуляция та же, обновление канваса
+реже. После: pixelfx 154–156 мс/1.5 с, ~29 загрузок/с на эффект.
+
+**3) `engine.js`, `SpatialHashGrid.clear`:** `_coarse.fill(0)` (1 МБ Uint8Array)
+каждый кадр при `useCoarse = false` — теперь только при `useCoarse`; `insert`
+не пишет в `_coarse` при выключенном уровне (было ~10–25 мс на 1.5–3 с).
+
+**Проверка.** `for_work/probe_w423_perf_fix.mjs` (mini.sh, headless WebGPU) —
+**11/0**: у objLayer свой RenderGroup; профиль мира после правок
+(collect=27.2, break=36.2, addRend=16.3 на 1.5 с); ходьба 2.8 с — макс кадр
+20.8 мс (один кадр — сборка чанка на границе; в w420 это 20.9 мс, а до
+изоляции — 319 мс первый); город: pixelfx 156 мс/1.5 с и ~29 загрузок/с на
+эффект; скриншоты `for_work/w423_world.png`, `w423_city.png` — рендер цел;
+ошибок консоли нет, `window.__gameError` пуст. Смоук не гонялся.
 
 ## W418 (2026-12-28) — баг юзера: чёрный экран и `ID3D12Device::CreateDescriptorHeap failed with E_OUTOFMEMORY` — кэш GPUBindGroup Pixi 8.19 в WebGPU не вытеснялся
 
