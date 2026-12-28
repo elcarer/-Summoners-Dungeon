@@ -1283,13 +1283,17 @@
             // ЦЕНЫ карты: монет = min(10, цена), from = цена − монет
             // (для 2/6/10 — ноль; для 20/30/100 — десятки). Эффект живёт в
             // окне c и переживает refreshShop (пересобираются только панели)
-            function shopCoins(x, y, price, flip) {
+            function shopCoins(x, y, price, mirror) {
                 const FX = globalThis.GAME_FX;
                 if (!FX || !FX.available) return;
                 const p = Math.max(1, price | 0);
                 const n = Math.min(10, p);
+                // W420 (баг юзера): покупка — собственное зеркало эффекта
+                // (mirror: пластина-счётчик слева, «xN» читаема), а не
+                // движковый flip: у coin-collect origin 60 не в центре кадра,
+                // flip зеркалил вокруг него и резал пластину/счётчик краем
                 FX.spawn(c, "ui/coin-collect", {
-                    x, y, size: 240, flip,
+                    x, y, size: 240, mirror: !!mirror,
                     opts: { count: n, from: p - n },
                 });
             }

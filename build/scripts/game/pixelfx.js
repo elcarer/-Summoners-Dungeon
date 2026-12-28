@@ -48,13 +48,22 @@
         const k = (o.size || h) / h;
         sp.scale.set(k);
         // якорь — origin эффекта (meta.origin — его «земля»/центр в кадре):
-        // точка (x, y) родителя должна совпасть с ней
-        const ox = m.origin ? m.origin[0] : w / 2;
+        // точка (x, y) родителя должна совпасть с ней.
+        // W420: mirror — СВОЁ отражение раскладки эффекта (опция mirror в
+        // meta.options, напр. coin-collect: пластина-счётчик слева, «xN»
+        // читаема): кадр зеркалится целиком, поэтому origin переезжает в
+        // w − ox; движковый flip для несимметричных кадров режет край
+        // (зеркалит вокруг origin) и переворачивает буквы.
+        const mx = m.options && Object.prototype.hasOwnProperty.call(m.options, "mirror");
+        const own = !!o.mirror && mx;
+        const ox = own ? w - (m.origin ? m.origin[0] : w / 2)
+            : (m.origin ? m.origin[0] : w / 2);
         const oy = m.origin ? m.origin[1] : h / 2;
         sp.position.set(o.x - ox * k, o.y - oy * k);
         parent.addChild(sp);
         const opts = { x: ox, y: oy, light: o.light === undefined ? 1 : o.light };
-        if (o.flip) opts.flip = true;
+        if (own) opts.mirror = true;
+        else if (o.flip) opts.flip = true;
         if (o.angle) opts.angle = o.angle;
         if (o.seed !== undefined) opts.seed = o.seed;
         if (o.palette) opts.palette = o.palette;
