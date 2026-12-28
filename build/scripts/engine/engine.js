@@ -516,6 +516,31 @@ async function init() {
         preference: "webgpu" // предпочитаемый рендерер: нет WebGPU — PixiJS сам откатится на WebGL
     });
     document.body.appendChild(app.canvas);
+    // W418 (баг юзера: экран стал чёрным, в консоли
+    // ID3D12Device::CreateDescriptorHeap failed with E_OUTOFMEMORY):
+    // PixiJS 8.19 в WebGPU копит GPUBindGroup в renderer.bindGroup._hash
+    // НАВСЕГДА — ключ это набор resourceId шейдера/текстур, а сцены, кнопки
+    // (у каждой кнопки свой Filter со своим UniformGroup), карты и тексты
+    // создают всё новые наборы. Каждый GPUBindGroup держит дескрипторы в
+    // шейдер-видимой куче D3D12; когда она кончается, Dawn теряет устройство
+    // (device removed) и канвас чернеет. Вытесняем кэш при пороге: старые
+    // группы становятся мусором (JS GC → Dawn освобождает дескрипторы),
+    // нужные пересоздаются при следующем использовании.
+    (function guardWebGPUBindGroupCache(renderer) {
+        const bg = renderer && renderer.bindGroup;
+        if (!bg || !bg._hash || typeof bg._createBindGroup !== "function") return;
+        const LIMIT = 1024;
+        const origCreate = bg._createBindGroup.bind(bg);
+        let made = 0;
+        bg._createBindGroup = function (group, program, index) {
+            if (made >= LIMIT) {
+                bg._hash = Object.create(null);
+                made = 0;
+            }
+            made++;
+            return origCreate(group, program, index);
+        };
+    })(app.renderer);
     // Единый контейнер МИРА: всё, что живёт в мировых координатах (юниты, эффекты),
     // — внутри него. Камера двигает/масштабирует только этот контейнер, а HUD и
     // оверлеи отладки лежат напрямую в app.stage и остаются неподвижными.
