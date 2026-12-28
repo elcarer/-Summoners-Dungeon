@@ -1861,6 +1861,15 @@
             A.punch = function punch(node) {
                 punches.push({ node, life: 0.22 / animK(), total: 0.22 / animK() });
             };
+            // жетон покинул поле: сжаться и исчезнуть (узел сносит тик punches)
+            A.fadeOut = function fadeOut(node) {
+                punches.push({ node, life: 0.25 / animK(), total: 0.25 / animK(), dying: true });
+            };
+            // цифра жизней на жетоне
+            A.hpShow = function hpShow(u, hp) {
+                const n = u.node.getChildByName("hp");
+                if (n) n.text = String(hp);
+            };
 
             // ── W353 (юзер): подсветка атакующего/перемещающегося существа ──
             // W358: БЕЗ фильтров — фильтр на спрайте в WebGPU давал чёрные
@@ -1980,13 +1989,20 @@
             // Плавный переезд в центр клетки (анимация/позиция доигрываются в update).
             // 0.5с на шаг = ровно один полный цикл походки (6 кадров × 12fps):
             // клетка проходится целым шагом, анимация читается целиком.
-            A.glide = function glide(u, x, y) {
+            // wait — постоять на месте перед перелётом. Новый перелёт
+            // заменяет начатый, но если за начатым уже ждёт показ (m.then —
+            // showOnLanding в arenaScene) — встаёт за ним (W417)
+            A.glide = function glide(u, x, y, wait = 0) {
                 const dur = 0.5 / animK();
-                A.markActiveUnit(u, dur + 0.08); // W353: подсветка идущего существа
+                A.markActiveUnit(u, wait + dur + 0.08); // W353: подсветка идущего существа
                 const i = moves.findIndex((m) => m.u === u);
+                if (i >= 0 && moves[i].then) {
+                    moves[i].then.push(["glide", glide, [u, x, y, wait]]);
+                    return;
+                }
                 if (i >= 0) moves.splice(i, 1);
                 u.node.zIndex = vRow(u.row); // шагнул ниже по экрану — поверх остальных (W408: видимый ряд)
-                moves.push({ u, node: u.node, fx: u.node.x, fy: u.node.y, tx: x, ty: y, life: dur, total: dur });
+                moves.push({ u, node: u.node, fx: u.node.x, fy: u.node.y, tx: x, ty: y, life: dur, total: dur, wait });
             };
             // Походная анимация: on=true — играть цикл направления face (по умолчанию
             // «к врагу»: игрок видит спину, враг — анфас), on=false — стоп-кадр.
@@ -2029,25 +2045,28 @@
                     const occ = unitAt(u.col, ahead);
                     if (occ) {
                         if (occ.side === u.side) break; // своим не пройти
-                        const hpBefore = occ.hp;
-                        damageUnit(occ, u.curAtk, u, "sword");
-                        crushHit(u, u.curAtk, hpBefore); // «Сокрушение»
-                        thicketSplash(u, occ); // «Древоброд глухой чащи»: всплеск
-                        fireSplash(u, occ); // «Поджигатель»: урон соседям атакованного —
-                                            // удар «Скорости» тоже атака (раньше
-                                            // всплеска здесь не было)
-                        flameSplash(u, occ); // «Пламень»: 1 урон всем в ряду атакованного
-                        venomApply(u, occ); // «Ядовитость»
-                        frostAttack(u, occ); // «Снежный элементаль»: −1⚔ цели
-                        frostNeighbors(u); // «Старший ледовик»: лёд соседям
-                        afterAttackPush(u, occ); // «Проросший кабан»
-                        recoilAfterAttack(u); // «Откат»: шаг назад после атаки
-                        vampireHeal(u); // «Вампир»: после атаки
-                        ogrGrow(u); // «Проросший огр»: +2⚔/+2♥ после атаки
-                        bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
-                        axeStrike(u); // «Лабрис основателя» (wt279, W81)
-                        refreshHud();
-                        checkEnd();
+                        // W417: удар виден, когда существо добежало
+                        showOnLanding(u, () => {
+                            const hpBefore = occ.hp;
+                            damageUnit(occ, u.curAtk, u, "sword");
+                            crushHit(u, u.curAtk, hpBefore); // «Сокрушение»
+                            thicketSplash(u, occ); // «Древоброд глухой чащи»: всплеск
+                            fireSplash(u, occ); // «Поджигатель»: урон соседям атакованного —
+                                                // удар «Скорости» тоже атака (раньше
+                                                // всплеска здесь не было)
+                            flameSplash(u, occ); // «Пламень»: 1 урон всем в ряду атакованного
+                            venomApply(u, occ); // «Ядовитость»
+                            frostAttack(u, occ); // «Снежный элементаль»: −1⚔ цели
+                            frostNeighbors(u); // «Старший ледовик»: лёд соседям
+                            afterAttackPush(u, occ); // «Проросший кабан»
+                            recoilAfterAttack(u); // «Откат»: шаг назад после атаки
+                            vampireHeal(u); // «Вампир»: после атаки
+                            ogrGrow(u); // «Проросший огр»: +2⚔/+2♥ после атаки
+                            bigStomp(u); // «Большой размер»: 6+⚔ атакует — 1 урон базе
+                            axeStrike(u); // «Лабрис основателя» (wt279, W81)
+                            refreshHud();
+                            checkEnd();
+                        });
                         acted = true;
                         continue; // цель могла умереть — следующий шаг на её клетку
                     }

@@ -639,6 +639,12 @@
                 staffAttackEcho(u, occ); // «Посох-реликвия»: удар ещё раз
             };
 
+            // W417: камень, «Тракт» или лабиринт повели существо дальше —
+            // следующее действие ждёт, пока оно доедет
+            A.landing = async function landing(u) {
+                while (!B.stopped && flying(u)) await delay(0.05 / animK());
+            };
+
             A.marchSide = async function marchSide(side) {
                 const dir = side === "p" ? -1 : 1;
                 // W366 (юзер): дополнительная пауза 0.3с между действиями существ
@@ -792,6 +798,8 @@
                                     if (B.stopped) return;
                                     afterMoved(u, true); // марш-шаг (W65: не событие)
                                     if (A.paceSync()) await waitPace(); // W381: ловушки шага
+                                    if (flying(u)) await landing(u);
+                                    if (B.stopped) return;
                                     siegeFollowAct(u, flyFromCol, flyFromRow);
                                     genMoveGain(u); // «Генерация» (W136): перелёт — перемещение
                                     if (checkEnd()) return;
@@ -837,6 +845,8 @@
                         if (B.stopped) return;
                         afterMoved(u, true); // марш-шаг: обычное перемещение начала хода (W65)
                         if (A.paceSync()) await waitPace(); // W381: ловушки шага
+                        if (flying(u)) await landing(u);
+                        if (B.stopped) return;
                         siegeFollowAct(u, fromCol, fromRow); // башня едет следом и стреляет
                         genMoveGain(u); // «Генерация» (gwd301, W136): шаг марша
                         if (checkEnd()) return;

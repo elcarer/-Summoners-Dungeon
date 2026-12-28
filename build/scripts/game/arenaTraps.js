@@ -510,15 +510,14 @@
                     if (unitAt(nc, nr)) break; // препятствие — стоим перед ним
                     u.col = nc;
                     u.row = nr;
-                    u.node.zIndex = vRow(nr);
-                    const p = cellXY(nc, nr);
-                    glide(u, p.x, p.y);
-                    setWalk(u, true,
-                        dc < 0 ? "walk_left" : dc > 0 ? "walk_right" : undefined);
-                    sfx("step");
                     steps++;
                 }
                 if (!steps) return; // впереди сразу препятствие — остаётся
+                const p = cellXY(u.col, u.row);
+                glide(u, p.x, p.y);
+                setWalk(u, true,
+                    dc < 0 ? "walk_left" : dc > 0 ? "walk_right" : undefined);
+                sfx("step");
                 u.lastMoveDir = [dc, dr];
                 afterMoved(u); // доехал: ловушки новой клетки и хуки перемещения
             };

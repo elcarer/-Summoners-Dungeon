@@ -202,7 +202,8 @@
             "syncFxMarks", "floatText", "fxEvent", "fxSpellCast",
             "showEnemyCard", "showEnemyBack", "hideEnemyCard", "flyEnemyDiscard",
             "tokenPanelClose", "tagPanelClose", "projPanelClose", "tomePanelClose",
-            "punch", "glide", "setWalk", "sfx", "watchBanner"]) A[k] = () => {};
+            "punch", "fadeOut", "hpShow", "glide", "setWalk", "sfx",
+            "watchBanner"]) A[k] = () => {};
         A.enemyFlyCard = () => DONE;
         A.enemyPlayDelay = () => 0;
         A.makeUnitNode = A.markNode = () => H;

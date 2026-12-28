@@ -127,7 +127,8 @@
                     return;
                 }
                 const item = { next, finish: opts.finish || null,
-                    ctx: opts.ctx || null, last: undefined, pending: null };
+                    ctx: opts.ctx || null, last: undefined, pending: null,
+                    mover: A.movingUnit }; // W417: и поздние тики — по прилёту
                 A.pacePending += 1;
                 if (A.paceInHit) A.paceQueue.unshift(item);
                 else A.paceQueue.push(item);
@@ -140,7 +141,7 @@
                 cur.pending = null;
                 cur.last = st.key;
                 A.paceInHit = true;
-                try { A.paceHit(cur.ctx, st.run); }
+                try { showOnLanding(cur.mover, () => A.paceHit(cur.ctx, st.run)); }
                 finally { A.paceInHit = false; }
             };
             A.paceAbort = function paceAbort() {
@@ -229,7 +230,7 @@
                     B.traps[s] = B.traps[s].filter((tr) => tr.unit !== u);
                     if (B.traps[s].length !== n) redrawTraps();
                 }
-                punches.push({ node: u.node, life: 0.25 / animK(), total: 0.25 / animK(), dying: true });
+                fadeOut(u.node);
             };
 
             // Карта призыва — в руку владельца. Ищем во всех зонах: сброс мог
@@ -1426,8 +1427,7 @@
                         sfx("chpoc");
                     }
                 }
-                const n = target.node.getChildByName("hp");
-                if (n) n.text = String(Math.max(0, target.hp));
+                hpShow(target, Math.max(0, target.hp));
                 const p = cellXY(target.col, target.row);
                 floatText(p.x, p.y - 36, `−${amt}`, 0xffb26e);
                 if (undyingGuard) // страж «Снизошедшего»: уцелел с 1 жизнью

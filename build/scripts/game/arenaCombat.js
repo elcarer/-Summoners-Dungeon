@@ -606,20 +606,21 @@
             // walkHealTick зовёт сам summonDashN после рывка
             A.afterMoved = function afterMoved(u, regular, noWalkHeal) {
                 if (!B.units.includes(u) || u.def.type !== "unit") return;
-                if (!regular && !noWalkHeal) walkHealTick(u); // «Долгая прогулка» (ghWalk, W65)
-                triggerCellTraps(u);
-                moatAct(u); // «Крепостной ров» (Честь): подошёл к постройке — 1 урона
-                roadPushAct(u); // «Тракт» (Честь): соседняя постройка гонит вперёд
-                edgeStoneAct(u); // «Краевой камень» (Честь): ряд камня — вынос вперёд
-                // «Выстрел N» — способность существа: герой-релей
-                // («Отряд соседа») может разрешить её дважды. Стреляют
-                // и не-стрелки с «Выстрелом» от «Полных колчанов»
-                // (quiverBonus, W72) — performShot сам разбирает, чей путь
-                if (u.def.ability === "archer" || (u.quiverBonus || 0) > 0)
-                    performShot(u);
-                trapOnMoveAct(u); // «Выросшие духи»: ловушка из руки на соседнюю клетку
-                labyrinthAct(u); // «Мистический лабиринт»: дошёл до базы — перенос к постройке
-                honorRelayAct(u, () => chaplainHeal(u)); // «Капеллан» (Честь): после перемещения лечит соседа
+                showOnLanding(u, () => { // W417: жетон в пути — показ по прилёту
+                    if (!regular && !noWalkHeal) walkHealTick(u); // «Долгая прогулка» (ghWalk, W65)
+                    arriveAct(u); // ловушка клетки и «Крепостной ров» (Честь)
+                    roadPushAct(u); // «Тракт» (Честь): соседняя постройка гонит вперёд
+                    edgeStoneAct(u); // «Краевой камень» (Честь): ряд камня — вынос вперёд
+                    // «Выстрел N» — способность существа: герой-релей
+                    // («Отряд соседа») может разрешить её дважды. Стреляют
+                    // и не-стрелки с «Выстрелом» от «Полных колчанов»
+                    // (quiverBonus, W72) — performShot сам разбирает, чей путь
+                    if (u.def.ability === "archer" || (u.quiverBonus || 0) > 0)
+                        performShot(u);
+                    trapOnMoveAct(u); // «Выросшие духи»: ловушка из руки на соседнюю клетку
+                    labyrinthAct(u); // «Мистический лабиринт»: дошёл до базы — перенос к постройке
+                    honorRelayAct(u, () => chaplainHeal(u)); // «Капеллан» (Честь): после перемещения лечит соседа
+                });
                 // руна/споры на существе ездят вместе с ним: маркер «?» и его
                 // точка наведения (tr.__mx/__my) должны переехать на новую клетку
                 if (B.traps.p.some((tr) => tr.unit === u)
@@ -653,11 +654,26 @@
             // теряет 1 жизнь. Один раз за перемещение, даже если соседних
             // построек несколько (текст карты — «теряет 1 жизнь»). Урон —
             // штатный damageUnit: «Защита» существа его режет.
-            A.moatAct = function moatAct(u) {
-                if (!B.units.includes(u) || u.def.type !== "unit") return;
-                const src = B.units.find((b) => b.side !== u.side && b.def.moat
-                    && Math.abs(b.col - u.col) + Math.abs(b.row - u.row) === 1);
-                if (!src) return;
+            // W417 (юзер): считается любая постройка владельца — раньше
+            // проверялся сам ров, и рядом с прочими он молчал.
+            // moatNear — ров, который бьёт существо на его клетке, или null
+            A.moatNear = function moatNear(u) {
+                if (!B.units.includes(u) || u.def.type !== "unit") return null;
+                const src = B.units.find((b) => b.side !== u.side && b.def.moat);
+                return src && B.units.some((b) => b.side !== u.side
+                    && b.def.type === "building"
+                    && Math.abs(b.col - u.col) + Math.abs(b.row - u.row) === 1) ? src : null;
+            };
+            // Существо встало на клетку: её ловушка, потом ров. Ров судит по
+            // этой клетке, даже если ловушка унесла дальше («Путь
+            // одуванчиков»): на новой клетке существо встанет заново
+            A.arriveAct = function arriveAct(u) {
+                const src = moatNear(u);
+                triggerCellTraps(u);
+                if (src) moatAct(u, src);
+            };
+            A.moatAct = function moatAct(u, src) {
+                if (!B.units.includes(u) || !B.units.includes(src)) return; // не пережили ловушку
                 const p = cellXY(u.col, u.row);
                 floatText(p.x, p.y - 66, "−1♥", 0xef9f8c);
                 damageUnit(u, 1, null, "dam");
@@ -670,9 +686,11 @@
             // переместившееся на клетку в одном ГОРИЗОНТАЛЬНОМ ряду с камнем,
             // переносится на пустую клетку ПЕРЕД камнем (сторона противника
             // владельца). Своих камень не трогает; клетка занята или за краем
-            // — эффекта нет. Перенос — перемещение: ловушки новой клетки
-            // срабатывают (как у «Лабиринта»); призыв не триггерит —
-            // edgeStoneAct зовётся только из afterMoved.
+            // — эффекта нет. Перенос — перемещение: ловушки новой клетки и
+            // «Крепостной ров» срабатывают (как у «Лабиринта»); призыв не
+            // триггерит — edgeStoneAct зовётся только из afterMoved.
+            // W417 (юзер): срабатывание видно — существо долетает до своей
+            // клетки, над камнем подпись, и только потом он тянет к себе.
             A.edgeStoneAct = function edgeStoneAct(u) {
                 if (!B.units.includes(u) || u.def.type !== "unit") return;
                 for (const b of B.units) {
@@ -684,14 +702,17 @@
                     u.lastMoveDir = [0, nr - u.row]; // W65: направление входа
                     u.col = b.col;
                     u.row = nr;
-                    const p = cellXY(u.col, u.row);
-                    glide(u, p.x, p.y);
-                    fxEvent("cast", { x: p.x, y: p.y - 24, color: 0xcfc7b0 });
+                    const s = cellXY(b.col, b.row), p = cellXY(u.col, u.row);
+                    // подпись — на камне: выше она закроет цифры приехавшего
+                    floatText(s.x, s.y + 8, GAME_LOC.t("card.hon174.name"), 0xffd98c);
+                    fxEvent("cast", { x: s.x, y: s.y - 24, color: 0xcfc7b0 });
+                    punch(b.node);
                     sfx("chpoc");
+                    glide(u, p.x, p.y, 0.18 / animK());
                     // способность камня сработала на ходу его противника —
                     // «Ответный разряд» (W76) пингует (ход проверит сам)
                     reactShotPing(b);
-                    triggerCellTraps(u); // перенесли на ловушку — она срабатывает
+                    arriveAct(u); // перенесли на ловушку — она срабатывает
                     return; // один камень за перемещение
                 }
             };
@@ -747,7 +768,7 @@
                 glide(u, p.x, p.y);
                 setWalk(u, true);
                 sfx("step");
-                triggerCellTraps(u); // доехал до ловушки — она срабатывает
+                arriveAct(u); // доехал до ловушки — она срабатывает
             };
 
             // «Мистический лабиринт» (wis117): существо ПОДОШЛО (маршем/шагом)
@@ -784,13 +805,13 @@
                     u.col = nc;
                     u.row = nr;
                     const p = cellXY(nc, nr);
-                    glide(u, p.x, p.y);
                     fxEvent("cast", { x: p.x, y: p.y - 24, color: 0x8c9ef0 });
                     sfx("chpoc");
                     floatText(p.x, p.y - 72,
                         GAME_LOC.t("wisdom.labyrinthMove"), 0x8cd0ef);
+                    glide(u, p.x, p.y);
                     refreshHud();
-                    triggerCellTraps(u); // перенесли на ловушку — она срабатывает
+                    arriveAct(u); // перенесли на ловушку — она срабатывает
                     return; // одна постройка за перемещение
                 }
             };

@@ -233,7 +233,8 @@
                     u.col = c2;
                     u.row = r2;
                     u.node.zIndex = vRow(r2);
-                    glide(u, cellXY(c2, r2));
+                    const p2 = cellXY(c2, r2); // W417: glide ждёт x, y — без них жетон пропадал
+                    glide(u, p2.x, p2.y);
                     moved.push(u);
                 }
                 for (const u of moved)

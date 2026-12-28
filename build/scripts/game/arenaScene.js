@@ -666,6 +666,53 @@
                 A.shakeAmp = Math.max(cur, amp);
                 A.shakeT = dur;
             };
+            // ── W417 (юзер): показ — по прилёту ─────────────────────────────
+            // Последствия перемещения считаются сразу (afterMoved), а жетон
+            // ещё в пути. Поэтому их показ — подписи, цифры, эффекты, звуки,
+            // гибель и следующий перелёт («Краевой камень», «Тракт»…) — ждёт
+            // в m.then перелёта существа и играет, когда оно долетело.
+            // Правил это не касается: ни порядка, ни случайностей.
+            A.movingUnit = null; // чьё перемещение сейчас разбирается
+            // перелёт существа; просчёт, тест-хуки и промотка не ждут
+            A.flying = (u) => (A.paceOff || turbo() ? undefined
+                : moves.find((m) => m.u === u));
+            // fn — последствия перемещения u; вложенное ждёт вместе с внешним
+            A.showOnLanding = function showOnLanding(u, fn) {
+                const prev = A.movingUnit;
+                if (!prev || !flying(prev)) A.movingUnit = u;
+                try { return fn(); } finally { A.movingUnit = prev; }
+            };
+            // часть самого перелёта, а не его итог
+            const along = (k, a) => k === "glide" || k === "setWalk"
+                || (k === "sfx" && a[0] === "step");
+            for (const k of ["floatText", "fxEvent", "sfx", "punch", "fadeOut",
+                "hpShow", "glide", "setWalk", "flyArrow", "screenShake"]) {
+                const show = A[k];
+                A[k] = function (...a) {
+                    // портал не ждёт: по нему идёт отсчёт явления (addUnit)
+                    const m = A.movingUnit && a[0] !== "portal" && flying(A.movingUnit);
+                    if (!m || (!m.then && along(k, a)
+                        && !(k === "glide" && a[0] === m.u))) return show(...a);
+                    (m.then = m.then || []).push([k, show, a]);
+                };
+            }
+            // долетел: сыграть ждавшее — до следующего перелёта существа, а
+            // остаток отдать ему. Узла может уже не быть (бой снёс жетон)
+            A.playLanding = function playLanding(m) {
+                const q = m.then || [];
+                let next = null;
+                while (q.length) {
+                    const [k, show, a] = q[0];
+                    if (next && !along(k, a)) { next.then = q; return; }
+                    q.shift();
+                    if (a[0] && a[0].node && a[0].node.destroyed) continue;
+                    // последняя цифра — живая: пока летел, могли полечить
+                    if (k === "hpShow" && !q.some((e) => e[0] === k && e[2][0] === a[0]))
+                        a[1] = Math.max(0, a[0].hp);
+                    show(...a);
+                    if (k === "glide" && a[0] === m.u) next = moves.find((v) => v.u === m.u);
+                }
+            };
             // Кадр анимаций боя: эффекты, заставка, надписи, тряска, порталы,
             // стрелы, глиссады, полёты карт, кадры спрайтов, баннер. W256:
             // отдельно от ввода — промотка боя Арены зовёт её сама
@@ -786,14 +833,16 @@
                 }
                 for (let i = moves.length - 1; i >= 0; i--) {
                     const m = moves[i];
+                    if (m.node.destroyed) { moves.splice(i, 1); playLanding(m); continue; }
+                    if (m.wait > 0) { m.wait -= dt; continue; } // ещё стоит (glide)
                     m.life -= dt;
-                    if (m.node.destroyed) { moves.splice(i, 1); continue; }
                     const k = 1 - Math.max(0, m.life / m.total);
                     m.node.x = m.fx + (m.tx - m.fx) * k;
                     m.node.y = m.fy + (m.ty - m.fy) * k;
                     if (m.life <= 0) {
                         moves.splice(i, 1);
                         if (!moves.some((mm) => mm.u === m.u)) setWalk(m.u, false);
+                        playLanding(m); // W417: показ, ждавший прилёта
                     }
                 }
                 handFxTick(dt); // анимации руки: добор из колоды, уход в сброс
