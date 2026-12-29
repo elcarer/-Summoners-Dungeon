@@ -713,7 +713,7 @@
             world: { heroPos: null, out: false, wander: null, wildLevel: {} }, // открытый мир: где герой + бродячие отряды
             worldFrom: false, // последний бой начался в открытом мире (трофей/реванш ведут в мир)
             dungeonStates: {}, // этажи подземелий, ключ «данж:этаж» (gob:1, grw:2…)
-            cityStates: {}, // города (W30): ключ «стихия|роль» (W70) — столица/стартовый/город зоны
+            cityStates: {}, // города (W30; W424): ключ «стихия|роль:gx:gy» — у каждого города свой магазин
             cityOut: null, // стихия города, из которого вышли (выход к его дверям)
             // (враги/объекты этажа остаются как их оставили),
             rewardDeck: null, // колода побеждённого — пул трофея «1 из 3»
@@ -1293,13 +1293,15 @@
             if (G.draft && G.draft.objIdx >= 0 && (!G.dungeon || !G.dungeon.objects
                 || !G.dungeon.objects[G.draft.objIdx]
                 || G.dungeon.objects[G.draft.objIdx].type !== "map")) G.draft = null;
-            // города (W30; W70 — ключ «стихия|роль» по флагам состояния,
-            // старые ключи-стихии перечитываются в новую схему)
+            // города (W30; W424 — ключ «стихия|роль:gx:gy» по флагам
+            // состояния и якорю города exitTown: у каждого города свой магазин)
             G.cityStates = {};
             for (const k in (r.cityStates || {})) {
                 const st = r.cityStates[k];
-                if (st) G.cityStates[st.elem + (st.isCapital ? "|cap"
-                    : st.homeCity ? "|home" : "|town")] = st;
+                if (!st) continue;
+                const et = st.exitTown || { gx: 0, gy: 0 };
+                G.cityStates[globalThis.GAME_CITY.cityKey(st.elem,
+                    st.isCapital, st.homeCity, et.gx, et.gy)] = st;
             }
             G.cityOut = r.cityOut || null;
             // глубина у каждого подземелья своя; активное — где герой

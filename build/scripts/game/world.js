@@ -2691,10 +2691,12 @@
         // героя: столица зоны (большой город, одна на стихию) — слот
         // «столица», все обычные города (вкл. стартовый) — слот «город».
         // Глом живёт только в стартовом городе героя (home). Ключ кэша —
-        // «стихия|роль»: у стихии до трёх состояний (cap/home/town)
-        function cityStateFor(elem, capital, home) {
-            const key = elem
-                + (capital ? "|cap" : home ? "|home" : "|town");
+        // стихия|роль:gx:gy (GAME_CITY.cityKey, W424): состояние — у КАЖДОГО
+        // города на карте своё, иначе все города стихии делили один магазин
+        // (одинаковый ассортимент в разных городах)
+        function cityStateFor(elem, capital, home, gx, gy) {
+            const key = globalThis.GAME_CITY.cityKey(
+                elem, capital, home, gx, gy);
             const saved = G.cityStates && G.cityStates[key];
             if (saved) return saved;
             const st = globalThis.GAME_CITY.newCityState(
@@ -2753,7 +2755,7 @@
             // СВОЕЙ стихии (spawnTown) — обычный город, где живёт Глом
             const el = tw.elem || G.elem;
             const st = cityStateFor(el, tw.kind === "capital",
-                !!tw.spawnTown && el === G.elem);
+                !!tw.spawnTown && el === G.elem, tw.gx, tw.gy);
             // имя — для подписи слота сохранения (W228): после «Продолжить»
             // прямо в город карты мира ещё нет
             st.exitTown = { gx: tw.gx, gy: tw.gy, name: tw.name || null };

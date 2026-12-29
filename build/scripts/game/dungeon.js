@@ -2181,9 +2181,10 @@
                         // выход из города (W30): состояние — в G.cityStates
                         // (НЕ в архив «данж:этаж»), герой — к дверям ТОГО
                         // города, в который вошли (W31: объект с
-                        // координатами). Ключ «стихия|роль» (W70)
-                        G.cityStates[st.elem + (st.isCapital ? "|cap"
-                            : st.homeCity ? "|home" : "|town")] = st;
+                        // координатами). Ключ «стихия|роль:gx:gy» (W70/W424)
+                        G.cityStates[globalThis.GAME_CITY.cityKey(st.elem,
+                            st.isCapital, st.homeCity,
+                            st.exitTown.gx, st.exitTown.gy)] = st;
                         G.dungeon = null;
                         // cityOut ставится при входе в город (world.js);
                         // нет его — выход к дверям города, в котором герой

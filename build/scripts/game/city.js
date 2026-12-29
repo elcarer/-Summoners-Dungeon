@@ -72,6 +72,16 @@
     // ключи buildings/<стихия>/<file>, dungeon.js рисует по obj.build)
     const bldArt = (elem, file) => `${elem}/${file}`;
 
+    // Ключ кэша города в G.cityStates (W424, баг юзера): «стихия|роль:gx:gy» —
+    // у КАЖДОГО города на карте своё состояние (свой магазин и случайный
+    // ассортимент). Раньше было «стихия|роль» — все города одной стихии
+    // делили один магазин. Единственный источник ключа — зовут world.js
+    // (создание), dungeon.js (запись при выходе), main.js (загрузка сейва).
+    function cityKey(elem, capital, home, gx, gy) {
+        return elem + (capital ? "|cap" : home ? "|home" : "|town")
+            + ":" + gx + ":" + gy;
+    }
+
     // Состояние города из дизайна редактора (GAME_CITY_DESIGNS, W68):
     // rows/здания/проход-выход/спавн/болота/деревья — как нарисовал юзер.
     // Витринное довешивается как в процедурной генерации: товар магазина
@@ -1400,7 +1410,7 @@
     }
 
     globalThis.GAME_CITY = {
-        CITY_VARIANTS, newCityState, designToState, CITY_BLD_CATALOG,
+        CITY_VARIANTS, newCityState, designToState, CITY_BLD_CATALOG, cityKey,
         boosterOpenAnim, boosterLootWin, // W256: вскрытие бустера (кузница, Арена)
         addCityDeco,
         addCityGroundOverlays, addCityWaterBanks, buildForgeWin,
