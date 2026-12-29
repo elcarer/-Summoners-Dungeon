@@ -285,7 +285,9 @@
                 // клеточные ловушки-существа (freezeSplash/rowShift/tarKettles)
                 // срабатывают только на СУЩЕСТВ, как и написано в спеке;
                 // мины/засады и нейтральные ловушки по-прежнему ловят и
-                // строения
+                // строения. freezeSplash (W422) — только на существ ПРОТИВНИКА
+                // хозяина ловушки: сюда попадает лишь ветка B.traps[foe],
+                // в нейтральный список ниже он не входит
                     const cellEffect = (t) => {
                         const e = t.def.trap.effect;
                         if (e === "freezeSplash" || e === "rowShift"
@@ -390,16 +392,20 @@
                     applyCellTrap(trap, side, u);
             };
 
-            // «Ледяные кандалы» (wis97): активировавшее существо и все
-            // ВРАЖЕСКИЕ хозяину ловушки существа по соседству (верт/гориз)
+            // «Ледяные кандалы» (wis97): активируются ТОЛЬКО существами
+            // ПРОТИВНИКА владельца ловушки (своё существо её не будит и
+            // не морозится — поправка юзера W422). Активировавшее существо
+            // и все вражеские хозяину существа по соседству (верт/гориз)
             // получают «Заморожен 2»; постройки addFrozen пропускает сам.
             // side — хозяин ловушки: его способность героя «Ледяная суета»
-            // (frozenHurt) наносит каждому замороженному существу 1 урон.
+            // (frozenHurt) наносит каждому замороженному существу урон.
             A.freezeSplash = function freezeSplash(u, side = null, n = 2) {
                 if (!u || !B.units.includes(u)) return;
+                if (side && u.side === side) return; // свои не активируют
+                const owner = side || (u.side === "p" ? "e" : "p");
                 const victims = [u, ...B.units.filter((v) => v !== u
                     && v.def.type === "unit"
-                    && (side ? v.side !== side : v.side === u.side)
+                    && v.side !== owner
                     && Math.abs(v.col - u.col) + Math.abs(v.row - u.row) === 1)];
                 for (const v of victims) if (B.units.includes(v)) addFrozen(v, n, side);
             };
@@ -763,7 +769,8 @@
                     return;
                 }
                 if (trap.def.trap.effect === "freezeSplash") {
-                    // «Ледяные кандалы»: существо и соседи-враги (верт/гориз)
+                    // «Ледяные кандалы»: только враги хозяина ловушки —
+                    // существо-активатор и его вражеские соседи (верт/гориз)
                     freezeSplash(u, side, trap.def.trap.freeze || 2);
                     refreshHud();
                     checkEnd();
@@ -1198,8 +1205,10 @@
                 let sc = A.aiCardPower ? A.aiCardPower(def, side) : 1 + (def.cost || 0);
                 const tr = def.trap || {};
                 const dmg = tr.amount || 0;
-                // своё существо на своей ловушке: вредные эффекты не выбираем
-                // (ИИ пропустит эффект, как игрок кнопкой «Пропустить»)
+                // своё существо на своей ловушке: вредные и бесполезные ему
+                // эффекты не выбираем (ИИ пропустит эффект, как игрок кнопкой
+                // «Пропустить»). freezeSplash (W422) — только по существам
+                // противника: своё существо ловушку не активирует, эффекта 0
                 const hurts = ["cellDmg", "cellDmgAll", "cellDmgMin",
                     "cellDmgSides", "selfDmg", "baseSelfDmg", "cellDebuff",
                     "entangle", "confuse", "freezeSplash", "rowShift",

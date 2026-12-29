@@ -1179,7 +1179,14 @@
                 if (d.ability === "archer") v += 0.4;
                 if (d.ability === "assassin") v += 0.4;
                 if (d.ability === "pushBack") v += 0.3;
-                if (d.frostNeighbors) v += 0.6; // «Старший ледовик»: лёд своим бокам
+                if (d.frostNeighbors) { // «Старший ледовик»: лёд ВРАЖЕСКИМ бокам (W422)
+                    v += 0.6;
+                    if (u.col !== undefined && u.row !== undefined)
+                        for (const dc of [-1, 1]) {
+                            const nb = unitAt(u.col + dc, u.row);
+                            if (nb && nb.side !== u.side && nb.def.type === "unit") v += 0.35;
+                        }
+                }
                 if (d.trapOnMove) v += 0.3; // «Выросшие духи»: ловушка с руки
                 if (d.leaderAura || d.plantEcho || d.druidEnergy
                     || d.sisterDraw || d.spellAura || d.campAura) v += AI_W.vEngine;
@@ -1283,7 +1290,14 @@
                 if (d.counterSpike) s += 0.5 * d.counterSpike; // «Ответ»: атаковать больно
                 if (d.undying) s += 1.8; // «Снизошедший»: урон в лоб его не убивает
                 if (d.medicHeal) s += 1.0; // «Полевой медик»: подлечивает сторону
-                if (d.frostNeighbors) s += 0.8;
+                if (d.frostNeighbors) { // W422: морозит только соседей-врагов
+                    s += 0.8;
+                    if (u.col !== undefined && u.row !== undefined)
+                        for (const dc of [-1, 1]) {
+                            const nb = unitAt(u.col + dc, u.row);
+                            if (nb && nb.side !== u.side && nb.def.type === "unit") s += 0.25;
+                        }
+                }
                 if (d.leaderAura || d.plantEcho || d.druidEnergy || d.sisterDraw
                     || d.spellAura || d.campAura || d.monolith) s += 0.9;
                 if (d.aura) s += AI_W.tAura; // «Святой Грааль»: усиливает всю сторону
@@ -2344,7 +2358,7 @@
                     if (d.energyToStats) s += 0.4;
                     if (d.trapGrow) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15;
                     if (d.frostAttack) s += 0.4;
-                    if (d.frostNeighbors) s += 0.8;
+                    if (d.frostNeighbors) s += 1.1; // W422: лёд ВРАЖЕСКИМ бокам — свои не страдают
                     // «Выросшие духи»: ценнее, когда в руке есть ловушка под него
                     if (d.trapOnMove) s += 0.4 + (B && B.eHand && B.eHand.some((id) =>
                         CARDS[id] && CARDS[id].type === "trap") ? 0.5 : 0);
@@ -2672,6 +2686,11 @@
                     if (d.trap.effect === "elemWrath" && B)
                         v += 0.5 + Math.min(4, B.eHand.filter((id) =>
                             CARDS[id] && CARDS[id].type === "spell").length) * 0.2;
+                    // «Ледяные кандалы» (W422): только существа противника —
+                    // свои не будят и не морозятся; ценнее при его существах
+                    if (d.trap.effect === "freezeSplash")
+                        v += 1.0 + (B ? Math.min(3, B.units.filter((u) =>
+                            u.side === "p" && u.def.type === "unit").length) * 0.15 : 0);
                     return v + syn;
                 }
                 return 1 + syn;

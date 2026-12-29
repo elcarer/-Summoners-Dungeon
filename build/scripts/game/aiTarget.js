@@ -346,15 +346,16 @@
                 } else if (tr.effect === "confuse" || tr.effect === "entangle") {
                     if (victim) score += aiThreat(victim) * 1.0 + victim.curAtk * 0.2;
                 } else if (tr.effect === "freezeSplash") {
-                    // «Ледяные кандалы»: жертва и её соседи-существа ИГРОКА
-                    // (вражеские хозяину ловушки) пропускают марш и атаку;
-                    // свои соседи не задеваются
+                    // «Ледяные кандалы» (W422): активируются только существом
+                    // ПРОТИВНИКА хозяина ловушки и морозят только вражеских
+                    // ему существ — жертва и её соседи-существа ИГРОКА
+                    // пропускают марш и атаку; свои соседи не задеваются
                     if (victim) {
-                        score += aiThreat(victim) * 0.9;
+                        score += aiThreat(victim) * 1.0;
                         const near = B.units.filter((o) => o !== victim && o.def.type === "unit"
                             && o.side === "p"
                             && Math.abs(o.col - victim.col) + Math.abs(o.row - victim.row) === 1);
-                        for (const o of near) score += aiThreat(o) * 0.7;
+                        for (const o of near) score += aiThreat(o) * 0.75;
                     }
                 } else if (tr.effect === "rowShift") {
                     // «Снежный ком»: сдвиг и 2 урона ВСЕМУ вертикальному ряду;

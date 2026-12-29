@@ -52,6 +52,21 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-29)
 
+- **W422 (поправки юзера: «Старший ледовик» и «Ледяные кандалы» — только по
+  врагам)** — `frostNeighbors` (`arenaCombat.js`) морозит только вражеских
+  соседей (`v.side !== attacker.side`); `freezeSplash` (`arenaTraps.js`) — своих
+  не активирует и не морозит (`u.side === side` → return; соседи только
+  `v.side !== owner`), в `triggerCellTraps` — только ветка ловушек противника;
+  описания wis95/wis97 в locRu/locEn и комментарии `cardsWisdom` обновлены.
+  ИИ: `aiValue.js` — `aiVal`/`aiThreat` «Старшего ледовика» учитывают
+  вражеских соседей (+0.35/+0.25 за соседа), `aiCardPower` 0.8→1.1; у
+  `freezeSplash` надбавка `1.0+0.15×min(3, число существ игрока)`;
+  `aiTarget.js` `aiTrapScore` 1.0/0.75. Проба
+  `for_work/probe_w422_flurry_enemies.mjs` — **18/0**; `ai_smart/check.mjs
+  wis95 wis97 --fights=16 --procs=1` — 0 сбоев, wis95 сыграна 110 раз (90 %
+  лучше паса, +4,3 п.п.), wis97 — 81 раз (53 %, +0,6 п.п.). По пути исправлен
+  `ReferenceError: u is not defined` в `aiCardPowerRaw` (ветка
+  `frostNeighbors`). Смоук не гонялся. Раздел — `docs/journal.md` W422.
 - **W421 (лига на мозге; отчёт)** — новые сиды **20261690–694**, код
   `3184318`, 5 кругов, 11 процессов, мозг 1, 82 героя, 33 210 боёв, 0 ошибок,
   69 ничьих, 971 предельный, 235 мин. Сравнение с W416 (та же сеть W400):
