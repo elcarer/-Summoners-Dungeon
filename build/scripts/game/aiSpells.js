@@ -1538,6 +1538,7 @@
                     aimOff(best);
                     damageBase("e", s.mindControl, { x: 960, y: 240, fill: 0xff8f6e });
                     best.side = "e"; // как собственный призыв: марши/атаки по новой стороне
+                    flipVisual(best); // разворот спрайта и командная тень (W423, юзер): как у игрока
                     recalcAuras();
                     const p2 = cellXY(best.col, best.row);
                     floatText(p2.x, p2.y - 78, "⇄", 0xc9a0ef);

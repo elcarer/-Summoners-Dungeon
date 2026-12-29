@@ -2001,8 +2001,34 @@
         // ── ЛУЧЕВОЙ КОМПАС (W233, юзер) ─────────────────────────────────
         // Клик по иконке в мире: COMPASS_SEC секунд у героя горит луч к
         // входу «Путь звезды» (поверх тумана — указывает и в неоткрытое),
-        // потом компас тратится. Пока квест не открыт (входа нет) — компас
-        // молчит и не тратится; повторный клик во время луча — тоже нет
+        // потом компас тратится. W423 (поправка юзера): пока боссы-драконы не
+        // побеждены и находятся в открытом мире, луч указывает на текущего
+        // дракона на карте. Пока ни дракона, ни входа нет — компас молчит и
+        // не тратится; повторный клик во время луча — тоже нет
+        function liveBoss() { // боссы-драконы в открытом мире — цель луча компаса
+            const out = [];
+            for (const s of squads) {
+                if (s.kind === "boss" && s.enc !== SIX.ENC && !s.gone
+                    && s.st && s.st.alive) out.push(s);
+            }
+            return out;
+        }
+        function compassTarget() { // { x, y } — куда светит луч
+            const list = liveBoss();
+            if (list.length) {
+                const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
+                let best = null, bd = Infinity;
+                for (const b of list) {
+                    const bx = b.id !== null ? COMPONENTS.positionX[b.id] : b.st.x;
+                    const by = b.id !== null ? COMPONENTS.positionY[b.id] : b.st.y;
+                    const d = Math.hypot(bx - hx, by - hy);
+                    if (d < bd) { bd = d; best = { x: bx, y: by }; }
+                }
+                return best;
+            }
+            const g = G.world.starGate;
+            return g ? { x: (g.gx + 0.5) * TS, y: (g.gy - 0.5) * TS } : null;
+        }
         function useCompass() {
             if (heroId === null || !(G.compass > 0) || worldLock) return false;
             const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
@@ -2010,7 +2036,7 @@
                 floatText(GAME_LOC.t("world.compass.busy"), hx, hy, 0xcfe0ea);
                 return false;
             }
-            if (!G.world.starGate) {
+            if (!compassTarget()) {
                 floatText(GAME_LOC.t("world.compass.idle"), hx, hy, 0xcfe0ea);
                 return false;
             }
@@ -2058,13 +2084,13 @@
             c.userData = { beam, sparks, head };
             return c;
         }
-        // кадр луча: у героя, к помосту входа; появление 0.3 с, угасание
-        // в последние 0.5 с; по истечении — компас потрачен
+        // кадр луча: у героя, к цели (дракон или помост входа); появление
+        // 0.3 с, угасание в последние 0.5 с; по истечении — компас потрачен
         function tickCompass(dt) {
             if (!compassFx) return;
             compassFx.t += dt;
-            const g = G.world.starGate;
-            if (compassFx.t >= COMPASS_SEC || !g || heroId === null) {
+            const tg = compassTarget();
+            if (compassFx.t >= COMPASS_SEC || !tg || heroId === null) {
                 if (!compassFx.node.destroyed) compassFx.node.destroy({ children: true });
                 compassFx = null;
                 G.compass = Math.max(0, (G.compass || 0) - 1);
@@ -2072,7 +2098,7 @@
                 return;
             }
             const hx = COMPONENTS.positionX[heroId], hy = COMPONENTS.positionY[heroId];
-            const tx = (g.gx + 0.5) * TS, ty = (g.gy - 0.5) * TS; // середина помоста
+            const tx = tg.x, ty = tg.y;
             const n = compassFx.node, u = n.userData, t = compassFx.t;
             n.position.set(hx, hy - 30);
             n.rotation = Math.atan2(ty - (hy - 30), tx - hx);
@@ -4661,7 +4687,8 @@
                         ray: compassFx ? { t: compassFx.t,
                             rot: compassFx.node.rotation, alpha: compassFx.node.alpha,
                             x: compassFx.node.x, y: compassFx.node.y,
-                            onFx: compassFx.node.parent === fxLayer } : null,
+                            onFx: compassFx.node.parent === fxLayer,
+                            target: compassTarget() } : null,
                         icon: ud && ud.qComp ? { visible: ud.qComp.visible,
                             n: ud.compN.text, x: ud.qComp.x, y: ud.qComp.y } : null,
                         deny: gateDenyCount,

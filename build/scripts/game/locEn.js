@@ -1567,7 +1567,7 @@
             "world.compass.idle": "The compass is silent: the Star Path is not open yet",
             "world.compass.busy": "The compass is already pointing the way",
             "dungeon.compassWorld": "The compass only works in the open world",
-            "hud.compassTip": "Ray Compass ({n}). Click it in the open world: for 5 seconds a ray points the way to the Star Stairway. Single use; a dungeon master defeated on the last floor leaves a new one.",
+            "hud.compassTip": "Ray Compass ({n}). Click it in the open world: for 5 seconds a ray points the way to a dragon, and once the dragons are defeated — to the Star Stairway. Single use; a dungeon master defeated on the last floor leaves a new one.",
             "hud.daysTip": "Days passed.",
             "reward.compass": "Ray Compass",
             "reward.compassGot": "+{n} (total: {total})",
