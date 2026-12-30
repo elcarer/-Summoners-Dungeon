@@ -655,6 +655,9 @@
             "card.hon335.desc": "Your chosen creature gains Counterstrike: when it is attacked, the attacker takes damage equal to its own attack plus the value of this creature's Guard",
             "card.hon346.name": "Ambush Squad",
             "card.hon346.desc": "A trap on an empty cell: when a creature moves onto or is summoned onto this cell, a random creature costing 3 or less is summoned from your deck into the empty cell in front of the trap (closer to your base)",
+            // W429 (user spec): Honor card 354
+            "card.hon354.name": "Camp Muster",
+            "card.hon354.desc": "Play a random summon from your deck onto a random battlefield cell, then play a random spell from your deck that selects creatures, choosing that creature. Burn.",
             "card.honElem.name": "Elemental",
             "card.honElem.desc": "Appears from Living Wall: its attack and health equal the health of the destroyed building",
             "card.parishioner.name": "Parishioner",

@@ -705,6 +705,13 @@
 
                 // «Огнедухи» (str336, W326): поле забито — призывать некуда
                 if (s.fireSpirits && B.units.length >= 25) return false;
+                // «Сборы в поход» (hon354, W429): нужен призыв в колоде и
+                // пустая клетка поля боя (иначе первый шаг эффекта не состоится)
+                if (s.honorMuster) {
+                    if (B.units.length >= GRID * GRID) return false;
+                    if (!B.eDeck.some((id) => CARDS[id] && CARDS[id].type === "unit"))
+                        return false;
+                }
                 // «Горящая рукопись» (str337, W326): в руке ИИ нет другого
                 // применимого заклинания ценой 4 или меньше — карту
                 // переводить зря (кандидаты те же, что у burnScriptAct:
@@ -1294,7 +1301,7 @@
                     || s.drainAll || s.fireflies || s.growthHand
                     || s.wolfVolley || s.nova || s.baseHit || s.buildingStrike || s.iceStrike
                     || s.iceSwarm || s.wallVolley || s.ancestorWrath
-                    || s.massPurge || s.anomalyBreak
+                    || s.massPurge || s.anomalyBreak || s.honorMuster
                     // dec327: повтор осмыслен, только пока на поле есть
                     // существо игрока с уроном 4+ (иначе эффект вхолостую)
                     || (s.crushGiant && B && B.units.some((u) => u.side === "p"

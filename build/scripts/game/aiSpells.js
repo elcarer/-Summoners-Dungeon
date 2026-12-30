@@ -245,7 +245,12 @@
                         && v.def.type === "unit" && !v.rot && B.units.includes(v));
                     const best = foes.slice()
                         .sort((a, b) => (b.hp - a.hp) || (a.row - b.row))[0];
-                    const t = focus && foes.includes(focus) ? focus : best;
+                    // «Сборы в поход» (hon354): заклинание выбирает существо
+                    // стороны-кастующего — фокус может быть и своим
+                    const ownF = focus && focus.side === "e"
+                        && B.units.includes(focus) && focus.def.type === "unit"
+                        && spellAimable(focus) ? focus : null;
+                    const t = focus && (foes.includes(focus) || ownF) ? focus : best;
                     if (t) {
                         aimOff(t);
                         t.rot = true;
@@ -405,7 +410,15 @@
                         + Math.abs(o.row - v.row) === 1));
                     const best = (lonely.length ? lonely : []).slice()
                         .sort((a, b) => (b.hp - a.hp) || (a.row - b.row))[0];
-                    const t = focus && foes.includes(focus) ? focus : best;
+                    const ownF = focus && focus.side === "e"
+                        && B.units.includes(focus) && focus.def.type === "unit"
+                        && spellAimable(focus) && pickStealEffect(focus)
+                        && B.units.some((o) => o !== focus && o.side === focus.side
+                            && effCreature(o)
+                            && Math.abs(o.col - focus.col)
+                                + Math.abs(o.row - focus.row) === 1)
+                        ? focus : null;
+                    const t = focus && (foes.includes(focus) || ownF) ? focus : best;
                     if (t) {
                         aimOff(t);
                         const st = pickStealEffect(t);
@@ -612,7 +625,10 @@
                         const foes = spellTargets(B.units.filter((v) => v.side === "p"
                             && v.def.type === "unit"));
                         let best = aiHydroPick();
-                        if (focus && foes.includes(focus)) best = focus;
+                        if (focus && (foes.includes(focus)
+                            || (focus.side === "e" && B.units.includes(focus)
+                                && focus.def.type === "unit" && spellAimable(focus))))
+                            best = focus; // «Сборы в поход» (hon354): фокус — своё существо
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -632,7 +648,10 @@
                         const pool = real.length ? real : foes;
                         let best = pool.slice()
                             .sort((a, b) => aiThreat(b) - aiThreat(a) || b.row - a.row)[0];
-                        if (focus && foes.includes(focus)) best = focus;
+                        if (focus && (foes.includes(focus)
+                            || (focus.side === "e" && B.units.includes(focus)
+                                && focus.def.type === "unit" && spellAimable(focus))))
+                            best = focus; // «Сборы в поход» (hon354): фокус — своё существо
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -646,7 +665,7 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => (b.curAtk - a.curAtk) || (a.row - b.row))[0];
-                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                        if (focus && B.units.includes(focus) && focus.def.type === "unit"
                             && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
@@ -667,7 +686,7 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => (b.hp - a.hp) || (b.curAtk - a.curAtk))[0];
-                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                        if (focus && B.units.includes(focus) && focus.def.type === "unit"
                             && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
@@ -684,7 +703,11 @@
                         let best = foes.slice()
                             .sort((a, b) => aiThreat(b) - aiThreat(a)
                                 || a.row - b.row)[0];
-                        if (focus && foes.includes(focus)) best = focus;
+                        if (focus && (foes.includes(focus)
+                            || (focus.side === "e" && B.units.includes(focus)
+                                && focus.def.type === "unit" && focus.curAtk > 3
+                                && spellAimable(focus))))
+                            best = focus; // «Сборы в поход» (hon354): фокус — своё существо
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best);
@@ -703,7 +726,7 @@
                         let best = spellTargets(B.units
                             .filter((v) => v.side === "p" && v.def.type === "unit"))
                             .sort((a, b) => aiThreat(b) - aiThreat(a))[0];
-                        if (focus && focus.side === "p" && focus.def.type === "unit"
+                        if (focus && B.units.includes(focus) && focus.def.type === "unit"
                             && spellAimable(focus)) best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
@@ -867,7 +890,10 @@
                             if (sc > bestScore) { bestScore = sc; best = v; }
                         }
                         // руна: фокус только «заряженный», иначе лучший по счёту
-                        if (focus && targets.includes(focus)
+                        // «Сборы в поход» (hon354): фокус — это существо (даже своё)
+                        if (focus && (targets.includes(focus)
+                            || (focus.side === "e" && B.units.includes(focus)
+                                && focus.def.type === "unit" && spellAimable(focus)))
                             && countProps(focus) > 0) best = focus;
                         if (best) {
                             best = reflectAim("p", best); // «Отражение» (wis120) игрока
@@ -897,6 +923,11 @@
                         let best = aiDmgTargetPick(def, targets, free, false,
                             aiCtlRider(s), true);
                         if (focus && targets.includes(focus)) best = focus; // руна
+                        // «Сборы в поход» (hon354): заклинание выбирает своё
+                        // призванное существо — даже уроном
+                        if (focus && focus.side === "e" && B.units.includes(focus)
+                            && focus.def.type === "unit" && spellAimable(focus))
+                            best = focus;
                         if (!best) return;
                         best = reflectAim("p", best); // «Отражение» (wis120) игрока
                         aimOff(best); // скидка «Заклятого древоброда»
@@ -1221,7 +1252,10 @@
                     const targets = spellTargets(B.units.filter((u) =>
                         u.side !== "e" && u.def.type === "unit"));
                     const baseDmg = s.dmg + heroSpellBonus(def, "e", false, true);
-                    const best = focus && targets.includes(focus) ? focus
+                    const ownF = focus && focus.side === "e"
+                        && B.units.includes(focus) && focus.def.type === "unit"
+                        && spellAimable(focus) ? focus : null; // «Сборы в поход» (hon354)
+                    const best = focus && (targets.includes(focus) || ownF) ? focus
                         : A.aiAim ? null // база — выбор мозга (W349)
                         : aiDmgTargetPick(def, targets);
                     if (best) {
@@ -1333,6 +1367,13 @@
                 }
                 if (s.laySummon) { // «Молебен» (hon166): Человек 2/2 на случайную пустую клетку
                     if (laySummonSpawn("e")) sfx("aqua");
+                }
+                if (s.honorMuster) { // «Сборы в поход» (hon354, W429 — спека юзера):
+                    // случайный призыв из колоды в случайную клетку, затем
+                    // случайное заклинание из колоды, выбирающее существ, —
+                    // выбирает это существо (гейт — aiSpellPlayable)
+                    honorMusterAct("e");
+                    return;
                 }
                 if (s.rebalance) { // «Снабжение» (hon170): у всех своих существ
                     // меньшая из характеристик ⚔/♥ становится равной большей

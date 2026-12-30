@@ -1619,6 +1619,7 @@
                     if (s.fireSpirits) return 3; // str336: два тела 1/1 за 1⚡
                     if (s.burnScript) return 3; // str337: бесплатный каст из руки
                     if (s.laySummon) return 3; // «Молебен»: тело 2/2 — как призыв
+                    if (s.honorMuster) return 3; // hon354 (W429): призыв из колоды + каст на него
                     if (s.livingWall) return 3; // hon316: тело по жизням постройки
                     if (s.summonPoints) return 4; // sg249/250: крупное Животное с распределением
                     if (s.wolfSummon) return 4; // gh252 (W61): Животное 2/3 с аурой усиления
@@ -2566,6 +2567,7 @@
                         && !CARDS[id].spell.burnScript).length) * 0.25;
                     if (s.skeletonCrowd) v += 3 * 0.65; // dec140: три Скелета 1/2
                     if (s.laySummon) v += 1.2; // hon166: тело 2/2 за 1⚡
+                    if (s.honorMuster) v += 2.0; // hon354 (W429): тело из колоды + заклинание на него
                     if (s.summonPoints) v += 1.5; // sg249/250: Животное 4/4–5/4
                     if (s.wolfSummon) v += 1.4; // gh252 (W61): Животное 2/3 с аурой усиления
                     // gh258/gh259 (W72): залп ценнее с бОльшим числом своих

@@ -1253,6 +1253,15 @@
                 if (def.spell.laySummon) { // «Молебен»: Человек 2/2 на случайную пустую клетку
                     if (laySummonSpawn("p")) sfx("aqua");
                 }
+                // «Сборы в поход» (hon354, W429 — спека юзера): случайный
+                // призыв из своей колоды в случайную пустую клетку поля боя,
+                // затем случайное заклинание из своей колоды, выбирающее
+                // существ, — выбирает это существо. Призыва в колоде нет /
+                // пустых клеток нет — карта и энергия целы (false)
+                if (def.spell.honorMuster) {
+                    if (!honorMusterAct("p")) return false;
+                    return true;
+                }
                 if (def.spell.rootSummon) { // «Эльф корней»: Эльф 1/1 в выбранную клетку (W411)
                     if (rootElfSpawn("p", target.col, target.row, cardId)) sfx("aqua");
                 }
@@ -1788,7 +1797,8 @@
                 // самой карты. Своей цели у них нет; если эффект не состоялся
                 // (applySpellP вернул false) — запись снимаем
                 const preLog = (def.spell.highPower || def.spell.hwSpellPlay
-                    || def.spell.riddles || def.spell.burnScript) ? logPlay("p", cardId, null) : null;
+                    || def.spell.riddles || def.spell.burnScript
+                    || def.spell.honorMuster) ? logPlay("p", cardId, null) : null;
                 // «Растущая доблесть» (Белая пуща, W62): ДО эффекта —
                 // случайное существо из стоящих на поле (призванное этой
                 // картой в пул не попадает); отменённое «Отменой

@@ -609,7 +609,8 @@
                 const selfFirst = !!(def.spell.highPower
                     || def.spell.hwSpellPlay || def.spell.riddles
                     || def.spell.copyLast
-                    || def.spell.burnScript); // W326: «Горящая рукопись»
+                    || def.spell.burnScript // W326: «Горящая рукопись»
+                    || def.spell.honorMuster); // W429: «Сборы в поход»
                 if (selfFirst) logPlay("e", cardId, null);
                 multi();
                 if (def.spell.copyLast) {

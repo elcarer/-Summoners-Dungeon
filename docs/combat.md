@@ -1002,6 +1002,44 @@
   `enemyCastSpellEffectInner` (`aiSpells.js`), гейт `aiSpellPlayable`
   (`aiTarget.js`), вес/группа `aiValue.js`.
 
+## Новые карты W429 (спека юзера)
+
+- **«Сборы в поход» (hon354)**: Заклинание 5⚡, эпическое, Честь, «Появление
+  существ, Розыгрыш заклинаний», без цели (`spell: { target: "none",
+  honorMuster: 1 }`, `kind: ["summon", "castSpell"]`), `burn: 1` («Сожжение» —
+  после розыгрыша карта удаляется из боя, не в сброс; `noteBurned`/`burnNotify`
+  штатно в `spendCard`/`aiPlayCard`). `A.honorMusterAct(side)`
+  (`arenaCombat.js`): (1) случайная карта-существо (`type === "unit"`) из
+  колоды стороны — в случайную ПУСТУЮ клетку поля боя 5×5 (не только своей
+  зоны призыва; карта из колоды в сброс, `noteDiscard`, призыв штатный
+  `addUnit`; карты-призывы с жетоном sg247/sg249/sg250/gh252 — через
+  `splitSpawn`/`rootElfSpawn`/`wolfSpawn`); (2) затем случайное заклинание из
+  колоды, которое выбирает существ и может выбрать ЭТО существо
+  (`honorMusterCands`: `anyUnit`, `ownUnit`, `anyUnitDmg`, `anyUnitOrFoe`,
+  `anyObj`, `enemyUnit` с проверкой стороны/типа и условий эффектов, как в
+  прицеле руки: `swap` исключён (две цели), `iceStrike`/`crushGiant`/
+  `buildingStrike`/`ritualTrade`/`stealEffect` — по своим условиям),
+  разыгрывается БЕСПЛАТНО (`applySpellP`/`enemyCastSpellEffect`, цель — это
+  существо); карта из колоды в сброс (со «Сожжением» — сгорает), `logPlay`
+  (W194: hon354 в журнале раньше вложенного заклинания — `preLog`/`selfFirst`),
+  `lastSpell`, `afterSpellPlayed`; `drainAll`/`stormAll`/`crushEnergy` гасят
+  энергию. Команда стороны: призыва в колоде нет или пустых клеток нет —
+  `false` (карта и энергия целы — гейт в `applySpellPInner`/`aiSpellPlayable`);
+  призванное существо со «Сдвигом»/погибло от ловушки на клетке — вторая
+  часть пропускается; нет подходящих заклинаний — только призыв. ИИ:
+  `aiSpells` ветка `s.honorMuster` (`honorMusterAct("e")`) и приём фокуса
+  СВОЕЙ стороны (`focus.side === "e"`) в ветках урона/контроля (`anyUnitDmg`,
+  `anyUnitOrFoe`, `rot`, `bounce`, `debuffAtk`, `poison`, `crushGiant`,
+  `destroy`, `hydroPunch`, `stealEffect`) — заклинание выбирает призванного;
+  `aiTarget` гейт (нужен `unit` в колоде и пустая клетка), `aiReplayWorth`;
+  `aiValue` (`aiGroup` 3, вес +2.0). Пулы: `REWARD_POOLS.honor`/`groHon` ×1,
+  `ENEMY_FILLS.honor/groHon/honWis.epic`. Локали RU/EN.
+- **Ядра W429**: «Святость» (`honZealot`) — −1 «Испепеляющий луч» (hon180),
+  +1 «Сборы в поход» (hon354), +1 «Праведный гнев» (hon181) — 15 карт;
+  «Отряд стрелков» (`ghShoot`) — −2 «Опутывание корнями» (grw35), −2 «Рунное
+  гадание» (grw16), +2 «Сборы в поход» (hon354), +2 «Праведный гнев» (hon181)
+  — 32 карты.
+
 ## Новые карты W428 (спека юзера)
 
 - **«Машина судного дня» (tim353)**: Механизм 2/2 за 2⚡, эпическая, Время

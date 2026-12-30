@@ -52,6 +52,24 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-30)
 
+- **W429 (карта «Сборы в поход», ядра колод «Святость» и «Отряд стрелков»)** —
+  `cardsHonor.js` `hon354` (Заклинание 5⚡, эпическое, Честь, «Появление
+  существ, Розыгрыш заклинаний», без цели, `spell.honorMuster`, `burn: 1`):
+  `honorMusterAct`/`honorMusterCands`/`honorMusterPlayable` в `arenaCombat.js`
+  — случайный призыв (`type === "unit"`) из колоды в случайную пустую клетку
+  поля боя 5×5 (в сброс, `addUnit`), затем случайное заклинание из колоды,
+  выбирающее существ, — бесплатно выбирает это существо (карта из колоды в
+  сброс/сгорает); гейты в `applySpellPInner` (`arenaSpells.js`) и
+  `aiSpellPlayable` (`aiTarget.js`), ветка `s.honorMuster` в `aiSpells.js`
+  (+ приём фокуса своей стороны), `aiValue.js`, `aiPlay.js` (`selfFirst`),
+  локали RU/EN, пулы (`REWARD_POOLS.honor`/`groHon`, `ENEMY_FILLS.honor/
+  groHon/honWis.epic`). Ядра (`dataEncounters.js`): «Святость» 14→15
+  (−1 hon180, +1 hon354, +1 hon181); «Отряд стрелков» 32 (−2 grw35, −2 grw16,
+  +2 hon354, +2 hon181). Арт юзера (`cards/honor/354.png`) — отдельным
+  артовым коммитом. Стенд `for_work/_w429_test.js` — **19/0**;
+  `ai_smart/check.mjs hon354` — МОДЕЛЬ ЦЕЛА, 80 боёв, 0 сбоев/ошибок, карта
+  сыграна 147 раз (33 % лучше паса). Смоук и лига не гонялись. Раздел —
+  `docs/journal.md` W429, `docs/combat.md`.
 - **W428 (карта «Машина судного дня», ядра колод, способность «Город
   мудрости»)** — `cardsTime.js` `tim353` (Механизм 2/2 за 2⚡, эпическая):
   `discardGrow` (сброс карты любой стороны, `noteDiscard`, только

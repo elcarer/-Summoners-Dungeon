@@ -2155,6 +2155,178 @@
             // её карта уходит в руку, и она сразу разыгрывается в ту же клетку
             // без траты энергии (штатный addUnit: ауры, ловушки клетки)
 
+            // ── «Сборы в поход» (hon354, W429 — спека юзера): случайный
+            // призыв из своей колоды в случайную пустую клетку поля боя
+            // (карта из колоды в сброс, призыв штатный addUnit), затем
+            // случайное заклинание из своей колоды, которое выбирает существ,
+            // — оно разыгрывается бесплатно и выбирает ЭТО существо (карта из
+            // колоды в сброс; со «Сожжением» — сгорает). Возвращает false,
+            // если призыва в колоде нет или пустых клеток нет (карта и
+            // энергия целы — гейт applySpellPInner / aiSpellPlayable).
+            A.honorMusterPlayable = function honorMusterPlayable(side) {
+                if (!B) return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                if (!deck.some((id) => CARDS[id] && CARDS[id].type === "unit"))
+                    return false;
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) return true;
+                return false;
+            };
+            // Кандидаты второй части: заклинания колоды, которые выбирают
+            // существ («любое существо», «своё существо», «существо или
+            // постройка», «существо или противник», «любое существо или
+            // постройка») и могут выбрать это существо (те же условия, что
+            // у прицела руки/руны: сторона, тип, особые случаи эффектов).
+            A.honorMusterCands = function honorMusterCands(side, u) {
+                if (!u || !B.units.includes(u) || !spellAimable(u)) return [];
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const foe = side === "p" ? "e" : "p";
+                const out = [];
+                for (let i = 0; i < deck.length; i++) {
+                    const id = deck[i];
+                    const d = CARDS[id];
+                    if (!d || d.type !== "spell" || !d.spell) continue;
+                    const s = d.spell;
+                    const tg = s.target;
+                    if (tg !== "anyUnit" && tg !== "ownUnit" && tg !== "anyUnitDmg"
+                        && tg !== "anyUnitOrFoe" && tg !== "anyObj"
+                        && tg !== "enemyUnit") continue;
+                    if (s.swap) continue; // «Перемена мест» — две цели, одной не выбрать
+                    if (tg === "ownUnit"
+                        && (u.side !== side || u.def.type !== "unit")) continue;
+                    if (tg === "enemyUnit" && u.side === side) continue;
+                    if ((tg === "anyUnit" || tg === "anyUnitOrFoe")
+                        && !effCreature(u)) continue;
+                    if (tg === "anyUnitDmg" && u.def.type !== "unit"
+                        && (u.def.type !== "building" || s.noBuildings)) continue;
+                    if (tg === "anyObj" && u.def.type !== "unit"
+                        && u.def.type !== "building") continue;
+                    if (s.iceStrike && !iceStrikeVictim(u)) continue;
+                    if (s.ritualTrade && (!unitsInDiscard(side).length
+                        || u.side !== side || u.def.type !== "unit")) continue;
+                    if (s.crushGiant
+                        && (u.def.type !== "unit" || u.curAtk <= 3)) continue;
+                    if (s.buildingStrike && (u.side !== side
+                        || u.def.type !== "unit"
+                        || !B.units.some((v) => v.side === foe
+                            && v.def.type === "building"))) continue;
+                    if (s.stealEffect && (!pickStealEffect(u)
+                        || !B.units.some((v) => v !== u && v.side === u.side
+                            && effCreature(v)
+                            && Math.abs(v.col - u.col)
+                                + Math.abs(v.row - u.row) === 1))) continue;
+                    out.push(id);
+                }
+                return out;
+            };
+            A.honorMusterAct = function honorMusterAct(side) {
+                if (!B || B.stopped || B.phase === "over") return false;
+                const deck = side === "p" ? B.deck : B.eDeck;
+                const discard = side === "p" ? B.discard : B.eDiscard;
+                const units = deck.map((id, i) => ({ id, i }))
+                    .filter((x) => CARDS[x.id] && CARDS[x.id].type === "unit");
+                const free = [];
+                for (let r = 0; r < GRID; r++)
+                    for (let c = 0; c < GRID; c++)
+                        if (!unitAt(c, r)) free.push([c, r]);
+                if (!units.length || !free.length) return false;
+                // 1. случайный призыв из своей колоды — в случайную пустую клетку
+                const pick = units[(Math.random() * units.length) | 0];
+                const [col, row] = free[(Math.random() * free.length) | 0];
+                deck.splice(pick.i, 1);
+                discard.push(pick.id);
+                noteDiscard(1, side, [pick.id]);
+                const du = CARDS[pick.id];
+                let u = null;
+                if (du.summonToken) { // карты-призывы с жетоном (sg247/249/250, gh252)
+                    if (du.summonPoints) {
+                        const aN = Math.ceil(du.summonPoints * 0.5);
+                        splitSpawn(side, du.summonToken, aN,
+                            du.summonPoints - aN, col, row, pick.id);
+                    } else if (du.summonToken === "sgrRootElf")
+                        rootElfSpawn(side, col, row, pick.id);
+                    else if (du.summonToken === "ghWolf")
+                        wolfSpawn(side, col, row, pick.id);
+                    const tu = unitAt(col, row);
+                    if (tu && tu.side === side) u = tu;
+                } else {
+                    u = addUnit(side, pick.id, col, row);
+                }
+                const up = cellXY(col, row);
+                floatText(up.x, up.y - 108,
+                    GAME_LOC.t(`card.${pick.id}.name`), 0xffd98c);
+                sfx("chpoc");
+                // 2. затем случайное заклинание из колоды, выбирающее существ,
+                //    — выбирает это существо (со «Сдвигом»/погибло — не выбрать)
+                if (!u || !B.units.includes(u)) return true;
+                const cands = honorMusterCands(side, u);
+                if (!cands.length) return true;
+                for (let i = cands.length - 1; i > 0; i--) {
+                    const j = (Math.random() * (i + 1)) | 0;
+                    [cands[i], cands[j]] = [cands[j], cands[i]];
+                }
+                for (const id of cands) {
+                    if (!B.units.includes(u) || !spellAimable(u)) break;
+                    const dc = CARDS[id];
+                    if (!dc || costBanned(id)) continue;
+                    const di = deck.indexOf(id);
+                    if (di < 0) continue;
+                    const fp = cellXY(u.col, u.row);
+                    if (side === "p") {
+                        const rt = { col: u.col, row: u.row };
+                        deck.splice(di, 1);
+                        const le = logPlay("p", id, { u }); // W194: журнал (цель — это существо)
+                        if (!applySpellP(id, rt, true)) {
+                            deck.splice(di, 0, id); // не разрешилось — карта в колоде
+                            const at = B.playLog ? B.playLog.indexOf(le) : -1;
+                            if (at >= 0) B.playLog.splice(at, 1);
+                            continue;
+                        }
+                        floatText(fp.x, fp.y - 84,
+                            GAME_LOC.t(`card.${id}.name`), 0xffd98c);
+                        fxSpellCast(id, rt, "p");
+                        if (dc.spell.drainAll || dc.spell.stormAll
+                            || dc.spell.crushEnergy) B.energy = 0;
+                        B.lastSpell.p = id;
+                        afterSpellPlayed("p");
+                        if (dc.burn) {
+                            floatText(fp.x, fp.y + 60,
+                                `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                            noteBurned("p", id);
+                            burnNotify("p", 1);
+                        } else {
+                            B.discard.push(id);
+                            noteDiscard(1, "p", [id]);
+                        }
+                        recalcAuras();
+                        sfx("chpoc");
+                        return true;
+                    }
+                    deck.splice(di, 1);
+                    floatText(fp.x, fp.y - 84,
+                        GAME_LOC.t(`card.${id}.name`), 0xffd98c);
+                    enemyCastSpellEffect(dc, true, u);
+                    logPlay("e", id, A.__aiAim ? { u: A.__aiAim } : null);
+                    if (dc.spell.drainAll || dc.spell.stormAll
+                        || dc.spell.crushEnergy) B.eEnergy = 0;
+                    B.lastSpell.e = id;
+                    afterSpellPlayed("e");
+                    if (dc.burn) {
+                        floatText(fp.x, fp.y + 60,
+                            `🔥 ${GAME_LOC.t("burn.gone")}`, 0xff8f6e);
+                        noteBurned("e", id);
+                        burnNotify("e", 1);
+                    } else {
+                        B.eDiscard.push(id);
+                        noteDiscard(1, "e", [id]);
+                    }
+                    recalcAuras();
+                    sfx("chpoc");
+                    return true;
+                }
+                return true;
+            };
             // Свободный каст случайного заклинания владельца side; focus —
             // атакующее существо (приоритетная цель, если заклинание умеет в него).
             A.castRandomSpell = function castRandomSpell(side, focus) {
