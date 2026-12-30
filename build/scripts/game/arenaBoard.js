@@ -233,12 +233,21 @@
                     if (hit) onCellTap(hit[0], hit[1]);
                     else deselect(); // щель в разметке поля — как клик мимо клеток
                 });
-                // наведение на жетон — карта-подсказка (жетоны сами не ловят курсор)
-                zone.on("pointermove", (e) => {
+                // наведение на жетон — карта-подсказка (жетоны сами не ловят
+                // курсор). W434 (баг юзера): значок эффекта у существа верхнего
+                // ряда висит ВЫШЕ поля (returnMark — на −84 от центра клетки,
+                // выше rows[0]): зона поля туда не достаёт, pointermove там
+                // приходит на фон сцены (target === root). Поэтому наведение
+                // слушаем и на root, а над HUD/рукой/панелями (иные цели) —
+                // гасим подсказку, как прежде делал pointerout зоны.
+                const boardHover = (e) => {
+                    if (!root || !B) return;
+                    if (e.target !== root && e.target !== zone) { hoverHideAll(); return; }
                     const p = zone.toLocal(e.global);
                     unitHoverAt(p.x, p.y);
-                });
-                zone.on("pointerout", () => hoverHideAll());
+                };
+                root.on("pointermove", boardHover);
+                root.on("pointerout", () => hoverHideAll());
                 c.addChild(zone);
 
                 // зона клика по базе врага (для заклинаний с прицелом)
