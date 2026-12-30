@@ -114,14 +114,15 @@
                         }
                     }
                 }
-                // «Город мудрости» (wisCity): ПЕРВАЯ сыгранная постройка
-                // стороны стоит на 2 энергии дешевле. Флаг за бой тратится в
-                // addUnit (после реальной постановки), поэтому скидка видна
-                // и в тинте руки, и в расчётах ИИ.
+                // «Город мудрости» (wisCity): ПЕРВАЯ за ход постройка
+                // стороны стоит на 1 энергию дешевле (W428: было — первая за
+                // бой на 2). Флаг сбрасывается в heroSpellTurnReset (каждый
+                // ход), тратится в addUnit (после реальной постановки),
+                // поэтому скидка видна и в тинте руки, и в расчётах ИИ.
                 if (def.type === "building" && B) {
                     const hd = heroAbilityDef(side, "firstBuildingDiscount");
                     if (hd && !B.heroFlags.firstBuilding[side])
-                        d += hd.abilityVal || 2;
+                        d += hd.abilityVal || 1;
                 }
                 // «Деревня» (hon173): все ПОСТРОЙКИ стороны на 1 энергию
                 // дешевле, пока их Деревня на поле (считаем по живым
@@ -530,15 +531,17 @@
             };
             // «Мастера огня» (W384): новый ход — счётчик урона заклинаний и
             // флаг «порог уже сработало» с нуля для обеих сторон (как bioHit),
-            // а также флаги «первого за ход» ловушки («Путь воды») и
-            // элементаля («Сонм духов»). Зовётся из playerTurnStart
-            // (arenaActions) и enemyTurn (aiPlay).
+            // а также флаги «первого за ход» ловушки («Путь воды»),
+            // элементаля («Сонм духов») и постройки («Город мудрости»,
+            // W428). Зовётся из playerTurnStart (arenaActions) и enemyTurn
+            // (aiPlay).
             A.heroSpellTurnReset = function heroSpellTurnReset() {
                 if (!B || !B.heroFlags) return;
                 B.heroFlags.spellSix = { p: false, e: false };
                 B.heroFlags.spellDmgTurn = { p: 0, e: 0 };
                 B.heroFlags.trapEnergy = { p: false, e: false };
                 B.heroFlags.elementalDraw = { p: false, e: false };
+                B.heroFlags.firstBuilding = { p: false, e: false };
             };
             // «Мастера огня» (spellSixBase, W384; порог 10 — W386): когда сторона
             // наносит ЗАКЛИНАНИЯМИ 10+ урона в одном ходу (сумма ФАКТИЧЕСКОГО

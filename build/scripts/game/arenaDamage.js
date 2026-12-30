@@ -1726,6 +1726,31 @@
                     onBuff(v, 1, 1); // «Корона леса» повторяет и это усиление
                 }
             };
+            // «Машина судного дня» (tim353, W428 — спека юзера): когда база
+            // ВЛАДЕЛЬЦА получает урон (фактический — редиректы «Домов на
+            // деревьях»/«Боевого древоброда»/«Магической губки» выше сюда
+            // не доходят), каждое его существо с baseHurtGrow получает
+            // +1/+1. Потеря жизней (loseLife) — не урон, не вызывает.
+            A.baseHurtTick = function baseHurtTick(side) {
+                if (!B) return;
+                for (const v of B.units.slice()) {
+                    if (v.side !== side || v.def.type !== "unit"
+                        || !v.def.baseHurtGrow || !B.units.includes(v)) continue;
+                    v.bonusAtk = (v.bonusAtk || 0) + 1;
+                    v.hp += 1;
+                    recalcAuras();
+                    const an = v.node.getChildByName("atk");
+                    if (an) an.text = String(v.curAtk);
+                    const hn = v.node.getChildByName("hp");
+                    if (hn) hn.text = String(v.hp);
+                    const p = cellXY(v.col, v.row);
+                    floatText(p.x, p.y - 39, "+1⚔ +1♥", 0x9fd489);
+                    fxEvent("buff", { x: p.x, y: p.y - 12, scale: 0.7 });
+                    punch(v.node);
+                    sfx("chpoc");
+                    onBuff(v, 1, 1); // «Корона леса» повторяет и это усиление
+                }
+            };
             // Потеря жизни базой — НЕ урон (как плата «Кровавой луны»,
             // dec160): мимо редиректов «Домов на деревьях» и геройских
             // усилителей урона. Зато это «потеря жизней в этот ход» (dec329)
@@ -1838,6 +1863,7 @@
                 if (!B.lifeLost) B.lifeLost = { p: false, e: false };
                 B.lifeLost[side] = true;
                 hungryGhostTick(side);
+                baseHurtTick(side); // W428: «Машина судного дня» (tim353)
                 if (where) floatText(where.x, where.y, `−${amount}`, where.fill);
                 fxEvent("base", {
                     x: where ? where.x : 960,

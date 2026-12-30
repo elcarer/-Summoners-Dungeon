@@ -110,6 +110,7 @@
         "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
         "hobDeath", // W384: «Хобгоблин» (str348)
         "trapStrike", // W425: «Оживший ствол» (grw351)
+        "baseHurtGrow", "discardGrow", // W428: «Машина судного дня» (tim353)
         "runeSlash", // W387: «Рунный рез» (wis349)
         "seekGoblin", "selfSummonMark", "shotRetreat", "siegeFollow",
         "siegeShot", "skelKing", "slimeGain", "spellAura", "spellGrow",

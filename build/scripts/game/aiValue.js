@@ -2396,6 +2396,8 @@
                     if (d.acolyteCast) s += 0.5; // dec148: бесплатный каст из сброса
                     if (d.fatBelly) s += 0.9; // dec149: растёт от каждой своей смерти
                     if (d.hungryGhost) s += 0.8; // dec328: растёт от каждой потери жизней
+                    if (d.discardGrow) s += 0.6; // tim353 (W428): растёт от каждого сброса
+                    if (d.baseHurtGrow) s += 0.8; // tim353 (W428): растёт от урона своей базе
                     if (d.deathKnight) s += 0.7; // dec159: +1⚡ за каждое убийство
                     if (d.spellGrow) s += 1.0; // hon182: растёт от каждого своего заклинания
                     if (d.undying) s += 1.5; // hon190: переживает смертельный удар
@@ -2923,6 +2925,10 @@
                 // «Болотная слизь»: +1⚔ за ЛЮБУЮ сброшенную карту (обе стороны)
                 r += us.filter((v) => v.def.slimeGain && us.includes(v)).length
                     * AI_W.vAtk;
+                // «Машина судного дня» (tim353, W428): +1/+1 за ЛЮБУЮ
+                // сброшенную карту (обе стороны, как слизь)
+                r += us.filter((v) => v.def.discardGrow && us.includes(v)).length
+                    * (AI_W.vAtk + AI_W.vHp);
                 // «Дурное варево»: 1 урон базе врага владельца за карту
                 r += us.filter((v) => v.def.evilBrew && us.includes(v)).length
                     * AI_W.cBase;

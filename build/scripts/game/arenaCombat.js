@@ -1573,6 +1573,27 @@
                         return true;
                     });
                 }
+                // «Машина судного дня» (tim353, W428 — спека юзера): когда
+                // сбрасывается карта (любой стороны — в спеке «Когда
+                // сбрасывается карта»; терминология W97: только сброс,
+                // разыгранные карты не считаются), существо получает +1/+1
+                // за КАЖДУЮ сброшенную карту
+                if (kind === "discard") {
+                    const k = ids && ids.length ? ids.length : n;
+                    if (k > 0) for (const v of B.units.slice()) {
+                        if (v.def.type !== "unit" || !v.def.discardGrow
+                            || !B.units.includes(v)) continue;
+                        v.bonusAtk = (v.bonusAtk || 0) + k;
+                        v.hp += k;
+                        const hn = v.node.getChildByName("hp");
+                        if (hn) hn.text = String(v.hp);
+                        const cp = cellXY(v.col, v.row);
+                        floatText(cp.x, cp.y - 39,
+                            `+${k}/+${k}`, 0x9fd489);
+                        onBuff(v, k, k); // «Корона леса» повторяет и это усиление
+                        punch(v.node);
+                    }
+                }
                 // «Проклятые артефакты» (dec138): СВОЯ сброшенная карта
                 // запоминается постройкой (ids — карты, реально ушедшие
                 // в сброс; сгоревшие «Сожжением» не считаются). W97:

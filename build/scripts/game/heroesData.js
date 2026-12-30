@@ -24,8 +24,9 @@
     // — первый погибший гоблин (не токен) возвращается картой в руку и
     // сразу разыгрывается на место; firstSpellEnergy — первое заклинание
     // боя (в тексте — «в игре») даёт владельцу +abilityVal⚡;
-    // firstBuildingDiscount — первая постройка
-    // боя стоит на abilityVal дешевле (герои «Подземных ключей» и игрок).
+    // firstBuildingDiscount — первая постройка за ход
+    // стоит на abilityVal дешевле (герой «Подземных ключей»; W428 — за ход
+    // и 1⚡, флаг сбрасывается в heroSpellTurnReset).
     const HEROES = {
         // Горбаг (просил юзер): первый в бою урон по базе противника
         // увеличен на 3 (firstBaseDmg — хук в damageBase)
@@ -346,7 +347,8 @@
         // 5-й этаж (арт heroes/21.png): Мудрость, 14♥, ваши заклинания
         // Мудрости ценой 4 стоят на 1 энергию меньше (wis4SpellDiscount).
         // 6-й этаж (арт heroes/22.png): Мудрость, 15♥, первая ваша
-        // сыгранная постройка стоит на 2 энергии дешевле (firstBuildingDiscount).
+        // сыгранная за ход постройка стоит на 1 энергию дешевле
+        // (firstBuildingDiscount; W428 — за ход и 1⚡).
         // Способности работают у обеих сторон.
         wisBreeze: { id: "wisBreeze", rarity: "common", baseHp: 10,
                      elems: ["wisdom"], starter: "wisdom",
@@ -365,7 +367,7 @@
                      img: "21", ability: "wis4SpellDiscount", abilityVal: 1 },
         wisCity: { id: "wisCity", rarity: "rare", baseHp: 15,
                    elems: ["wisdom"], starter: "wisdom",
-                   img: "22", ability: "firstBuildingDiscount", abilityVal: 2 },
+                   img: "22", ability: "firstBuildingDiscount", abilityVal: 1 },
         // Главарь «Подземных ключей» (арт heroes/23.png): Эпическая,
         // Мудрость, 18♥, первая сработавшая за бой способность вашего Мага
         // срабатывает дважды (firstMageDouble). В бою босс получает ещё

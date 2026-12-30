@@ -37,6 +37,7 @@
                 "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
                 "hobDeath", // W384: «Хобгоблин» (str348)
                 "trapStrike", // W425: «Оживший ствол» (grw351)
+                "discardGrow", "baseHurtGrow", // W428: «Машина судного дня» (tim353)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;

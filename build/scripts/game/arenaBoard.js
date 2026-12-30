@@ -1809,7 +1809,8 @@
                 // «Лесной город» (firstBuildingGuard, просил юзер): первое
                 // сыгранное стороной строение боя получает «Защита 1».
                 // «Город мудрости» (firstBuildingDiscount): здесь же тратится
-                // флаг скидки — постройка уже на поле (энергия списана).
+                // флаг скидки первой постройки за ход (W428; сбрасывает
+                // heroSpellTurnReset) — постройка уже на поле, энергия списана.
                 if (def.type === "building" && !u.token) {
                     if (heroAbilityDef(side, "firstBuildingDiscount")) {
                         B.heroFlags.firstBuilding[side] = true;
