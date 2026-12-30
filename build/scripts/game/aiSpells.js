@@ -1611,6 +1611,13 @@
                     const u = focus && own.includes(focus) ? focus : own[0];
                     if (u) { aimOff(u); baseHit("e", u); triggerAttackTraps(u); }
                 }
+                if (s.buildingStrike) { // «Вандализм» (str352, W425): своё существо бьёт случайную вражескую постройку
+                    const own = spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit"))
+                        .slice().sort((a, b) => (b.curAtk - a.curAtk) || (b.row - a.row));
+                    const u = focus && own.includes(focus) ? focus : own[0];
+                    if (u) { aimOff(u); buildingStrike(u); }
+                }
                 // «Обращение потока» (grw350, W391): герой ИИ получает на бой
                 // способность героя игрока в дополнение к своей
                 if (s.copyHeroAbility) heroCopyAbilityAct("e");

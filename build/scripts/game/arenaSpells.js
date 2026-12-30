@@ -36,6 +36,7 @@
                 "barkBeetle", "battleEnt", "anthar", // W309: карты 330–332
                 "ruinedBarrow", // W381: «Разрушенный курган» (dec347)
                 "hobDeath", // W384: «Хобгоблин» (str348)
+                "trapStrike", // W425: «Оживший ствол» (grw351)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;
@@ -968,6 +969,14 @@
                     if (!u || u.side !== "p" || u.def.type !== "unit") return false;
                     wolfVolley(u);
                 }
+                if (def.spell.target === "ownUnit" && def.spell.buildingStrike) { // «Вандализм» (str352, W425): существо проводит атаку по случайной вражеской постройке
+                    if (!target || target.col === undefined) return false;
+                    const u = unitAt(target.col, target.row);
+                    if (!u || u.side !== "p" || u.def.type !== "unit") return false;
+                    // вражеских построек нет — эффект не разрешился (карта и энергия целы)
+                    if (!buildingStrike(u)) return false;
+                    return true;
+                }
                 if (def.spell.target === "ownUnit" && def.spell.ritualTrade) {
                     // «Обряд перемен» (tim307, просил юзер): 1) вернуть
                     // выбранное СВОЁ существо в руку (штатный bounceUnit:
@@ -1547,6 +1556,15 @@
                     }
                     return bestN > 0 && best
                         ? { col: best.col, row: best.row } : null;
+                }
+                if (tg === "ownUnit" && def.spell.buildingStrike) { // «Вандализм» (str352, W425): сильнейшее своё существо
+                    if (!B.units.some((u) => u.side !== "p"
+                        && u.def.type === "building")) return null;
+                    const own = spellTargets(B.units.filter((u) => u.side === "p"
+                        && u.def.type === "unit"));
+                    const best = own.slice().sort((a, b) =>
+                        (b.curAtk - a.curAtk) || (a.row - b.row))[0];
+                    return best ? { col: best.col, row: best.row } : null;
                 }
                 if (tg === "ownUnit" && def.spell.insight) { // «Заслуженный урок»: своё без «Прозрения»
                     const own = spellTargets(B.units.filter((u) => u.side === "p"

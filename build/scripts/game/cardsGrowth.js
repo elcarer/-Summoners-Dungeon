@@ -309,5 +309,16 @@
                   spell: { target: "none", copyHeroAbility: true },
                   kind: "control", rarity: "epic", elem: "growth",
                   color: 0x4a8a3e, img: "growth/350", burn: 1 },
+        // W425 (спека юзера): карта Роста 351 «Оживший ствол» — Растение
+        // 4/3 за 3⚡: когда срабатывает ловушка ВЛАДЕЛЬЦА, существо проводит
+        // атаку по случайному соседнему (верт/гориз) врагу — существу или
+        // постройке (trapStrike — хук в trapTriggered, arenaTraps)
+        grw351: { type: "unit", cost: 3, atk: 4, hp: 3, speed: 1,
+                  creature: "goblin", sheet: "ent", plant: true,
+                  trapStrike: true,
+                  subtype: "plant", // подтип — по спеке юзера (cards.txt)
+                  kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "growth",
+                  color: 0x3f6d3a, img: "growth/351" },
     };
 })();

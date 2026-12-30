@@ -259,5 +259,13 @@
                   kind: "summon", // тип эффекта — по спеке юзера (cards.txt)
                   rarity: "rare", elem: "strength",
                   color: 0x9c4a3a, img: "strength/348" },
+        // W425 (спека юзера): карта Силы 352 «Вандализм» — Заклинание 1⚡,
+        // Нанесение урона, цель — своё существо: оно проводит атаку по
+        // случайной вражеской постройке (buildingStrike — arenaCombat)
+        str352: { type: "spell", cost: 1,
+                  spell: { target: "ownUnit", buildingStrike: true },
+                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
+                  rarity: "rare", elem: "strength",
+                  color: 0xb0402e, img: "strength/352" },
     };
 })();

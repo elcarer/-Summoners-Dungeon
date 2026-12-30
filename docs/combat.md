@@ -978,3 +978,25 @@
   признак мозга (`ONCE` в `aiBrainEval`); в `aiBrainModel.js` герой забыт
   (`?honNeighbor`). Колода врага (`ENCOUNTERS.honNeighbor.core`): −«Торговец»
   (hon183), +1 «Алебардщик» (hon186, ×2).
+
+## Новые карты W425 (спека юзера)
+
+- **«Оживший ствол» (grw351)**: Растение 4/3 за 3⚡ (`plant: true`,
+  `trapStrike: true`, подтип `plant`). Когда срабатывает ловушка стороны
+  существа (`trapTriggered(side)` в `arenaTraps.js`, `side` — хозяин ловушки),
+  оно проводит атаку по случайному соседнему (верт/гориз) врагу — существу
+  или постройке (`adjacentStrike`, полный набор хуков атаки). Соседей-врагов
+  нет — не бьёт. «Пастух росянок» (`plantEcho`) даёт лишний удар, «Посох-
+  реликвия» повторяет атаку (`staffAttackEcho` внутри `adjacentStrike`).
+  `trapStrike` снимается «Извлечением духа» (`PURGE_DEF_KEYS`), учитывается
+  «Вихрями магии» (`HW_EFFECT_KEYS`) и копируется «Озёрной девой».
+- **«Вандализм» (str352)**: Заклинание 1⚡, Сила, редкая, Нанесение урона,
+  цель — своё существо (`spell: { target: "ownUnit", buildingStrike: true }`).
+  Существо проводит атаку по случайной вражеской постройке полным набором
+  хуков атаки (`buildingStrike` в `arenaCombat.js` → `attackMarchTarget`:
+  сокрушение, чаща, яд/«Анчар», лёд, «Ответ», руна, посох; урон атаки, не
+  заклинания — `spellCasting` на удар снят). Вражеских построек нет — карта
+  и энергия целы (эффект не разрешился). Ветки: игрок — `applySpellPInner`
+  (`arenaSpells.js`, `autoTargetFor` для повтора «Горящими рунами»), ИИ —
+  `enemyCastSpellEffectInner` (`aiSpells.js`), гейт `aiSpellPlayable`
+  (`aiTarget.js`), вес/группа `aiValue.js`.

@@ -73,6 +73,30 @@
                         return true;
                     });
                 }
+                // «Оживший ствол» (grw351, W425 — спека юзера): когда
+                // срабатывает ловушка ЕГО стороны (side — хозяин ловушки),
+                // существо проводит атаку по случайному соседнему
+                // (верт/гориз) врагу — существу или постройке; врагов рядом
+                // нет — не бьёт. Растение: «Пастух росянок» — лишний раз;
+                // «Посох-реликвия» повторяет саму атаку (staffAttackEcho
+                // внутри adjacentStrike) — обёртка staffRelicAct здесь дала
+                // бы четыре удара вместо двух.
+                if (side) for (const u of B.units.slice()) {
+                    if (!u.def || !u.def.trapStrike || u.side !== side
+                        || !B.units.includes(u)) continue;
+                    const times = 1 + (u.def.plant ? plantEcho(side) : 0);
+                    for (let k = 0; k < times; k++) {
+                        if (!B.units.includes(u) || B.phase === "over"
+                            || B.stopped) break;
+                        const foes = B.units.filter((v) => v.side !== u.side
+                            && B.units.includes(v)
+                            && Math.abs(v.col - u.col)
+                                + Math.abs(v.row - u.row) === 1);
+                        if (!foes.length) break;
+                        const t = foes[(Math.random() * foes.length) | 0];
+                        adjacentStrike(u, t);
+                    }
+                }
             };
 
             // «Проросший кабан» (grw13): после атаки по существу отталкивает

@@ -1614,7 +1614,7 @@
                         || s.axeAmp || s.rot || s.transformPack
                         || s.stealEffect || s.necroGrow
                         || s.ghostGear) return 4; // wt279 «Лабрис», nec286 «Некроз», nec288–290 (W84) — как усиления
-                    if (s.baseHit || s.wolfVolley) return 4.5; // бьёт СВОИМ существом
+                    if (s.baseHit || s.wolfVolley || s.buildingStrike) return 4.5; // бьёт СВОИМ существом
                     if (s.iceSwarm || s.skeletonCrowd) return 3; // тела — как обычный призыв
                     if (s.fireSpirits) return 3; // str336: два тела 1/1 за 1⚡
                     if (s.burnScript) return 3; // str337: бесплатный каст из руки
@@ -2357,6 +2357,7 @@
                     if (d.elemSplash) s += 0.6 * d.elemSplash;
                     if (d.energyToStats) s += 0.4;
                     if (d.trapGrow) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15;
+                    if (d.trapStrike) s += 0.4 + Math.min(3, B && B.traps ? B.traps.e.length : 0) * 0.15; // W425: «Оживший ствол» (grw351)
                     if (d.frostAttack) s += 0.4;
                     if (d.frostNeighbors) s += 1.1; // W422: лёд ВРАЖЕСКИМ бокам — свои не страдают
                     // «Выросшие духи»: ценнее, когда в руке есть ловушка под него
@@ -2544,6 +2545,7 @@
                     if (s.copyLast) v += 1.0;
                     if (s.wolfVolley) v += 2.0;
                     if (s.baseHit) v += 1.6;
+                    if (s.buildingStrike) v += 1.2; // «Вандализм» (str352, W425)
                     if (s.exhumingMark) v += 1.1; // dec137: вторая жизнь существу
                     if (s.phoenix) v += 2.2 + 0.5 * Math.min(5,
                         B.units.filter((u) => u.def.type === "building").length);

@@ -928,7 +928,12 @@
                     && (!sdef.spell.ritualTrade || (!!u && u.def.type === "unit"))
                     // «Крах великана» (dec327): только существо с уроном 4+
                     && (!sdef.spell.crushGiant
-                        || (!!u && u.def.type === "unit" && u.curAtk > 3));
+                        || (!!u && u.def.type === "unit" && u.curAtk > 3))
+                    // «Вандализм» (str352, W425): своё существо и вражеская постройка
+                    && (!sdef.spell.buildingStrike
+                        || (!!u && u.def.type === "unit"
+                            && B.units.some((v) => v.side !== "p"
+                                && v.def.type === "building")));
                 return !!u && typeOk && sideOk && known && effectOk;
             };
             // Подсказка «−X» у шкалы энергии (просил юзер): курсор на карте

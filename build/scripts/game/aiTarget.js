@@ -973,6 +973,17 @@
                     if (!throwers.some((v) => v.curAtk >= (free ? 1 : 3)
                         || v.curAtk >= B.playerBase)) return false;
                 }
+                // «Вандализм» (str352, W425): нужно своё существо и вражеская
+                // постройка; запасной ИИ не жжёт карту впустую слабым ударом
+                if (s.buildingStrike) {
+                    const own = spellTargets(B.units.filter((v) => v.side === "e"
+                        && v.def.type === "unit"));
+                    const blds = B.units.filter((v) => v.side === "p"
+                        && v.def.type === "building");
+                    if (!own.length || !blds.length) return false;
+                    if (!free && !own.some((v) => v.curAtk >= 2
+                        || blds.some((b) => b.hp <= v.curAtk))) return false;
+                }
                 // «Двойная атака» — берсерк платит жизнь за удар: вешаем
                 // на сильного (3+ урона) и крепкого (3+ жизней), либо на уже
                 // стоящего у базы врага (ряд 3+ — следующий марш в базу)
@@ -1281,7 +1292,7 @@
                 if (!s) return false;
                 return !!(s.aoeDmg || s.baseDmg || s.firewall || s.sacrifice
                     || s.drainAll || s.fireflies || s.growthHand
-                    || s.wolfVolley || s.nova || s.baseHit || s.iceStrike
+                    || s.wolfVolley || s.nova || s.baseHit || s.buildingStrike || s.iceStrike
                     || s.iceSwarm || s.wallVolley || s.ancestorWrath
                     || s.massPurge || s.anomalyBreak
                     // dec327: повтор осмыслен, только пока на поле есть

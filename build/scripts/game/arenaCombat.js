@@ -535,6 +535,34 @@
                 refreshHud();
                 checkEnd();
             };
+            // «Вандализм» (str352, W425 — спека юзера): существо проводит
+            // атаку по СЛУЧАЙНОЙ вражеской постройке — полным набором
+            // хуков атаки (attackMarchTarget: сокрушение, чаща, яд, лёд,
+            // руна, посох…). Это урон АТАКИ, не заклинания: на время удара
+            // spellCasting снят («Защита от заклинаний» не гасит — как у
+            // «Ледяного удара»). Вражеских построек нет — false (эффект
+            // не разрешился, карта/энергия целы). Зовут ветка игрока
+            // (applySpellPInner) и ИИ (enemyCastSpellEffectInner).
+            A.buildingStrike = function buildingStrike(u) {
+                if (!u || !u.def || !B.units.includes(u)
+                    || u.def.type !== "unit") return false;
+                const blds = B.units.filter((v) => v.side !== u.side
+                    && v.def.type === "building" && B.units.includes(v));
+                if (!blds.length) return false;
+                const t = blds[(Math.random() * blds.length) | 0];
+                const p = cellXY(t.col, t.row);
+                floatText(p.x, p.y - 60, "⚔", 0xffd98c);
+                const wasCasting = A.spellCasting;
+                A.spellCasting = false;
+                try {
+                    attackMarchTarget(u, t);
+                } finally {
+                    A.spellCasting = wasCasting;
+                }
+                refreshHud();
+                checkEnd();
+                return true;
+            };
             // «Боевой древоброд» (grw331, спека юзера): получив урон, существо
             // проводит атаку по случайному соседнему (верт/гориз) врагу —
             // существу или постройке. Набор хуков — как у принудительной
