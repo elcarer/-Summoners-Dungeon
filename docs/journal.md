@@ -808,7 +808,39 @@ docs/traps.md.
   +1 карта вторым, chaosPlay; фикс-волны симулятора. Грабли — traps.md
   (сжато 2026-11-13); детали — git-история HANDOFF и journal.
 
-## Детали последних волн (W345–W434, новые сверху)
+## Детали последних волн (W345–W435, новые сверху)
+
+## W435 (2026-12-31) — баг юзера: наведение на предмет экипировки чернит экран («Buffer used in submit while destroyed»)
+
+**Жалоба юзера.** В окне снаряжения при наведении курсором на вещь экран
+становится чёрным; в консоли 170 предупреждений `[Buffer (unlabeled)] used in
+submit while destroyed. - While calling [Queue].Submit([[CommandBuffer]])`.
+
+**Причина.** PixiJS 8.19 в WebGPU (рендерер игры — `preference: "webgpu"`).
+У фильтра свечения рамки ячейки (`equip.js` `setGlow` → `GAME_UI.constGlow` →
+`makeGlowFilter`) свой `UniformGroup` (`glowU`). Ключ кэша GPUBindGroup
+(`renderer.bindGroup._hash`) строится из `_resourceId` ресурсов шейдера, а у
+`UniformGroup` он НЕ меняется, когда GC Pixi (`gcMaxUnusedTime` 60 с) выгружает
+её UBO-`Buffer` (`Buffer.unload()` уничтожает GPUBuffer, но `_resourceId` у
+`UniformGroup` прежний). Фильтр снимается с рамки при уходе курсора
+(`filters = null`), через минуту без использования его буфер выгружается, и
+следующее наведение возвращает из кэша старый GPUBindGroup с УНИЧТОЖЕННЫМ
+GPUBuffer: каждый кадр кадр бракуется Dawn, канвас чёрный. Воспроизведено
+пробой с ускоренным GC (`maxUnusedTime = 800`): до GC экран рисуется, после
+GC и повторного наведения — чёрный (яркость 0), без правки.
+
+**Правка** (`build/scripts/engine/engine.js`, рядом с W418-сторожем): сторож
+`guardWebGPUBufferUnload(app.renderer)` — обёртка `PIXI.Buffer.prototype.unload`:
+если выгружается ЖИВОЙ буфер (GC; у `destroy()` `destroyed = true` выставлен
+до `unload`) — сбросить `renderer.bindGroup._hash`; нужные bind group
+пересоздадутся со свежими GPUBuffer. Для WebGL (нет `bindGroup._hash`) — no-op.
+
+**Проверка.** `for_work/probe_equip_gc.mjs` (WebGPU, мир → окно снаряжения,
+GC ускорен): до правки после GC и повторного наведения скриншот чёрный
+(8,5 КБ, яркость 0), после правки — экран цел (яркость 32,2, как у обычного
+окна снаряжения), кэш bind group после GC сброшен (131 запись вместо 359),
+консоль чистая. `for_work/probe_equip_hover.mjs` — **6/0** (наведение по
+всем ячейкам, ошибок/предупреждений нет). Смоук не гонялся.
 
 ## W434 (2026-12-30) — подсказка значка эффекта над полем (верхний ряд)
 

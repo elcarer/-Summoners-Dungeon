@@ -545,6 +545,30 @@ async function init() {
             return origCreate(group, program, index);
         };
     })(app.renderer);
+    // W435 (баг юзера: наведение на предмет снаряжения чернит экран, в консоли
+    // «[Buffer (unlabeled)] used in submit while destroyed»): PixiJS 8.19 в
+    // WebGPU. У UniformGroup (у каждого фильтра свечения свой) ключ кэша
+    // GPUBindGroup — renderer.bindGroup._hash — строится из _resourceId
+    // ресурсов шейдера, а у UniformGroup он не меняется, когда GC Pixi
+    // (gcMaxUnusedTime 60 с) выгружает её UBO-Buffer (Buffer.unload уничтожает
+    // GPUBuffer). Фильтр свечения ячейки снаряжения снимается с рамки при уходе
+    // курсора, его буфер через минуту выгружается, и следующее наведение
+    // возвращает из кэша старый GPUBindGroup с УНИЧТОЖЕННЫМ GPUBuffer: кадр
+    // бракуется Dawn, канвас чёрный. Лечение: выгрузил GC живой Buffer —
+    // сбросить кэш bind group (нужные пересоздадутся со свежими GPUBuffer).
+    (function guardWebGPUBufferUnload(renderer) {
+        const bg = renderer && renderer.bindGroup;
+        const Buf = globalThis.PIXI && PIXI.Buffer;
+        if (!bg || !bg._hash || !Buf || !Buf.prototype || typeof Buf.prototype.unload !== "function") return;
+        const origUnload = Buf.prototype.unload;
+        Buf.prototype.unload = function () {
+            const res = origUnload.apply(this, arguments);
+            // destroy() ставит destroyed=true ДО unload и буфер уже не вернётся;
+            // выгрузка живого буфера сборщиком мусора — кэш групп устарел
+            if (!this.destroyed) bg._hash = Object.create(null);
+            return res;
+        };
+    })(app.renderer);
     // Единый контейнер МИРА: всё, что живёт в мировых координатах (юниты, эффекты),
     // — внутри него. Камера двигает/масштабирует только этот контейнер, а HUD и
     // оверлеи отладки лежат напрямую в app.stage и остаются неподвижными.

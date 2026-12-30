@@ -50,8 +50,15 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
   запускать параллельно (sim_fast портов не занимает).
 - CDP-драйвер проб — `cdp.mjs` в корне; харнесс — docs/traps.md.
 
-## Текущее состояние (2026-12-30)
+## Текущее состояние (2026-12-31)
 
+- **W435 (баг: наведение на вещь в окне снаряжения чернит экран)** —
+  `engine.js`: сторож `guardWebGPUBufferUnload` — при выгрузке GC Pixi живого
+  `PIXI.Buffer` (у `UniformGroup` фильтра свечения `glowU` UBO-буфер) сбрасывает
+  кэш `renderer.bindGroup._hash`: старый GPUBindGroup держал уничтоженный
+  GPUBuffer («Buffer used in submit while destroyed»), кадр браковался Dawn и
+  канвас чернел. Пробы `for_work/probe_equip_gc.mjs` и `probe_equip_hover.mjs`
+  (6/0). Раздел — `docs/journal.md` W435.
 - **W434 (подсказка значка эффекта над полем)** — renaBoard.js: наведение
   pointermove слушается на oot (фон) и zone (поле) — метки верхнего ряда
   (например «Возврат» на −84) висят ВЫШЕ ows[0], зона поля их не ловила;
