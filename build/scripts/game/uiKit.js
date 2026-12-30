@@ -371,11 +371,24 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         const { CARDS } = globalThis.GAME_DATA;
         const def = CARDS[cardId];
         const c = new PIXI.Container();
+        const K = 495 / 338; // лицо 338 px → эталонная высота
+        const addSub = (x, y) => { // W432: значок подтипа существа (файл ×3)
+            const icon = new PIXI.Sprite(ctx.uiTex(`sub/${def.subtype}.png`));
+            icon.anchor.set(0.5);
+            icon.scale.set(K / 3);
+            icon.position.set(x, y);
+            c.addChild(icon);
+        };
         if (def.img) {
             const face = new PIXI.Sprite(ctx.uiTex(`cards/${def.img}.png`));
             face.anchor.set(0.5);
             face.scale.set(495 / face.texture.height); // к высоте эталонной рубашки
             c.addChild(face);
+            // значок уже впечатан в лицо (main.js), но лицо здесь растянуто —
+            // кладём сверху его же в полном размере, иначе мылится. Карте
+            // dim хватает впечатанного: два слоя вышли бы ярче самой карты
+            const m = !dim && GAME_CARD_DATA.subMark(def);
+            if (m) addSub((m.x - 115) * K, (m.y - 169) * K);
             c.scale.set(scale);
             if (dim) c.alpha = 0.45;
             return c;
@@ -402,6 +415,10 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
         type.position.set(0, -138);
         type.eventMode = "none";
         c.addChild(type);
+        if (def.subtype) { // пара «тип + значок» — по центру
+            type.x = -22;
+            addSub(type.width / 2 + 4, -138 + type.height / 2);
+        }
         const descText = def.type === "unit"
             ? `${def.atk} ⚔   ${def.hp} ♥   ${def.speed} →`
             : GAME_LOC.t(`card.${cardId}.desc`);

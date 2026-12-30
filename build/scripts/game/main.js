@@ -334,9 +334,32 @@
         // лица карт стихий: images/cards/<elem>/<№>.png (def.img в dataCards)
         say("карты…");
         await frame();
+        // W432: значки подтипов существ (Flow, for_work/w432). Новый подтип в
+        // каталоге — сразу и его файл images/ui/sub/<subtype>.png
+        await Promise.all([...new Set(Object.values(GAME_DATA.CARDS)
+            .map((d) => d.subtype).filter(Boolean))].map(async (s) => {
+            uiTextures[`sub/${s}.png`] = await PIXI.Assets.load({
+                src: `./images/ui/sub/${s}.png`,
+                data: { autoGenerateMipmaps: true, scaleMode: "linear" } });
+        }));
+        // значок впечатывается в текстуру лица один раз — и виден везде, где
+        // карту рисуют: рука, сброс, полёт, показ, награды, колода.
+        // willReadFrequently — холст в памяти, а не на видеокарте: Pixi ещё
+        // не раз перечитает лицо (сборка мусора, сброс драйвера)
+        const faceCv = new OffscreenCanvas(230, 338)
+            .getContext("2d", { willReadFrequently: true });
+        faceCv.imageSmoothingQuality = "high";
         for (const def of Object.values(GAME_DATA.CARDS)) {
-            if (def.img) uiTextures[`cards/${def.img}.png`] =
-                await assets.loadTexture(`./images/cards/${def.img}.png`);
+            if (!def.img) continue;
+            const src = (uiTextures[`cards/${def.img}.png`] =
+                await assets.loadTexture(`./images/cards/${def.img}.png`)).source;
+            const m = GAME_CARD_DATA.subMark(def);
+            if (!m) continue;
+            faceCv.drawImage(src.resource, 0, 0);
+            faceCv.drawImage(uiTextures[`sub/${def.subtype}.png`].source.resource,
+                m.x - m.w / 2, m.y - m.h / 2, m.w, m.h);
+            src.resource.close();
+            src.resource = faceCv.canvas.transferToImageBitmap();
         }
         // постройки поля боя (W212): images/structures/<img карты>.png —
         // свой спрайт у каждой карты-постройки (рамка 224×240 = арт ×2, в

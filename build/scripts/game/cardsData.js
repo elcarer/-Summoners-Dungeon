@@ -592,10 +592,23 @@
     const { HEROES, HERO_ORDER, HERO_FOE_ORDER, ELEM_LOGO, MULTI_LOGO } =
         globalThis.GAME_HEROES_DATA;
 
+    // W432 (юзер): значок подтипа на полосе типа лица карты, справа от слова
+    // «призыв» — чтобы было видно, что это за существо. Картинка — images/ui/
+    // sub/<subtype>.png (96×72, то есть ×3 к месту на карте). Место — центр
+    // значка в пикселях лица 230×338; у рамок с иной полосой — своё (по папке)
+    const SUB_AT = { honor_wisdom: [180, 209], multi: [190, 203] };
+    // на этих лицах подтип уже написан словом, места значку нет
+    const SUB_WORD = ["strength/12", "strength/20", "time/341"];
+    function subMark(def) {
+        if (!def.subtype || !def.img || SUB_WORD.includes(def.img)) return null;
+        const [x, y] = SUB_AT[def.img.split("/")[0]] || [190, 215];
+        return { x, y, w: 32, h: 24 };
+    }
+
     // Единая точка данных для инструментов: каталог без логики.
     globalThis.GAME_CARD_DATA = {
         CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS, HERO_STARTER_DECKS,
-        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap,
+        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap, subMark,
         HEROES, HERO_ORDER, HERO_FOE_ORDER, ELEM_LOGO, MULTI_LOGO,
     };
 })();

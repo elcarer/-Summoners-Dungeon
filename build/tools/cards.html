@@ -194,6 +194,12 @@
     }
     #detailClose { position: absolute; top: 8px; right: 10px; font-size: 16px; }
 
+    /* W432: значок подтипа поверх лица (в игре он впечатан в текстуру) */
+    .faceBox { position: relative; align-self: flex-start; }
+    .tile img.sub, .faceBox img.sub, #hoverCard img.sub {
+        position: absolute; border: 0; border-radius: 0; box-shadow: none;
+    }
+
     #toast {
         position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
         background: #3d2f1a; border: 1px solid var(--gold); color: var(--gold);
@@ -525,6 +531,21 @@
                 ? "../images/ui/card_multi_back.png"
                                  : "../images/ui/card_goblin_back.png";
     }
+    // W432: значок подтипа на полосе типа — место общее с игрой (subMark),
+    // здесь в процентах от лица 230×338; box — position: relative/fixed
+    function putSub(box, d) {
+        const old = box.querySelector("img.sub");
+        if (old) old.remove();
+        const m = D.subMark(d);
+        if (!m) return;
+        const img = document.createElement("img");
+        img.className = "sub";
+        img.src = "../images/ui/sub/" + d.subtype + ".png";
+        img.style.width = m.w / 2.3 + "%";
+        img.style.left = (m.x - m.w / 2) / 2.3 + "%";
+        img.style.top = (m.y - m.h / 2) / 3.38 + "%";
+        box.appendChild(img);
+    }
     function renderGrid() {
         const ids = filteredIds();
         const grid = $("grid");
@@ -540,6 +561,7 @@
                 img.src = "../images/cards/" + d.img + ".png";
                 img.loading = "lazy";
                 tile.appendChild(img);
+                putSub(tile, d);
             } else { // служебные токены: рубашка стихии + имя
                 const face = document.createElement("div");
                 face.className = "face";
@@ -784,7 +806,11 @@
         const face = document.createElement("img");
         face.className = "face";
         face.src = d.img ? "../images/cards/" + d.img + ".png" : backOf(d.elem);
-        cols.appendChild(face);
+        const box = document.createElement("div");
+        box.className = "faceBox";
+        box.appendChild(face);
+        putSub(box, d);
+        cols.appendChild(box);
         const info = document.createElement("div");
         info.className = "info";
         const h = document.createElement("h3");
@@ -870,6 +896,7 @@
         const d = CARDS[id];
         if (!d) return;
         hvImg.src = d.img ? "../images/cards/" + d.img + ".png" : backOf(d.elem);
+        putSub(hv, d);
         hv.style.display = "block";
         zoomMove(ev);
     }
