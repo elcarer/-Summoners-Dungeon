@@ -526,6 +526,9 @@
                 B.heroFlags.trapEnergy = { p: false, e: false };
                 B.heroFlags.elementalDraw = { p: false, e: false };
                 B.heroFlags.firstBuilding = { p: false, e: false };
+                // W431: «Вороватый дух» (wis356) — первая сброшенная карта
+                // за этот ход уже была (флаг по стороне хода B.turnSide)
+                B.heroFlags.firstDiscard = { p: false, e: false };
             };
             // «Мастера огня» (spellSixBase, W384; порог 10 — W386): когда сторона
             // наносит ЗАКЛИНАНИЯМИ 10+ урона в одном ходу (сумма ФАКТИЧЕСКОГО

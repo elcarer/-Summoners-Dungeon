@@ -52,6 +52,23 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-30)
 
+- **W431 (карта «Вороватый дух», ядра колод «Ледяная суета» / «Город
+  мудрости» / «Ответный разряд»)** — `cardsWisdom.js` `wis356` (Элементаль
+  1/1 за 1⚡, обычная, Мудрость, `subtype: "elemental"`, `sheet: "spirit"`,
+  `firstDiscardEnergy: true`): когда сбрасывается ПЕРВАЯ карта за ход
+  (любой стороны, только `kind === "discard"`), каждый дух на поле боя даёт
+  владельцу +1⚡ — хук в `noteDiscard` (`arenaCombat.js`), флаг
+  `heroFlags.firstDiscard` по стороне хода (сброс в `heroSpellTurnReset`),
+  `PURGE_DEF_KEYS`/`HW_EFFECT_KEYS`/`COPY_UNIT_ABILITY_KEYS`, вес
+  `aiValue.js` +0.4, локали RU/EN, пулы (`REWARD_POOLS.wisdom` ×3 →
+  `honWis`/`wisTim`; `ENEMY_FILLS.wisdom/honWis/wisTim.common`). Ядра
+  (`dataEncounters.js`): `wisFlurry` 15→16 (+1 `wis356`); `wisCity` 11→12
+  (+1 `wis356`); `hwDischarge` 32 (−1 `hon179` «Луч света», −1 `wis104` «Меч
+  в алтаре», +2 `wis356`). Арт юзера (`cards/wisdom/356.png`) — отдельным
+  артовым коммитом. Стенд `for_work/_w431_test.js` — **28/0**;
+  `ai_smart/check.mjs wis356` — МОДЕЛЬ ЦЕЛА, 80 боёв, 0 сбоев/ошибок, карта
+  сыграна 740 раз (70 % лучше паса). Смоук и лига не гонялись. Раздел —
+  `docs/journal.md` W431, `docs/combat.md`.
 - **W430 (карта «Неверная сборка», ядра колод «Живые кости» / «Архилич» /
   «Учитель тлена», способность «Архилич»)** — `cardsDecay.js` `dec355` (Скелет
   4/1 за 2⚡, редкая, Тлен, `arriveShareAtk`): при приходе существа соседние

@@ -2399,6 +2399,7 @@
                     if (d.fatBelly) s += 0.9; // dec149: растёт от каждой своей смерти
                     if (d.hungryGhost) s += 0.8; // dec328: растёт от каждой потери жизней
                     if (d.discardGrow) s += 0.6; // tim353 (W428): растёт от каждого сброса
+                    if (d.firstDiscardEnergy) s += 0.4; // wis356 (W431): +1⚡ за первый сброс хода
                     if (d.baseHurtGrow) s += 0.8; // tim353 (W428): растёт от урона своей базе
                     if (d.deathKnight) s += 0.7; // dec159: +1⚡ за каждое убийство
                     if (d.spellGrow) s += 1.0; // hon182: растёт от каждого своего заклинания

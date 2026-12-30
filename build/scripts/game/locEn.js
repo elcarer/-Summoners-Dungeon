@@ -456,6 +456,8 @@
             "card.wis344.desc": "The chosen creature gains the «Insight» effect. («Insight» - when this creature takes damage, gain 1 energy and draw 1 card.)",
             "card.wis349.name": "Rune Carve",
             "card.wis349.desc": "Building 0/2. At the start of your turn, play a random Trap from your hand onto a random empty cell of the battlefield (without spending energy)",
+            "card.wis356.name": "Thievish Spirit",
+            "card.wis356.desc": "Elemental 1/1. When the first card of the turn is discarded, gain 1 energy",
             "status.insight.name": "Insight",
             "status.insight.desc": "When this creature takes damage, its owner gains 1 energy and draws 1 card",
             "status.staffRelic.name": "Relic Staff",

@@ -39,6 +39,7 @@
                 "trapStrike", // W425: «Оживший ствол» (grw351)
                 "discardGrow", "baseHurtGrow", // W428: «Машина судного дня» (tim353)
                 "arriveShareAtk", // W430: «Неверная сборка» (dec355)
+                "firstDiscardEnergy", // W431: «Вороватый дух» (wis356)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;

@@ -1594,6 +1594,35 @@
                         punch(v.node);
                     }
                 }
+                // «Вороватый дух» (wis356, W431 — спека юзера): когда
+                // сбрасывается ПЕРВАЯ карта за этот ход (любой стороны;
+                // терминология W97 — только сброс, kind === "discard"),
+                // каждый «Вороватый дух» на поле боя даёт владельцу +1⚡.
+                // «За этот ход» — флаг B.heroFlags.firstDiscard по стороне
+                // хода (B.turnSide): сброс в heroSpellTurnReset (каждый
+                // полуход), переживает снапшот боя и зеркало рассадки
+                // (heroFlags зеркалит watchSwap/swap вместе с turnSide)
+                if (kind === "discard") {
+                    const fdK = ids && ids.length ? ids.length : n;
+                    if (fdK > 0) {
+                        const ts = B.turnSide === "p" ? "p" : "e";
+                        const fd = B.heroFlags.firstDiscard
+                            || (B.heroFlags.firstDiscard = { p: false, e: false });
+                        if (!fd[ts]) {
+                            fd[ts] = true;
+                            for (const v of B.units.slice()) {
+                                if (!v.def.firstDiscardEnergy
+                                    || !B.units.includes(v)) continue;
+                                if (v.side === "p") B.energy += 1;
+                                else B.eEnergy += 1;
+                                const fp = cellXY(v.col, v.row);
+                                floatText(fp.x, fp.y - 60, "+1⚡", 0x8cd0ef);
+                                punch(v.node);
+                                sfx("chpoc");
+                            }
+                        }
+                    }
+                }
                 // «Проклятые артефакты» (dec138): СВОЯ сброшенная карта
                 // запоминается постройкой (ids — карты, реально ушедшие
                 // в сброс; сгоревшие «Сожжением» не считаются). W97:

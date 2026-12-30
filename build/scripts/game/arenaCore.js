@@ -112,6 +112,7 @@
         "trapStrike", // W425: «Оживший ствол» (grw351)
         "baseHurtGrow", "discardGrow", // W428: «Машина судного дня» (tim353)
         "arriveShareAtk", // W430: «Неверная сборка» (dec355)
+        "firstDiscardEnergy", // W431: «Вороватый дух» (wis356)
         "runeSlash", // W387: «Рунный рез» (wis349)
         "seekGoblin", "selfSummonMark", "shotRetreat", "siegeFollow",
         "siegeShot", "skelKing", "slimeGain", "spellAura", "spellGrow",

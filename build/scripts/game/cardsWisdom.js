@@ -344,5 +344,17 @@
         wis349: { type: "building", cost: 1, atk: 0, hp: 2, runeSlash: true,
                   rarity: "rare", elem: "wisdom",
                   color: 0x2e4a72, img: "wisdom/349" },
+        // «Вороватый дух» (wis356, спека юзера): Элементаль 1/1 за 1⚡,
+        // обычная. Когда сбрасывается ПЕРВАЯ карта за этот ход (любой
+        // стороны; терминология W97 — только сброс, kind === "discard"),
+        // владелец духа получает 1⚡ (firstDiscardEnergy — хук в
+        // noteDiscard, arenaCombat; первая за ход — флаг
+        // B.heroFlags.firstDiscard, сброс в heroSpellTurnReset)
+        wis356: { type: "unit", cost: 1, atk: 1, hp: 1, speed: 1,
+                  creature: "goblin", sheet: "spirit",
+                  firstDiscardEnergy: true,
+                  subtype: "elemental", // подтип — по спеке юзера (Элементаль)
+                  rarity: "common", elem: "wisdom",
+                  color: 0x3a6ea8, img: "wisdom/356" },
     };
 })();
