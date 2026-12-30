@@ -540,6 +540,8 @@
         for (const p of map.alchemy || []) rect(p.gx - 3, p.gy - 4, p.gx + 3, p.gy + 3);
         // Тайники древних (W264): футпринт 3×2 + открытая крышка выше
         for (const p of map.caches || []) rect(p.gx - 3, p.gy - 4, p.gx + 3, p.gy + 3);
+        // Мастерские зачарователя (W436): футпринт 4×2 (клетки gx−1…gx+2)
+        for (const p of map.enchanters || []) rect(p.gx - 3, p.gy - 4, p.gx + 4, p.gy + 3);
         MASKS.set(map, m);
         return m;
     }

@@ -18,25 +18,14 @@
 (function () {
     function createDeckScene(ctx) {
         const { scenes, G, ui, uiTex } = ctx;
-        const { CARDS, DECK_MAX, DECK_MIN, DECK_COPIES, ELEM_LOGO, MULTI_LOGO,
-            HEROES, HERO_ORDER, HERO_FOE_ORDER, deckCopiesCap } = globalThis.GAME_DATA;
+        const { CARDS, DECK_MAX, ELEM_LOGO, MULTI_LOGO,
+            HEROES, HERO_ORDER, HERO_FOE_ORDER } = globalThis.GAME_DATA;
+        // предел копий карты в колоде: 3 (deckAny — без предела), одной карте
+        // — 4 с порталом путешественника на поясе (W436, equip.js)
+        const capOf = (id) => globalThis.GAME_EQUIP.copiesCap(G.equip, G.deck, id);
         const { T, fit, button, chip, cardFace, dimBg, scrollPane } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
-        // минимум колоды: открытый мир и ГОРОД живут по DECK_MIN = 12
-        // (стартовые колоды; город — мирная сцена мира, а не данж — W32
-        // юзер: «16 карт+ — правило для подземелья»), подземелья требуют
-        // свои 16+ этаж (просил юзер — dataCards.caveDeckFor); редактор
-        // показывает минимум контекста
-        // W136: минимум КОЛОДЫ ГЕРОЯ (heroesData.deckMin — у мирового босса
-        // «Акралона» 42) перекрывает контекстный, если больше
-        const deckMinNow = () => {
-            const heroMin = heroDef().deckMin || 0;
-            const ctxMin = G.dungeon && !G.dungeon.city
-                ? globalThis.GAME_DATA.caveDeckFor(
-                    G.run && G.run.cave, G.run && G.run.floor ? G.run.floor : 1)
-                : DECK_MIN;
-            return Math.max(ctxMin, heroMin);
-        };
+        const deckMinNow = () => G.deckMinNow(); // минимум колоды контекста (main.js)
         let root = null, leftPane = null, rightPane = null, heroesPane = null;
         let tab = "deck"; // вкладка сцены: «Колода» | «Герои» (просил юзер)
         const heroCards = []; // вкладка «Герои»: {id, node} (тесты)
@@ -250,7 +239,7 @@
                 const col = i % 5, rowI = (i / 5) | 0;
                 const owned = G.collection[id] || 0;
                 const inDeck = countIn(id);
-                const capped = inDeck >= deckCopiesCap(id); // лимит одинаковых (deckAny — без предела)
+                const capped = inDeck >= capOf(id); // лимит одинаковых
                 const elemOk = heroElemOk(id);
                 const canAdd = owned > inDeck && !capped && G.deck.length < DECK_MAX && elemOk;
                 // W116 (юзер): та же центровка, что у колоды — центр средней (3-й)
@@ -588,7 +577,9 @@
             root.addChild(leftPane.node);
             root.addChild(heroHolder);
 
-            const hint = T(t("deck.hint"), 19, 0x8a7c5e, { wordWrap: true, wordWrapWidth: 1140 });
+            const copies = globalThis.GAME_EQUIP.bonus(G.equip, "copies"); // W436
+            const hint = T(t(copies ? "deck.hintCopies" : "deck.hint", { n: copies }), 19, 0x8a7c5e,
+                { wordWrap: true, wordWrapWidth: 1140 });
             hint.anchor.set(0.5, 0);
             hint.position.set(P7.x + 620, 952); // W122 (юзер): по центру окна коллекции
             hint.eventMode = "none";
@@ -715,7 +706,7 @@
                 if (G.deck.length >= DECK_MAX) return false;
                 if (!heroElemOk(id)) return false; // стихия не из героя
                 if (countIn(id) >= (G.collection[id] || 0)) return false;
-                if (countIn(id) >= deckCopiesCap(id)) return false; // не более 3 (deckAny — без предела)
+                if (countIn(id) >= capOf(id)) return false; // лимит одинаковых
                 // источник перелёта — карточка в коллекции (до пересборки)
                 const src = paneCards.right.find((e) => e.id === id);
                 G.deck.push(id);

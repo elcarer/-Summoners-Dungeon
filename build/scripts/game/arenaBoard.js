@@ -917,13 +917,13 @@
                 } });
                 return n;
             };
-            // W264 (юзер): Жезл древних — удар по первому существу
-            // противника за бой (зовёт addUnit после явления из портала)
+            // W264 (юзер): Жезл древних — удар по первым за бой существам
+            // противника (зовёт addUnit после явления из портала)
             A.wandStrike = function wandStrike(u) {
                 if (!B || B.stopped || !B.units.includes(u)) return;
                 const p = cellXY(u.col, u.row);
                 // цифру урона рисует сам damageUnit — здесь только имя жезла
-                floatText(p.x, p.y - 96, "✦ " + GAME_LOC.t("item.art_wand.name"), 0x9fd8ff);
+                floatText(p.x, p.y - 96, "✦ " + GAME_LOC.t(`item.${G.equip.slots.hand}.name`), 0x9fd8ff);
                 fxEvent("spellHit", { x: p.x, y: p.y - 16, color: 0x7fd8ff, scale: 0.8 });
                 punch(u.node);
                 sfx("chpoc");
@@ -1224,12 +1224,13 @@
                 // W264 (юзер): Жезл древних (артефакт героя, надет) — первое
                 // за бой существо ПРОТИВНИКА, пришедшее в игру (любой призыв —
                 // рука, эффекты, жетоны, «Сдвиг»; постройки не считаются),
-                // получает 1 урон — после явления из портала. B.wandReady
-                // ставит arenaScene только при надетом жезле (бой Арены, симы
-                // и проверки ИИ собирают B без поля — жезла нет)
-                if (def.type === "unit" && side === "e" && B.wandReady && !B.watch
+                // получает 1 урон — после явления из портала; W436: Жезл
+                // древних богов — первые три. B.wandLeft ставит arenaScene
+                // только при надетом жезле (бой Арены, симы и проверки ИИ
+                // собирают B без поля — жезла нет)
+                if (def.type === "unit" && side === "e" && B.wandLeft > 0 && !B.watch
                     && B.units.includes(u)) {
-                    B.wandReady = false;
+                    B.wandLeft -= 1;
                     afterArrive(() => wandStrike(u));
                 }
                 // «Носитель пламени» (dstr297, W100 — спека юзера): приходит
@@ -1804,6 +1805,22 @@
                                 sfx("step");
                             });
                         }
+                    }
+                    // W436 (юзер): Сапоги древних богов (надеты) — первое за
+                    // бой существо игрока, пришедшее на поле (любой призыв),
+                    // получает «Скорость 1» — как у «Мятежников» выше, поверх
+                    // своей. B.bootsDash ставит arenaScene
+                    if (def.type === "unit" && side === "p" && B.bootsDash
+                        && !B.watch && !opts.testSummon) {
+                        B.bootsDash = false;
+                        afterArrive(() => {
+                            if (!B.units.includes(u)) return;
+                            const bp = cellXY(u.col, u.row);
+                            floatText(bp.x, bp.y - 96, "» "
+                                + GAME_LOC.t(`item.${G.equip.slots.legs}.name`), 0x9fd8ff);
+                            summonDash(u);
+                            sfx("step");
+                        });
                     }
                     // «Свита вождя» (nonPlaySummonAtk, просил юзер): ваше
                     // существо, пришедшее в игру НЕ в результате прямого

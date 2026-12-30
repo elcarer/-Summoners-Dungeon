@@ -1304,9 +1304,9 @@
                 node.addChild(frame);
                 const titleKey = mode === "trade" ? "trade.discard.title"
                     : mode === "tome" ? "tome.discard.title"
-                    : mode === "medal" ? "medal.discard.title" // W264: Медальон древних
+                    : mode === "medal" ? `item.${G.equip.slots.jewel}.name` // W264: надетый медальон
                     : mode === "ritual" ? "ritual.discard.title" : "discard.title";
-                const title = T(t(titleKey),
+                const title = T(t(titleKey).toUpperCase(),
                     39, 0xf0c96a, { stroke: { color: 0x241505, width: 7.5 } });
                 title.anchor.set(0.5, 0);
                 title.position.set(960, 273);

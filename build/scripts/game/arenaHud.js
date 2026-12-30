@@ -1051,16 +1051,14 @@
                 return G.draftBattle && G.draft ? G.draft.picks : G.deck;
             };
             // Трансмутация (ответ юзера): карта руки, что есть в колоде,
-            // превращается в ДРУГУЮ карту колоды, которой там меньше трёх
-            // (DECK_COPIES). Варианты: [{ i — индекс в руке, id, opts —
+            // превращается в ДРУГУЮ карту колоды, которой там меньше предела
+            // копий (copiesCap, equip.js). Варианты: [{ i — индекс в руке, id, opts —
             // во что можно }] или null (зелье не пьётся). Карты «Склепа»,
             // бесплатного розыгрыша и «Сожжения» не трогаем
             A.transmutePlan = function transmutePlan() {
                 const list = potionDeckList();
                 if (!B || !list || !B.hand.length) return null;
-                const cap = globalThis.GAME_DATA.DECK_COPIES || 3;
-                const capOf = globalThis.GAME_CARD_DATA.deckCopiesCap
-                    || (() => cap);
+                const capOf = (id) => globalThis.GAME_EQUIP.copiesCap(G.equip, list, id);
                 const cnt = {};
                 for (const id of list) cnt[id] = (cnt[id] || 0) + 1;
                 const ys = Object.keys(cnt).filter((id) => CARDS[id] && cnt[id] < capOf(id));
@@ -1124,10 +1122,8 @@
                     const elemOk = c.multi ? c.multi.some((e) => he.includes(e))
                         : he.includes(c.elem);
                     const n = G.deck.filter((x) => x === id).length;
-                    const capId = globalThis.GAME_CARD_DATA.deckCopiesCap
-                        ? globalThis.GAME_CARD_DATA.deckCopiesCap(id)
-                        : D.DECK_COPIES;
-                    toDeck = elemOk && n < capId && G.deck.length < D.DECK_MAX;
+                    toDeck = elemOk && n < globalThis.GAME_EQUIP.copiesCap(G.equip, G.deck, id)
+                        && G.deck.length < D.DECK_MAX;
                     G.collection[id] = (G.collection[id] || 0) + 1;
                     if (toDeck) G.deck.push(id);
                     if (G.persistMeta) G.persistMeta();

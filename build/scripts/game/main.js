@@ -113,6 +113,12 @@
             ...["window", "slot", "seal"].map(async (n) => {
                 uiTextures[`cache/${n}.png`] = await assets.loadTexture(`./images/ui/cache/${n}.png`);
             }),
+            // W436: Мастерская зачарователя (enchant.js) — фон, магический
+            // круг, стрелка; портал путешественника (portal.js) — фон,
+            // воронка, кольцо столицы (Flow — for_work/ench)
+            ...["window", "circle", "arrow", "portal", "vortex", "ring"].map(async (n) => {
+                uiTextures[`enchant/${n}.png`] = await assets.loadTexture(`./images/ui/enchant/${n}.png`);
+            }),
         ]);
         // W396: картина поражения — Шестиглавый сжёг все города (sixHead.js)
         uiTextures["six_lose.jpg"] = await assets.loadTexture("./images/ui/six_lose.jpg");
@@ -293,6 +299,14 @@
         await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO).flatMap((e) => [e, e + "_open"])
             .map(async (k) => {
                 cacheTex[k] = await assets.loadTexture(`./images/objects/cache/${k}.png`);
+            }));
+        // Мастерские зачарователя мира (W436, юзер: своя у каждой стихии
+        // зоны, живые — enchFx.js): images/objects/enchanter/<стихия>.png и
+        // <стихия>_item.png — вещь, парящая над алтарём
+        const enchTex = {};
+        await Promise.all(Object.keys(GAME_DATA.ELEM_LOGO)
+            .flatMap((e) => [e, e + "_item"]).map(async (k) => {
+                enchTex[k] = await assets.loadTexture(`./images/objects/enchanter/${k}.png`);
             }));
         // кучки золота открытого мира (W199; арт W255 — Flow, кучка монет
         // с тенью по силуэту): 64×39, ширина = 2 клетки
@@ -870,6 +884,9 @@
                     // W264: вскрытые Тайники древних (ключ «gx:gy» → id
                     // найденного артефакта; найденное вычеркнуто из выпадения)
                     caches: {},
+                    // W436: Мастерские зачарователя, что уже улучшили вещь
+                    // (ключ «gx:gy» → id новой вещи) — одна вещь на мастерскую
+                    ench: {},
                     // W220: открытые двухцветные подземелья (ключ — id
                     // данжа): первый вход забирает ресурсы, дальше — нет
                     cavesOpen: {},
@@ -987,6 +1004,8 @@
                     worldAlch: this.world.alch ? { ...this.world.alch } : null,
                     // W264: вскрытые Тайники древних (ключ «gx:gy» → артефакт)
                     worldCaches: this.world.caches ? { ...this.world.caches } : null,
+                    // W436: отработавшие мастерские (ключ «gx:gy» → новая вещь)
+                    worldEnch: this.world.ench ? { ...this.world.ench } : null,
                     // W220: открытые двухцветные подземелья
                     worldCavesOpen: this.world.cavesOpen
                         ? { ...this.world.cavesOpen } : null,
@@ -1115,6 +1134,19 @@
                 this.persistMeta(); // колода активного героя — она же G.deck
                 return id;
             },
+            // минимум колоды там, где игрок сейчас (редактор колоды; W436 —
+            // и окно снаряжения): открытый мир и ГОРОД живут по DECK_MIN = 12
+            // (стартовые колоды; город — мирная сцена мира, а не данж — W32
+            // юзер: «16 карт+ — правило для подземелья»), подземелья требуют
+            // свои 16+ этаж (dataCards.caveDeckFor). W136: минимум колоды
+            // ГЕРОЯ (heroesData.deckMin — у «Акралона» 42) перекрывает, если больше
+            deckMinNow() {
+                const D = globalThis.GAME_DATA;
+                const heroMin = (D.HEROES[this.heroId] || D.HEROES.gorbag).deckMin || 0;
+                return Math.max(heroMin, this.dungeon && !this.dungeon.city
+                    ? D.caveDeckFor(this.run && this.run.cave, this.run && this.run.floor ? this.run.floor : 1)
+                    : D.DECK_MIN);
+            },
             // Итог поражения после потери карты (просил юзер): колода меньше
             // минимума этажа — «deck» (запереть игрока в редакторе колоды
             // до сбора минимума); набрать минимум нельзя даже из коллекции
@@ -1217,6 +1249,7 @@
             towerTex,    // башни мира images/objects/towers/<стихия>{,_flag} (W225)
             alchTex,     // дома алхимика мира images/objects/alchemy/<стихия> (W254)
             cacheTex,    // Тайники древних images/objects/cache/<стихия>[_open] (W264)
+            enchTex,     // Мастерские зачарователя images/objects/enchanter/<стихия>[_item] (W436)
             goldPileTex, // кучки золота мира images/resources/gold_pile.png
             starGateTex, // вход «Путь звезды» images/objects/star_gate.png (W233)
             cityTex,     // спрайты городов мира images/sities/<стихия>/{0,1}
@@ -1355,6 +1388,8 @@
                 alch: r.worldAlch || {},
                 // W264: вскрытые Тайники древних
                 caches: r.worldCaches || {},
+                // W436: отработавшие Мастерские зачарователя
+                ench: r.worldEnch || {},
                 // W220: открытые двухцветные подземелья (плата уже внесена)
                 cavesOpen: r.worldCavesOpen || null,
                 heroPos: r.worldPos || null,

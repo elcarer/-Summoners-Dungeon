@@ -39,17 +39,30 @@
         // сумка) — bonus(eq, поле): vision — клеток обзора героя в мире
         // (world.js revealFog), speed — доля скорости героя в мире (ctrlSpeed),
         // baseHp — жизни базы игрока в бою и их максимум (arenaScene),
-        // medal — в начале боя добор и замешать карту с руки в колоду
-        // (arenaScene + панель arenaHand «medal»), wand — урон первому
-        // существу противника за бой (arenaBoard addUnit), portal — перенос
-        // ко входу в столицу стихии героя из ячейки пояса в открытом мире
-        // (world.js usePortal), cd — перезарядка в днях мира (eq.ready)
-        art_helm: { slot: "head", icon: "art_helm", vision: 2 },
-        art_boots: { slot: "legs", icon: "art_boots", speed: 0.1 },
-        art_armor: { slot: "body", icon: "art_armor", baseHp: 1 },
-        art_medal: { slot: "jewel", icon: "art_medal", medal: 1 },
-        art_wand: { slot: "hand", icon: "art_wand", wand: 1 },
-        art_portal: { slot: "belt", icon: "art_portal", portal: true, cd: 50 },
+        // medal — в начале боя добор стольких карт, затем medalBack карт с
+        // руки замешать в колоду (arenaScene + панель arenaHand «medal»),
+        // wand — урон первым wandN существам противника за бой (arenaBoard
+        // addUnit), portal — перенос ко входу в столицу из ячейки пояса в
+        // открытом мире: "own" — стихии героя, "any" — любой на выбор
+        // (world.js usePortal), cd — перезарядка в днях мира (eq.ready).
+        // up — во что вещь улучшает Мастерская зачарователя (W436)
+        art_helm: { slot: "head", icon: "art_helm", vision: 2, up: "god_helm" },
+        art_boots: { slot: "legs", icon: "art_boots", speed: 0.1, up: "god_boots" },
+        art_armor: { slot: "body", icon: "art_armor", baseHp: 1, up: "god_armor" },
+        art_medal: { slot: "jewel", icon: "art_medal", medal: 1, medalBack: 1, up: "god_medal" },
+        art_wand: { slot: "hand", icon: "art_wand", wand: 1, wandN: 1, up: "god_wand" },
+        art_portal: { slot: "belt", icon: "art_portal", portal: "own", cd: 50, up: "god_portal" },
+        // W436 (юзер): улучшенные вещи «древних богов» — только из мастерской
+        // (enchant.js). Новые поля: foeHand — на столько карт меньше стартовая
+        // рука противника (arenaScene), firstDash — первое за бой своё
+        // существо получает «Скорость 1» (arenaBoard addUnit), copies —
+        // предел копий ОДНОЙ карты колоды (copiesCap ниже)
+        god_helm: { slot: "head", icon: "god_helm", vision: 3, foeHand: 1 },
+        god_boots: { slot: "legs", icon: "god_boots", speed: 0.15, baseHp: 3, firstDash: 1 },
+        god_armor: { slot: "body", icon: "god_armor", baseHp: 3 },
+        god_medal: { slot: "jewel", icon: "god_medal", medal: 2, medalBack: 1 },
+        god_wand: { slot: "hand", icon: "god_wand", wand: 1, wandN: 3 },
+        god_portal: { slot: "belt", icon: "god_portal", portal: "any", cd: 50, copies: 4 },
     };
     // зелья, которые варит алхимик (порядок — как в спеке юзера)
     const ALCH_POTIONS = ["potion_regen", "potion_shot", "potion_draw",
@@ -61,11 +74,13 @@
     // вещь пьётся в бою с пояса (лечение или эффект глотка)
     const drinkable = (id) => !!(id && ITEMS[id] && (ITEMS[id].heal || ITEMS[id].fx));
     // подстановки текстов вещи: {n} — сила, {t} — ходов; W264: {p} —
-    // процент скорости, {d} — дней перезарядки
+    // процент скорости, {d} — дней перезарядки; W436: {k} — скольких
+    // существ бьёт жезл, {h} — карт меньше у противника, {c} — копий карты
     const vars = (id) => {
         const it = ITEMS[id] || {};
         return { n: it.heal || it.n || it.vision || it.baseHp || it.medal || it.wand || 0,
-            t: it.turns || 0, p: Math.round((it.speed || 0) * 100), d: it.cd || 0 };
+            t: it.turns || 0, p: Math.round((it.speed || 0) * 100), d: it.cd || 0,
+            k: it.wandN || 0, h: it.foeHand || 0, c: it.copies || 0 };
     };
     // W264: сумма поля key по НАДЕТЫМ вещам (ячейки куклы; сумка не в счёт)
     function bonus(eq, key) {
@@ -79,6 +94,42 @@
     }
     // надета ли вещь id (в любой ячейке куклы)
     const worn = (eq, id) => !!(eq && eq.slots && SLOTS.some((k) => eq.slots[k] === id));
+    // W436 (юзер): сколько копий карты id можно держать в колоде deck. Вещь с
+    // copies (портал путешественника на поясе) поднимает предел одной карте
+    // колоды: если лишняя копия уже есть у другой карты, здесь — обычный
+    // предел. Читают редактор колоды, зелья боя (arenaHud) и награда q1
+    const countOf = (deck) => {
+        const n = {};
+        for (const id of deck) n[id] = (n[id] || 0) + 1;
+        return n;
+    };
+    function copiesCap(eq, deck, id) {
+        const capOf = globalThis.GAME_DATA.deckCopiesCap, cap = capOf(id);
+        const top = bonus(eq, "copies");
+        if (top <= cap) return cap;
+        const n = countOf(deck);
+        for (const c in n) if (c !== id && n[c] > capOf(c)) return cap;
+        return top;
+    }
+    // копии сверх предела (вещь с copies сняли) уходят из колод всех героев
+    // обратно в коллекцию — она считает и вложенные копии. Колода активного
+    // героя стала бы меньше минимума (бой с такой запрещён, редактор запер бы
+    // игрока) — ничего не трогаем: { short: id }. Иначе { out: [id…] }
+    function dropExtra(G) {
+        const list = [];
+        for (const deck of Object.values(G.heroDecksOf())) {
+            const n = countOf(deck);
+            for (const id in n) {
+                const over = n[id] - copiesCap(G.equip, deck, id);
+                if (over <= 0) continue;
+                if (deck === G.deck && deck.length - over < G.deckMinNow()) return { short: id };
+                for (let i = 0; i < over; i++) list.push([deck, id]);
+            }
+        }
+        for (const [deck, id] of list) deck.splice(deck.lastIndexOf(id), 1);
+        if (list.length) G.persistMeta();
+        return { out: [...new Set(list.map((x) => x[1]))] };
+    }
     // W264: перезарядка вещи — сколько дней мира осталось (0 — готова);
     // eq.ready[id] — день мира, с которого вещь снова применяется
     const cdLeft = (eq, id, days) =>
@@ -142,7 +193,9 @@
     };
     const BAG = { x: 789, y: 251 }; // левый верх сетки сумки (5×4)
     const INFO = { x: 1390, y: 251, w: 330 }; // колонка описания правее сумки
-    const FOOT = { x: 1252, y: 751, w: 930 }; // строки подсказок под сумкой
+    // строки подсказок — под сумкой, по её ширине (W436: колонка описания
+    // нужна до низа ниши — тексты улучшенных вещей длиннее)
+    const FOOT = { x: 1073, y: 728, w: 568 };
     const bagXY = (i) => ({
         x: BAG.x + (i % BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
         y: BAG.y + Math.floor(i / BAG_COLS) * (CELL_S + CELL_GAP) + CELL_S / 2,
@@ -291,15 +344,15 @@
             stroke: { color: 0x1c1207, width: 3 } });
         infoState.anchor.set(0.5, 0);
         infoState.eventMode = "none";
-        const hintT = T("", 22, 0xef9f8c, { stroke: { color: 0x1c1207, width: 4 } });
-        hintT.anchor.set(0.5);
+        const hintT = T("", 22, 0xef9f8c, { stroke: { color: 0x1c1207, width: 4 },
+            wordWrap: true, wordWrapWidth: FOOT.w, breakWords: true, align: "center", lineHeight: 27 });
+        hintT.anchor.set(0.5, 0);
         hintT.position.set(FOOT.x, FOOT.y);
         hintT.eventMode = "none";
         const helpT = T(t(locked ? "equip.helpBattle" : "equip.help"), 20, 0xbfae87,
             { stroke: { color: 0x1c1207, width: 3 }, wordWrap: true, wordWrapWidth: FOOT.w,
                 breakWords: true, align: "center", lineHeight: 26 });
         helpT.anchor.set(0.5, 0);
-        helpT.position.set(FOOT.x, FOOT.y + 26);
         helpT.eventMode = "none";
         info.addChild(infoIcon, infoName, infoKind, infoDesc, infoState, hintT, helpT);
         // actBtn2 — вторая кнопка «Снять» под «Применить» (W264, портал)
@@ -388,7 +441,7 @@
                     info.addChild(actBtn);
                     if (two) {
                         actBtn2 = button(ctx, { tex: "button_menu.png", label: t("equip.btn.take"),
-                            x: ACT.x, y: ACT.y3, scale: 0.8, fontSize: 40,
+                            x: ACT.x, y: ACT.y, scale: 0.8, fontSize: 40,
                             onTap: () => doAction("take") });
                         info.addChild(actBtn2);
                     }
@@ -400,6 +453,7 @@
                 actBtn.alpha = why ? 0.55 : 1;
             }
             hintT.text = hint;
+            helpT.position.set(FOOT.x, FOOT.y + (hint ? hintT.height + 8 : 14));
         }
         // жёлтое свечение рамки (шейдер кнопок — правило UI W22): фильтр
         // создаётся лениво и висит только на подсвеченных ячейках
@@ -438,12 +492,32 @@
             hint = key ? t(key) : "";
             renderInfo();
         }
-        function changed() {
+        function changed(note) {
             changedAny = true;
             if (ctx.sfx) ctx.sfx();
-            hint = "";
+            hint = note || "";
             refresh();
             if (opts.onChange) opts.onChange();
+        }
+        // W436: переложить вещи (act → false или причина-ключ отказа). Сняли
+        // вещь, державшую четвёртую копию карты, — копия уходит из колоды в
+        // коллекцию; колоде нельзя худеть — перемена отменяется
+        function commit(act) {
+            const slots = { ...eq.slots }, bag = eq.bag.slice();
+            const r = act();
+            if (r) { say(r); return false; }
+            const x = dropExtra(G);
+            const name = (id) => t(`card.${id}.name`);
+            if (x.short) {
+                Object.assign(eq.slots, slots);
+                eq.bag.splice(0, eq.bag.length, ...bag);
+                hint = t("equip.hint.copyMin", { name: name(x.short), min: G.deckMinNow() });
+                refresh();
+                return false;
+            }
+            sel = null;
+            changed(x.out.length ? t("equip.hint.copyOut", { name: x.out.map(name).join("», «") }) : "");
+            return true;
         }
         function doAction(which) {
             if (!sel) return;
@@ -459,10 +533,8 @@
                 if (r !== true) say(r || null);
                 return;
             }
-            const r = quick(eq, sel);
-            if (r) { say(r); return; }
-            sel = null;
-            changed();
+            const loc = sel;
+            commit(() => quick(eq, loc));
         }
         function tap(loc) {
             const now = performance.now();
@@ -470,10 +542,7 @@
             lastTap = dbl ? null : { loc, t: now };
             if (dbl && at(eq, loc)) {
                 if (locked) { say("equip.hint.battle"); return; }
-                const r = quick(eq, loc);
-                if (r) { say(r); return; }
-                sel = null;
-                changed();
+                commit(() => quick(eq, loc));
                 return;
             }
             hint = "";
@@ -483,9 +552,7 @@
         }
         function dropOn(from, to) {
             if (!to || sameLoc(from, to)) { refresh(); return; }
-            if (move(eq, from, to)) { sel = null; changed(); return; }
-            say("equip.hint.notHere");
-            renderCells();
+            if (!commit(() => (move(eq, from, to) ? false : "equip.hint.notHere"))) renderCells();
         }
 
         node.on("globalpointermove", (e) => {
@@ -616,14 +683,35 @@
     // действия — внизу колонки описания
     const TITLE = { x: 960, y: 121, w: 240 };
     const EXIT = { x: 960, y: 1017 };
-    // y2/y3 (W264) — «Применить» и «Снять» столбиком у вещи с применением
-    const ACT = { x: INFO.x + INFO.w / 2, y: 690, y2: 623, y3: 695 };
+    // y2 (W264) — «Применить» над «Снять» у вещи с применением
+    const ACT = { x: INFO.x + INFO.w / 2, y: 846, y2: 774 };
 
     globalThis.GAME_EQUIP = {
         SLOTS, ITEMS, BAG_N, BAG_COLS, BAG_ROWS, WIN, ALCH_POTIONS, CACHE_LOOT,
         HUD_DX: 84, // медальон в HUD мира/подземелья — левее шестерёнки на столько
         fresh, at, fits, move, quick, consume, sameLoc, drinkable, vars,
         bonus, worn, cdLeft, // W264: бонусы надетых артефактов, перезарядка
+        copiesCap, dropExtra, // W436: четвёртая копия карты в колоде
+        // W436: улучшить вещь на её месте loc (ячейка куклы или сумки) — старая
+        // исчезает, на её месте новая (перезарядка у новой своя — с нуля)
+        upgrade(eq, loc) {
+            const it = ITEMS[at(eq, loc)];
+            if (!it || !it.up) return null;
+            put(eq, loc, it.up);
+            return it.up;
+        },
+        // все вещи игрока, которые можно улучшить: [{ loc, id }] — сперва
+        // надетые (порядок куклы), затем сумка
+        upgradable(eq) {
+            const out = [];
+            const add = (loc) => {
+                const id = at(eq, loc);
+                if (id && ITEMS[id] && ITEMS[id].up) out.push({ loc, id });
+            };
+            for (const k of SLOTS) add({ slot: k });
+            for (let i = 0; i < eq.bag.length; i++) add({ bag: i });
+            return out;
+        },
         // W254: положить вещь в первую свободную ячейку сумки (крафт
         // алхимика) — индекс ячейки или -1 (сумка полна)
         give(eq, id) {

@@ -72,7 +72,8 @@
     const KIND_SIZE = { town: { w: 5, h: 3 }, capital: { w: 5, h: 4 },
         dungeon: { w: 6, h: 4 }, tower: { w: 3, h: 3 },
         alch: { w: 3, h: 2 }, // W254: дом алхимика (не POI — map.alchemy)
-        cache: { w: 3, h: 2 } }; // W264: Тайник древних (не POI — map.caches)
+        cache: { w: 3, h: 2 }, // W264: Тайник древних (не POI — map.caches)
+        ench: { w: 4, h: 2 } }; // W436: Мастерская зачарователя (map.enchanters)
     // минимальная дистанция между якорями POI зоны (просил юзер ×2 к
     // редкости на карте вдвое больше: было 15 на карте 192×128)
     const MIN_POI_DIST = 30;
@@ -179,6 +180,7 @@
             case "tower": return [gx - 2, gy - 6, gx + 2, gy]; // ≤90×178, флаг, огонь
             case "alch": return [gx - 2, gy - 5, gx + 2, gy]; // 120×≤138, дым
             case "cache": return [gx - 2, gy - 4, gx + 2, gy]; // ≤118×118
+            case "ench": return [gx - 2, gy - 4, gx + 3, gy]; // ≤164×127
             case "gold": return [gx, gy - 1, gx + 1, gy]; // 64×39 на 2×1
             case "starGate": return [gx - 3, gy - 9, gx + 3, gy]; // 168×289 + имя
             default: return [gx, gy, gx, gy]; // ресурс 1×1
@@ -1444,6 +1446,7 @@
         // место — objFits (W265: заменило «от якорей POI ≥ 10»)
         const alchemy = [];
         const caches = []; // W264: Тайники древних — 8h2 в том же блоке
+        const enchanters = []; // W436: Мастерские зачарователя — 8h3 там же
         {
             const AS = KIND_SIZE.alch;
             const POTS =["potion_regen", "potion_shot", "potion_draw",
@@ -1526,6 +1529,24 @@
                 const { x, y } = cand[(rng() * cand.length) | 0];
                 caches.push({ gx: x, gy: y, elem: ELEMS[k] });
                 put("cache", CS, x, y);
+            }
+
+            // ── 8h3. Мастерские зачарователя (W436, юзер): по ОДНОЙ в зоне
+            // каждой стихии, футпринт KIND_SIZE.ench; правила места — как у
+            // тайников 8h2, от домов алхимика и тайников ≥ 12 клеток
+            const ES = KIND_SIZE.ench;
+            for (let k = 0; k < ELEMS.length; k++) {
+                const cand = [];
+                for (let y = 4; y < H - 4; y++)
+                    for (let x = 4; x < W - 4; x++)
+                        if (zone[y * W + x] === k && okAt("ench", ES, x, y, k)
+                            && ![...alchemy, ...caches].some((h) =>
+                                Math.hypot(h.gx - x, h.gy - y) < 12))
+                            cand.push({ x, y });
+                if (!cand.length) continue; // тесная зона — мастерской нет
+                const { x, y } = cand[(rng() * cand.length) | 0];
+                enchanters.push({ gx: x, gy: y, elem: ELEMS[k] });
+                put("ench", ES, x, y);
             }
         }
 
@@ -1646,6 +1667,7 @@
             for (const p of pois) banSprite(p.kind, p.gx, p.gy);
             for (const h of alchemy) banSprite("alch", h.gx, h.gy);
             for (const c of caches) banSprite("cache", c.gx, c.gy);
+            for (const e of enchanters) banSprite("ench", e.gx, e.gy);
             for (const p of goldPiles) banSprite("gold", p.gx, p.gy);
             for (const p of resNodes) banSprite("res", p.gx, p.gy);
             for (const s of Object.values(spawn)) {
@@ -1700,6 +1722,7 @@
             resNodes, // W200: ресурсы стихий — по 3 на зону (1×1, res_*.png)
             alchemy, // W254: дома алхимика — по одному на зону ({gx, gy, elem, potion})
             caches, // W264: Тайники древних — по одному на зону ({gx, gy, elem})
+            enchanters, // W436: Мастерские зачарователя — по одной на зону ({gx, gy, elem})
             gateFix, // W266: страховочных дорог к аркам/воротам вне досягаемости
             centers: centers.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y) })),
         };

@@ -192,6 +192,8 @@
         violet: (r, g, b, a) => a > 100 && b > 100 && b - r > 35 && r - g > -6,
         // W264: пурпурная печать тайника Времени (лёд голубее: у него r < g)
         purple: (r, g, b, a) => a > 150 && b > 150 && b - g > 60 && r - g > 30,
+        // W436: лаймовые руны и круг алтаря Роста (светлее toxic)
+        lime: (r, g, b, a) => a > 200 && g > 160 && g - b > 70 && g - r > 12,
     };
 
     // ── ТАБЛИЦА ГОРОДОВ ───────────────────────────────────────────────
@@ -1011,18 +1013,18 @@
     // одно и то же; у зданий города k = 0.5).
     // Возвращает запись для tick или null (нет данных — объект статичен)
     function decorate(c, sp, poi, kind) {
-        const cave = kind === "cave", bld = kind === "bld", alch = kind === "alch";
-        const cache = kind === "cache"; // W264: Тайник древних (cacheFx.js)
+        const cave = kind === "cave", bld = kind === "bld";
+        // места мира с окном (world.js sites): дом алхимика (alchFx.js),
+        // Тайник древних (cacheFx.js), Мастерская зачарователя (enchFx.js)
+        const site = { alch: API.ALCH, cache: API.CACHE, ench: API.ENCH }[kind];
         const items = cave ? CAVE[poi.cave]
             : bld ? API.BLD[poi.elem] && API.BLD[poi.elem][poi.type]
-            : alch ? API.ALCH[poi.elem] // W254: дом алхимика (alchFx.js)
-            : cache ? API.CACHE[poi.elem]
+            : site ? site[poi.elem]
             : ART[poi.elem] && ART[poi.elem][kind];
         if (!items || !items.length || !sp || !sp.texture || !globalThis.PIXI) return null;
         const T = textures();
         const K = kit(cave ? "cave|" + poi.cave : bld ? "bld|" + poi.elem + "|" + poi.type
-            : alch ? "alch|" + poi.elem : cache ? "cache|" + poi.elem
-            : poi.elem + "|" + kind, items, sp.texture);
+            : site ? kind + "|" + poi.elem : poi.elem + "|" + kind, items, sp.texture);
         sp.texture = K.body;
         const k = sp.scale.x, W = K.body.width, H = K.body.height;
         // пиксель арта → координаты контейнера — от позиции и анкера
@@ -1810,7 +1812,8 @@
 
     // BLD (W231) — таблица зданий городов, наполняет cityBldFx.js;
     // ALCH (W254) — дома алхимика мира по стихиям, наполняет alchFx.js
-    // CACHE (W264) — Тайники древних мира по стихиям, наполняет cacheFx.js
-    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, ALCH: {}, CACHE: {}, PAL, PRED, FLAG, waveFlag,
-        decorate, tick, kit, kits: () => kits };
+    // CACHE (W264) — Тайники древних мира по стихиям, наполняет cacheFx.js;
+    // ENCH (W436) — Мастерские зачарователя по стихиям, наполняет enchFx.js
+    const API = globalThis.GAME_CITYFX = { ART, CAVE, BLD: {}, ALCH: {}, CACHE: {}, ENCH: {},
+        PAL, PRED, FLAG, waveFlag, decorate, tick, kit, kits: () => kits };
 })();

@@ -1,7 +1,7 @@
 // ТАЙНИК ДРЕВНИХ — окно жертвы карт и выпадения артефакта (W264, юзер)
 // → globalThis.GAME_CACHE.
 // Тайник стоит в каждой зоне стихии (worldGen.js 8h2, map.caches). Подход
-// героя (world.js cacheTick) открывает окно: печать тайника снимает жертва
+// героя (world.js siteTick) открывает окно: печать тайника снимает жертва
 // трёх ЛЮБЫХ карт коллекции — свободных копий, не вложенных в колоду (как
 // сдача коллекционеру W86 и продажа в магазине): клик по карте сетки кладёт
 // копию в ячейку жертвы, клик по ячейке возвращает её. «Открыть тайник» —
@@ -533,7 +533,7 @@
     }
 
     globalThis.GAME_CACHE = {
-        NEED, GLOW, key, opened, remaining, freeOf, freeTotal, why, open, build,
+        NEED, GLOW, haloTex, key, opened, remaining, freeOf, freeTotal, why, open, build,
         show, close,
         isOpen: () => !!cur,
         current: () => (cur ? cur.win : null),

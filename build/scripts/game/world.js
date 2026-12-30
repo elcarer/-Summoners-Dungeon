@@ -71,12 +71,10 @@
     const CFX = globalThis.GAME_CITYFX; // живые города (worldCityFx.js, W226)
     const SIX = globalThis.GAME_SIX; // Шестиглавый: налёты и пепелища (sixHead.js, W396)
     const ENDING = globalThis.GAME_ENDING; // концовка игры (ending.js, W397)
-    // W254 (юзер): Дом алхимика — подход ближе ALCH_NEAR клеток к футпринту
-    // открывает окно «Алхимия»; снова — только после отхода дальше ALCH_FAR
-    const ALCH_NEAR = 1.2, ALCH_FAR = 2.2;
-    // W264 (юзер): Тайник древних — подход ближе CACHE_NEAR клеток к
-    // футпринту открывает окно тайника; снова — после отхода дальше CACHE_FAR
-    const CACHE_NEAR = 1.2, CACHE_FAR = 2.2;
+    // места с окном (юзер): Дом алхимика (W254), Тайник древних (W264),
+    // Мастерская зачарователя (W436) — подход ближе SITE_NEAR клеток к
+    // футпринту открывает окно; снова — только после отхода дальше SITE_FAR
+    const SITE_NEAR = 1.2, SITE_FAR = 2.2;
     const TOWER_ART = {
         strength: { flag: [3, -165], fires: [[-30, -47, 9, 1]], pal: null }, // факел на столбе
         growth: { flag: [3, -133], fires: [[-24, -102, 8.5, 1]], pal: null }, // факел в лозе
@@ -192,12 +190,17 @@
         let towerFlags = []; // флаги башен (W225): { node, buf, base, w, vx, ph }
         let cityFx = []; // живые города (W226): записи GAME_CITYFX.decorate
         let caveFx = []; // живые входы подземелий (W227): записи того же decorate
-        let alchFx = []; // живые дома алхимика (W254): записи того же decorate
-        let alchNodes = null; // [{node, h}] — дома алхимика (W254)
-        let alchNear = null; // ключ дома, у которого герой стоит (окно уже было)
-        let cacheFx = []; // живые Тайники древних (W264): записи decorate
-        let cacheNodes = null; // [{node, h}] — Тайники древних (W264)
-        let cacheNear = null; // ключ тайника, у которого герой стоит
+        // места с окном по подходу героя: дома алхимика (W254), Тайники
+        // древних (W264), Мастерские зачарователя (W436). list — поле карты,
+        // make/open — узел и окно места; nodes — [{node, h}], fx — живые
+        // эффекты (записи decorate), near — ключ места, у которого герой
+        // стоит (окно уже было)
+        const site = (list, make, open) => ({ list, make, open, nodes: null, fx: [], near: null });
+        const sites = {
+            alch: site("alchemy", makeAlch, openAlch),
+            cache: site("caches", makeCache, openCache),
+            ench: site("enchanters", makeEnch, openEnch),
+        };
         let pileNodes = null; // [{node,p}] — не подобранные кучки золота (W199)
         let resNodes = null; // [{node,p}] — не собранные ресурсы стихий (W200)
         let treeCount = 0; // деревьев построено (тесты)
@@ -707,7 +710,7 @@
             if (!fogSeen || gx < 0 || gy < 0 || gx >= map.w || gy >= map.h)
                 return false;
             let changed = false;
-            const r = radius > 0 ? radius : viewR(), r2 = r * r; // W264: шлем +2
+            const r = radius > 0 ? radius : viewR(), r2 = r * r; // W264: шлем +2, W436: +3
             for (let y = Math.max(0, gy - r); y <= Math.min(map.h - 1, gy + r); y++) {
                 const dy = y - gy;
                 for (let x = Math.max(0, gx - r); x <= Math.min(map.w - 1, gx + r); x++) {
@@ -984,155 +987,162 @@
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
         }
-        // Дом алхимика (W254, юзер): свой спрайт у каждой стихии зоны
-        // (images/objects/alchemy/<стихия>.png, Flow), футпринт
-        // KIND_SIZE.alch, анкер — низ футпринта; живой — пламя под котлом,
-        // пар, дым из трубы, свет окон, магическая пыль (таблица
-        // GAME_CITYFX.ALCH, alchFx.js; очередь alchFx). Подписи нет;
-        // подход героя открывает окно «Алхимия» (alchTick → alchemy.js)
-        function makeAlch(h) {
+        // узел места kind (sites): спрайт низом на футпринте KIND_SIZE[kind];
+        // fxKind — таблица живых эффектов worldCityFx.js (null — статичный).
+        // Подписи нет
+        function makeSite(kind, h, tex, fxKind) {
             const c = new PIXI.Container();
-            const s = GEN.KIND_SIZE.alch;
+            const s = GEN.KIND_SIZE[kind];
             const x0 = h.gx - ((s.w - 1) >> 1), y0 = h.gy - (s.h - 1);
-            const sp = new PIXI.Sprite(ctx.alchTex[h.elem]);
+            const sp = new PIXI.Sprite(tex);
             sp.anchor.set(0.5, 1);
             c.addChild(sp);
-            const r = CFX.decorate(c, sp, h, "alch");
-            if (r) alchFx.push(r);
-            c.label = "alch:" + h.elem;
+            const r = fxKind && CFX.decorate(c, sp, h, fxKind);
+            if (r) sites[kind].fx.push(r);
+            c.label = kind + ":" + h.elem;
             c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
             c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
             return c;
         }
-        // расстояние героя (px мира) до футпринта дома алхимика, в клетках
-        function alchDist(h, hx, hy) {
-            const s = GEN.KIND_SIZE.alch;
+        // расстояние героя (px мира) до футпринта места, в клетках
+        function siteDist(kind, h, hx, hy) {
+            const s = GEN.KIND_SIZE[kind];
             const x0 = (h.gx - ((s.w - 1) >> 1)) * TS, y0 = (h.gy - s.h + 1) * TS;
             const dx = Math.max(x0 - hx, 0, hx - (x0 + s.w * TS));
             const dy = Math.max(y0 - hy, 0, hy - (y0 + s.h * TS));
             return Math.hypot(dx, dy) / TS;
         }
-        // W254 (юзер): подход к дому алхимика (ближе ALCH_NEAR клетки к
-        // футпринту) открывает окно «Алхимия» с зельем этого дома — один
-        // раз на подход: «Уйти» — окно снова откроется, когда герой отойдёт
-        // (дальше ALCH_FAR) и вернётся; сварено — дом только напоминает,
-        // что зелье уже сварено. Модальное окно — герой стоит (questModal)
-        function alchTick(hx, hy) {
-            if (!alchNodes || !alchNodes.length) return;
-            if (alchNear) {
-                const an = alchNodes.find((a) => a.h.gx + ":" + a.h.gy === alchNear);
-                if (!an || alchDist(an.h, hx, hy) > ALCH_FAR) alchNear = null;
+        // точка надписи над местом (px мира)
+        const siteTop = (kind, h) => ({
+            x: (h.gx + 0.5) * TS, y: (h.gy - GEN.KIND_SIZE[kind].h - 1.5) * TS });
+        // подход героя к месту открывает его окно — один раз на подход:
+        // «Уйти» — окно снова откроется, когда герой отойдёт (дальше
+        // SITE_FAR) и вернётся. Окна модальные — герой стоит (questModal)
+        function siteTick(kind, hx, hy) {
+            const S = sites[kind];
+            if (!S.nodes || !S.nodes.length) return;
+            const keyOf = (h) => h.gx + ":" + h.gy;
+            if (S.near) {
+                const n = S.nodes.find((a) => keyOf(a.h) === S.near);
+                if (!n || siteDist(kind, n.h, hx, hy) > SITE_FAR) S.near = null;
                 return;
             }
             if (ctx.questModal || worldLock) return;
-            const an = alchNodes.find((a) => alchDist(a.h, hx, hy) <= ALCH_NEAR);
-            if (!an) return;
-            alchNear = an.h.gx + ":" + an.h.gy;
-            openAlch(an.h);
-        }
-        function openAlch(h) {
-            const AL = globalThis.GAME_ALCHEMY;
-            const s = GEN.KIND_SIZE.alch;
-            const cx = (h.gx + 0.5) * TS, cy = (h.gy - s.h - 1.5) * TS; // над домом
+            const n = S.nodes.find((a) => siteDist(kind, a.h, hx, hy) <= SITE_NEAR);
+            if (!n) return;
+            S.near = keyOf(n.h);
             path = null;
             setHeroAxes(0, 0);
-            if (AL.crafted(G, h)) {
-                floatText(GAME_LOC.t("world.alch.used"), cx, cy, 0xd8c79d);
-                return false;
-            }
-            if (ctx.sfx) ctx.sfx("aqua");
-            return AL.open(ctx, h, {
-                onCraft: () => floatText(GAME_LOC.t("world.alch.crafted",
-                    { name: GAME_LOC.t(`item.${h.potion}.name`) }), cx, cy, 0xb9f0a0),
-            });
+            S.open(n.h);
         }
-        // Тайник древних (W264, юзер): свой спрайт у каждой стихии зоны
-        // (images/objects/cache/<стихия>.png, Flow), футпринт
-        // KIND_SIZE.cache, анкер — низ футпринта; закрытый — живой (свечение
-        // печати, частицы зоны: таблица GAME_CITYFX.CACHE, cacheFx.js),
-        // вскрытый — спрайт <стихия>_open без эффектов
-        function makeCache(h) {
-            const c = new PIXI.Container();
-            const s = GEN.KIND_SIZE.cache;
-            const x0 = h.gx - ((s.w - 1) >> 1), y0 = h.gy - (s.h - 1);
-            const open = globalThis.GAME_CACHE.opened(G, h);
-            const sp = new PIXI.Sprite(ctx.cacheTex[open ? h.elem + "_open" : h.elem]);
-            sp.anchor.set(0.5, 1);
-            c.addChild(sp);
-            if (!open) {
-                const r = CFX.decorate(c, sp, h, "cache");
-                if (r) cacheFx.push(r);
-            }
-            c.label = "cache:" + h.elem;
-            c.position.set((x0 + s.w / 2) * TS, (y0 + s.h) * TS);
-            c.zIndex = (y0 + s.h) * TS; // низ footprint — y-sort общий
-            return c;
-        }
-        // расстояние героя (px мира) до футпринта тайника, в клетках
-        function cacheDist(h, hx, hy) {
-            const s = GEN.KIND_SIZE.cache;
-            const x0 = (h.gx - ((s.w - 1) >> 1)) * TS, y0 = (h.gy - s.h + 1) * TS;
-            const dx = Math.max(x0 - hx, 0, hx - (x0 + s.w * TS));
-            const dy = Math.max(y0 - hy, 0, hy - (y0 + s.h * TS));
-            return Math.hypot(dx, dy) / TS;
-        }
-        // W264 (юзер): подход к тайнику (ближе CACHE_NEAR клетки) открывает
-        // окно тайника — один раз на подход, как у дома алхимика; вскрытый
-        // тайник только напоминает, что он пуст
-        function cacheTick(hx, hy) {
-            if (!cacheNodes || !cacheNodes.length) return;
-            if (cacheNear) {
-                const cn = cacheNodes.find((a) => a.h.gx + ":" + a.h.gy === cacheNear);
-                if (!cn || cacheDist(cn.h, hx, hy) > CACHE_FAR) cacheNear = null;
-                return;
-            }
-            if (ctx.questModal || worldLock) return;
-            const cn = cacheNodes.find((a) => cacheDist(a.h, hx, hy) <= CACHE_NEAR);
-            if (!cn) return;
-            cacheNear = cn.h.gx + ":" + cn.h.gy;
-            openCache(cn.h);
-        }
-        function openCache(h) {
-            const CA = globalThis.GAME_CACHE;
-            const s = GEN.KIND_SIZE.cache;
-            const cx = (h.gx + 0.5) * TS, cy = (h.gy - s.h - 1.5) * TS; // над тайником
-            path = null;
-            setHeroAxes(0, 0);
-            if (CA.opened(G, h)) {
-                floatText(GAME_LOC.t("world.cache.used"), cx, cy, 0xd8c79d);
-                return false;
-            }
-            if (ctx.sfx) ctx.sfx("aqua");
-            return CA.show(ctx, h, {
-                onOpen: () => reviveCache(h), // вскрыт — открытый спрайт без эффектов
-                onClose: (hh, res) => {
-                    if (res) floatText(GAME_LOC.t("world.cache.found",
-                        { name: GAME_LOC.t(`item.${res.id}.name`) }), cx, cy, 0xb9f0a0);
-                },
-            });
-        }
-        // тайник вскрыт: узел пересобирается (открытый спрайт, эффекты
-        // сняты), точка мини-карты тускнеет
-        function reviveCache(h) {
-            const i = cacheNodes ? cacheNodes.findIndex((a) => a.h === h) : -1;
+        // тесты: окно i-го места напрямую (как подход), расстояние до него
+        const siteAt = (kind, i) => ((sites[kind].nodes || [])[i] || {}).h;
+        const siteOpen = (kind, i) => (siteAt(kind, i) ? sites[kind].open(siteAt(kind, i)) : false);
+        const siteDistAt = (kind, i, x, y) => (siteAt(kind, i) ? siteDist(kind, siteAt(kind, i), x, y) : null);
+        // место изменилось (тайник вскрыт, мастерская отработала): узел
+        // пересобирается, точка мини-карты тускнеет
+        function reviveSite(kind, h) {
+            const S = sites[kind];
+            const i = S.nodes ? S.nodes.findIndex((a) => a.h === h) : -1;
             if (i < 0) return;
-            const old = cacheNodes[i].node;
-            cacheFx = cacheFx.filter((r) => r.node !== old);
-            const node = makeCache(h);
+            const old = S.nodes[i].node;
+            S.fx = S.fx.filter((r) => r.node !== old);
+            const node = S.make(h);
             node.visible = old.visible;
             const pi = poiNodes ? poiNodes.findIndex((q) => q.node === old) : -1;
             if (pi >= 0) poiNodes[pi] = { node, poi: h, x: node.x, y: node.y };
             if (old.parent) old.parent.addChild(node);
             old.destroy({ children: true });
-            cacheNodes[i] = { node, h };
+            S.nodes[i] = { node, h };
             if (uiHud && uiHud.userData.mini) setMiniMode(miniMode);
         }
+        // Дом алхимика (W254, юзер): свой спрайт у каждой стихии зоны
+        // (images/objects/alchemy/<стихия>.png, Flow); живой — пламя под
+        // котлом, пар, дым из трубы, свет окон, магическая пыль (таблица
+        // GAME_CITYFX.ALCH, alchFx.js)
+        function makeAlch(h) {
+            return makeSite("alch", h, ctx.alchTex[h.elem], "alch");
+        }
+        // окно «Алхимия» с зельем этого дома; сварено — дом только
+        // напоминает, что зелье уже сварено
+        function openAlch(h) {
+            const AL = globalThis.GAME_ALCHEMY, at = siteTop("alch", h);
+            if (AL.crafted(G, h)) {
+                floatText(GAME_LOC.t("world.alch.used"), at.x, at.y, 0xd8c79d);
+                return false;
+            }
+            if (ctx.sfx) ctx.sfx("aqua");
+            return AL.open(ctx, h, {
+                onCraft: () => floatText(GAME_LOC.t("world.alch.crafted",
+                    { name: GAME_LOC.t(`item.${h.potion}.name`) }), at.x, at.y, 0xb9f0a0),
+            });
+        }
+        // Тайник древних (W264, юзер): свой спрайт у каждой стихии зоны
+        // (images/objects/cache/<стихия>.png, Flow); закрытый — живой
+        // (свечение печати, частицы зоны: таблица GAME_CITYFX.CACHE,
+        // cacheFx.js), вскрытый — спрайт <стихия>_open без эффектов
+        function makeCache(h) {
+            const open = globalThis.GAME_CACHE.opened(G, h);
+            return makeSite("cache", h, ctx.cacheTex[open ? h.elem + "_open" : h.elem],
+                open ? null : "cache");
+        }
+        // окно тайника; вскрытый только напоминает, что он пуст
+        function openCache(h) {
+            const CA = globalThis.GAME_CACHE, at = siteTop("cache", h);
+            if (CA.opened(G, h)) {
+                floatText(GAME_LOC.t("world.cache.used"), at.x, at.y, 0xd8c79d);
+                return false;
+            }
+            if (ctx.sfx) ctx.sfx("aqua");
+            return CA.show(ctx, h, {
+                onOpen: () => reviveSite("cache", h), // вскрыт — открытый спрайт без эффектов
+                onClose: (hh, res) => {
+                    if (res) floatText(GAME_LOC.t("world.cache.found",
+                        { name: GAME_LOC.t(`item.${res.id}.name`) }), at.x, at.y, 0xb9f0a0);
+                },
+            });
+        }
+        // Мастерская зачарователя (W436, юзер): свой спрайт у каждой стихии
+        // зоны (images/objects/enchanter/<стихия>.png, Flow); живая — вещь
+        // (<стихия>_item.png, слой того же холста) парит над рунным алтарём,
+        // светятся кристалл и горн (таблица GAME_CITYFX.ENCH, enchFx.js);
+        // отработавшая — без вещи и света
+        function makeEnch(h) {
+            const used = globalThis.GAME_ENCHANT.used(G, h);
+            const c = makeSite("ench", h, ctx.enchTex[h.elem], used ? null : "ench");
+            const r = !used && sites.ench.fx.find((q) => q.node === c);
+            if (!r) return c;
+            const it = new PIXI.Sprite(ctx.enchTex[h.elem + "_item"]);
+            it.anchor.set(0.5, 1);
+            c.addChildAt(it, 1); // над мастерской, под слоями света
+            r.geo.push({ mode: "bob", sp: it, x: 0, y: 0, amp: 2, per: 3.4, p: 0 });
+            return c;
+        }
+        // окно зачарования; каждая мастерская улучшает одну вещь (юзер) —
+        // дальше только напоминает об этом
+        function openEnch(h) {
+            const EN = globalThis.GAME_ENCHANT, at = siteTop("ench", h);
+            if (EN.used(G, h)) {
+                floatText(GAME_LOC.t("world.ench.used"), at.x, at.y, 0xd8c79d);
+                return false;
+            }
+            if (ctx.sfx) ctx.sfx("aqua");
+            return EN.show(ctx, h, {
+                onDone: () => reviveSite("ench", h), // отработала — гаснет
+                onClose: (hh, id) => {
+                    if (id) floatText(GAME_LOC.t("world.ench.done",
+                        { name: GAME_LOC.t(`item.${id}.name`) }), at.x, at.y, 0xb9f0a0);
+                },
+            });
+        }
         // W264 (юзер): обзор героя — штатный FOG_R + бонус надетых вещей
-        // (Шлем древних +2)
+        // (Шлем древних +2, древних богов +3)
         const viewR = () => FOG_R + globalThis.GAME_EQUIP.bonus(G.equip, "vision");
         // W264 (юзер): Карманный портал — из ячейки пояса переносит героя ко
         // входу в столицу его стихии (как выход из города — свободная клетка
-        // у ворот), перезарядка ITEMS.art_portal.cd дней мира (G.equip.ready)
+        // у ворот), перезарядка ITEMS[id].cd дней мира (G.equip.ready). W436
+        // (юзер): портал путешественника (portal: "any") — столицу выбирает
+        // игрок (окно GAME_PORTAL, portal.js), перезарядка — с переноса
         const capitalOf = (elem) => G.world.map && G.world.map.pois.find((q) =>
             q.kind === "capital" && q.elem === elem);
         function portalWhy(id) {
@@ -1141,15 +1151,20 @@
             if (G.equip.slots.belt !== id) return "equip.hint.beltOnly";
             if (EQ.cdLeft(G.equip, id, G.days) > 0) return "equip.hint.cd";
             if (worldLock || portalBusy) return "equip.hint.busy";
-            if (!capitalOf(G.elem)) return "equip.hint.noCapital";
+            if (it.portal === "own" && !capitalOf(G.elem)) return "equip.hint.noCapital";
             return null;
         }
         let portalBusy = false; // перенос идёт (эффект ухода/прибытия)
-        function usePortal(id) {
+        function usePortal(id, elem) {
             const why = portalWhy(id);
             if (why) return why;
             const EQ = globalThis.GAME_EQUIP;
-            const cap = capitalOf(G.elem);
+            if (EQ.ITEMS[id].portal === "any" && !elem) {
+                EQ.close(); // вместо снаряжения — выбор столицы
+                return globalThis.GAME_PORTAL.show(ctx, { id, capitalOf,
+                    go: (e) => usePortal(id, e) });
+            }
+            const cap = capitalOf(elem || G.elem);
             const to = freeCellNear(px(cap).x, px(cap).y);
             G.equip.ready = G.equip.ready || {};
             G.equip.ready[id] = (G.days || 0) + (EQ.ITEMS[id].cd || 0);
@@ -2507,6 +2522,12 @@
                 p.rect(h.gx * MS - s / 2 + MS / 2, (h.gy - 0.5) * MS - s / 2 + MS / 2, s, s);
                 p.fill(globalThis.GAME_CACHE.opened(G, h) ? 0x7a7468 : 0x4fe0d0);
             }
+            // Мастерские зачарователя (W436) — розовые, отработавшие — серые
+            for (const h of map.enchanters || []) {
+                const s = 4 * MS;
+                p.rect(h.gx * MS - s / 2 + MS / 2, (h.gy - 0.5) * MS - s / 2 + MS / 2, s, s);
+                p.fill(globalThis.GAME_ENCHANT.used(G, h) ? 0x7a7468 : 0xff8ad8);
+            }
             box.addChild(p);
             // W176: туман войны на мини-карте — чёрный холст поверх
             // рельефа/POI, открытые клетки прозрачны (чистятся по мере
@@ -2991,35 +3012,22 @@
                     poiNodes.push({ node, poi, x: node.x, y: node.y });
                     objLayer.addChild(node);
                 }
-                // W254: дома алхимика — в общем y-sort слое, видимость вне
-                // экрана — как у POI (updatePoiVisibility)
-                alchFx = [];
-                alchNodes = [];
-                alchNear = null;
-                for (const h of map.alchemy || []) {
-                    const node = makeAlch(h);
-                    alchNodes.push({ node, h });
-                    poiNodes.push({ node, poi: h, x: node.x, y: node.y });
-                    objLayer.addChild(node);
-                }
-                // герой появился у дома (вернулся из боя, загрузка) — окно
-                // не выскакивает само: сперва отойти и подойти снова
-                {
-                    const an = alchNodes.find((a) => alchDist(a.h, hp.x, hp.y) <= ALCH_FAR);
-                    alchNear = an ? an.h.gx + ":" + an.h.gy : null;
-                }
-                // W264: Тайники древних — так же, как дома алхимика
-                cacheFx = [];
-                cacheNodes = [];
-                for (const h of map.caches || []) {
-                    const node = makeCache(h);
-                    cacheNodes.push({ node, h });
-                    poiNodes.push({ node, poi: h, x: node.x, y: node.y });
-                    objLayer.addChild(node);
-                }
-                {
-                    const cn = cacheNodes.find((a) => cacheDist(a.h, hp.x, hp.y) <= CACHE_FAR);
-                    cacheNear = cn ? cn.h.gx + ":" + cn.h.gy : null;
+                // места с окном (sites: дома алхимика, тайники, мастерские) —
+                // в общем y-sort слое, видимость вне экрана — как у POI
+                // (updatePoiVisibility)
+                for (const [kind, S] of Object.entries(sites)) {
+                    S.fx = [];
+                    S.nodes = [];
+                    for (const h of map[S.list] || []) {
+                        const node = S.make(h);
+                        S.nodes.push({ node, h });
+                        poiNodes.push({ node, poi: h, x: node.x, y: node.y });
+                        objLayer.addChild(node);
+                    }
+                    // герой появился у места (вернулся из боя, загрузка) —
+                    // окно не выскакивает само: сперва отойти и подойти снова
+                    const n = S.nodes.find((a) => siteDist(kind, a.h, hp.x, hp.y) <= SITE_FAR);
+                    S.near = n ? n.h.gx + ":" + n.h.gy : null;
                 }
                 // W233: вход «Путь звезды» — при открытом квесте q8 (место
                 // выбирается один раз за забег и живёт в сейве)
@@ -3341,15 +3349,16 @@
                 towerFlags = []; // W225: меши флагов ушли со слоем сцены
                 cityFx = []; // W226: украшения городов ушли со слоем сцены
                 caveFx = []; // W227: украшения входов ушли со слоем сцены
-                alchFx = []; // W254: украшения домов алхимика — туда же
-                alchNodes = null;
-                alchNear = null;
-                if (globalThis.GAME_ALCHEMY) globalThis.GAME_ALCHEMY.close(); // окно не переживает выход
-                cacheFx = []; // W264: Тайники древних — туда же
-                cacheNodes = null;
-                cacheNear = null;
+                for (const S of Object.values(sites)) { // места с окном — туда же
+                    S.fx = [];
+                    S.nodes = null;
+                    S.near = null;
+                }
                 portalBusy = false;
-                if (globalThis.GAME_CACHE) globalThis.GAME_CACHE.close(true); // окно не переживает выход
+                globalThis.GAME_ALCHEMY.close(); // окна мест не переживают выход
+                globalThis.GAME_CACHE.close(true);
+                globalThis.GAME_ENCHANT.close(true);
+                globalThis.GAME_PORTAL.close(); // выбор столицы (W436) — тоже
                 pileNodes = null; // W199: узлы кучек ушли со слоем сцены
                 resNodes = null; // W200: узлы ресурсов ушли со слоем сцены
                 if (heroId !== null) { characters.remove(heroId); heroId = null; }
@@ -3430,8 +3439,8 @@
                         break;
                     }
                 }
-                alchTick(hx, hy); // W254: Дом алхимика — подход открывает «Алхимию»
-                cacheTick(hx, hy); // W264: Тайник древних — подход открывает окно тайника
+                // дом алхимика, тайник, мастерская — подход открывает окно
+                for (const kind in sites) siteTick(kind, hx, hy);
                 // W199 (юзер): кучки золота — подход ближе клетки собирает
                 // заготовленные 1–5 золота (W366: было 1–3; сумма кинута при генерации,
                 // переживает сейв): звон монет, всплывающая сумма, факт —
@@ -3642,8 +3651,7 @@
                 tickTowerFlags(); // W225: флаги наблюдательных башен вьются
                 CFX.tick(cityFx); // W226: живые города (только видимые)
                 CFX.tick(caveFx); // W227: живые входы подземелий (только видимые)
-                CFX.tick(alchFx); // W254: живые дома алхимика (только видимые)
-                CFX.tick(cacheFx); // W264: живые Тайники древних (только видимые)
+                for (const kind in sites) CFX.tick(sites[kind].fx); // места с окном (только видимые)
 
                 // всплывающие подписи («Скоро…») — вверх и растворение
                 for (let i = floaties.length - 1; i >= 0; i--) {
@@ -3681,6 +3689,10 @@
                         // окно «Алхимия» (W254) закрыто — как «Уйти»
                     } else if (globalThis.GAME_CACHE.close()) {
                         // окно тайника (W264) закрыто — как «Уйти»/«Забрать»
+                    } else if (globalThis.GAME_ENCHANT.close()) {
+                        // окно мастерской (W436) закрыто — как «Уйти»/«Забрать»
+                    } else if (globalThis.GAME_PORTAL.close()) {
+                        // выбор столицы (W436) закрыт — портал не потрачен
                     } else if (globalThis.GAME_EQUIP.close()) {
                         // окно снаряжения (W253) закрыто — остальное не трогаем
                     } else if (globalThis.GAME_SIDEQ
@@ -4266,7 +4278,7 @@
                     return {
                         seen,
                         total: G.world.map ? G.world.map.w * G.world.map.h : 0,
-                        radius: viewR(), // W264: со шлемом — FOG_R + 2
+                        radius: viewR(), // W264: со шлемом — FOG_R + 2 (W436: + 3)
                         cell: fogCell,
                         stats: fogStats,
                         mini: !!fogMini,
@@ -4628,43 +4640,58 @@
                 // узел (видим/позиция), ключ «герой у дома», записи живых
                 // эффектов; open(i) — окно «Алхимия» напрямую (как подход)
                 alch: () => ({
-                    houses: (alchNodes || []).map((a) => ({
+                    houses: (sites.alch.nodes || []).map((a) => ({
                         gx: a.h.gx, gy: a.h.gy, elem: a.h.elem, potion: a.h.potion,
                         crafted: globalThis.GAME_ALCHEMY.crafted(G, a.h),
                         visible: !!a.node.visible, x: a.node.x, y: a.node.y,
                         tex: a.node.children[0] && a.node.children[0].texture
                             ? [a.node.children[0].texture.width, a.node.children[0].texture.height] : null,
                     })),
-                    near: alchNear, size: GEN.KIND_SIZE.alch,
-                    fx: alchFx.length,
-                    fxParts: alchFx.reduce((n, r) => n + r.parts.length + r.glows.length, 0),
+                    near: sites.alch.near, size: GEN.KIND_SIZE.alch,
+                    fx: sites.alch.fx.length,
+                    fxParts: sites.alch.fx.reduce((n, r) => n + r.parts.length + r.glows.length, 0),
                 }),
-                alchFx: () => alchFx,
-                alchOpen: (i) => { const a = alchNodes && alchNodes[i]; return a ? openAlch(a.h) : false; },
+                alchFx: () => sites.alch.fx,
+                alchOpen: (i) => siteOpen("alch", i),
                 // W264 (тесты): Тайники древних — место, стихия, вскрыт ли
                 // (и что нашёл), узел, текстура, «герой у тайника», живые
                 // эффекты; open(i) — окно тайника напрямую (как подход);
                 // portal — применение пояса (why/run), speed — шаг героя
                 caches: () => ({
-                    list: (cacheNodes || []).map((a) => ({
+                    list: (sites.cache.nodes || []).map((a) => ({
                         gx: a.h.gx, gy: a.h.gy, elem: a.h.elem,
                         found: (G.world.caches || {})[a.h.gx + ":" + a.h.gy] || null,
                         visible: !!a.node.visible, x: a.node.x, y: a.node.y,
                         tex: a.node.children[0] && a.node.children[0].texture
                             ? [a.node.children[0].texture.width, a.node.children[0].texture.height] : null,
-                        fx: cacheFx.some((r) => r.node === a.node),
+                        fx: sites.cache.fx.some((r) => r.node === a.node),
                     })),
-                    near: cacheNear, size: GEN.KIND_SIZE.cache,
-                    fx: cacheFx.length,
-                    fxParts: cacheFx.reduce((n, r) => n + r.parts.length + r.glows.length + r.runes.length, 0),
+                    near: sites.cache.near, size: GEN.KIND_SIZE.cache,
+                    fx: sites.cache.fx.length,
+                    fxParts: sites.cache.fx.reduce((n, r) => n + r.parts.length + r.glows.length + r.runes.length, 0),
                 }),
-                cacheFx: () => cacheFx,
-                cacheOpen: (i) => { const a = cacheNodes && cacheNodes[i]; return a ? openCache(a.h) : false; },
-                cacheDist: (i, x, y) => { const a = cacheNodes && cacheNodes[i]; return a ? cacheDist(a.h, x, y) : null; },
-                portal: { why: (id) => portalWhy(id), run: (id) => usePortal(id), busy: () => portalBusy },
+                cacheFx: () => sites.cache.fx,
+                cacheOpen: (i) => siteOpen("cache", i),
+                cacheDist: (i, x, y) => siteDistAt("cache", i, x, y),
+                // W436 (тесты): Мастерские зачарователя — место, стихия, что
+                // улучшено, узел, живые эффекты; open(i) — окно напрямую
+                ench: () => ({
+                    list: (sites.ench.nodes || []).map((a) => ({
+                        gx: a.h.gx, gy: a.h.gy, elem: a.h.elem,
+                        used: globalThis.GAME_ENCHANT.used(G, a.h),
+                        visible: !!a.node.visible, x: a.node.x, y: a.node.y,
+                    })),
+                    near: sites.ench.near, size: GEN.KIND_SIZE.ench,
+                    fx: sites.ench.fx.map((r) => ({ kind: r.kind, elem: r.poi.elem,
+                        geo: r.geo.length, glows: r.glows.length, runes: r.runes.length,
+                        parts: r.parts.length })),
+                }),
+                enchOpen: (i) => siteOpen("ench", i),
+                enchDist: (i, x, y) => siteDistAt("ench", i, x, y),
+                portal: { why: (id) => portalWhy(id), run: (id, elem) => usePortal(id, elem), busy: () => portalBusy },
                 heroSpeed: () => (heroId !== null ? COMPONENTS.ctrlSpeed[heroId] : null),
                 heroPos: () => (heroId !== null ? { x: COMPONENTS.positionX[heroId], y: COMPONENTS.positionY[heroId] } : null),
-                alchDist: (i, x, y) => { const a = alchNodes && alchNodes[i]; return a ? alchDist(a.h, x, y) : null; },
+                alchDist: (i, x, y) => siteDistAt("alch", i, x, y),
                 // W233 (тесты): вход «Путь звезды» (место, узел, живой свет,
                 // непроходимый помост), Лучевые компасы, луч и иконка HUD
                 starGate: () => {

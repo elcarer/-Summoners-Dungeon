@@ -446,7 +446,7 @@
     // Награда картами. q1 (W32, юзер): 4 ОБЫЧНЫЕ карты стихии героя —
     // только в КОЛЛЕКЦИЮ (колоду до гейта арки 16 игрок собирает сам в
     // редакторе); берём РАЗНЫЕ, сперва добавимые в колоду (копий в
-    // колоде < DECK_COPIES) — иначе награда рискует стать мёртвым весом.
+    // колоде меньше предела) — иначе награда рискует стать мёртвым весом.
     // q4 — одна РЕДКАЯ стихии героя: тоже ТОЛЬКО в КОЛЛЕКЦИЮ (W407: было
     // «сразу в колоду» — карта молча ложилась в боевую колоду, игрок видел
     // её уже в руке; теперь её лицо показывается в окне награды, как у q1)
@@ -461,7 +461,6 @@
     }
     function rollCommonCards(G, n) {
         const CD = globalThis.GAME_CARD_DATA;
-        const D = globalThis.GAME_DATA;
         // (W45, юзер) только карты С ЛИЦОМ: служебные токены без лица
         // (icePixie «Ледо-пикси», gobA, skel…) — не награда; тот же
         // фильтр, что у collectibleOf в dataCards
@@ -476,7 +475,7 @@
             return arr;
         };
         const inDeck = (id) => G.deck.filter((x) => x === id).length;
-        const capOf = CD.deckCopiesCap || (() => D.DECK_COPIES || 3);
+        const capOf = (id) => globalThis.GAME_EQUIP.copiesCap(G.equip, G.deck, id);
         const addable = shuffle(commons.filter((c) =>
             inDeck(c) < capOf(c)));
         const rest = shuffle(commons.filter((c) => addable.indexOf(c) < 0));
