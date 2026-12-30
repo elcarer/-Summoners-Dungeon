@@ -414,12 +414,12 @@
         decThirst: { id: "decThirst", rarity: "rare", baseHp: 15,
                      elems: ["decay"], starter: "decay",
                      img: "30", ability: "firstDeathHeal" },
-        // «Архилич» (босс «Земель мёртвых», просил юзер): первая за бой
-        // Эпическая карта владельца стоит на 2 энергии дешевле
-        // (epicDiscount — effCost + consumeEpicDiscount в arenaCards)
+        // «Архилич» (босс «Земель мёртвых», просил юзер): W430 — ВСЕ
+        // Эпические карты владельца стоят на 1 энергию дешевле (epicDiscount
+        // в effCost, arenaCards); было — первая за бой на 2 энергии дешевле
         decLich: { id: "decLich", rarity: "epic", baseHp: 18,
                    elems: ["decay"], starter: "decay",
-                   img: "31", ability: "epicDiscount", abilityVal: 2 },
+                   img: "31", ability: "epicDiscount", abilityVal: 1 },
         // Леон фон Орэ (просил юзер): Честь (белая), 15♥, первый за бой
         // урон по существу владельца — столько же урона базе противника
         // (firstHurtReflect — хук в damageUnit). Спрайт героя —

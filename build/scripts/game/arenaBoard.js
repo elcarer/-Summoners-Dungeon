@@ -1060,6 +1060,32 @@
                         sfx("chpoc");
                     }
                 }
+                // «Неверная сборка» (dec355, спека юзера): когда это
+                // существо приходит на поле боя, соседние с ним (верт/гориз)
+                // СВОИ существа с уроном ниже, чем у него, получают его
+                // значение урона (bonusAtk — перманентно, до его curAtk)
+                if (def.type === "unit" && def.arriveShareAtk
+                    && B.units.includes(u)) {
+                    const ua = u.curAtk || 0;
+                    let shared = 0;
+                    for (const v of B.units) {
+                        if (v === u || v.side !== side || v.def.type !== "unit"
+                            || !B.units.includes(v)) continue;
+                        if (Math.abs(v.col - col) + Math.abs(v.row - row) !== 1)
+                            continue;
+                        if ((v.curAtk || 0) >= ua) continue;
+                        const add = ua - (v.curAtk || 0);
+                        v.bonusAtk += add;
+                        shared += 1;
+                        recalcAuras();
+                        const vn = v.node.getChildByName("atk");
+                        if (vn) vn.text = String(v.curAtk);
+                        const vp = cellXY(v.col, v.row);
+                        floatText(vp.x, vp.y - 60, `+${add}⚔`, 0x9fd489);
+                        punch(v.node);
+                    }
+                    if (shared) sfx("chpoc");
+                }
                 // «Игрушка» (tim339, W340 — спека юзера): когда приходит в
                 // игру, получает +1/+1 за КАЖДЫЙ ДРУГОЙ Механизм на поле боя
                 // (обе стороны; постройки и она сама не считаются). Бонус

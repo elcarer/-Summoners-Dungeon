@@ -478,7 +478,6 @@
                         B.eEnergy -= effCost(cardId, "e");
                         notePlay("e"); // «Конвейер» (tim225)
                         logPlay("e", cardId, { cell: true }); // W194: цель — клетка призыва
-                        consumeEpicDiscount(cardId, "e"); // «Архилич»
                         if (isBurn()) burnOut(); else discard(); // «Сожжение» (W329)
                         cryptSettle("e", cardId); // «Склеп»
                         return cancelled(960, 500);
@@ -512,7 +511,6 @@
                     if (!batAlt) B.eEnergy -= effCost(cardId, "e");
                     notePlay("e"); // «Конвейер» (tim225)
                     logPlay("e", cardId, null); // W194: журнал (юнит/постройка — без цели)
-                    consumeEpicDiscount(cardId, "e"); // «Архилич»
                     // playCtx для «Сброса разума» (decMind): dec146 при
                     // появлении сбрасывает карту; свой выход карты в
                     // сброс ниже вернёт её в руку, если помечена
@@ -552,7 +550,6 @@
                     // существо — тогда срабатывает сразу (как у игрока)
                     const under = on ? null : unitAt(col, row);
                     logPlay("e", cardId, on || under ? { u: on || under } : { cell: true }); // W194
-                    consumeEpicDiscount(cardId, "e"); // «Архилич»
                     cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                     multi();
                     // «Магопуты»-герой игрока (W77): первая карта
@@ -586,7 +583,6 @@
                     B.eEnergy -= effCost(cardId, "e");
                     notePlay("e"); // «Конвейер» (tim225)
                     logPlay("e", cardId, null); // W194: журнал (заклинание отменено)
-                    consumeEpicDiscount(cardId, "e"); // «Архилич»
                     cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
                     return cancelled(960, 500);
                 }
@@ -646,7 +642,6 @@
                 // цель из вложенного каста не берём
                 if (!selfFirst)
                     logPlay("e", cardId, A.__aiAim ? { u: A.__aiAim } : null);
-                consumeEpicDiscount(cardId, "e"); // «Архилич»
                 heroFirstSpellEnergy("e"); // «Дуновение опасности»
                 if (isBurn()) burnOut(); else discard();
                 cryptSettle("e", cardId); // «Склеп»: сыгранная карта — в колоду
@@ -682,7 +677,6 @@
                 B.eEnergy -= effCost(cardId, "e");
                 notePlay("e");
                 logPlay("e", cardId, def.type === "spell" ? null : { cell: true });
-                consumeEpicDiscount(cardId, "e");
                 B.eDiscard.push(cardId);
                 cryptSettle("e", cardId);
                 noteDiscard(1, "e", [cardId]);

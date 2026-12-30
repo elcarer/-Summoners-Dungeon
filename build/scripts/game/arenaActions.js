@@ -1321,7 +1321,6 @@
                         const trapFree = B.freePlayP === B.hand[B.selected];
                         if (!trapFree) B.energy -= effCost(B.hand[B.selected]); // цена ловушки
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
-                        consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
                         if (heroVoidFirstCancel("p", cardId)) {
                             const sp = cellXY(u.col, u.row);
@@ -1356,7 +1355,6 @@
                         const trapFree = B.freePlayP === B.hand[B.selected];
                         if (!trapFree) B.energy -= effCost(B.hand[B.selected]); // цена ловушки
                         const cardId = spendCard(B.selected, { u }); // W194: цель — объект
-                        consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                         // «Магопуты» (W77): первая карта игрока — отменена
                         if (heroVoidFirstCancel("p", cardId)) {
                             const sp = cellXY(u.col, u.row);
@@ -1390,7 +1388,6 @@
                     // цель в журнале тогда существо, иначе сама клетка
                     const cardId = spendCard(B.selected,
                         occupant ? { u: occupant } : { cell: true });
-                    consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     let armed = false;
                     // «Магопуты» (W77): первая карта игрока — отменена
                     if (heroVoidFirstCancel("p", cardId)) {
@@ -1441,7 +1438,6 @@
                 }
                 if (!freeP) B.energy -= effCost(B.hand[B.selected]);
                 const cardId = spendCard(B.selected);
-                consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 // «Отмена призыва» (wis84) врага: существо не появляется,
                 // карта и энергия потрачены. «Иссушение почвы» (dec133) —
                 // то же для ПОСТРОЕК: срабатывает на розыгрыш строения.

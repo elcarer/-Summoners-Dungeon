@@ -250,7 +250,6 @@
                         honorRelay: { p: false, e: false },
                         firstCard: { p: false, e: false }, // чья сторона уже разыгрывала карту («Магопуты», W77)
                         speedAtk: { p: false, e: false },
-                        epicDiscount: { p: false, e: false },
                         baseReflect: { p: false, e: false }, // «Тёмный владыка»: первый урон базе отражён
                         bioHit: { p: false, e: false }, // «Биоугроза» (W83): раз в ход отражает урон по своим существам в базу противника
                         soulRiver: { p: false, e: false }, // «Река душ»: первый раз за ход существо покинуло поле

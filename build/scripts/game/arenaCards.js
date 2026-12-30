@@ -144,14 +144,12 @@
                     const cp = B.convey && B.convey[side];
                     if (cp && cp.turn === B.turnNo) d += cp.n;
                 }
-                // «Архилич» (decLich): ПЕРВАЯ сыгранная Эпическая карта
-                // стороны стоит на 2 энергии дешевле. Флаг тратится в момент
-                // реальной оплаты (consumeEpicDiscount), поэтому скидка видна
-                // и в тинте руки, и в расчётах ИИ (зеркало «Города мудрости»)
+                // «Архилич» (decLich, W430): ВСЕ Эпические карты стороны
+                // стоят на 1 энергию дешевле (было — первая за бой на 2⚡).
+                // Скидка постоянная, флага «первой карты» больше нет
                 if (def.rarity === "epic" && B) {
                     const hd = heroAbilityDef(side, "epicDiscount");
-                    if (hd && !B.heroFlags.epicDiscount[side])
-                        d += hd.abilityVal || 2;
+                    if (hd) d += hd.abilityVal || 1;
                 }
                 // «Озверевший шатун» (grw36): −1 за каждое СВОЁ Животное на поле
                 if (def.animalCost && B)
@@ -237,20 +235,6 @@
                     if (score > bestScore) { bestScore = score; best = c; }
                 }
                 return best;
-            };
-            // «Архилич» (decLich): трата флага первой Эпической карты —
-            // зовётся из точек РЕАЛЬНОЙ оплаты карты (игрок: castSpell/
-            // playCardAt; ИИ: aiPlay). Бесплатные касты (руна, повторы
-            // «Горящих рун», послушник) флаг не тратят — карта не «стоит».
-            A.consumeEpicDiscount = function consumeEpicDiscount(cardId, side) {
-                const def = CARDS[cardId];
-                if (!B || !def || def.rarity !== "epic") return;
-                const hd = heroAbilityDef(side, "epicDiscount");
-                if (!hd || B.heroFlags.epicDiscount[side]) return;
-                B.heroFlags.epicDiscount[side] = true;
-                const n = hd.abilityVal || 2;
-                floatText(960, side === "p" ? 640 : 300, `−${n}⚡`, 0xc9a0ef);
-                sfx("chpoc");
             };
             // «Пастух росянок» (grw40): пока он на поле стороны, способности
             // Растений (метка plant) этой стороны срабатывают на 1 раз больше

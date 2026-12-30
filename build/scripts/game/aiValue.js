@@ -2354,6 +2354,7 @@
                     if (d.deckLookGrow) s += 0.4; // W235: растёт от просмотра колоды
                     if (d.keeperScale) s += 0.6;
                     if (d.elemArrive) s += 0.8; // all321 (W279): +1/+1 за стихии поля
+                    if (d.arriveShareAtk) s += 0.8; // dec355 (W430): соседи получают его урон
                     // all326 (W283): 1 урон каждому вражескому существу при приходе
                     if (d.elemSplash) s += 0.6 * d.elemSplash;
                     if (d.energyToStats) s += 0.4;

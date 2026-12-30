@@ -52,6 +52,25 @@ node for_work/probe_w276_simparity.mjs # сим до/после с меткам�
 
 ## Текущее состояние (2026-12-30)
 
+- **W430 (карта «Неверная сборка», ядра колод «Живые кости» / «Архилич» /
+  «Учитель тлена», способность «Архилич»)** — `cardsDecay.js` `dec355` (Скелет
+  4/1 за 2⚡, редкая, Тлен, `arriveShareAtk`): при приходе существа соседние
+  (верт/гориз) СВОИ существа (`type === "unit"`) с уроном ниже его получают
+  его значение урона (`bonusAtk += разница`, хук в `addUnit` `arenaBoard`);
+  `PURGE_DEF_KEYS` / `HW_EFFECT_KEYS` / `COPY_UNIT_ABILITY_KEYS`, вес
+  `aiValue.js`, локали RU/EN, пулы (`REWARD_POOLS.decay` ×2 → `decStr`/
+  `timDec`; `ENEMY_FILLS.decay.rare`, `decStr.rare`). Ядра (`dataEncounters.js`):
+  `decBones` 14 (−2 dec141 ×3→1, +2 dec355); `decLichBoss` 17 (−1 dec128,
+  +1 dec355); `starDec` 30 (−1 dec158, +1 dec355). Герой «Архилич» (decLich):
+  «Ваши Эпические карты стоят на 1 энергию дешевле» — `abilityVal` 2→1,
+  `effCost` даёт −1 КАЖДОЙ эпической карте стороны; флаг
+  `heroFlags.epicDiscount` и `consumeEpicDiscount` удалены (вызовы сняты из
+  `arenaSpells`/`arenaActions`/`aiPlay`, тест-хук `_consumeEpic` убран; имя в
+  `ONCE` `aiBrainEval.js` и веса сети не трогали). Арт юзера
+  (`cards/decay/355.png`) — отдельным артовым коммитом. Стенд
+  `for_work/_w430_test.js` — **29/0**; `ai_smart/check.mjs dec355` — 80 боёв,
+  0 сбоев/ошибок, карта сыграна 631 раз (79 % лучше паса). Смоук и лига не
+  гонялись. Раздел — `docs/journal.md` W430, `docs/combat.md`.
 - **W429 (карта «Сборы в поход», ядра колод «Святость» и «Отряд стрелков»)** —
   `cardsHonor.js` `hon354` (Заклинание 5⚡, эпическое, Честь, «Появление
   существ, Розыгрыш заклинаний», без цели, `spell.honorMuster`, `burn: 1`):

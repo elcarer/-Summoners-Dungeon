@@ -378,5 +378,15 @@
         dec347: { type: "building", cost: 4, atk: 0, hp: 2, ruinedBarrow: true,
                   rarity: "epic", elem: "decay",
                   color: 0x504048, img: "decay/347" },
+        // «Неверная сборка» (dec355, спека юзера): Скелет 4/1 за 2⚡,
+        // редкая. Когда это существо приходит на поле боя, соседние с ним
+        // ваши существа с уроном ниже, чем у него, получают его значение
+        // урона (arriveShareAtk — хук в addUnit, arenaBoard)
+        dec355: { type: "unit", cost: 2, atk: 4, hp: 1, speed: 1,
+                  creature: "goblin", // плейсхолдер листа поля боя (некр по стихии)
+                  subtype: "skeleton", // подтип — по спеке юзера (Скелет)
+                  arriveShareAtk: true,
+                  rarity: "rare", elem: "decay",
+                  color: 0x504048, img: "decay/355" },
     };
 })();

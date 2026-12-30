@@ -38,6 +38,7 @@
                 "hobDeath", // W384: «Хобгоблин» (str348)
                 "trapStrike", // W425: «Оживший ствол» (grw351)
                 "discardGrow", "baseHurtGrow", // W428: «Машина судного дня» (tim353)
+                "arriveShareAtk", // W430: «Неверная сборка» (dec355)
                 "castZap"]; // «Элементаль молнии» (W77) — эффект для «Вихрей магии»
             A.hwEffectCount = function hwEffectCount(u) {
                 if (!u || !u.def) return 0;
@@ -1734,7 +1735,6 @@
                 if (heroVoidFirstCancel("p", cardId)) {
                     if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
-                    consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     floatText(960, 640, "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                     sfx("mine");
                     layoutHand();
@@ -1749,7 +1749,6 @@
                 if (cTrap) {
                     if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
-                    consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     const p = cellXY(cTrap.col, cTrap.row);
                     floatText(p.x, p.y + 66, "✕ " + GAME_LOC.t(`card.${cardId}.name`), 0x8cd0ef);
                     layoutHand();
@@ -1765,7 +1764,6 @@
                 if (!freeP && chaosPShould()) {
                     B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim);
-                    consumeEpicDiscount(cardId, "p");
                     checkEnd();
                     chaosPTrigger(cardId);
                     return true;
@@ -1776,7 +1774,6 @@
                         || CARDS[last].type !== "spell") return false;
                     if (!freeP) B.energy -= effCost(cardId, "p", target);
                     spendCard(handIdx, aim); // W194: цель в журнал боя
-                    consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                     heroFirstSpellEnergy("p"); // «Дуновение опасности»
                     B.lastSpell.p = "str25"; // повтор самой себя — бесконечная цепочка
                     replaySpell(last, origin);
@@ -1823,7 +1820,6 @@
                     || def.spell.crushEnergy // «Древомощь» (sg243) сливает всё
                     || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
                     ? 0 : freeP ? B.energy : B.energy - effCost(cardId, "p", target);
-                consumeEpicDiscount(cardId, "p"); // «Архилич»: флаг первой эпик-карты
                 spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
                 B.playCtx = null;
                 if (resetHand) confuseRunes("p", resetHand); // обе стороны (спека)
