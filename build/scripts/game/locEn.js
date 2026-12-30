@@ -2033,7 +2033,7 @@
             "item.god_helm.name": "Helm of the Ancient Gods",
             "item.god_helm.desc": "Your hero's sight range in the open world +{n} cells.\nAt the start of a battle your opponent has {h} card fewer in hand.\nWorks while equipped.",
             "item.god_boots.name": "Boots of the Ancient Gods",
-            "item.god_boots.desc": "Your base's maximum health in battle +{n}.\nYour hero's movement speed in the open world +{p}%.\nYour first creature to enter play each battle gains Speed 1.\nWork while equipped.",
+            "item.god_boots.desc": "Your hero's movement speed in the open world +{p}%.\nYour first creature to enter play each battle gains Speed 1.\nWork while equipped.",
             "item.god_armor.name": "Armor of the Ancient Gods",
             "item.god_armor.desc": "Your base's maximum health in battle +{n}. Works while equipped.",
             "item.god_medal.name": "Medallion of the Ancient Gods",

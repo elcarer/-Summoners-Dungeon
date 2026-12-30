@@ -58,7 +58,7 @@
         // существо получает «Скорость 1» (arenaBoard addUnit), copies —
         // предел копий ОДНОЙ карты колоды (copiesCap ниже)
         god_helm: { slot: "head", icon: "god_helm", vision: 3, foeHand: 1 },
-        god_boots: { slot: "legs", icon: "god_boots", speed: 0.15, baseHp: 3, firstDash: 1 },
+        god_boots: { slot: "legs", icon: "god_boots", speed: 0.15, firstDash: 1 },
         god_armor: { slot: "body", icon: "god_armor", baseHp: 3 },
         god_medal: { slot: "jewel", icon: "god_medal", medal: 2, medalBack: 1 },
         god_wand: { slot: "hand", icon: "god_wand", wand: 1, wandN: 3 },

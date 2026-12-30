@@ -148,7 +148,7 @@
                 // W264 (юзер): артефакты Тайника древних — бонусы НАДЕТЫХ
                 // вещей героя (GAME_EQUIP.bonus); в бою Арены (зритель) нет
                 const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
-                const armorHp = eqB("baseHp"); // Броня и Сапоги: к жизням базы и максимуму
+                const armorHp = eqB("baseHp"); // Броня: к жизням базы и максимуму
                 // способность героя «первое призванное существо…» (Эльмир,
                 // Мира)
                 const fsAbility = (h) => !!h && (h.ability === "firstSummonStats"
