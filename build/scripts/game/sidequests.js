@@ -388,6 +388,7 @@
         const t = globalThis.GAME_LOC.t;
         return sq.active.map((a) => ({
             type: a.type, elem: a.elem, city: a.city,
+            cardId: a.cardId, // только у редкости: окно показывает её лицо
             name: a.type === "hunt" ? t("sideq.hunt.name")
                 : a.type === "rare" ? t("sideq.rare.name")
                 : t("sideq.letter.name", { city: poiName(G, a.target) }),
@@ -428,7 +429,7 @@
         const ms = activeModels(G);
         if (!ms.length) return false;
         const t = globalThis.GAME_LOC.t;
-        const { T, button, fit, cardFace } = globalThis.GAME_UI;
+        const { T, button, fit, cardFace, cardZoomer } = globalThis.GAME_UI;
         const node = new globalThis.PIXI.Container();
         node.eventMode = "static";
         const dim = new globalThis.PIXI.Graphics();
@@ -485,11 +486,15 @@
             rew.eventMode = "none";
             node.addChild(rew);
             rewIcon.position.set(cx - rew.width / 2 - 22, by + 120);
-            if (withCard) { // лицо карты-заказа (W66, юзер)
+            if (withCard) { // лицо карты-заказа (W66, юзер), ховер — зум
                 const face = cardFace(ctx, m.cardId, { scale: 0.42 });
-                face.anchor.set(0.5);
-                face.position.set(1272, by + 62);
-                face.eventMode = "none";
+                const zoomer = cardZoomer(ctx, { host: node });
+                const fx = 1240, fy = by + 62;
+                face.position.set(fx, fy);
+                face.eventMode = "static";
+                face.on("pointerover",
+                    () => zoomer.show(m.cardId, fx, fy, face, 0.42));
+                face.on("pointerout", () => zoomer.hide(false));
                 node.addChild(face);
             }
         }
