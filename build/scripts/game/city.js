@@ -1166,7 +1166,23 @@
         dim.rect(-3000, -2000, 7920, 5080);
         dim.fill({ color: 0x000000, alpha: 0.55 });
         c.addChild(dim);
-        const w = 780, h = 540, top = 540 - h / 2;
+        // город, в котором герой: вход запомнил якорь (exitTown).
+        // W410: карты мира может ещё не быть («Продолжить» в городе) —
+        // ensureMap строит её по сиду забега, иначе poi = null и окно
+        // писало «Все поручения этого города выполнены.»
+        const map = G.world && (globalThis.GAME_WORLD
+            ? globalThis.GAME_WORLD.ensureMap(G) : G.world.map);
+        const et = G.dungeon.exitTown || null;
+        const poi = map && et ? map.pois.find((p) =>
+            (p.kind === "town" || p.kind === "capital")
+            && p.gx === et.gx && p.gy === et.gy) : null;
+        // W441 (баг юзера): модель знаем ДО постройки окна — в состоянии
+        // «карта только в колоде» нужна лишняя высота под предупреждение
+        // (две строки на 24px не влезали между картой и кнопкой)
+        const m = poi && SQ ? (rare ? SQ.rareModel(G, poi) : SQ.model(G, poi)) : null;
+        const blocked = !!(rare && m && m.mode === "taken"
+            && SQ.rareCardBlocked(G, poi));
+        const w = 780, h = blocked ? 620 : 540, top = 540 - h / 2;
         const panel = new PIXI.Graphics();
         panel.roundRect(960 - w / 2, top, w, h, 18);
         panel.fill({ color: 0x171310, alpha: 0.96 });
@@ -1187,16 +1203,6 @@
         // ховер-зум карты-заказа (как в магазине/кузнице — просил юзер);
         // копия кладётся в узел окна — при закрытии окна зум подчищается
         const zr = cardZoomer(ctx, { host: c });
-        // город, в котором герой: вход запомнил якорь (exitTown).
-        // W410: карты мира может ещё не быть («Продолжить» в городе) —
-        // ensureMap строит её по сиду забега, иначе poi = null и окно
-        // писало «Все поручения этого города выполнены.»
-        const map = G.world && (globalThis.GAME_WORLD
-            ? globalThis.GAME_WORLD.ensureMap(G) : G.world.map);
-        const et = G.dungeon.exitTown || null;
-        const poi = map && et ? map.pois.find((p) =>
-            (p.kind === "town" || p.kind === "capital")
-            && p.gx === et.gx && p.gy === et.gy) : null;
         const head = T("", 26, 0xbfae87);
         head.anchor.set(0.5, 0);
         head.position.set(960, top + 96);
@@ -1221,7 +1227,7 @@
         rew.position.set(960, top + 320);
         rew.eventMode = "none";
         c.addChild(rew);
-        if (!poi || !SQ) {
+        if (!m) {
             head.text = t("sideq.done");
             name.text = "";
             body.text = "";
@@ -1229,7 +1235,6 @@
             rewIcon.visible = false;
             return { node: c, refs: { leaveBtn, quest: null } };
         }
-        const m = rare ? SQ.rareModel(G, poi) : SQ.model(G, poi);
         let refs = null; // offer назначит свою, остальным — общий «Уйти»
         if (m.mode === "done") {
             head.text = "";
@@ -1322,14 +1327,18 @@
             }));
             leaveBtn.x = 960 + 170;
             c.addChild(leaveBtn);
-        } else if (rare && m.mode === "taken" && SQ.rareCardBlocked(G, poi)) {
+        } else if (blocked) {
             // W86 (юзер): карта поиска ТОЛЬКО в колоде — отдавать нечего,
             // вместо «Отдать» предупреждение «сначала переместите из
-            // колоды в коллекцию» (в редакторе колоды); «Уйти» — вправо
+            // колоды в коллекцию» (в редакторе колоды); «Уйти» — вправо.
+            // W441 (баг юзера): в этом состоянии окно выше (h = 620), а
+            // предупреждение прижато низом к верху кнопки (зазор 16 px) —
+            // текст не налезает на «Уйти» и не задевает карту-заказ
             const warn = T(t("sideq.rare.inDeck"), 24, 0xff8f6e,
                 { wordWrap: true, wordWrapWidth: 520, align: "center" });
-            warn.anchor.set(0.5, 0);
-            warn.position.set(960, top + h - 138);
+            warn.anchor.set(0.5, 1);
+            const btnTop = top + h - 70 - 77 / 2; // button_menu.png 274×77
+            warn.position.set(960, btnTop - 16);
             warn.eventMode = "none";
             c.addChild(warn);
             leaveBtn.x = 960 + 170;
