@@ -639,13 +639,8 @@
                 const rows = deployRows("e");
                 let free = freeCells(rows);
                 if (!free.length) return false;
-                if (def.type === "unit" && def.nearSpeed) {
-                    free = free.filter(([c, r]) => B.units.some((v) =>
-                        v.side === "e" && v.def.type === "unit"
-                        && B.units.includes(v)
-                        && Math.abs(v.col - c) + Math.abs(v.row - r) === 1));
-                    if (!free.length) return false;
-                }
+                // «Герой прошлого» (tim232, W443): nearSpeed — не гейт места
+                // (без соседа обычное существо speed 1; aiUnitSpot — зеркало)
                 if (def.type === "unit" && def.returnN) {
                     const rush = free.filter(([c, r]) => retRushOk(def, c, r));
                     if (rush.length) free = rush;

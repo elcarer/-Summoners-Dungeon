@@ -1843,12 +1843,14 @@
                         else if (row === frontRow) score -= AI_W.sArcherFrontPen;
                     }
                 }
-                // W109 (юзер): «Герой прошлого» (tim232) — по соседству со
-                // СВОИМ существом получает «Скорость 1» (рывок сразу после
-                // появления): рядом со своим — высокий приоритет; если перед
-                // клеткой враг, которого рывок (atk) убьёт, — максимальный.
-                // Клетки без соседа сюда не доходят (aiUnitSpot отфильтровал)
-                if (def.nearSpeed) {
+                // «Герой прошлого» (tim232, W443): «Скорость 1» — ТОЛЬКО если
+                // при появлении рядом (верт/гориз) СВОЁ существо (рывок сразу
+                // после призыва); без соседа — обычное существо (speed 1).
+                // Бонусы рывка — только клеткам с соседом
+                const nearOwn = def.nearSpeed && B.units.some((v) =>
+                    v.side === "e" && v.def.type === "unit" && B.units.includes(v)
+                    && Math.abs(v.col - col) + Math.abs(v.row - row) === 1);
+                if (nearOwn) {
                     if (ahead && ahead.side === "p" && ahead.def.type === "unit"
                         && atk >= ahead.hp)
                         score += AI_W.sNearKill + aiThreat(ahead) * AI_W.sKillThreatK;
@@ -2073,22 +2075,17 @@
             A.retRushOk = function retRushOk(def, col, row) {
                 const marches = def.returnN || 0;
                 if (marches <= 0) return false;
-                // W109 (юзер): «Герой прошлого» (tim232) — «Скорость 1»
-                // появляется ТОЛЬКО по соседству со своим существом
-                // (nearSpeed): соседняя клетка годна сразу — рывок бьёт при
-                // появлении, дальше ведут 3 марша; без соседа скорости нет —
-                // прежняя блокировка (на лиге 20261115 карта не сыграла НИ
-                // РАЗУ: speed 0 всегда заворачивалась здесь)
-                let near = false;
+                // «Герой прошлого» (tim232, W443): обычное существо (speed 1)
+                // в марше; по соседству со своим существом — «Скорость 1»
+                // (рывок сразу после призыва: +1 шаг/удар к досягаемости)
                 let spd = def.speed || 0;
+                let dash = 0;
                 if (def.nearSpeed && B.units.some((v) => v.side === "e"
                         && v.def.type === "unit" && B.units.includes(v)
                         && Math.abs(v.col - col) + Math.abs(v.row - row) === 1)) {
-                    spd += def.nearSpeed;
-                    near = true;
+                    dash = def.nearSpeed;
                 }
-                if (spd <= 0) return false; // ни шага не успеет
-                if (near) return true; // рывок бьёт сразу — доходимость не важна
+                if (spd <= 0 && dash <= 0) return false; // ни шага не успеет
                 let steps = 5 - row; // база игрока за последним рядом
                 for (let r = row + 1; r < GRID; r++) {
                     const occ = unitAt(col, r);
@@ -2098,7 +2095,7 @@
                     steps = occ.side === "p" ? r - row : Infinity;
                     break;
                 }
-                return steps <= marches * spd;
+                return steps <= marches * spd + dash;
             };
             // Клетка призыва существа ИИ: раньше — передний ряд/колонка без своих,
             // теперь ещё ауры соседства и оценка боя. Возвращает лучшую клетку;
@@ -2116,15 +2113,10 @@
                 if (def && def.type === "unit" && summonAnyCellReady("e"))
                     free = freeCells(summonRows("e", def));
                 if (!free.length) return null;
-                // W109 (юзер): «Герой прошлого» (tim232) — играть ТОЛЬКО по
-                // соседству со своим существом: иначе «Скорости» не будет,
-                // а speed 0 — «Возврат 3» заберёт карту без единого шага
-                if (def.type === "unit" && def.nearSpeed) {
-                    free = free.filter(([c, r]) => B.units.some((v) => v.side === "e"
-                        && v.def.type === "unit" && B.units.includes(v)
-                        && Math.abs(v.col - c) + Math.abs(v.row - r) === 1));
-                    if (!free.length) return null;
-                }
+                // «Герой прошлого» (tim232, W443): клетки без соседа больше не
+                // запрещены — без соседа это обычное существо (speed 1, в ход
+                // шаг/удар); сосед даёт лишь «Скорость 1» (рывок при призыве),
+                // его выгоду добавляет aiSpotScore (nearOwn)
                 // W86 (юзер): «Возврат» — только клетки, ОТКУДА успеет
                 // добежать до цели/базы (см. retRushOk); таких нет —
                 // карта не играется (в руке останется до конца хода).

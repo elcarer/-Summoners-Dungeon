@@ -348,7 +348,6 @@
                     + n1(u.bubbleBlock) + n1(u.tarMark) + n1(u.atkZero);
                 UX[k + 12] = Math.min(8, n1(u.summonN)) / 2;
                 UX[k + 13] = u.token ? 1 : 0;
-                if (d.type === "unit") UX[k + 15] += n1(u.spdBonus);
                 UX[k + 17] = u.bornTurn === B.turnNo ? 1 : 0;
                 UX[k + 18] = u.relics ? u.relics.length / 4 : 0;
                 cell[u.row * GRID + u.col] = nu;

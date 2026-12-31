@@ -721,12 +721,9 @@
                             refreshHud();
                             if (checkEnd()) return;
                         }
-                    // «Герой прошлого» (tim232): полученная «Скорость 1»
-                    // (spdBonus) складывается с собственной скоростью
                     } else for (let step = 0;
-                        step < (u.def.speed || 0) + (u.spdBonus || 0)
-                            + (u.staffRelic
-                                ? (u.def.speed || 0) + (u.spdBonus || 0) : 0); step++) {
+                        step < (u.def.speed || 0)
+                            + (u.staffRelic ? (u.def.speed || 0) : 0); step++) {
                         if (B.stopped || !B.units.includes(u)) break;
                         // «Крепость» (hon176): существо по соседству с чужой
                         // крепостью не перемещается — весь марш уходит в
