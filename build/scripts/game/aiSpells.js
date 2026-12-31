@@ -93,6 +93,9 @@
                 const score = (i) => (AI_W.dscPickOn && A.aiDiscardOne)
                     ? -aiDiscardOne(side, hand[i]) : cheap(i);
                 let dropped = 0;
+                // W440: весь сброс одним эффектом — один триггер «Машины
+                // судного дня»
+                const growEff = {};
                 for (let k = 0; k < n; k++) {
                     let bi = -1;
                     for (let i = 0; i < hand.length; i++) {
@@ -102,7 +105,7 @@
                     if (bi < 0) break; // скидывать нечего (кроме играемой)
                     const id = hand.splice(bi, 1)[0];
                     discard.push(id);
-                    noteDiscard(1, side, [id], "discard");
+                    noteDiscard(1, side, [id], "discard", growEff);
                     dropped += 1;
                 }
                 return dropped; // фактическое число — урон/пары по нему

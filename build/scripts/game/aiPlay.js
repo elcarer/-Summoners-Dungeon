@@ -504,10 +504,12 @@
                         return "batAlt";
                     }
                     if (batAlt) {
+                        // W440: оплата альт-цены — один эффект сброса
+                        const growEff = {};
                         for (const id of batAlt) {
                             B.eHand.splice(B.eHand.indexOf(id), 1);
                             B.eDiscard.push(id);
-                            noteDiscard(1, "e", [id], "discard");
+                            noteDiscard(1, "e", [id], "discard", growEff);
                         }
                     }
                     takeOut();

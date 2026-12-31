@@ -1283,11 +1283,14 @@
                     const deck = side === "p" ? B.deck : B.eDeck;
                     const discard = side === "p" ? B.discard : B.eDiscard;
                     const milled = [];
+                    // W440: пачка карт одного эффекта — один триггер
+                    // «Машины судного дня» (общая метка на вызовы сброса)
+                    const growEff = {};
                     for (let k = 0; k < def.sunsetMill && deck.length; k++) {
                         const id = deck.pop();
                         discard.push(id);
                         milled.push(id);
-                        noteDiscard(1, side, [id], "discard");
+                        noteDiscard(1, side, [id], "discard", growEff);
                     }
                     const millP = cellXY(col, row);
                     if (milled.length)

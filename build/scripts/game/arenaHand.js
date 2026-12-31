@@ -1608,9 +1608,11 @@
                         // скинутые лягут в сброс (пара = скинутая + удалённая,
                         // разные карты — W260)
                         const pairs = dice ? diceExile("p", dropped.length) : 0;
+                        // W440: подтверждение панели — один эффект сброса
+                        const growEff = {};
                         dropped.forEach((id) => {
                             B.discard.push(id);
-                            noteDiscard(1, "p", [id], "discard");
+                            noteDiscard(1, "p", [id], "discard", growEff);
                             B.scorch.p.delete(id); // метка ушла с картой
                         });
                         closeDropPanel();

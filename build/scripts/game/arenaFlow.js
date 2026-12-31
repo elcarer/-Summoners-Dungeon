@@ -135,7 +135,7 @@
             // и уйдёт в сброс отдельно (само заклинание себя не сбрасывает).
             // «Сожжение» (B.scorch) работает и здесь: меченые карты сгорают,
             // а не попадают в сброс.
-            A.discardHandDraw = function discardHandDraw(side, count, keepId = null) {
+            A.discardHandDraw = function discardHandDraw(side, count, keepId = null, eff = null) {
                 const hand = side === "p" ? B.hand : B.eHand;
                 const discard = side === "p" ? B.discard : B.eDiscard;
                 const scorch = B.scorch[side];
@@ -170,7 +170,7 @@
                     if (scorch && scorch.has(id)) { scorch.delete(id); burned++; burnedIds.push(id); }
                     else { discard.push(id); dropped++; droppedIds.push(id); }
                 }
-                noteDiscard(dropped, side, droppedIds, "discard"); // «Болотная слизь»: вся рука в сброс
+                noteDiscard(dropped, side, droppedIds, "discard", eff); // «Болотная слизь»: вся рука в сброс
                 const n = count | 0;
                 const k2 = animK();
                 sweep.forEach((sv, j2) => {
@@ -204,8 +204,11 @@
             // кастующего. keepId — разыгрываемая карта кастующего (её сбросит
             // вызывающий: castSpell через spendCard, ИИ — сам aiPlay).
             A.confuseRunes = function confuseRunes(caster, count, keepId = null) {
-                discardHandDraw(caster, count, keepId);
-                discardHandDraw(caster === "p" ? "e" : "p", count);
+                // W440: одна карта/эффект сбрасывает обе руки — один эффект
+                // сброса для «Машины судного дня»
+                const growEff = {};
+                discardHandDraw(caster, count, keepId, growEff);
+                discardHandDraw(caster === "p" ? "e" : "p", count, null, growEff);
             };
 
             // ── Способность героя «начиная бой берёт дополнительную случайную

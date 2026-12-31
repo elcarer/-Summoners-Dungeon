@@ -762,7 +762,7 @@
             "card.tim345.name": "Anomaly Breakthrough",
             "card.tim345.desc": "Deals 1 damage to a random enemy for all your Shift and Return effect values",
             "card.tim353.name": "Doomsday Machine",
-            "card.tim353.desc": "Mech 2/2. When a card is discarded, this creature gets +1/+1. When your base takes damage, this creature gets +1/+1",
+            "card.tim353.desc": "Mech 2/2. When cards are discarded, this creature gets +1/+1. When your base takes damage, this creature gets +1/+1",
             "card.sg241.name": "Fire Elf",
             "card.sg241.desc": "Elf 2/1. After being summoned, deals 1 damage twice to random adjacent enemy units",
             "card.sg242.name": "Sprouted Ogre",

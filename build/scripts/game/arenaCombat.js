@@ -1531,7 +1531,7 @@
             // "сброшенной"») — на чистый сброс смотрят все приёмники:
             // dec138/dec139/nec284/wis116 и карты W97 (dstr293–295,
             // «Коробка игрушек»)
-            A.noteDiscard = function noteDiscard(n = 1, side = null, ids = null, kind = null) {
+            A.noteDiscard = function noteDiscard(n = 1, side = null, ids = null, kind = null, eff = null) {
                 if (!B) return;
                 // «Сброс разума» (decMind): первая за бой карта стороны, чьим
                 // ЭФФЕКТОМ сброшены карты (B.playCtx ставят точки розыгрыша
@@ -1573,25 +1573,31 @@
                         return true;
                     });
                 }
-                // «Машина судного дня» (tim353, W428 — спека юзера): когда
-                // сбрасывается карта (любой стороны — в спеке «Когда
-                // сбрасывается карта»; терминология W97: только сброс,
-                // разыгранные карты не считаются), существо получает +1/+1
-                // за КАЖДУЮ сброшенную карту
+                // «Машина судного дня» (tim353, W428 — спека юзера; W440 —
+                // правка спеки): когда сбрасываются карты (любой стороны;
+                // терминология W97: только сброс, разыгранные карты не
+                // считаются), существо получает +1/+1 за КАЖДЫЙ ЭФФЕКТ
+                // СБРОСА, а не за каждую сброшенную карту. eff — метка
+                // пачки (общий объект на вызовы одного эффекта): повторные
+                // вызовы с той же меткой рост не дают; без метки каждый
+                // вызов — отдельный эффект сброса
                 if (kind === "discard") {
                     const k = ids && ids.length ? ids.length : n;
-                    if (k > 0) for (const v of B.units.slice()) {
-                        if (v.def.type !== "unit" || !v.def.discardGrow
-                            || !B.units.includes(v)) continue;
-                        v.bonusAtk = (v.bonusAtk || 0) + k;
-                        v.hp += k;
-                        const hn = v.node.getChildByName("hp");
-                        if (hn) hn.text = String(v.hp);
-                        const cp = cellXY(v.col, v.row);
-                        floatText(cp.x, cp.y - 39,
-                            `+${k}/+${k}`, 0x9fd489);
-                        onBuff(v, k, k); // «Корона леса» повторяет и это усиление
-                        punch(v.node);
+                    if (k > 0 && !(eff && eff.grow)) {
+                        if (eff) eff.grow = true;
+                        for (const v of B.units.slice()) {
+                            if (v.def.type !== "unit" || !v.def.discardGrow
+                                || !B.units.includes(v)) continue;
+                            v.bonusAtk = (v.bonusAtk || 0) + 1;
+                            v.hp += 1;
+                            const hn = v.node.getChildByName("hp");
+                            if (hn) hn.text = String(v.hp);
+                            const cp = cellXY(v.col, v.row);
+                            floatText(cp.x, cp.y - 39,
+                                "+1/+1", 0x9fd489);
+                            onBuff(v, 1, 1); // «Корона леса» повторяет и это усиление
+                            punch(v.node);
+                        }
                     }
                 }
                 // «Вороватый дух» (wis356, W431 — спека юзера): когда
