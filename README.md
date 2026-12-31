@@ -135,28 +135,23 @@ frontline, как в Stormbound. Первая стихия «Сила» (кра�
 
 ## Структура
 
-- `build/` — билд: движок + `scripts/game/` (loc, meta, dataCards, uiKit,
-  worldGen/worldTiles (генератор и dual-grid тайлы глобальной карты),
-  world, dungeon, quest, arenaCore + модули арены (Cards/Board/Combat/
-  Damage/Traps/Summons/Upkeep/Hand/Panels/Hud/Flow/Actions/Scene/Api +
-  aiValue/aiTarget/aiSpells/aiPlay + мозг ИИ: aiBrain/aiBrainEval/
-  aiBrainModel/aiWorker/aiUnwith), deckScene, rewardScene, draftScene,
-  settingsScene, introVideo — заставка при запуске, main) + арт
-  (`images/ui`, `images/scenes` — арены,
-  `images/sprites` — листы существ, `images/cards` — лица карт,
-  `images/dungeon_tiles` — тайлы этажей по данжу, `images/tiles` —
-  тайлы местности глобальной карты, `sound`, `video/intro.mp4` — заставка,
-  `tools/cards.html` —
-  картотека и конструктор колод)
+- `build/` — билд: движок + `scripts/game/` (карты, герои, мир, города,
+  подземелье, бой, ИИ-«мозг», сцены, снаряжение, концовка — устройство
+  модулей и рецепты расширения: `docs/architecture.md`) + арт
+  (`images/ui`, `images/scenes` — арены, `images/sprites` — листы существ,
+  `images/cards` — лица карт, `images/dungeon_tiles` — тайлы этажей по данжу,
+  `images/tiles` — тайлы местности глобальной карты, `images/tokens` —
+  спрайты токенов, `sound`, `video/intro.mp4` — заставка,
+  `tools/cards.html` — картотека и конструктор колод)
 - `for_work/` — рабочие материалы (арт-исходники, тесты) — в git не входят
 - `PLAN.md` — исторический план ранней эпохи
 - `HANDOFF.md` — шапка для продолжения работы (запуск, состояние, бэклог);
   справочники — `docs/` (combat, traps, architecture, ai_brain, ai_lab, journal)
 
-Статус: шесть стихий, мульти-стихии и шестицвет (карты 1–344),
+Статус: шесть стихий, мульти-стихии и шестицвет (372 карты),
 12 подземелий (одно- и двухцветные) и финальное «Путь звезды» с
-испытаниями Учителей и Таннаром; 81 герой по стихиям (включая секретных)
-с уникальными способностями, квесты Глома, сюжетная линия
+испытаниями Учителей и Таннаром; 82 героя в пуле лиги (включая секретных
+и легендарных) с уникальными способностями, квесты Глома, сюжетная линия
 мировых драконов и финальный босс «Шестиглавый», сжигающий города
 и концовка «Шесть драконят» (герой дописывает книгу заставки), открытый мир с генерацией по сиду (6 зон, города и
 столицы, дороги, реки, леса, горы, болота, отряды-охрана, башни, декор),
