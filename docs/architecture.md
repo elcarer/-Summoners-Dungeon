@@ -603,9 +603,11 @@ elemInfo/elemTap — ряд стихий), `rewardApi`, `settingsApi`,
   (equip.js) и в список `POTS` секции 8h worldGen.js. **Артефакт** (W264):
   числовое поле эффекта в `ITEMS` → читать `GAME_EQUIP.bonus(G.equip,
   "<поле>")` там, где эффект живёт (обзор/шаг — world.js, база/добор/удар —
-  arenaScene/arenaBoard); в тексты — плейсхолдер из `vars(id)` (`n`, `p` —
-  проценты, `d` — дни); перезарядка — поле `cd` + `G.equip.ready`;
-  применение из пояса — `opts.use` окна. Выпадение из тайников — id в
+  arenaScene/arenaBoard; эффект по ходу боя — через `gearSide()`, иначе его не
+  увидит просчёт ИИ: ai_brain.md, «Если правишь бой»); в тексты —
+  плейсхолдер из `vars(id)` (`n`, `p` — проценты, `d` — дни); перезарядка —
+  поле `cd` + `G.equip.ready`; применение из пояса — `opts.use` окна.
+  Выпадение из тайников — id в
   `CACHE_LOOT` (тайников 6 — список держать равным им по числу); иконка —
   `images/items/<icon>.png` 256 px (Flow `for_work/cache`, лист CAI).
   Улучшенная версия (W436) — своя запись в `ITEMS` и `up: "<id>"` у исходной:

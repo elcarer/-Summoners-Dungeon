@@ -917,6 +917,11 @@
                 } });
                 return n;
             };
+            // чья сторона носит снаряжение героя: игрок («p»). В просчёте
+            // «мозга» кресла меняются каждый полуход, и сторона переезжает
+            // вместе с игроком (B.watch.gear, aiBrain.js); в бою Арены
+            // снаряжения нет ни у кого
+            A.gearSide = () => (B.watch ? B.watch.gear : "p");
             // W264 (юзер): Жезл древних — удар по первым за бой существам
             // противника (зовёт addUnit после явления из портала)
             A.wandStrike = function wandStrike(u) {
@@ -1225,10 +1230,10 @@
                 // за бой существо ПРОТИВНИКА, пришедшее в игру (любой призыв —
                 // рука, эффекты, жетоны, «Сдвиг»; постройки не считаются),
                 // получает 1 урон — после явления из портала; W436: Жезл
-                // древних богов — первые три. B.wandLeft ставит arenaScene
-                // только при надетом жезле (бой Арены, симы и проверки ИИ
-                // собирают B без поля — жезла нет)
-                if (def.type === "unit" && side === "e" && B.wandLeft > 0 && !B.watch
+                // древних богов — первые три. Заряды B.wandLeft ставит
+                // arenaScene по надетому жезлу (бой Арены и симы — без него)
+                if (def.type === "unit" && B.wandLeft > 0
+                    && gearSide() === (side === "e" ? "p" : "e")
                     && B.units.includes(u)) {
                     B.wandLeft -= 1;
                     afterArrive(() => wandStrike(u));
@@ -1810,8 +1815,8 @@
                     // бой существо игрока, пришедшее на поле (любой призыв),
                     // получает «Скорость 1» — как у «Мятежников» выше, поверх
                     // своей. B.bootsDash ставит arenaScene
-                    if (def.type === "unit" && side === "p" && B.bootsDash
-                        && !B.watch && !opts.testSummon) {
+                    if (def.type === "unit" && B.bootsDash
+                        && side === gearSide() && !opts.testSummon) {
                         B.bootsDash = false;
                         afterArrive(() => {
                             if (!B.units.includes(u)) return;

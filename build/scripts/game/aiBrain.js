@@ -173,7 +173,7 @@
         const H = NS.makeHole(), DONE = Promise.resolve();
         const OPT = Object.assign({}, NS.BRAIN_OPT, cfg.opt || {});
         // ── теневая арена: модули боя на заглушках показа ──────────────────
-        const G = { settings: {}, heroId: null, deck: [], dungeon: null };
+        const G = { settings: {}, heroId: null, deck: [], dungeon: null, equip: H };
         const A = NS.createArenaScene({
             G, ui: H, world: H, app: H, camera: H, audio: H, assets: H,
             uiTex: () => H, creatureSheets: null,
@@ -228,6 +228,11 @@
             [seatP, seatE] = [seatE, seatP];
             EV.swap();
             swap0();
+            // снаряжение пересаживается вместе с игроком: жезл и сапоги
+            // (gearSide, arenaBoard.js) и выпитое зелье регенерации
+            const { watch, regen } = A.B;
+            watch.gear = watch.gear === "p" ? "e" : "p";
+            if (regen) [regen.p, regen.e] = [regen.e, regen.p];
         };
         A.finish = (victory) => {
             if (A.B.phase === "over") return;
@@ -404,7 +409,8 @@
             b.stopped = false;
             b.phase = "enemy";
             b.turnSide = "e";
-            b.watch = { seats: { p: req.seats.p, e: req.seats.e }, half: 0,
+            // gear — кресло игрока: вопрос всегда задаёт враг, игрок — в «p»
+            b.watch = { seats: { p: req.seats.p, e: req.seats.e }, half: 0, gear: "p",
                 turbo: true, show: false, running: true, pDeckBase: [], holdOther: null };
             ROOT = b;
             seat();
