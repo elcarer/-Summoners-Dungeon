@@ -348,7 +348,7 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     const MULTI_ELEMS = ["strGro", "groHon", "honWis", "wisTim", "timDec", "decStr",
         "groWisDec", // W136: трёхцвет Рост+Мудрость+Тлен (мировой босс)
         "strTimHon", // W137: трёхцвет Сила+Время+Честь (мировой босс)
-        "multi6"]; // W279: шестицвет (карты Таннара) — жетоны без лица
+        "multi6"]; // W279: шестицвет — колоды Таннара и Шестиглавого
     function backTexOf(elem) {
         if (Array.isArray(elem)) {
             return elem.length > 1 ? "card_multi_back.png" : backTexOf(elem[0]);
@@ -362,81 +362,32 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
             : "card_goblin_back.png";
     }
 
-    // Крупная карта (колода/награда). Если у карты есть img — это готовое
-    // лицо-картинка (рамка/имя/тексты/редкость нарисованы); иначе —
-    // процедурная сборка из рубашки и подписей.
-    // Эталонная высота виджета — 495 (картинка 230×338 в масштабе ~1.46);
-    // scale у вызывающих сторон — доля от этого эталона.
+    // Крупная карта (колода/награда): готовое лицо-картинка (рамка/имя/тексты/
+    // редкость нарисованы). Эталонная высота виджета — 495 (картинка 230×338 в
+    // масштабе ~1.46); scale у вызывающих сторон — доля от этого эталона.
+    // W442 (юзер): токен, у которого карты нет, — свой спрайт
+    // images/tokens/<id>.png, без рамки и чисел
+    const TOKEN_H = 540; // высота холста спрайта токена при scale 1
     function cardFace(ctx, cardId, { scale = 1, dim = false } = {}) {
-        const { CARDS } = globalThis.GAME_DATA;
-        const def = CARDS[cardId];
+        const def = globalThis.GAME_DATA.CARDS[GAME_CARD_DATA.faceCard(cardId)];
         const c = new PIXI.Container();
-        const K = 495 / 338; // лицо 338 px → эталонная высота
-        const addSub = (x, y) => { // W432: значок подтипа существа (файл ×3)
+        const face = new PIXI.Sprite(ctx.uiTex(def
+            ? `cards/${def.img}.png` : `tokens/${cardId}.png`));
+        face.anchor.set(0.5);
+        face.scale.set((def ? 495 : TOKEN_H) / face.texture.height);
+        c.addChild(face);
+        // W432: значок подтипа уже впечатан в лицо (main.js), но лицо здесь
+        // растянуто — кладём сверху его же в полном размере (файл ×3), иначе
+        // мылится. Карте dim хватает впечатанного: два слоя вышли бы ярче карты
+        const m = def && !dim && GAME_CARD_DATA.subMark(def);
+        if (m) {
+            const K = 495 / 338; // лицо 338 px → эталонная высота
             const icon = new PIXI.Sprite(ctx.uiTex(`sub/${def.subtype}.png`));
             icon.anchor.set(0.5);
             icon.scale.set(K / 3);
-            icon.position.set(x, y);
+            icon.position.set((m.x - 115) * K, (m.y - 169) * K);
             c.addChild(icon);
-        };
-        if (def.img) {
-            const face = new PIXI.Sprite(ctx.uiTex(`cards/${def.img}.png`));
-            face.anchor.set(0.5);
-            face.scale.set(495 / face.texture.height); // к высоте эталонной рубашки
-            c.addChild(face);
-            // значок уже впечатан в лицо (main.js), но лицо здесь растянуто —
-            // кладём сверху его же в полном размере, иначе мылится. Карте
-            // dim хватает впечатанного: два слоя вышли бы ярче самой карты
-            const m = !dim && GAME_CARD_DATA.subMark(def);
-            if (m) addSub((m.x - 115) * K, (m.y - 169) * K);
-            c.scale.set(scale);
-            if (dim) c.alpha = 0.45;
-            return c;
         }
-        // служебные токены (gobA/gobC/ancBear) без лица — рубашка СВОЕЙ
-        // стихии (карточка-подсказка при наведении на поле, просил юзер)
-        const face = new PIXI.Sprite(ctx.uiTex(backTexOf(def.elem)));
-        face.anchor.set(0.5);
-        face.scale.set(1.5);
-        if (def.type !== "unit") face.tint = def.color || 0xffffff;
-        c.addChild(face);
-        const plate = new PIXI.Graphics();
-        plate.roundRect(-150, -210, 300, 225, 12);
-        plate.fill({ color: 0x120d09, alpha: 0.72 });
-        c.addChild(plate);
-        const name = T(GAME_LOC.t(`card.${cardId}.name`), 30, 0xf3e6c2, { align: "center", wordWrap: true, wordWrapWidth: 285 });
-        name.anchor.set(0.5, 0);
-        name.position.set(0, -201);
-        name.eventMode = "none";
-        fit(name, 285, 18);
-        c.addChild(name);
-        const type = T(GAME_LOC.t(`type.${def.type}`), 21, 0xcfc4a6);
-        type.anchor.set(0.5, 0);
-        type.position.set(0, -138);
-        type.eventMode = "none";
-        c.addChild(type);
-        if (def.subtype) { // пара «тип + значок» — по центру
-            type.x = -22;
-            addSub(type.width / 2 + 4, -138 + type.height / 2);
-        }
-        const descText = def.type === "unit"
-            ? `${def.atk} ⚔   ${def.hp} ♥   ${def.speed} →`
-            : GAME_LOC.t(`card.${cardId}.desc`);
-        const desc = T(descText, 21, 0xd8c79d, { align: "center", wordWrap: true, wordWrapWidth: 279 });
-        desc.anchor.set(0.5, 0);
-        desc.position.set(0, -99);
-        desc.eventMode = "none";
-        c.addChild(desc);
-        const cost = new PIXI.Graphics();
-        cost.circle(126, -219, 25.5);
-        cost.fill(0x2f6fb0);
-        cost.stroke({ width: 3.75, color: 0xbfe0ff });
-        c.addChild(cost);
-        const costT = T(String(def.cost), 30, 0xffffff);
-        costT.anchor.set(0.5);
-        costT.position.set(126, -219);
-        costT.eventMode = "none";
-        c.addChild(costT);
         c.scale.set(scale);
         if (dim) c.alpha = 0.45;
         return c;

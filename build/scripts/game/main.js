@@ -375,6 +375,15 @@
             src.resource.close();
             src.resource = faceCv.canvas.transferToImageBitmap();
         }
+        // W442 (юзер): токены без своей карты — их показывает наведение на поле
+        // боя (Flow, for_work/tokens). Новый токен — сразу и его файл
+        // images/tokens/<id>.png: без него игра не загрузится
+        await Promise.all(Object.keys(GAME_DATA.CARDS)
+            .filter((id) => !GAME_CARD_DATA.faceCard(id)).map(async (id) => {
+                uiTextures[`tokens/${id}.png`] = await PIXI.Assets.load({
+                    src: `./images/tokens/${id}.png`,
+                    data: { autoGenerateMipmaps: true, scaleMode: "linear" } });
+            }));
         // постройки поля боя (W212): images/structures/<img карты>.png —
         // свой спрайт у каждой карты-постройки (рамка 224×240 = арт ×2, в
         // бою 0.5, анкер низ-центр); параллельно. Нет файла (новая карта

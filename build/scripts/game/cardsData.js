@@ -605,10 +605,19 @@
         return { x, y, w: 32, h: 24 };
     }
 
+    // W442 (юзер): чем показать существо — id карты с лицом или null. Жетон
+    // карты ПРИЗЫВА (эльф корней, огнелис, огнемедведь, белый волк) — картой,
+    // которая его призвала; у прочих токенов карты нет (гоблин из засады,
+    // призрак…) — их показывает свой спрайт images/tokens/<id>.png
+    const SUMMON_CARD = {};
+    for (const id in CARDS)
+        if (CARDS[id].summonToken) SUMMON_CARD[CARDS[id].summonToken] = id;
+    const faceCard = (id) => (CARDS[id].img ? id : SUMMON_CARD[id] || null);
+
     // Единая точка данных для инструментов: каталог без логики.
     globalThis.GAME_CARD_DATA = {
         CARDS, RARITY_COLORS, DEFAULT_DECK, STARTER_DECKS, HERO_STARTER_DECKS,
-        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap, subMark,
+        DECK_MAX, DECK_MIN, DECK_COPIES, TRAP_SLOTS, deckCopiesCap, subMark, faceCard,
         HEROES, HERO_ORDER, HERO_FOE_ORDER, ELEM_LOGO, MULTI_LOGO,
     };
 })();
