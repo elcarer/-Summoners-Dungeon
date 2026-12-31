@@ -104,7 +104,7 @@
     const ONCE = ["firstSpell", "delayMinus", "returnPlus", "spellEnergy", "trapEnergy",
         "elementalDraw", "mageDouble", "deathReplay", "builtGuard", "firstBuilding",
         "trapEcho", "buildReplay", "digReward", "discardReplay", "firstDeathHeal",
-        "honorDash", "honorRelay", "firstCard", "speedAtk", "epicDiscount",
+        "honorDash", "honorRelay", "firstCard", "speedAtk",
         "baseReflect", "trapReplay", "killSnipe", "baseHitBuild", "attackHeal",
         "dmgReturn", "emptyHand",
         // W400: «Горбаг», «Мортис», «Леон фон Орэ», «Тордин» (счётчик 0–2)
