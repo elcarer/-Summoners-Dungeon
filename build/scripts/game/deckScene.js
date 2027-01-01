@@ -27,7 +27,7 @@
         const t = (k, v) => GAME_LOC.t(k, v);
         const deckMinNow = () => G.deckMinNow(); // минимум колоды контекста (main.js)
         // W446: «Онлайн-игра» открывает эту же сцену со своим ctx: G — онлайн-
-        // колода и альбом, ctx.deckOnline — { heroes(), hint(узел), extra(root) }.
+        // колода и альбом, ctx.deckOnline — { hp, heroes(), hint(узел), extra(root) }.
         // Убирать карты там можно до нуля: годность колоды проверяет лобби
         const online = ctx.deckOnline || null;
         let root = null, leftPane = null, rightPane = null, heroesPane = null;
@@ -367,7 +367,7 @@
             root.addChild(face);
             const statY = 186; // ниже имени (128 + 48px кегля) — не наезжает
             const lines = [
-                t("hero.baseLine", { n: active.baseHp }),
+                t("hero.baseLine", { n: online ? online.hp : active.baseHp }),
                 t("hero.elemLine", { elems: active.elems.map((e) => t("elem." + e)).join(", ") }),
                 t("filter.rarity") + ": " + t(`rarity.${active.rarity}`),
                 t("heroes.deckCount", { n: G.heroDecksOf()[active.id]

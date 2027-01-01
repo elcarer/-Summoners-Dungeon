@@ -14,6 +14,7 @@
 // Подробно — docs/online.md.
 (function () {
     const NS = globalThis.GAME_ARENA, RM = globalThis.Math;
+    const HP = 20;                // жизни базы у обоих, каков бы ни был герой, — как в лиге (юзер, W447)
     const HZ = 60, DT = 1 / HZ;   // такт часов боя
     const BUDGET = 12;            // мс на кадр при быстром доигрывании журнала
     const TURN_S = 75, TURN_MAX = 270, ACT_S = 10, WARN_S = 20, LATE_MAX = 3;
@@ -51,6 +52,7 @@
     const SKIP = new Set(["split", "selected", "spellTarget", "swapPick", "tokenPick", "tagPick", "islandPick",
         "hiddenDraw", "flyFrom", "noFlyIn", "taps", "btnTaps", "playLog", "result", "resultBtn", "lossCard",
         "continueAction", "watch", "stopped"]);
+    Object.assign(NS.RULES, { HP, HZ, TURN_S, TURN_MAX, ACT_S, LATE_MAX, PICKS });
     const PAIRS = { "growth+strength": "strGro", "honor+wisdom": "honWis", "growth+honor": "groHon",
         "time+wisdom": "wisTim", "decay+time": "timDec", "decay+strength": "decStr" };
 
@@ -777,8 +779,8 @@
                 install();
                 if (A.aiWSync) A.aiWSync(true);
                 reseed(0);
-                return { flip: N.seat !== 1,
-                    enc: { elem: sceneElem(N.seed & 1 ? p.h : e.h), hero: e.h, baseHp: HEROES[e.h].baseHp },
+                return { flip: N.seat !== 1, hp: HP,
+                    enc: { elem: sceneElem(N.seed & 1 ? p.h : e.h), hero: e.h, baseHp: HP },
                     p: { hero: p.h, cards: p.c }, e: { hero: e.h, cards: e.c },
                     state: (deck) => ({ seats: { p: p.h, e: e.h }, who: { p: 1, e: 2 }, turns: { 1: 1, 2: 0 },
                         pDeckBase: deck, holdOther: null, pendOther: 0, act: 0 }) };

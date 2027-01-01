@@ -120,6 +120,9 @@
         "techRunes", "timeCave", "timeMachine", "tome", "tradeDraw",
         "trapCancel", "trebuchet", "treeHomes", "village", "visualizer",
         "wolfPack"];
+    // правила, лежащие вне функций: версия онлайна (GAME_NET.version) — хеш
+    // исходников функций, без этого списка правка числа её бы не сменила
+    NS.RULES = { GRID, HAND_MAX, PURGE_DEF_KEYS };
 
     NS.createContext = function createContext(ctx) {
         const { scenes, G, uiTex, scheduler } = ctx;

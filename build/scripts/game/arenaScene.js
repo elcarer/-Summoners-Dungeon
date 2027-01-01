@@ -157,6 +157,8 @@
                 // вещей героя (GAME_EQUIP.bonus); в бою Арены (зритель) нет
                 const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
                 const armorHp = eqB("baseHp"); // Броня: к жизням базы и максимуму
+                // W256/W447 (юзер): бой Арены и онлайн — у обоих жизни лиги
+                const evenHp = M ? M.hp : W ? globalThis.GAME_CUP.HP : 0;
                 // способность героя «первое призванное существо…» (Эльмир,
                 // Мира)
                 const fsAbility = (h) => !!h && (h.ability === "firstSummonStats"
@@ -171,9 +173,8 @@
                     turnSide: "p",
                     energy: 1, eEnergy: 1,
                     split: 1, // положение ползунка «карты↔энергия» (1 карта / 2 энергии)
-                    // W256: в бою Арены у обоих — жизни лиги (CUP_HP, юзер)
-                    playerBase: W ? globalThis.GAME_CUP.HP : heroDef.baseHp + armorHp,
-                    playerBaseMax: W ? globalThis.GAME_CUP.HP : heroDef.baseHp + armorHp,
+                    playerBase: evenHp || heroDef.baseHp + armorHp,
+                    playerBaseMax: evenHp || heroDef.baseHp + armorHp,
                     // W264: Жезл древних (W436: и «древних богов») — скольких
                     // существ противника он ещё ударит за бой (arenaBoard addUnit)
                     wandLeft: eqB("wandN"),
@@ -293,10 +294,10 @@
                     // бесплатна, пока в руке; не разыгранная — на верх
                     // колоды в начале хода противника (portalRefund)
                     pPortalFree: null, ePortalFree: null,
-                    enemyBase: W ? globalThis.GAME_CUP.HP
-                        : (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
-                    enemyBaseMax: W ? globalThis.GAME_CUP.HP
-                        : (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
+                    enemyBase: evenHp
+                        || (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
+                    enemyBaseMax: evenHp
+                        || (eHeroDef ? eHeroDef.baseHp : enc.baseHp) + bossHp + wildHp,
                     deck: shuffle([...pDeck]), discard: [], hand: [],
                     eDeck: shuffle([...eBase]),
                     eDeckBase: eBase,

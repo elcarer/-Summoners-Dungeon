@@ -2198,6 +2198,7 @@
             "online.nameOf": "Name: {name}",
             "online.deckNameHint": "Up to 24 characters. An unnamed deck goes by its hero's name.",
             "online.find": "Find a battle",
+            "online.hpHint": "Both players' bases have {n} health",
             "online.rankHint": "Only battles against matched opponents change your rating",
             "online.searching": "Looking for an opponent… {t}",
             "online.searchHint": "Looking for a player with a similar rating. You can switch tabs: the battle starts on its own.",

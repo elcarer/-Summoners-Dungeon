@@ -184,7 +184,7 @@
         const json = (v) => JSON.stringify(v, (k, x) => (typeof x === "function" ? String(x) : x));
         const NS = globalThis.GAME_ARENA, D = globalThis.GAME_DATA;
         for (const k of Object.keys(NS).sort()) if (typeof NS[k] === "function") add(k + String(NS[k]));
-        add(json(D.CARDS)); add(json(D.HEROES));
+        add(json(NS.RULES)); add(json(D.CARDS)); add(json(D.HEROES));
         const hex = (x) => (x >>> 0).toString(16).padStart(8, "0");
         return (verStr = PROTO + "-" + hex(h) + hex(g));
     }

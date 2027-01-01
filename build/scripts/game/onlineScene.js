@@ -20,6 +20,7 @@
         const { HEROES, HERO_ORDER, HERO_FOE_ORDER, DECK_MAX } = globalThis.GAME_DATA;
         const t = (k, v) => GAME_LOC.t(k, v);
         const now = () => performance.now();
+        const HP = globalThis.GAME_ARENA.RULES.HP; // жизни базы в онлайне (arenaNet.js)
         let root = null;
         let V = null;       // всё текущего захода
         let me = null;      // профиль игрока (ответ сервера)
@@ -232,7 +233,7 @@
                 },
             };
             const online = {
-                heroes,
+                hp: HP, heroes,
                 hint(el) { // под каждой правкой: годится ли колода
                     const why = whyText(d);
                     el.text = why || t("online.ready");
@@ -446,7 +447,7 @@
                 else {
                     big(t("online.find"), 735, find, !!d && !why);
                     big(t("online.friend"), 822, friendModal, !!d && !why);
-                    if (!V.note) text(root, t("online.rankHint"), LX, 888, 19, DIM, { wrap: 520 });
+                    if (!V.note) text(root, t("online.hpHint", { n: HP }) + "\n" + t("online.rankHint"), LX, 896, 19, DIM, { wrap: 520 });
                 }
             }
         }
