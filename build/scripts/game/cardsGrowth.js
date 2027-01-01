@@ -210,9 +210,9 @@
                  color: 0x4a8a3e, img: "growth/74" },
         // «Опутывание корнями»: ловушка на любой клетке (можно сразу
         // под существом — «нахождение»); существо на клетке получает
-        // «Опутывание 2»: два хода пропускает перемещение, счётчик тает
+        // «Опутывание 3»: три хода пропускает перемещение, счётчик тает
         grw35: { type: "trap", cost: 1,
-                 trap: { event: "onCell", effect: "entangle", entangle: 2 },
+                 trap: { event: "onCell", effect: "entangle", entangle: 3 },
                  kind: "control", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "common", elem: "growth",
                  color: 0x4a8a3e, img: "growth/75" },

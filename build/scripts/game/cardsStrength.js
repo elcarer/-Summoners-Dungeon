@@ -53,7 +53,7 @@
                 rarity: "rare", elem: "strength",
                 color: 0xb0402e, img: "strength/11" },
         str12: { type: "trap", cost: 1, race: "goblin",
-                 trap: { event: "onEnemyMoveFromAdj", effect: "lure", dmg: 1 },
+                 trap: { event: "onEnemyMoveFromAdj", effect: "lure", dmg: 1, entangle: 1 },
                  kind: "damage", // тип эффекта — по спеке юзера (cards.txt)
                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                  rarity: "common", elem: "strength",
