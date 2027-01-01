@@ -456,6 +456,13 @@
                 refreshHud();
                 floatText(960, 840, "+1 " + GAME_LOC.t("card.grw20.draw"), 0x9fd489);
             };
+            A.pickMonolith = function pickMonolith(idx) { // клик по карте панели
+                const mt = monolithPanel && monolithMatches(monolithCost ?? -1)[idx];
+                if (!mt) return false;
+                monolithTake(mt);
+                closeMonolithPanel();
+                return true;
+            };
             A.closeMonolithPanel = function closeMonolithPanel() {
                 if (monolithPanel) {
                     monolithPanel.destroy({ children: true });
@@ -501,7 +508,7 @@
                     const c = globalThis.GAME_UI.cardFace(ctx, mt.id, { scale: 0.66 });
                     c.position.set(960 + (idx - (m - 1) / 2) * spread, 545);
                     c.eventMode = "static";
-                    c.on("pointertap", () => { monolithTake(mt); closeMonolithPanel(); });
+                    c.on("pointertap", () => pickMonolith(idx));
                     node.addChild(c);
                 });
                 node.addChild(globalThis.GAME_UI.button(ctx, {

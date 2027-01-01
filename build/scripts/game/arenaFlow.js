@@ -71,24 +71,8 @@
                 if (drawn.length) A.recalcAuras();
                 // жест добора врага (просил юзер): рубашка летит от его колоды
                 // к верхнему краю и растворяется — рука врага не видна
-                if (drawn.length && root && root.cardFxLayer && !B.stopped && !B.watch) {
-                    const a = handAnchor("e", "deck");
-                    const k = animK();
-                    drawn.forEach((id, j) => {
-                        const node = new PIXI.Container();
-                        const spr = new PIXI.Sprite(uiTex(enemyBackTex()));
-                        spr.anchor.set(0.5);
-                        spr.scale.set(0.74);
-                        node.addChild(spr);
-                        node.position.set(a.x, a.y);
-                        node.rotation = 0.55;
-                        handFlight(node, {
-                            target: () => ({ x: 1330, y: 92, r: 0.25 }),
-                            s: 0.5, arc: 40, life: 0.34 / k, delay: j * 0.07 / k,
-                            a1: 0,
-                        });
-                    });
-                }
+                if (drawn.length && root && root.cardFxLayer && !B.stopped && !B.watch)
+                    animateDraw("e", drawn, B.eHand.length - drawn.length);
             };
 
             // «Гном-разбойник» (timRaider, W40): ПЕРВЫЙ раз за бой, оставшись
@@ -141,8 +125,10 @@
                 const scorch = B.scorch[side];
                 // старая рука улетает в сброс (анимации руки, просил юзер):
                 // позиции узлов снимаются ДО splice — узлы ещё на местах
-                const sweep = [];
-                if (side === "p" && root && root.cardFxLayer && !B.stopped) {
+                // handSide — чья рука показана внизу экрана (бой по сети: в ход
+                // соперника своя рука — у стороны «e»)
+                const sweep = [], open = side === handSide();
+                if (open && root && root.cardFxLayer && !B.stopped) {
                     let keepSeen = false;
                     hand.forEach((id, i2) => {
                         if (keepId && id === keepId && !keepSeen) { keepSeen = true; return; }
@@ -154,7 +140,7 @@
                 }
                 // у врага рубашки сбрасываемой руки летят в его сброс
                 // (W32, просил юзер: анимации сброса у обеих сторон)
-                if (side === "e" && root && root.cardFxLayer && !B.stopped) {
+                if (!open && root && root.cardFxLayer && !B.stopped) {
                     let keepSeen2 = false;
                     hand.forEach((id, i2) => {
                         if (keepId && id === keepId && !keepSeen2) { keepSeen2 = true; return; }
@@ -196,7 +182,7 @@
                 }
                 floatText(960, side === "p" ? 640 : 300, `✧ ${n}`, 0x8cd0ef);
                 sfx("chpoc");
-                if (side === "p") layoutHand();
+                if (open) layoutHand();
                 refreshHud(); // счётчик карт врага тоже меняется
             };
             // «Запутать руны»: «ВЫ И ПРОТИВНИК сбрасываете все карты с руки

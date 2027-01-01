@@ -1821,7 +1821,11 @@
                     || def.spell.crushEnergy // «Древомощь» (sg243) сливает всё
                     || def.spell.highPower) // «Высокая мощность» (wt274, W80): всю энергию потратил powerAct
                     ? 0 : freeP ? B.energy : B.energy - effCost(cardId, "p", target);
-                spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
+                // W446: эффект мог сам разыграть или сбросить соседей по руке
+                // («Двойная магия») — место карты сдвинулось, ищем её заново
+                if (B.hand[handIdx] !== cardId) handIdx = B.hand.indexOf(cardId);
+                if (handIdx >= 0) spendCard(handIdx, aim, !!preLog); // при пометке «Сброса разума» вернёт карту в руку; цель — в журнал (W194)
+                else { B.selected = null; B.spellTarget = false; }
                 B.playCtx = null;
                 if (resetHand) confuseRunes("p", resetHand); // обе стороны (спека)
                 if (brainstorm) // сброс остатка руки уже без карты штурма:

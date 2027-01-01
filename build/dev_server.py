@@ -85,6 +85,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     ThreadingHTTPServer.allow_reuse_address = True
+    # две вкладки грузятся разом: очередь из 5 соединений (умолчание) на Windows
+    # отбрасывала часть файлов — «Failed to fetch», игра не стартовала (W446)
+    ThreadingHTTPServer.request_queue_size = 256
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8147
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         print(f"Serving on http://127.0.0.1:{port} (threaded, no-cache)")

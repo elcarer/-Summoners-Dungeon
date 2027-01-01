@@ -1,0 +1,734 @@
+-- «Развернутый Мир»: серверная часть онлайн-режима (W446), проект Supabase
+-- The Unfolded World. Файл применяется ЦЕЛИКОМ, повторный запуск безопасен:
+--   node for_work/online_apply.mjs   (токен — в переменной окружения SBT)
+-- Устройство и протокол — docs/online.md.
+--
+-- Таблицы лежат в закрытой схеме online: PostgREST её не отдаёт, прав у anon
+-- нет. Клиент ходит только в функции public.sd_* (security definer) и узнаёт
+-- себя ключом устройства: сервер хранит лишь sha256 ключа.
+
+create schema if not exists online;
+revoke all on schema online from public, anon, authenticated;
+
+-- ── Таблицы ────────────────────────────────────────────────────────────────
+create table if not exists online.players (
+    id         uuid primary key default gen_random_uuid(),
+    key_hash   bytea not null unique,
+    name       text not null,
+    tag        int not null,
+    rating     int not null default 1000,
+    wins       int not null default 0,
+    losses     int not null default 0,
+    topic      uuid not null default gen_random_uuid(), -- личный канал realtime
+    created_at timestamptz not null default now(),
+    seen_at    timestamptz not null default now()
+);
+create unique index if not exists players_nick on online.players (lower(name), tag);
+create index if not exists players_rating on online.players (rating desc);
+create index if not exists players_seen on online.players (seen_at);
+
+-- отметки регистраций (предел новых профилей с одного адреса за час);
+-- адрес не хранится — только соль+sha256, строки живут сутки
+create table if not exists online.signups (
+    ip bytea not null,
+    at timestamptz not null default now()
+);
+create index if not exists signups_ip on online.signups (ip, at);
+
+create table if not exists online.conf (
+    k text primary key,
+    v text not null
+);
+insert into online.conf (k, v) values ('salt', gen_random_uuid()::text)
+    on conflict (k) do nothing;
+
+-- очередь подбора: одна строка на игрока
+create table if not exists online.queue (
+    player uuid primary key references online.players (id) on delete cascade,
+    ver    text not null,
+    deck   jsonb not null,
+    rating int not null,
+    since  timestamptz not null default now(),
+    polled timestamptz not null default now()
+);
+
+-- комнаты «Игра с другом»
+create table if not exists online.rooms (
+    code   text primary key,
+    host   uuid not null unique references online.players (id) on delete cascade,
+    ver    text not null,
+    deck   jsonb not null,
+    since  timestamptz not null default now(),
+    polled timestamptz not null default now()
+);
+
+-- матч: p1 ходит первым. Бой считают оба клиента из одного зерна, сервер
+-- ведёт только журнал действий и итог
+create table if not exists online.matches (
+    id       uuid primary key default gen_random_uuid(),
+    topic    uuid not null default gen_random_uuid(),
+    ver      text not null,
+    mode     text not null,                 -- ranked | friend
+    seed     bigint not null,
+    p1       uuid not null references online.players (id) on delete cascade,
+    p2       uuid not null references online.players (id) on delete cascade,
+    i1       jsonb not null,                -- {n, t, r, h, c}: имя, номер, рейтинг, герой, карты
+    i2       jsonb not null,
+    seq      int not null default 0,        -- номер последней записи журнала
+    actor    smallint not null default 1,   -- от кого ждём действия
+    state    text not null default 'play',  -- play | done
+    winner   smallint,                      -- 1 | 2 | 0 (ничья, спор)
+    reason   text,                          -- base | concede | left | timeout | dispute | gone
+    delta    int not null default 0,        -- изменение рейтинга p1 (у p2 — обратное)
+    rep1     smallint,
+    rep2     smallint,
+    rep_at   timestamptz,
+    desync   int not null default 0,        -- сколько раз бой сводили снимком
+    re1      boolean not null default false, -- просьбы о реванше
+    re2      boolean not null default false,
+    next     uuid,                          -- матч-реванш
+    em1      timestamptz,
+    em2      timestamptz,
+    seen1    timestamptz not null default now(),
+    seen2    timestamptz not null default now(),
+    last_at  timestamptz not null default now(), -- последняя запись журнала
+    turn_at  timestamptz not null default now(), -- начало текущего хода
+    created_at timestamptz not null default now(),
+    ended_at timestamptz
+);
+create index if not exists matches_p1 on online.matches (p1, state, created_at desc);
+create index if not exists matches_p2 on online.matches (p2, state, created_at desc);
+create index if not exists matches_end on online.matches (ended_at);
+
+-- журнал боя: только дописывается; n — свой счётчик места (повтор отправки
+-- после обрыва связи не создаёт вторую запись)
+create table if not exists online.match_log (
+    match uuid not null references online.matches (id) on delete cascade,
+    seq   int not null,
+    seat  smallint not null,
+    n     int not null,
+    kind  text not null,
+    data  jsonb not null,
+    at    timestamptz not null default now(),
+    primary key (match, seq),
+    unique (match, seat, n)
+);
+
+alter table online.players   enable row level security;
+alter table online.signups   enable row level security;
+alter table online.conf      enable row level security;
+alter table online.queue     enable row level security;
+alter table online.rooms     enable row level security;
+alter table online.matches   enable row level security;
+alter table online.match_log enable row level security;
+revoke all on all tables in schema online from public, anon, authenticated;
+
+-- ── Внутренние помощники ───────────────────────────────────────────────────
+create or replace function online.who(p_key text) returns online.players
+language plpgsql security definer set search_path = '' as $$
+declare r online.players;
+begin
+    if p_key is null or length(p_key) not between 32 and 200 then return null; end if;
+    select * into r from online.players
+        where key_hash = sha256(convert_to(p_key, 'UTF8'));
+    if r.id is not null and r.seen_at < now() - interval '20 seconds' then
+        update online.players set seen_at = now() where id = r.id;
+    end if;
+    return r;
+end $$;
+
+-- имя: 2–16 знаков, без управляющих и служебных символов
+create or replace function online.clean_name(p_name text) returns text
+language sql immutable set search_path = '' as $$
+    select case when char_length(s) between 2 and 16 then s end from (
+        select btrim(regexp_replace(regexp_replace(coalesce(p_name, ''),
+            '[[:cntrl:]<>&"''`\\#@/]', '', 'g'), '\s+', ' ', 'g')) as s) q
+$$;
+
+-- форма колоды {h, c}: правила копий и стихий проверяют оба клиента по
+-- каталогу своей версии (версии у матча одинаковые)
+create or replace function online.deck_ok(d jsonb) returns boolean
+language plpgsql immutable set search_path = '' as $$
+declare n int; bad int;
+begin
+    if d is null or jsonb_typeof(d) <> 'object' or jsonb_typeof(d -> 'c') is distinct from 'array'
+        or length(d::text) > 3000 then return false; end if;
+    if coalesce(d ->> 'h', '') !~ '^[A-Za-z][A-Za-z0-9]{0,31}$' then return false; end if;
+    n := jsonb_array_length(d -> 'c');
+    if n < 12 or n > 60 then return false; end if;
+    select count(*) into bad from jsonb_array_elements(d -> 'c') x
+        where jsonb_typeof(x) <> 'string' or (x #>> '{}') !~ '^[A-Za-z][A-Za-z0-9]{0,15}$';
+    return bad = 0;
+end $$;
+
+-- визитка игрока в матче
+create or replace function online.card_of(p online.players, d jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+    select jsonb_build_object('n', p.name, 't', p.tag, 'r', p.rating,
+        'h', d ->> 'h', 'c', d -> 'c')
+$$;
+
+create or replace function online.send(p_topic uuid, p_event text, p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+    perform realtime.send(p_data, p_event, p_topic::text, false);
+exception when others then null; -- realtime лежит — клиенты доберут опросом
+end $$;
+
+create or replace function online.active_match(p uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+    select id from online.matches
+        where state = 'play' and (p1 = p or p2 = p)
+        order by created_at desc limit 1
+$$;
+
+create or replace function online.new_match(p_mode text, p_ver text,
+    a uuid, da jsonb, b uuid, db jsonb, a_first boolean) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare pa online.players; pb online.players; mid uuid;
+begin
+    select * into pa from online.players where id = case when a_first then a else b end;
+    select * into pb from online.players where id = case when a_first then b else a end;
+    insert into online.matches (ver, mode, seed, p1, p2, i1, i2)
+        values (p_ver, p_mode, floor(random() * 4294967295)::bigint, pa.id, pb.id,
+            online.card_of(pa, case when a_first then da else db end),
+            online.card_of(pb, case when a_first then db else da end))
+        returning id into mid;
+    delete from online.queue where player in (a, b);
+    delete from online.rooms where host in (a, b);
+    perform online.send(pa.topic, 'match', jsonb_build_object('match', mid));
+    perform online.send(pb.topic, 'match', jsonb_build_object('match', mid));
+    return mid;
+end $$;
+
+-- итог матча: рейтинг Эло (K = 32) — только рейтинговый бой без расхождений
+-- и не больше пяти оценённых встреч одной пары за сутки
+create or replace function online.finalize(p_id uuid, p_winner int, p_reason text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m online.matches; r1 int; r2 int; d int := 0; pairs int;
+begin
+    select * into m from online.matches where id = p_id for update;
+    if m.id is null or m.state <> 'play' then return; end if;
+    if m.mode = 'ranked' and p_winner in (1, 2) then
+        if m.desync = 0 then
+            select count(*) into pairs from online.matches x
+                where x.state = 'done' and x.delta <> 0
+                  and x.ended_at > now() - interval '1 day'
+                  and ((x.p1 = m.p1 and x.p2 = m.p2) or (x.p1 = m.p2 and x.p2 = m.p1));
+            if pairs < 5 then
+                select rating into r1 from online.players where id = m.p1;
+                select rating into r2 from online.players where id = m.p2;
+                d := round(32 * ((case when p_winner = 1 then 1 else 0 end)
+                    - 1 / (1 + power(10::numeric, (r2 - r1) / 400.0))));
+                if d = 0 then d := case when p_winner = 1 then 1 else -1 end; end if;
+            end if;
+        end if;
+        update online.players set rating = greatest(0, rating + d),
+            wins = wins + (p_winner = 1)::int, losses = losses + (p_winner = 2)::int
+            where id = m.p1;
+        update online.players set rating = greatest(0, rating - d),
+            wins = wins + (p_winner = 2)::int, losses = losses + (p_winner = 1)::int
+            where id = m.p2;
+    end if;
+    update online.matches set state = 'done', winner = p_winner, reason = p_reason,
+        delta = d, ended_at = now() where id = p_id;
+    perform online.send(m.topic, 'over', jsonb_build_object('winner', p_winner,
+        'reason', p_reason, 'delta', d));
+end $$;
+
+-- свести отчёты об итоге: оба согласны; проигравший признал сам; победитель
+-- ждёт пропавшего; разошлись — спор без рейтинга
+create or replace function online.settle(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare m online.matches; rep int; seat int; foe_seen timestamptz;
+begin
+    select * into m from online.matches where id = p_id;
+    if m.id is null or m.state <> 'play' or (m.rep1 is null and m.rep2 is null) then return; end if;
+    if m.rep1 is not null and m.rep2 is not null then
+        if m.rep1 = m.rep2 then perform online.finalize(p_id, m.rep1, 'base');
+        else perform online.finalize(p_id, 0, 'dispute'); end if;
+        return;
+    end if;
+    seat := case when m.rep1 is not null then 1 else 2 end;
+    rep := coalesce(m.rep1, m.rep2);
+    foe_seen := case when seat = 1 then m.seen2 else m.seen1 end;
+    if rep = 3 - seat then perform online.finalize(p_id, rep, 'base');
+    elsif m.rep_at < now() - interval '20 seconds' and foe_seen < now() - interval '20 seconds' then
+        perform online.finalize(p_id, rep, 'base');
+    elsif m.rep_at < now() - interval '90 seconds' then
+        perform online.finalize(p_id, 0, 'dispute');
+    end if;
+end $$;
+
+-- уборка: брошенные обоими бои, старые журналы, просроченные ожидания
+create or replace function online.sweep() returns void
+language plpgsql security definer set search_path = '' as $$
+declare r record;
+begin
+    for r in select id from online.matches where state = 'play'
+        and greatest(seen1, seen2) < now() - interval '10 minutes' limit 50
+    loop perform online.finalize(r.id, 0, 'gone'); end loop;
+    delete from online.match_log l using online.matches m
+        where l.match = m.id and m.state = 'done' and m.ended_at < now() - interval '3 days';
+    delete from online.matches where state = 'done' and ended_at < now() - interval '90 days';
+    delete from online.queue where polled < now() - interval '5 minutes';
+    delete from online.rooms where polled < now() - interval '10 minutes';
+    delete from online.signups where at < now() - interval '1 day';
+end $$;
+
+-- место игрока в матче (0 — чужой)
+create or replace function online.seat_of(m online.matches, p uuid) returns int
+language sql immutable set search_path = '' as $$
+    select case when m.p1 = p then 1 when m.p2 = p then 2 else 0 end
+$$;
+
+create or replace function online.result_of(m online.matches, seat int) returns jsonb
+language sql stable security definer set search_path = '' as $$
+    select jsonb_build_object('state', m.state, 'winner', m.winner, 'reason', m.reason,
+        'delta', case when seat = 1 then m.delta else -m.delta end,
+        'rating', (select rating from online.players
+            where id = case when seat = 1 then m.p1 else m.p2 end),
+        'next', m.next,
+        'ask', case when seat = 1 then m.re2 else m.re1 end)
+$$;
+
+create or replace function online.me(p online.players) returns jsonb
+language sql stable security definer set search_path = '' as $$
+    select jsonb_build_object('name', p.name, 'tag', p.tag, 'rating', p.rating,
+        'wins', p.wins, 'losses', p.losses, 'topic', p.topic,
+        'match', online.active_match(p.id))
+$$;
+
+-- подобрать пару стоящему в очереди: ближайший по рейтингу, тот же билд,
+-- соперник опрашивал сервер не позже 12 секунд назад
+create or replace function online.try_pair(p uuid) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me online.queue; foe online.queue;
+begin
+    perform pg_advisory_xact_lock(446001);
+    select * into me from online.queue where player = p;
+    if me.player is null then return online.active_match(p); end if;
+    select * into foe from online.queue q
+        where q.ver = me.ver and q.player <> p and q.polled > now() - interval '12 seconds'
+        order by abs(q.rating - me.rating), q.since limit 1;
+    if foe.player is null then return null; end if;
+    return online.new_match('ranked', me.ver, p, me.deck, foe.player, foe.deck, random() < 0.5);
+end $$;
+
+-- ── Функции для клиента ────────────────────────────────────────────────────
+-- вход: профиль по ключу; новому ключу нужно имя
+create or replace function public.sd_hello(p_key text, p_name text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; nm text; ip text; h bytea; cnt int; tries int := 0;
+begin
+    if p_key is null or length(p_key) not between 32 and 200 then
+        return jsonb_build_object('err', 'key'); end if;
+    me := online.who(p_key);
+    if me.id is null then
+        nm := online.clean_name(p_name);
+        if nm is null then return jsonb_build_object('err', case when p_name is null then 'new' else 'name' end); end if;
+        ip := split_part(coalesce(nullif(current_setting('request.headers', true), '')::json
+            ->> 'x-forwarded-for', ''), ',', 1);
+        if ip <> '' then
+            h := sha256(convert_to((select v from online.conf where k = 'salt') || ip, 'UTF8'));
+            select count(*) into cnt from online.signups where signups.ip = h and at > now() - interval '1 hour';
+            if cnt >= 20 then return jsonb_build_object('err', 'limit'); end if;
+            insert into online.signups (ip) values (h);
+        end if;
+        while me.id is null and tries < 8 loop
+            tries := tries + 1;
+            begin
+                insert into online.players (key_hash, name, tag)
+                    values (sha256(convert_to(p_key, 'UTF8')), nm, 1000 + floor(random() * 9000)::int)
+                    returning * into me;
+            exception when unique_violation then
+                me := online.who(p_key); -- тот же ключ прислали дважды
+            end;
+        end loop;
+        if me.id is null then return jsonb_build_object('err', 'name'); end if;
+    end if;
+    if random() < 0.05 then perform online.sweep(); end if;
+    return online.me(me);
+end $$;
+
+create or replace function public.sd_rename(p_key text, p_name text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; nm text := online.clean_name(p_name); tries int := 0;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    if nm is null then return jsonb_build_object('err', 'name'); end if;
+    loop
+        begin
+            update online.players set name = nm,
+                tag = case when tries = 0 then tag else 1000 + floor(random() * 9000)::int end
+                where id = me.id returning * into me;
+            return online.me(me);
+        exception when unique_violation then
+            tries := tries + 1;
+            if tries > 8 then return jsonb_build_object('err', 'name'); end if;
+        end;
+    end loop;
+end $$;
+
+-- лобби: сколько игроков рядом
+create or replace function public.sd_lobby(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    return online.me(me) || jsonb_build_object(
+        'online', (select count(*) from online.players where seen_at > now() - interval '60 seconds'),
+        'search', (select count(*) from online.queue where polled > now() - interval '12 seconds'),
+        'fights', (select count(*) from online.matches where state = 'play'
+            and greatest(seen1, seen2) > now() - interval '60 seconds'));
+end $$;
+
+-- поиск соперника: встать в очередь (или сразу получить матч)
+create or replace function public.sd_find(p_key text, p_ver text, p_deck jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; mid uuid;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    mid := online.active_match(me.id);
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    if coalesce(p_ver, '') !~ '^[A-Za-z0-9._-]{1,40}$' then return jsonb_build_object('err', 'ver'); end if;
+    delete from online.rooms where host = me.id;
+    insert into online.queue (player, ver, deck, rating) values (me.id, p_ver, p_deck, me.rating)
+        on conflict (player) do update set ver = excluded.ver, deck = excluded.deck,
+            rating = excluded.rating, since = now(), polled = now();
+    mid := online.try_pair(me.id);
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    return jsonb_build_object('wait', true);
+end $$;
+
+-- опрос ожидания (очередь или комната): жив, не нашлось ли матча
+create or replace function public.sd_wait(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; mid uuid; n int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    mid := online.active_match(me.id);
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    update online.queue set polled = now() where player = me.id;
+    if found then
+        mid := online.try_pair(me.id);
+        if mid is not null then return jsonb_build_object('match', mid); end if;
+        select count(*) into n from online.queue where polled > now() - interval '12 seconds';
+        return jsonb_build_object('wait', true, 'search', n);
+    end if;
+    update online.rooms set polled = now() where host = me.id;
+    if found then return jsonb_build_object('wait', true); end if;
+    return jsonb_build_object('idle', true);
+end $$;
+
+create or replace function public.sd_leave(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    perform pg_advisory_xact_lock(446001); -- не разминуться с подбором пары
+    delete from online.queue where player = me.id;
+    delete from online.rooms where host = me.id;
+    return jsonb_build_object('ok', true, 'match', online.active_match(me.id));
+end $$;
+
+-- комната для друга: код из шести знаков без похожих букв
+create or replace function public.sd_room(p_key text, p_ver text, p_deck jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; mid uuid; cd text; i int; tries int := 0;
+    abc constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    mid := online.active_match(me.id);
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    if coalesce(p_ver, '') !~ '^[A-Za-z0-9._-]{1,40}$' then return jsonb_build_object('err', 'ver'); end if;
+    delete from online.queue where player = me.id;
+    delete from online.rooms where host = me.id or polled < now() - interval '10 minutes';
+    loop
+        cd := '';
+        for i in 1..6 loop cd := cd || substr(abc, 1 + floor(random() * length(abc))::int, 1); end loop;
+        begin
+            insert into online.rooms (code, host, ver, deck) values (cd, me.id, p_ver, p_deck);
+            return jsonb_build_object('code', cd);
+        exception when unique_violation then
+            tries := tries + 1;
+            if tries > 8 then return jsonb_build_object('err', 'busy'); end if;
+        end;
+    end loop;
+end $$;
+
+create or replace function public.sd_join(p_key text, p_ver text, p_code text, p_deck jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; mid uuid; r online.rooms;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    mid := online.active_match(me.id);
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    perform pg_advisory_xact_lock(446001);
+    select * into r from online.rooms
+        where code = upper(btrim(coalesce(p_code, ''))) and polled > now() - interval '30 seconds'
+        for update;
+    if r.code is null then return jsonb_build_object('err', 'room'); end if;
+    if r.host = me.id then return jsonb_build_object('err', 'self'); end if;
+    if r.ver <> p_ver then return jsonb_build_object('err', 'ver'); end if;
+    return jsonb_build_object('match', online.new_match('friend', r.ver,
+        r.host, r.deck, me.id, p_deck, random() < 0.5));
+end $$;
+
+-- матч целиком: зерно, колоды, место, журнал с p_from (страницами)
+create or replace function public.sd_match(p_key text, p_match uuid, p_from int default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; my int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match;
+    my := online.seat_of(m, me.id);
+    if m.id is null or my = 0 then return jsonb_build_object('err', 'match'); end if;
+    if m.state = 'play' then
+        update online.matches set seen1 = case when my = 1 then now() else seen1 end,
+            seen2 = case when my = 2 then now() else seen2 end where id = m.id;
+    end if;
+    return online.result_of(m, my) || jsonb_build_object('id', m.id, 'topic', m.topic,
+        'ver', m.ver, 'mode', m.mode, 'seed', m.seed, 'seat', my, 'i1', m.i1, 'i2', m.i2,
+        'seq', m.seq,
+        'n', (select coalesce(max(n), 0) from online.match_log l where l.match = m.id and l.seat = my),
+        'log', (select coalesce(jsonb_agg(jsonb_build_object('q', x.seq, 's', x.seat, 'k', x.kind,
+                'd', x.data) order by x.seq), '[]'::jsonb)
+            from (select * from online.match_log l where l.match = m.id and l.seq > p_from
+                order by l.seq limit 400) x));
+end $$;
+
+-- записать действия: p_rows = [{n, k, d}…] по порядку своего счётчика
+create or replace function public.sd_push(p_key text, p_match uuid, p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; my int; r jsonb; rn int; rk text; rd jsonb;
+    last int; q int; sz int; er text;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match for update;
+    my := online.seat_of(m, me.id);
+    if m.id is null or my = 0 then return jsonb_build_object('err', 'match'); end if;
+    if m.state <> 'play' then return online.result_of(m, my) || jsonb_build_object('err', 'over'); end if;
+    if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 60 then
+        return jsonb_build_object('err', 'rows'); end if;
+    select coalesce(max(l.n), 0) into last from online.match_log l where l.match = m.id and l.seat = my;
+    q := m.seq;
+    for r in select value from jsonb_array_elements(p_rows) loop
+        rn := (r ->> 'n')::int; rk := r ->> 'k'; rd := coalesce(r -> 'd', '{}'::jsonb);
+        continue when rn <= last; -- уже записано: повтор после обрыва
+        sz := length(rd::text);
+        er := case when rn is null or rn <> last + 1 then 'gap'
+            when rk is null or rk not in ('act', 'turn', 'pass', 'sync', 'snap') then 'kind'
+            when sz > (case when rk = 'snap' then 400000 else 6000 end) or q >= 6000 then 'size' end;
+        exit when er is not null; -- записанное до ошибки остаётся в журнале
+        q := q + 1; last := rn;
+        insert into online.match_log (match, seq, seat, n, kind, data) values (m.id, q, my, rn, rk, rd);
+        if rk = 'turn' then m.actor := my; m.turn_at := now();
+        elsif rk = 'pass' then m.actor := 3 - my; m.turn_at := now();
+        elsif rk = 'act' then m.actor := my;
+        elsif rk = 'snap' then m.desync := m.desync + 1; end if;
+        -- тяжёлую запись (снимок) канал не понесёт: только номер, тело — запросом
+        perform online.send(m.topic, 'log', jsonb_build_object('q', q, 's', my, 'k', rk)
+            || case when sz < 20000 then jsonb_build_object('d', rd) else '{}'::jsonb end);
+    end loop;
+    update online.matches set seq = q, actor = m.actor, turn_at = m.turn_at, desync = m.desync,
+        last_at = now(),
+        seen1 = case when my = 1 then now() else seen1 end,
+        seen2 = case when my = 2 then now() else seen2 end where id = m.id;
+    if er is not null then return jsonb_build_object('err', er, 'n', last, 'seq', q); end if;
+    return jsonb_build_object('ok', true, 'seq', q, 'n', last);
+end $$;
+
+-- опрос матча: новые записи, итог, сколько секунд не видно соперника
+create or replace function public.sd_pull(p_key text, p_match uuid, p_from int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    update online.matches set seen1 = case when p1 = me.id then now() else seen1 end,
+        seen2 = case when p2 = me.id then now() else seen2 end
+        where id = p_match and state = 'play' and (p1 = me.id or p2 = me.id);
+    perform online.settle(p_match);
+    select * into m from online.matches where id = p_match;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 then return jsonb_build_object('err', 'match'); end if;
+    return online.result_of(m, seat) || jsonb_build_object('seq', m.seq, 'actor', m.actor,
+        'away', round(extract(epoch from now() - case when seat = 1 then m.seen2 else m.seen1 end)),
+        'idle', round(extract(epoch from now() - m.last_at)),
+        'turn', round(extract(epoch from now() - m.turn_at)),
+        'log', (select coalesce(jsonb_agg(jsonb_build_object('q', x.seq, 's', x.seat, 'k', x.kind,
+                'd', x.data) order by x.seq), '[]'::jsonb)
+            from (select * from online.match_log l where l.match = m.id and l.seq > p_from
+                order by l.seq limit 400) x));
+end $$;
+
+-- итог по версии клиента (бой досчитан до конца)
+create or replace function public.sd_finish(p_key text, p_match uuid, p_winner int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match for update;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 then return jsonb_build_object('err', 'match'); end if;
+    if m.state = 'play' and p_winner in (1, 2) then
+        update online.matches set
+            rep1 = case when seat = 1 then p_winner else rep1 end,
+            rep2 = case when seat = 2 then p_winner else rep2 end,
+            rep_at = coalesce(rep_at, now()),
+            seen1 = case when seat = 1 then now() else seen1 end,
+            seen2 = case when seat = 2 then now() else seen2 end where id = m.id;
+        perform online.settle(m.id);
+        select * into m from online.matches where id = p_match;
+    end if;
+    return online.result_of(m, seat);
+end $$;
+
+create or replace function public.sd_concede(p_key text, p_match uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 then return jsonb_build_object('err', 'match'); end if;
+    perform online.finalize(m.id, 3 - seat, 'concede');
+    select * into m from online.matches where id = p_match;
+    return online.result_of(m, seat);
+end $$;
+
+-- соперник пропал (60 с) или тянет время (150 с без действий, 300 с на ход)
+create or replace function public.sd_claim(p_key text, p_match uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int; foe_seen timestamptz;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match for update;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 then return jsonb_build_object('err', 'match'); end if;
+    foe_seen := case when seat = 1 then m.seen2 else m.seen1 end;
+    if m.state = 'play' then
+        if foe_seen < now() - interval '60 seconds' then
+            perform online.finalize(m.id, seat, 'left');
+        elsif m.actor <> seat and (m.last_at < now() - interval '150 seconds'
+            or m.turn_at < now() - interval '300 seconds') then
+            perform online.finalize(m.id, seat, 'timeout');
+        else return online.result_of(m, seat) || jsonb_build_object('err', 'early'); end if;
+        select * into m from online.matches where id = p_match;
+    end if;
+    return online.result_of(m, seat);
+end $$;
+
+-- эмоция: только живым каналом, не чаще раза в полторы секунды
+create or replace function public.sd_emote(p_key text, p_match uuid, p_e int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 or p_e not between 0 and 15 then return jsonb_build_object('err', 'match'); end if;
+    if coalesce(case when seat = 1 then m.em1 else m.em2 end, 'epoch') > now() - interval '1.5 seconds' then
+        return jsonb_build_object('err', 'early'); end if;
+    update online.matches set em1 = case when seat = 1 then now() else em1 end,
+        em2 = case when seat = 2 then now() else em2 end where id = m.id;
+    perform online.send(m.topic, 'emote', jsonb_build_object('s', seat, 'e', p_e));
+    return jsonb_build_object('ok', true);
+end $$;
+
+-- реванш дружеского боя теми же колодами: согласились оба — новый матч
+create or replace function public.sd_rematch(p_key text, p_match uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; m online.matches; seat int; mid uuid;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into m from online.matches where id = p_match for update;
+    seat := online.seat_of(m, me.id);
+    if m.id is null or seat = 0 or m.state <> 'done' or m.mode <> 'friend'
+        or m.ended_at < now() - interval '10 minutes' then
+        return jsonb_build_object('err', 'match'); end if;
+    if m.next is not null then return jsonb_build_object('match', m.next); end if;
+    if online.active_match(m.p1) is not null or online.active_match(m.p2) is not null then
+        return jsonb_build_object('err', 'busy'); end if;
+    if seat = 1 then m.re1 := true; else m.re2 := true; end if;
+    if m.re1 and m.re2 then -- первым ходит тот, кто прошлый бой начинал вторым
+        mid := online.new_match('friend', m.ver,
+            m.p2, jsonb_build_object('h', m.i2 ->> 'h', 'c', m.i2 -> 'c'),
+            m.p1, jsonb_build_object('h', m.i1 ->> 'h', 'c', m.i1 -> 'c'), true);
+    end if;
+    update online.matches set re1 = m.re1, re2 = m.re2, next = mid where id = m.id;
+    perform online.send(m.topic, 'rematch', jsonb_build_object('s', seat, 'match', mid));
+    if mid is not null then return jsonb_build_object('match', mid); end if;
+    return jsonb_build_object('wait', true);
+end $$;
+
+-- таблица рейтинга: первые 50 и своё место
+create or replace function public.sd_top(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    return jsonb_build_object(
+        'top', (select coalesce(jsonb_agg(jsonb_build_object('n', x.name, 't', x.tag, 'r', x.rating,
+                'w', x.wins, 'l', x.losses, 'me', x.id = me.id) order by x.rating desc, x.wins desc, x.created_at), '[]'::jsonb)
+            from (select * from online.players where wins + losses > 0
+                order by rating desc, wins desc, created_at limit 50) x),
+        'place', case when me.wins + me.losses > 0 then (select 1 + count(*) from online.players
+            where wins + losses > 0 and (rating > me.rating
+                or (rating = me.rating and (wins > me.wins
+                    or (wins = me.wins and created_at < me.created_at))))) end,
+        'total', (select count(*) from online.players where wins + losses > 0));
+end $$;
+
+-- последние 20 боёв игрока
+create or replace function public.sd_history(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    return jsonb_build_object('list', (select coalesce(jsonb_agg(jsonb_build_object(
+            'mode', x.mode, 'reason', x.reason,
+            'win', case when x.winner = 0 then 0 when x.winner = x.seat then 1 else -1 end,
+            'delta', case when x.seat = 1 then x.delta else -x.delta end,
+            'hero', case when x.seat = 1 then x.i1 ->> 'h' else x.i2 ->> 'h' end,
+            'foe', case when x.seat = 1 then x.i2 - 'c' else x.i1 - 'c' end,
+            'ago', round(extract(epoch from now() - x.ended_at))) order by x.ended_at desc), '[]'::jsonb)
+        from (select m.*, case when m.p1 = me.id then 1 else 2 end as seat from online.matches m
+            where m.state = 'done' and (m.p1 = me.id or m.p2 = me.id)
+            order by m.ended_at desc limit 20) x));
+end $$;
+
+-- ── Права ──────────────────────────────────────────────────────────────────
+revoke all on all functions in schema online from public, anon, authenticated;
+do $$
+declare f record;
+begin
+    for f in select p.oid::regprocedure as sig from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname like 'sd\_%'
+    loop
+        execute format('revoke all on function %s from public', f.sig);
+        execute format('grant execute on function %s to anon, authenticated', f.sig);
+    end loop;
+end $$;
+notify pgrst, 'reload schema';

@@ -166,6 +166,8 @@
                             menuRoot.userData.bye.visible = true;
                     }, 250);
                 });
+                // «Онлайн-игра» (W446) — над рядом, по центру, под названием
+                const bNet = addMenuBtn(t("menu.online"), 960, 905, () => scenes.go("online"));
                 // хендл для смоука: подписи/размеры кнопок, заголовок, нажатие
                 window.__GAME.menu = {
                     buttons: () => menuInfo.map((b) => ({ ...b })),
@@ -185,7 +187,8 @@
                             : name === "load" ? bLoad
                             : name === "deck" ? bDeck
                             : name === "settings" ? bSet
-                            : name === "exit" ? bExit : null;
+                            : name === "exit" ? bExit
+                            : name === "online" ? bNet : null;
                     },
                     intro: () => ({
                         t: Math.round(introT * 100) / 100, done: !!introDone,
@@ -229,6 +232,7 @@
                 };
                 let introT = 0, introDone = false;
                 if (playIntro) {
+                    reveal(bNet, 1.6, 0.5, 18);
                     reveal(bCont, 1.75, 0.5, 18, contEnabled ? 1 : 0.45);
                     reveal(bNew, 1.87, 0.5, 18);
                     reveal(bLoad, 1.99, 0.5, 18, loadEnabled ? 1 : 0.45);

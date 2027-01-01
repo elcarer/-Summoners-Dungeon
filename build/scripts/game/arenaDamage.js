@@ -732,6 +732,14 @@
             // панель открыла бы его ход поверх себя. ИИ скидывает сразу
             // (самую дешёвую/слабую карту) — W276: и ИИ в кресле «p» боя
             // ИИ против ИИ (бой Арены, лиговый сим: хода игрока там нет)
+            // owesDiscard: сторона — живой игрок, выбор отложен (W446: в бою
+            // по сети живой и «e» — его очередь ждёт в B.net до обмена кресел)
+            A.owesDiscard = function owesDiscard(side) {
+                if (side === "p" ? pIsAI() : !B.net) return false;
+                if (side === "p") B.pendingDiscard = (B.pendingDiscard || 0) + 1;
+                else B.net.pendOther = (B.net.pendOther || 0) + 1;
+                return true;
+            };
             A.guardDeathAct = function guardDeathAct(side, hd) {
                 const hand = side === "p" ? B.hand : B.eHand;
                 const discard = side === "p" ? B.discard : B.eDiscard;
@@ -769,8 +777,7 @@
                     if (side === "p") drawCards(1); else drawEnemy(1);
                     // W276: в бою ИИ против ИИ «p» — тоже ИИ (его хода игрока
                     // с панелью сброса не будет): скидывает сразу
-                    if (side === "p" && !pIsAI()) B.pendingDiscard = (B.pendingDiscard || 0) + 1;
-                    else dropWorst();
+                    if (!owesDiscard(side)) dropWorst();
                 } else if (hd.ability === "elemDeathReturn") {
                     // последняя ушедшая в сброс карта призыва — первой обратно
                     for (let k = discard.length - 1; k >= 0; k--) {
@@ -781,8 +788,7 @@
                             break;
                         }
                     }
-                    if (side === "p" && !pIsAI()) B.pendingDiscard = (B.pendingDiscard || 0) + 1;
-                    else dropWorst(); // W276: ИИ в «p» — сразу (см. выше)
+                    if (!owesDiscard(side)) dropWorst(); // W276: ИИ в «p» — сразу (см. выше)
                 } else if (hd.ability === "elemDeathDelay") {
                     // «Охранник Времени» (53, просил юзер): случайное СВОЁ
                     // существо в «Сдвиге» (значок-счётчик ещё тает, left > 0;
@@ -1855,9 +1861,10 @@
                 // «Мастера огня» (W384): фактический урон заклинаний по базе
                 // тоже копится в счётчик хода (способность — heroSpellSix)
                 heroSpellSix(amount, src || A.curDmgSrc());
-                // W358: урон по базе игрока — лёгкая тряска экрана
-                if (side === "p" && !B.watch && A.screenShake)
-                    A.screenShake(4 + Math.min(5, amount), 0.28);
+                // W358: урон по базе игрока — лёгкая тряска экрана (в бою по
+                // сети своя база бывает и у «e» — сторону сверит screenShake)
+                if ((side === "p" || B.net) && !B.watch && A.screenShake)
+                    A.screenShake(4 + Math.min(5, amount), 0.28, side);
                 // W297: урон базе — тоже «потеря жизней»: флаг для dec329
                 // («в этот ход уже теряли») и +1/+1 «Голодным духам» (dec328)
                 if (!B.lifeLost) B.lifeLost = { p: false, e: false };

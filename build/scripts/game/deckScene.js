@@ -26,6 +26,10 @@
         const { T, fit, button, chip, cardFace, dimBg, scrollPane } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
         const deckMinNow = () => G.deckMinNow(); // минимум колоды контекста (main.js)
+        // W446: «Онлайн-игра» открывает эту же сцену со своим ctx: G — онлайн-
+        // колода и альбом, ctx.deckOnline — { heroes(), hint(узел), extra(root) }.
+        // Убирать карты там можно до нуля: годность колоды проверяет лобби
+        const online = ctx.deckOnline || null;
         let root = null, leftPane = null, rightPane = null, heroesPane = null;
         let tab = "deck"; // вкладка сцены: «Колода» | «Герои» (просил юзер)
         const heroCards = []; // вкладка «Герои»: {id, node} (тесты)
@@ -146,6 +150,8 @@
             if (filters.cost.size && !filters.cost.has(def.cost)) return false;
             if (filters.rarity.size && !filters.rarity.has(def.rarity)) return false;
             if (filters.elem.size && !filters.elem.has(def.elem)) return false;
+            // онлайн-колода: пока стихия не выбрана — только карты для героя
+            if (online && !filters.elem.size && !heroElemOk(id)) return false;
             return true;
         }
         function save() { G.persistMeta(); } // колода героя — она же G.deck
@@ -197,7 +203,7 @@
                 const da = CARDS[a], db = CARDS[b];
                 return (da.cost - db.cost) || a.localeCompare(b);
             }).filter(passes);
-            const locked = G.deck.length <= deckMinNow(); // минимум — убирать нельзя
+            const locked = !online && G.deck.length <= deckMinNow(); // минимум — убирать нельзя
             ids.forEach((id, i) => {
                 const col = i % 3, rowI = (i / 3) | 0;
                 // W116 (юзер): сетка была прижата влево — центр средней карты
@@ -315,6 +321,7 @@
         const runReturn = () => G.uiReturn === "dungeon" || G.uiReturn === "world";
         function updateLockHint() {
             if (!lockHintRef) return;
+            if (online) { online.hint(lockHintRef); return; }
             lockHintRef.text = (runReturn() && G.deck.length < deckMinNow())
                 ? t("deck.locked", { min: deckMinNow() }) : "";
         }
@@ -335,6 +342,7 @@
         // активного можно сменить на завоёванного, и тогда старый стартер
         // пропадал из коллекции (баг)
         function heroesOwnedOrder() {
+            if (online) return online.heroes();
             const starter = HERO_ORDER.includes(G.starterId) ? G.starterId
                 : (HERO_ORDER.includes(G.heroId) ? G.heroId : HERO_ORDER[0]);
             return [starter, ...HERO_FOE_ORDER.filter((id) => G.captured.includes(id))];
@@ -605,6 +613,7 @@
                 x: BACK_POS.x, y: BACK_POS.y, fontSize: 24,
                 onTap: doBack, // замок минимума — внутри doBack
             }));
+            if (online) online.extra(root);
             ui.addChild(root);
         }
 
@@ -718,7 +727,7 @@
             remove(id) {
                 if (!root) return false; // вне редактора перерисовывать нечего
                 const i = G.deck.lastIndexOf(id);
-                if (i < 0 || G.deck.length <= deckMinNow()) return false;
+                if (i < 0 || (!online && G.deck.length <= deckMinNow())) return false;
                 // источник перелёта — карточка в колоде (до пересборки:
                 // последняя копия из списка исчезнет)
                 const src = paneCards.left.find((e) => e.id === id);

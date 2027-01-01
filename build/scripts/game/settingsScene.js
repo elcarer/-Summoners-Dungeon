@@ -34,10 +34,11 @@
     const NOTE_Y = 243;                   // строка подсказки/статуса над окном
 
     // onBack — «Назад»; onQuit — «В главное меню»; onFlee — «Убежать»
-    // (бой); saveWhy — ключ причины, почему сохраняться нельзя (бой/меню),
+    // (бой); onConcede — «Сдаться» (бой по сети: строки сохранений скрыты);
+    // saveWhy — ключ причины, почему сохраняться нельзя (бой/меню),
     // null — можно; startMode — сразу экран слотов ("load" из главного
     // меню): «Назад» с него ведёт к хозяину панели, а не к настройкам
-    function buildPanel(ctx, { onBack, onQuit, onFlee, saveWhy = null, startMode = null }) {
+    function buildPanel(ctx, { onBack, onQuit, onFlee, onConcede = null, saveWhy = null, startMode = null }) {
         const { G } = ctx;
         const { T, button, fit } = globalThis.GAME_UI;
         const t = (k, v) => GAME_LOC.t(k, v);
@@ -160,6 +161,9 @@
                 mk(700, t("settings.back"), backTap);
                 mk(960, t("settings.flee").toUpperCase(), onFlee);
                 mk(1220, t("settings.quit").toUpperCase(), onQuit);
+            } else if (onConcede) { // бой по сети: «Назад» + «Сдаться»
+                mk(830, t("settings.back"), backTap);
+                mk(1090, t("online.concede").toUpperCase(), onConcede);
             } else if (onQuit) { // выход в главное меню рядом с «Назад» (просил юзер)
                 mk(830, t("settings.back"), backTap);
                 mk(1090, t("settings.quit").toUpperCase(), onQuit);
@@ -474,6 +478,7 @@
                 [t("settings.summonDrag").toUpperCase(), !!G.settings.dragSummon, PAIR_R, () => pickSummon(true)],
             ]);
 
+            if (onConcede) { bottomButtons(); return; }
             // прогресс игры (W228): «Сохранить»/«Загрузить» открывают экран
             // 10 слотов. В бою и из главного меню сохраняться нельзя —
             // кнопка приглушена и по клику объясняет почему (saveWhy)

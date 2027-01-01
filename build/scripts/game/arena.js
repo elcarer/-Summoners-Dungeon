@@ -29,7 +29,9 @@
 //   arenaVs.js      — файтинговая заставка «VS» перед боем (W93);
 //   arenaScene.js   — enter/exit/update;
 //   arenaWatch.js   — бой Арены: зритель, ИИ за обе стороны (W256);
-//   arenaApi.js     — тестовый API арены.
+//   arenaApi.js     — тестовый API арены;
+//   arenaNet.js     — бой двух игроков по сети (W446): ставится последним,
+//                     подменяет имена A только на время такого боя.
 // arenaAI.js — корневой файл ИИ (заметки о происхождении «умности»), функций
 // не несёт. Модули вешают функции и состояние на A; их установщики работают
 // внутри with (A), поэтому тела видят общие имена (B, root, T, …) как раньше.
@@ -59,6 +61,7 @@
         NS.installVs(A); // заставка «VS» (W93): startVsIntro/vsTick до сцены
         NS.installScene(A);
         NS.installApi(A);
+        if (NS.installNet) NS.installNet(A); // W446; в лиговом симе модуля нет
         return { enter: A.enter, exit: A.exit, update: A.update, api: A.api };
     };
 })();

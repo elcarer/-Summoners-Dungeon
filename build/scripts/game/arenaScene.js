@@ -56,19 +56,27 @@
                         cancelJourneySummon(); // клик мимо поля — призыв в руку
                     }
                     if (e.target === root && B.phase === "player" && B.resurrectSummon) {
-                        // клик мимо поля — карта «Воскрешения» возвращается
-                        // в сброс (она из него и была выбрана)
-                        B.discard.push(B.resurrectSummon);
-                        B.resurrectSummon = null;
-                        layoutHand();
-                        redrawHighlight();
-                        refreshHud();
+                        cancelResurrectSummon();
                     }
                 });
                 ctx.ui.addChild(root);
             };
-            A.enter = function enter() {
+            // клик мимо поля — карта «Воскрешения» возвращается в сброс (она
+            // из него и была выбрана)
+            A.cancelResurrectSummon = function cancelResurrectSummon() {
+                if (!B || !B.resurrectSummon) return;
+                B.discard.push(B.resurrectSummon);
+                B.resurrectSummon = null;
+                layoutHand();
+                redrawHighlight();
+                refreshHud();
+            };
+            A.enter = function enter(payload) {
                 if (A.paceReset) A.paceReset(); // W381: очередь тиков прошлого боя
+                // W446: бой с живым соперником по сети (arenaNet.js) — на
+                // время боя подменяет G, часы, случайность и ввод; даёт
+                // героев, колоды и рассадку
+                const M = payload && payload.net ? A.netOpen(payload) : null;
                 // W256 (юзер, «Бои» Арены): бой двух героев турнира на глазах
                 // игрока — пара из очереди этапа G.watch (arenaCup.js);
                 // энкаунтер «cup» — верхний герой с ядром своей колоды
@@ -76,12 +84,12 @@
                 // на экране W.a (фаворит) — снизу: ходит вторым — вид
                 // с самого начала зеркальный
                 const W = G.watch ? G.watch.queue[G.watch.i] : null;
-                A.viewFlip = !!(W && W.p !== W.a);
+                A.viewFlip = M ? M.flip : !!(W && W.p !== W.a);
                 if (W) globalThis.GAME_CUP.prepEncounter(G.watch, W);
-                const encId = W ? "cup" : G.activeEnemy ? G.activeEnemy.enc : "gob";
-                const enc = ENCOUNTERS[encId] || ENCOUNTERS.gob;
+                const encId = M ? "net" : W ? "cup" : G.activeEnemy ? G.activeEnemy.enc : "gob";
+                const enc = M ? M.enc : ENCOUNTERS[encId] || ENCOUNTERS.gob;
                 // герой забега: его baseHp — жизни базы игрока в бою (просил юзер)
-                const heroDef = W ? HEROES[W.p] : globalThis.GAME_DATA.HEROES[G.heroId]
+                const heroDef = M || W ? HEROES[M ? M.p.hero : W.p] : globalThis.GAME_DATA.HEROES[G.heroId]
                     || globalThis.GAME_DATA.HEROES.gorbag;
                 // фон и сетка поля — по подземелью: гоблинские пещеры —
                 // scenes/1.png, Роща Роста — scenes/2.png (просил юзер),
@@ -110,7 +118,7 @@
                 // для прямого захода в бой из тестов. eDeckBase — эталон
                 // колоды врага для наград (rewardDeck); «подкрепления» из
                 // него сняты в W245 (у игрока их нет)
-                const eBase = W ? globalThis.GAME_CUP.deckOf(W.e)
+                const eBase = M ? [...M.e.cards] : W ? globalThis.GAME_CUP.deckOf(W.e)
                     : G.activeEnemy && G.activeEnemy.deck
                     ? [...G.activeEnemy.deck]
                     : enemyDeck(encId, G.run ? G.run.floor : 1);
@@ -129,7 +137,7 @@
                     ? G.activeEnemy.hpBonus : 0;
                 // драфт («Карта сокровищ»): колода игрока — 12 отобранных карт,
                 // НЕ G.deck (настоящая колода в мини-игре не участвует)
-                const pDeck = W ? globalThis.GAME_CUP.deckOf(W.p)
+                const pDeck = M ? M.p.cards : W ? globalThis.GAME_CUP.deckOf(W.p)
                     : G.draftBattle && G.draft ? G.draft.picks : G.deck;
                 // W140 (юзер): незавершённый бой продолжается с места выхода.
                 // Снапшот пишут exit()/beforeunload (arenaSave.snapshotBattle),
@@ -188,8 +196,9 @@
                     // Арены и лиговый сим — он ставит A.aiSeatSwap; до
                     // стартовых призывов «Великой битвы»): зеркало рассадки
                     // меняет его с heroFirstSummon. В бою с игроком поля нет —
-                    // у врага способности первого призыва нет
-                    eFirstSummon: W || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
+                    // у врага способности первого призыва нет (W446: в бою по
+                    // сети против игрока — живой игрок, поле нужно)
+                    eFirstSummon: M || W || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
                     // флаги способностей карт персонажей: первое уронное
                     // заклинание боя; возврат первого погибшего гоблина;
                     // «Защита 1» первому строению («Лесной город»); повторный
@@ -367,6 +376,8 @@
                 };
                 // W256: состояние боя Арены (кресла, промотка — arenaWatch.js)
                 B.watch = W ? watchState(W, pDeck) : null;
+                if (M) B.net = M.state(pDeck); // W446: бой по сети. В прочих боях поля
+                    // нет вовсе: из состояния боя «мозг» ИИ выводит свои расклады
                 G.battle = B;
                 if (!save) {
                     // ── стартовые эффекты боя (W140): при восстановлении из
@@ -573,6 +584,7 @@
                 // W256: бой Арены — после заставки поединок ведут оба ИИ;
                 // скрытые бои этапа (не фаворита) — сразу, под шторкой
                 if (W) watchEnter(heroDef, eHeroDef, eBase);
+                else if (M) A.netStart(); // W446
                 else startVsIntro(heroDef, eHeroDef, eBase, () => {
                     banner(t("arena.yourTurn"));
                     if (B.costBanPick) openCostBanPanel();
@@ -634,11 +646,13 @@
                 ovCards = [];
                 dragFx = null; // Graphics умер вместе с root — не держим мёртвую ссылку
                 G.battle = null;
+                if (B && B.net) A.netClose(); // W446: снять подмены боя по сети
                 A.viewFlip = false; // W256: зеркальный вид — только в бою Арены
             };
 
             A.update = function update(ticker) {
                 if (!root || !B) return;
+                if (B.net) { A.netUpdate(ticker); return; } // W446: свои часы и ввод
                 // W256: бой Арены — промотка (несколько виртуальных кадров
                 // за кадр, сама зовёт frameStep) и кнопки зрителя
                 if (B.watch) watchTick(ticker);
@@ -664,8 +678,10 @@
             };
             // W358: лёгкая тряска экрана (урон по базе игрока)
             A.shakeT = 0; A.shakeDur = 0.28; A.shakeAmp = 0;
-            A.screenShake = function screenShake(amp = 6, dur = 0.28) {
-                if (!root || !root.position || !B || B.watch) return;
+            // side — чья база ударена: трясётся экран её владельца (в бою по
+            // сети своя база бывает и у стороны «e»)
+            A.screenShake = function screenShake(amp = 6, dur = 0.28, side = "p") {
+                if (!root || !root.position || !B || B.watch || !lowSide(side)) return;
                 if (!ctx.app || !ctx.app.screen
                     || !(ctx.app.screen.width > 0)) return;
                 const cur = A.shakeT > 0 ? A.shakeAmp * (A.shakeT / A.shakeDur) : 0;
@@ -718,6 +734,65 @@
                         a[1] = Math.max(0, a[0].hp);
                     show(...a);
                     if (k === "glide" && a[0] === m.u) next = moves.find((v) => v.u === m.u);
+                }
+            };
+            // Появления за порталом (W59, юзер): юнит скрыт, пока на клетке
+            // играет портал; на нуле — показать и вырастить (прежний punch
+            // призыва). Юнит мог погибнуть, не явившись — тогда просто пропуск.
+            // Отсчёт — часть хода боя (ждут a.after), поэтому отдельно от
+            // кадра: в бою по сети его ведут часы матча (arenaNet.js)
+            A.arrivalsTick = function arrivalsTick(dt) {
+                for (let i = arrivals.length - 1; i >= 0; i--) {
+                    const a = arrivals[i];
+                    if (a.node.destroyed) { arrivals.splice(i, 1); continue; }
+                    a.life -= dt;
+                    if (a.life > 0) continue;
+                    arrivals.splice(i, 1);
+                    if (a.fx && a.fx.stop) { // портал гасится появлением
+                        try { a.fx.stop(); } catch (e) {}
+                    }
+                    if (!B.units.includes(a.u)) continue;
+                    a.node.visible = true;
+                    punches.push({ node: a.node,
+                        life: 0.3 / animK(), total: 0.3 / animK() });
+                    // «после призыва» (W66, юзер): рывок «Скорости» и его
+                    // удар разрешаются, когда существо ЯВИЛОСЬ из портала —
+                    // иначе удар и цифра урона выскакивали раньше существа
+                    if (a.after && a.after.length) {
+                        const fns = a.after;
+                        a.after = null;
+                        for (const fn of fns) fn();
+                    }
+                }
+            };
+            // W444: движок округляет края каждого спрайта до точек экрана сам
+            // по себе — кадр дробного размера (134,4) на ходу прыгал 134↔135,
+            // рисунок «кипел», а цифры дрожали относительно тела. Поэтому идущий
+            // узел и размер тела держим в целых точках; pxGrid — точек экрана в
+            // единице сцены
+            A.pxGrid = () => ctx.ui.scale.x * ctx.app.renderer.resolution;
+            // место идущего узла; ahead — секунд сверх отсчёта (бой по сети:
+            // остаток кадра между тактами часов)
+            A.moveDraw = function moveDraw(m, ahead = 0) {
+                const K = A.pxGrid();
+                const k = 1 - Math.max(0, (m.life - ahead) / m.total);
+                m.node.x = Math.round((m.fx + (m.tx - m.fx) * k) * K) / K;
+                m.node.y = Math.round((m.fy + (m.ty - m.fy) * k) * K) / K;
+            };
+            // Перелёты жетонов: прилёта ждёт марш (flying) и показ (m.then)
+            A.movesTick = function movesTick(dt) {
+                for (let i = moves.length - 1; i >= 0; i--) {
+                    const m = moves[i];
+                    if (m.node.destroyed) { moves.splice(i, 1); playLanding(m); continue; }
+                    if (m.wait > 0) { m.wait -= dt; continue; } // ещё стоит (glide)
+                    m.life -= dt;
+                    moveDraw(m);
+                    if (m.life <= 0) {
+                        m.node.position.set(m.tx, m.ty);
+                        moves.splice(i, 1);
+                        if (!moves.some((mm) => mm.u === m.u)) setWalk(m.u, false);
+                        playLanding(m); // W417: показ, ждавший прилёта
+                    }
                 }
             };
             // Кадр анимаций боя: эффекты, заставка, надписи, тряска, порталы,
@@ -797,32 +872,7 @@
                         punches.splice(i, 1);
                     }
                 }
-                // Появления за порталом (W59, юзер): юнит скрыт, пока на
-                // клетке играет портал; на нуле — показать и вырастить
-                // (прежний punch призыва). Юнит мог погибнуть, не явившись —
-                // тогда просто пропуск
-                for (let i = arrivals.length - 1; i >= 0; i--) {
-                    const a = arrivals[i];
-                    if (a.node.destroyed) { arrivals.splice(i, 1); continue; }
-                    a.life -= dt;
-                    if (a.life > 0) continue;
-                    arrivals.splice(i, 1);
-                    if (a.fx && a.fx.stop) { // портал гасится появлением
-                        try { a.fx.stop(); } catch (e) {}
-                    }
-                    if (!B.units.includes(a.u)) continue;
-                    a.node.visible = true;
-                    punches.push({ node: a.node,
-                        life: 0.3 / animK(), total: 0.3 / animK() });
-                    // «после призыва» (W66, юзер): рывок «Скорости» и его
-                    // удар разрешаются, когда существо ЯВИЛОСЬ из портала —
-                    // иначе удар и цифра урона выскакивали раньше существа
-                    if (a.after && a.after.length) {
-                        const fns = a.after;
-                        a.after = null;
-                        for (const fn of fns) fn();
-                    }
-                }
+                arrivalsTick(dt); // появления за порталом
                 // Полёт стрел «Выстрела» (W59, юзер): спрайт тащится от
                 // стрелка к цели; на прибытии loop-анимация гасится
                 // handle.stop() — спрайт доигрывает затухание и умирает сам
@@ -838,27 +888,8 @@
                         if (s.handle) { try { s.handle.stop(); } catch (e) {} }
                     }
                 }
-                // W444: движок округляет края
-                // каждого спрайта до точек экрана сам по себе — кадр дробного
-                // размера (134,4) на ходу прыгал 134↔135, рисунок «кипел», а цифры
-                // дрожали относительно тела. Поэтому идущий узел и размер тела
-                // держим в целых точках; K — точек экрана в единице сцены
-                const K = ctx.ui.scale.x * ctx.app.renderer.resolution;
-                for (let i = moves.length - 1; i >= 0; i--) {
-                    const m = moves[i];
-                    if (m.node.destroyed) { moves.splice(i, 1); playLanding(m); continue; }
-                    if (m.wait > 0) { m.wait -= dt; continue; } // ещё стоит (glide)
-                    m.life -= dt;
-                    const k = 1 - Math.max(0, m.life / m.total);
-                    m.node.x = Math.round((m.fx + (m.tx - m.fx) * k) * K) / K;
-                    m.node.y = Math.round((m.fy + (m.ty - m.fy) * k) * K) / K;
-                    if (m.life <= 0) {
-                        m.node.position.set(m.tx, m.ty);
-                        moves.splice(i, 1);
-                        if (!moves.some((mm) => mm.u === m.u)) setWalk(m.u, false);
-                        playLanding(m); // W417: показ, ждавший прилёта
-                    }
-                }
+                movesTick(dt); // перелёты жетонов
+                const K = pxGrid(); // W444: размер тела — в целых точках экрана
                 handFxTick(dt); // анимации руки: добор из колоды, уход в сброс
                 syncFxMarks(); // W348: значки эффектов по полям юнитов, раскладка меток
                 // кадры спрайтов тикаем сами (autoUpdate=false; update ждёт ТИКЕР,

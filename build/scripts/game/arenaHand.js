@@ -509,6 +509,9 @@
             A.handTweens = []; // доигрывание позиций узлов руки
             A.handFlights = []; // полёты карт (добор/сброс)
             // якорные точки колод и сбросов — центры слотов из buildHud
+            // чья рука показана внизу экрана: всегда игрок; в бою по сети
+            // (arenaNet.js) — та сторона, за которой сидит он сам
+            A.handSide = () => "p";
             A.handAnchor = function handAnchor(side, what) {
                 return side === "p"
                     ? (what === "deck" ? { x: 114, y: 934 } : { x: 302, y: 931 })
@@ -686,9 +689,12 @@
             // зеркально улетанию карт игрока. delay — stagger при выметании
             A.flyEnemyDiscard = function flyEnemyDiscard(from, delay = 0) {
                 if (!root || !root.cardFxLayer || !B || B.stopped || B.watch) return;
+                // разброс полёта — мимо боевой случайности (в бою по сети она
+                // общая с соперником, а показ у каждого свой)
+                const rnd = globalThis.Math.random;
                 const f = from || {
-                    x: 1520 + (Math.random() - 0.5) * 70,
-                    y: 185 + (Math.random() - 0.5) * 24,
+                    x: 1520 + (rnd() - 0.5) * 70,
+                    y: 185 + (rnd() - 0.5) * 24,
                 };
                 const node = new PIXI.Sprite(uiTex(enemyBackTex()));
                 node.anchor.set(0.5);
@@ -712,14 +718,15 @@
                 const deckR = side === "p" ? -0.55 : 0.55;
                 const backTex = side === "p" ? playerBackTex() : enemyBackTex();
                 const cap = Math.min(n, 6);
+                const rnd = globalThis.Math.random; // показ — мимо боевой случайности
                 for (let j = 0; j < cap; j++) {
                     const node = new PIXI.Container();
                     const spr = new PIXI.Sprite(uiTex(backTex));
                     spr.anchor.set(0.5);
                     spr.scale.set(0.74); // рубашка 230×338 — как слоты колод
                     node.addChild(spr);
-                    node.position.set(from.x + (Math.random() - 0.5) * 16,
-                        from.y + (Math.random() - 0.5) * 10);
+                    node.position.set(from.x + (rnd() - 0.5) * 16,
+                        from.y + (rnd() - 0.5) * 10);
                     node.rotation = 0.42;
                     handFlight(node, {
                         target: () => handAnchor(side, "deck"),
@@ -1453,10 +1460,12 @@
             // карты уходят в сброс и срабатывает эффект заклинания
             // (dropHandAct/dicePlayAct — arenaSpells)
             A.dropPanel = null;
+            A.dropCtx = null; // открытая панель: { pending, opts, dice }
             A.closeDropPanel = function closeDropPanel() {
                 if (!dropPanel) return;
                 dropPanel.destroy({ children: true });
                 dropPanel = null;
+                dropCtx = null;
                 if (B) B.discarding = false;
             };
             // Точный поднабор руки на сумму цен (W100): для альтернативной
@@ -1500,6 +1509,7 @@
                 // из удалённых); счёт ДО скидывания — сама кость
                 // (заклинание) уже в сбросе и в счёт не идёт
                 const dice = !!(pending && pending.dice);
+                dropCtx = { pending, opts, dice };
                 const cap = dice ? unitsInDiscard("p").length : Infinity;
                 const node = new PIXI.Container();
                 node.eventMode = "static";
@@ -1588,47 +1598,48 @@
                 node.addChild(globalThis.GAME_UI.button(ctx, {
                     tex: "button_menu.png", label: t("drop.done"),
                     x: 960, y: 722, scale: 0.9, fontSize: 38,
-                    onTap: () => {
-                        if (!B || !B.discarding || !dropPanel) return;
-                        // вынуть помеченные из руки (с конца — индексы
-                        // не едут) и скинуть в сброс владельца
-                        const idxs = [...chosen].sort((a, b) => b - a);
-                        // альтернативная стоимость: подтверждение только
-                        // на РОВНОЙ сумме цен (иначе кнопка молчит, карты
-                        // остаются выбранными)
-                        if (opts && opts.exactSum) {
-                            const sum = idxs.reduce((a, i) => a
-                                + (CARDS[B.hand[i]]
-                                    ? (CARDS[B.hand[i]].cost || 0) : 0), 0);
-                            if (sum !== opts.exactSum) return;
-                        }
-                        const dropped = idxs.map((i) => B.hand.splice(i, 1)[0])
-                            .filter(Boolean);
-                        // «Игра в кости»: изъятие карт призыва — ДО того, как
-                        // скинутые лягут в сброс (пара = скинутая + удалённая,
-                        // разные карты — W260)
-                        const pairs = dice ? diceExile("p", dropped.length) : 0;
-                        // W440: подтверждение панели — один эффект сброса
-                        const growEff = {};
-                        dropped.forEach((id) => {
-                            B.discard.push(id);
-                            noteDiscard(1, "p", [id], "discard", growEff);
-                            B.scorch.p.delete(id); // метка ушла с картой
-                        });
-                        closeDropPanel();
-                        layoutHand();
-                        refreshHud();
-                        if (opts && opts.onDone) {
-                            opts.onDone(dropped);
-                            return;
-                        }
-                        if (dice) dicePlayAct("p", pairs);
-                        else dropHandAct({ col: pending.col, row: pending.row },
-                            dropped.length);
-                    },
+                    onTap: () => confirmDrop([...chosen]),
                 }));
                 root.addChild(node);
                 dropPanel = node;
+            };
+            // «Готово»: chosen — места помеченных карт в руке
+            A.confirmDrop = function confirmDrop(chosen) {
+                if (!B || !B.discarding || !dropPanel || !dropCtx) return;
+                const { pending, opts, dice } = dropCtx;
+                // вынуть помеченные из руки (с конца — индексы не едут) и
+                // скинуть в сброс владельца
+                const idxs = [...chosen].sort((a, b) => b - a);
+                // альтернативная стоимость: подтверждение только на РОВНОЙ
+                // сумме цен (иначе кнопка молчит, карты остаются выбранными)
+                if (opts && opts.exactSum) {
+                    const sum = idxs.reduce((a, i) => a
+                        + (CARDS[B.hand[i]] ? (CARDS[B.hand[i]].cost || 0) : 0), 0);
+                    if (sum !== opts.exactSum) return;
+                }
+                const dropped = idxs.map((i) => B.hand.splice(i, 1)[0])
+                    .filter(Boolean);
+                // «Игра в кости»: изъятие карт призыва — ДО того, как
+                // скинутые лягут в сброс (пара = скинутая + удалённая,
+                // разные карты — W260)
+                const pairs = dice ? diceExile("p", dropped.length) : 0;
+                // W440: подтверждение панели — один эффект сброса
+                const growEff = {};
+                dropped.forEach((id) => {
+                    B.discard.push(id);
+                    noteDiscard(1, "p", [id], "discard", growEff);
+                    B.scorch.p.delete(id); // метка ушла с картой
+                });
+                closeDropPanel();
+                layoutHand();
+                refreshHud();
+                if (opts && opts.onDone) {
+                    opts.onDone(dropped);
+                    return;
+                }
+                if (dice) dicePlayAct("p", pairs);
+                else dropHandAct({ col: pending.col, row: pending.row },
+                    dropped.length);
             };
         }
     };

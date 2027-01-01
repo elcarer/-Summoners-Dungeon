@@ -795,6 +795,8 @@
             // мета (коллекция/колоды/герои) — единая точка записи
             persistMeta() {
                 globalThis.GAME_META.saveMeta(this.collection, this.deck, this.metaExtra());
+                // добытое попадает в альбом «Онлайн-игры» (netClient.js)
+                if (globalThis.GAME_NET) globalThis.GAME_NET.albumGrow(this);
             },
             metaExtra() {
                 return {
@@ -1473,6 +1475,8 @@
         scenes.add("draft", draftScene);
         const settingsScene = GAME_SETTINGS_SCENE.createSettingsScene(ctx);
         scenes.add("settings", settingsScene);
+        const onlineScene = GAME_ONLINE.createOnlineScene(ctx); // W446
+        scenes.add("online", onlineScene);
 
         // ── Конец кадра: планировщик после сцен, ввод в самом конце ────────
         addSystem((ticker) => {
@@ -1487,6 +1491,7 @@
             arenaApi: arenaScene.api, deckApi: deckScene.api,
             rewardApi: rewardScene.api, settingsApi: settingsScene.api,
             draftApi: draftScene.api, worldApi: worldScene.api,
+            onlineApi: onlineScene.api,
             // тест-хук W22: активные следы кликов (кольцо + точки пути)
             clickFxs: () => (ctx.__clickFxs
                 ? [...ctx.__clickFxs].map((f) => ({ ...f })) : []),
