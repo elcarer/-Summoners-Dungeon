@@ -838,15 +838,22 @@
                         if (s.handle) { try { s.handle.stop(); } catch (e) {} }
                     }
                 }
+                // W444: движок округляет края
+                // каждого спрайта до точек экрана сам по себе — кадр дробного
+                // размера (134,4) на ходу прыгал 134↔135, рисунок «кипел», а цифры
+                // дрожали относительно тела. Поэтому идущий узел и размер тела
+                // держим в целых точках; K — точек экрана в единице сцены
+                const K = ctx.ui.scale.x * ctx.app.renderer.resolution;
                 for (let i = moves.length - 1; i >= 0; i--) {
                     const m = moves[i];
                     if (m.node.destroyed) { moves.splice(i, 1); playLanding(m); continue; }
                     if (m.wait > 0) { m.wait -= dt; continue; } // ещё стоит (glide)
                     m.life -= dt;
                     const k = 1 - Math.max(0, m.life / m.total);
-                    m.node.x = m.fx + (m.tx - m.fx) * k;
-                    m.node.y = m.fy + (m.ty - m.fy) * k;
+                    m.node.x = Math.round((m.fx + (m.tx - m.fx) * k) * K) / K;
+                    m.node.y = Math.round((m.fy + (m.ty - m.fy) * k) * K) / K;
                     if (m.life <= 0) {
+                        m.node.position.set(m.tx, m.ty);
                         moves.splice(i, 1);
                         if (!moves.some((mm) => mm.u === m.u)) setWalk(m.u, false);
                         playLanding(m); // W417: показ, ждавший прилёта
@@ -862,6 +869,11 @@
                     if (!body) continue;
                     const sheet = sheetOf(u);
                     body.animationSpeed = ((sheet && sheet.animationSpeed) || 0.2) * animK();
+                    if (body.userData_K !== K) { // новое существо или другое окно
+                        body.userData_K = K;
+                        const w = body.texture.width;
+                        body.scale.set(Math.round(w * SPRITE_SCALE * ((sheet && sheet.scale) || 1) * K) / (w * K));
+                    }
                     if (body.playing) body.update(ticker);
                 }
                 if (bannerT > 0) {

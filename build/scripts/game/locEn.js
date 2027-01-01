@@ -435,7 +435,7 @@
             "card.wis116.name": "Bog Slime",
             "card.wis116.desc": "Each time any card is discarded (by either side), this creature gains +1 attack",
             "card.wis117.name": "Mystic Labyrinth",
-            "card.wis117.desc": "When a creature moves onto a cell adjacent to your base, move it to an empty cell adjacent to this building",
+            "card.wis117.desc": "When an enemy creature moves onto a cell adjacent to your base, move it to an empty cell adjacent to this building; that creature takes 3 damage",
             "card.wis118.name": "Thunderstorm",
             "card.wis118.desc": "Spend all your remaining energy: for each 1 of the spent energy, deal 2 damage to a random enemy creature or building (each unit of energy picks a new random target)",
             "card.wis119.name": "Bubble Trap",

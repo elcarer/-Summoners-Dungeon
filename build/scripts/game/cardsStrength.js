@@ -133,7 +133,8 @@
                  kind: "search", // тип эффекта — по спеке юзера (cards.txt)
                  rarity: "common", elem: "strength",
                  color: 0xb0402e, img: "strength/26" },
-        str27: { type: "unit", cost: 3, atk: 2, hp: 1, speed: 1,
+        // «Заклинатель клинков»: W444 (юзер) — жизни 1 → 3
+        str27: { type: "unit", cost: 3, atk: 2, hp: 3, speed: 1,
                  creature: "goblin", spellBuffAura: 1,
                  subtype: "goblin", // подтип — по спеке юзера (cards.txt)
                  rarity: "rare", elem: "strength",

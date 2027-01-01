@@ -1937,8 +1937,10 @@
             // вспышки в бою Арены.
             // W360: копия спрайта-ореола «раздваивала» существо в движении
             // (кадры походки расходились) — теперь золотое свечение под ногами
-            // (GAME_SHADOWS.glowNode/placeGlow, как командная тень) и тёплый
-            // тинт самого спрайта: без второго силуэта и без фильтров.
+            // (GAME_SHADOWS.glowNode/placeGlow, как командная тень): без
+            // второго силуэта и без фильтров.
+            // W444: сам спрайт не красим — тёплый тинт скакал между двумя
+            // оттенками, и светлые существа на ходу желтели и мигали
             // Чисто визуальное, в симе узлы — заглушки и markActiveUnit сразу
             // выходит по проверке массива детей.
             A.hlActive = new Map();
@@ -1962,11 +1964,9 @@
                 const d = dur > 0 ? dur : 0.42 / animK();
                 const e = A.hlActive.get(u);
                 if (e) e.life = Math.max(e.life, d);
-                else A.hlActive.set(u, { life: d, target: null, halo: null, tintT: null });
+                else A.hlActive.set(u, { life: d, target: null, halo: null });
             };
             function hlDropHalo(e) {
-                if (e.tintT && !e.tintT.destroyed) e.tintT.tint = 0xffffff;
-                e.tintT = null;
                 if (e.halo && !e.halo.destroyed) {
                     if (e.halo.parent) e.halo.parent.removeChild(e.halo);
                     e.halo.destroy({ children: true });
@@ -2011,12 +2011,6 @@
                 }
                 const sc = 1 + 0.06 * pulse;
                 if (h.scale.x !== sc) h.scale.set(sc, sc);
-                if (e.tintT !== t) {
-                    if (e.tintT && !e.tintT.destroyed) e.tintT.tint = 0xffffff;
-                    e.tintT = t;
-                }
-                const tint = pulse > 0.5 ? 0xffe9c2 : 0xfff2dc;
-                if (t.tint !== tint) t.tint = tint;
             }
             A.hlTick = function hlTick(dt) {
                 if (!A.hlActive || !A.hlActive.size) return;
