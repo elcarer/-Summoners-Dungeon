@@ -207,7 +207,7 @@
                 bye.eventMode = "none";
                 menuRoot.addChild(bye);
                 menuRoot.userData = { bye };
-                const ver = T("beta 0.3.3", 21, 0x8a7c5e);
+                const ver = T("openbeta 0.4.0", 21, 0x8a7c5e);
                 ver.position.set(18, 1050);
                 ver.eventMode = "none";
                 menuRoot.addChild(ver);
