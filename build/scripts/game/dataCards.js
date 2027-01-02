@@ -847,6 +847,19 @@
         }
         return deck;
     }
+    // Колоды героя-противника «Игры с ботом» (W448, юзер) — на выбор: у
+    // стартового героя — три его стартовые (key — имя в loc starter.<key>), у
+    // завоёванного — ядро, а нет постоянного ядра («Простые», «Разбойники») —
+    // случайная, как у отряда в мире (random: другой seed — другой состав)
+    function botDecks(hero, seed) {
+        if (HERO_STARTER_DECKS[hero])
+            return HERO_STARTER_DECKS[hero].map((key) => ({ key, cards: [...STARTER_DECKS[key]] }));
+        const e = Object.values(ENCOUNTERS).find((x) => x.hero === hero);
+        if (!e) return [];
+        if (e.core.length) return [{ cards: [...e.core] }];
+        return [{ random: true, cards: e.genDeck === "raider"
+            ? raiderDeck(e.elem, 0, seed) : wildDeck(e.elem, 0, seed) }];
+    }
     // 2 Редких + 1 Эпическая карта стихии — без повторов, где хватает
     function boosterCards(elem) {
         const plan = [["common", 3], ["rare", 2], ["epic", 1]];
@@ -898,6 +911,6 @@
         caveDeckFor,
         enemyDeck, mobForFloor, ELEM_LOGO, MULTI_LOGO, SHOP_BUY, SHOP_SELL, rollLootCard,
         wildPool, wildPick, wildDeck, wildRareCard, WILD_WEIGHT,
-        raiderDeck, guardDeck, boosterCards,
+        raiderDeck, guardDeck, botDecks, boosterCards,
     };
 })();

@@ -1115,7 +1115,7 @@
     const SRC = typeof document !== "undefined" && document.currentScript
         ? document.currentScript.src : "";
     const NEED = /\/(cards\w*|heroesData|data(Encounters|Cards)|arena\w*|ai[A-Z]\w*)\.js(\?.*)?$/;
-    const SKIP = /\/arena(Cup|Net)\.js/;
+    const SKIP = /\/arena(Cup|Net|Bot)\.js/;
     const BOOT_MS = 15000;  // столько ждём подъёма первого потока
     const WAIT_MS = 6000;   // …и ответа на одно решение
     const THREADS = 4;      // потоков самое большее; два ядра — самой игре

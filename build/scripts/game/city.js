@@ -1101,8 +1101,7 @@
             }
             G.boosters[elem] -= 1;
             const cards = D.boosterCards(elem);
-            for (const id of cards)
-                G.collection[id] = (G.collection[id] || 0) + 1;
+            for (const id of cards) G.gainCard(id);
             G.persistMeta();
             if (G.saveRun) G.saveRun();
             if (ctx.sfx) ctx.sfx("coins");

@@ -1171,7 +1171,7 @@
                 x: 960, y: top + h - 70, scale: 1,
                 onTap: () => {
                     if (chest) {
-                        G.collection[o.card] = (G.collection[o.card] || 0) + 1;
+                        G.gainCard(o.card);
                         G.persistMeta(); // коллекция + колоды героев/захваты (модульное хранилище)
                     } else {
                         G.gold += o.amount;
@@ -1195,7 +1195,7 @@
             const price = SHOP_BUY[CARDS[o.stock[i]].rarity];
             if (G.gold < price) return false; // не хватает золота — товар не продаётся
             G.gold -= price;
-            G.collection[o.stock[i]] = (G.collection[o.stock[i]] || 0) + 1;
+            G.gainCard(o.stock[i]);
             o.sold[i] = true;
             G.persistMeta(); // коллекция + колоды героев/захваты (модульное хранилище)
             if (G.saveRun) G.saveRun();

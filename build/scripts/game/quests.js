@@ -486,8 +486,7 @@
         return out;
     }
     function grantToCollection(G, ids) {
-        for (const id of ids || [])
-            G.collection[id] = (G.collection[id] || 0) + 1;
+        for (const id of ids || []) G.gainCard(id);
     }
 
     // ── Цель активного задания (стрелка-указатель, W31) ─────────────────

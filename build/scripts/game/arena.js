@@ -61,7 +61,8 @@
         NS.installVs(A); // заставка «VS» (W93): startVsIntro/vsTick до сцены
         NS.installScene(A);
         NS.installApi(A);
-        if (NS.installNet) NS.installNet(A); // W446; в лиговом симе модуля нет
+        if (NS.installNet) NS.installNet(A); // W446; в лиговом симе модулей онлайна нет
+        if (NS.installBot) NS.installBot(A); // W448
         return { enter: A.enter, exit: A.exit, update: A.update, api: A.api };
     };
 })();

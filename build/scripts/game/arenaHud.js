@@ -1085,7 +1085,7 @@
                 if (k >= 0) list[k] = y;
                 if (list === G.deck) {
                     G.collection[x.id] = Math.max(0, (G.collection[x.id] || 0) - 1);
-                    G.collection[y] = (G.collection[y] || 0) + 1;
+                    G.gainCard(y);
                     if (G.persistMeta) G.persistMeta();
                 }
                 floatText(960, 610, GAME_LOC.t("arena.potion.transmute", {
@@ -1124,7 +1124,7 @@
                     const n = G.deck.filter((x) => x === id).length;
                     toDeck = elemOk && n < globalThis.GAME_EQUIP.copiesCap(G.equip, G.deck, id)
                         && G.deck.length < D.DECK_MAX;
-                    G.collection[id] = (G.collection[id] || 0) + 1;
+                    G.gainCard(id);
                     if (toDeck) G.deck.push(id);
                     if (G.persistMeta) G.persistMeta();
                 }

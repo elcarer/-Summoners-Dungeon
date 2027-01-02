@@ -795,8 +795,12 @@
             // мета (коллекция/колоды/герои) — единая точка записи
             persistMeta() {
                 globalThis.GAME_META.saveMeta(this.collection, this.deck, this.metaExtra());
-                // добытое попадает в альбом «Онлайн-игры» (netClient.js)
-                if (globalThis.GAME_NET) globalThis.GAME_NET.albumGrow(this);
+            },
+            // карта добыта — единая точка (W448, юзер): в коллекцию забега и
+            // на аккаунт «Онлайн-игры» (netClient.js). Мету пишет вызвавший
+            gainCard(id) {
+                this.collection[id] = (this.collection[id] || 0) + 1;
+                globalThis.GAME_NET.gain(id);
             },
             metaExtra() {
                 return {
@@ -843,6 +847,7 @@
                 const HEROES = globalThis.GAME_DATA.HEROES;
                 if (!HEROES[id] || HERO_ORDER.includes(id) || this.captured.includes(id)) return false;
                 this.captured.push(id);
+                globalThis.GAME_NET.gain(null, id); // и на аккаунт онлайна (W448)
                 this.heroDecksOf();
                 // захваченный герой начинает БЕЗ карт в колоде (просил юзер)
                 this.heroDecks[id] = [];
@@ -1608,6 +1613,7 @@
         // Меню — когда заставка доиграла или пропущена: экран в этот миг
         // чёрный, затем оверлей растворяется поверх меню. Сцену могли уже
         // выбрать (консоль, скрипт после __GAME.ready) — меню не навязываем
+        globalThis.GAME_NET.flush(); // добытое без связи — на аккаунт онлайна (W448)
         await intro.done;
         if (!scenes.current) scenes.go("menu");
         intro.reveal();

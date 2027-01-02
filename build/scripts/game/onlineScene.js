@@ -1,11 +1,13 @@
-// СЦЕНА «ОНЛАЙН-ИГРА» (W446): слева игрок и выбранная колода с кнопками боя,
-// справа вкладки — колоды, таблица лидеров, история. Колоды собираются из
-// альбома (netClient.js): всех героев и карт, добытых в обычной игре.
+// СЦЕНА «ОНЛАЙН-ИГРА» (W446): слева игрок и выбранная колода с кнопками трёх
+// игр (W448, юзер) — рейтинговая, с другом, с ботом; справа вкладки — колоды,
+// таблица лидеров, история. Колоды собираются из карт и героев аккаунта
+// (netClient.js): стартовый набор и всё, что добыто в обычной игре.
 // Конструктор — та же сцена «Колода» (deckScene.js) со своим ctx: вместо G ей
-// дают онлайн-колоду и альбом. Бой — arenaNet.js, сервер и протокол —
-// docs/online.md.
+// дают онлайн-колоду и карты аккаунта; в нём же правят и колоду бота.
+// Бой — arenaNet.js и arenaBot.js, сервер и протокол — docs/online.md.
 // Режимы V.mode: link — вход на сервер, off — нет связи, new — нужно имя,
-// idle, search — очередь, room — ждём друга, join — загрузка боя.
+// idle, search — очередь, room — ждём друга, join — загрузка боя, bot —
+// выбор противника-бота.
 (function () {
     const GOLD = 0xf0c96a, PARCH = 0xf3e6c2, DIM = 0xd8c79d, MUTED = 0x8a7c5e;
     const RED = 0xff8f6e, GREEN = 0xbfd489, INK = 0x1c1207;
@@ -17,19 +19,20 @@
         const { scenes, G, ui, uiTex } = ctx;
         const NET = globalThis.GAME_NET;
         const { T, fit, button, chip, dimBg, scrollPane, heroTitle } = globalThis.GAME_UI;
-        const { HEROES, HERO_ORDER, HERO_FOE_ORDER, DECK_MAX } = globalThis.GAME_DATA;
+        const { HEROES, HERO_ORDER, HERO_FOE_ORDER, botDecks } = globalThis.GAME_DATA;
         const t = (k, v) => GAME_LOC.t(k, v);
         const now = () => performance.now();
         const HP = globalThis.GAME_ARENA.RULES.HP; // жизни базы в онлайне (arenaNet.js)
         let root = null;
         let V = null;       // всё текущего захода
         let me = null;      // профиль игрока (ответ сервера)
+        let foe = null;     // бот: hero, list — его колоды, i — какая из них, cards — состав на бой
         const fails = {};   // матч → сколько раз в него возвращались после сбоя
 
         // ── мелочи показа ───────────────────────────────────────────────
         function text(c, s, x, y, size, color, o = {}) {
             const el = T(s, size, color, { stroke: { color: INK, width: o.stroke ?? 4 },
-                ...(o.wrap ? { wordWrap: true, wordWrapWidth: o.wrap, align: "center" } : {}) });
+                ...(o.wrap ? { wordWrap: true, wordWrapWidth: o.wrap, align: o.ax === 0 ? "left" : "center" } : {}) });
             el.anchor.set(o.ax ?? 0.5, o.ay ?? 0.5);
             el.position.set(x, y);
             el.eventMode = "none";
@@ -59,13 +62,14 @@
         const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
         const deckName = (d) => d.name || heroTitle(d.hero);
         const deck = () => NET.deckGet(NET.store().active);
-        const whyText = (d) => {
-            const why = NET.deckWhy(d, true);
-            return why && t("online.why." + why, { n: d.cards.length, min: NET.deckMin(d.hero), max: DECK_MAX });
+        // почему с моей колодой играть нельзя (ranked — в рейтинговую) или null
+        const whyText = (d, ranked) => {
+            const why = NET.deckWhy(d, { mine: true, ranked });
+            return why && t("online.why." + why, { n: d.cards.length, min: NET.RANKED_MIN });
         };
-        // герои альбома: стартовые, затем завоёванные — порядок вкладки «Герои»
+        // герои аккаунта: стартовые, затем завоёванные — порядок вкладки «Герои»
         const heroes = () => {
-            const own = NET.store().album.heroes, all = [...HERO_ORDER, ...HERO_FOE_ORDER];
+            const own = NET.acc() ? NET.acc().heroes : [], all = [...HERO_ORDER, ...HERO_FOE_ORDER];
             return [...all.filter((h) => own.includes(h)), ...own.filter((h) => !all.includes(h))];
         };
         function note(s, color = RED) { if (V) { V.note = s ? { s, color } : null; draw(); } }
@@ -89,22 +93,22 @@
             }
         }
         async function hello() {
+            const v = V;
             mode("link");
-            if (!NET.store().key) { askName(); return; }
-            const r = await ask("sd_hello");
-            if (!r) return;
-            if (r.err) { askName(); return; }
-            enterLobby(r);
+            try {
+                const r = await NET.login();
+                if (V === v) { if (r.err) askName(); else enterLobby(r); }
+            } catch (e) { if (V === v) mode("off"); }
         }
         function enterLobby(r) {
-            me = r;
+            me = { ...r, cards: null, heroes: null, decks: null }; // их держит NET.acc()
             for (const f of V.off.splice(0)) f();
             V.off.push(NET.listen(me.topic, (ev, d) => { if (ev === "match" && d.match) join(d.match); }));
             const id = V.want || r.match;
             V.want = null;
             if (id && !V.stay) { join(id); return; }
             V.back = r.match; // бой есть, но сам не открывается — кнопкой
-            mode("idle");
+            if (V.bot && deck()) openBot(); else mode("idle"); // из боя с ботом — к выбору бота
         }
         function askName(err) {
             mode("new");
@@ -112,9 +116,7 @@
                 title: t("online.nameTitle"), hint: t("online.nameHint"), value: me ? me.name : "", max: 16, err,
                 close: () => scenes.go("menu"),
                 async ok(name) {
-                    const st = NET.store();
-                    if (!st.key) { st.key = NET.newKey(); NET.save(); }
-                    const r = await NET.rpc("sd_hello", { p_name: name }, 2);
+                    const r = await NET.login(name);
                     if (r.err) return t("online.err." + r.err);
                     closeModal();
                     enterLobby(r);
@@ -200,7 +202,7 @@
             if (M.err || M.state !== "play") { stop("online.overAlready"); return; }
             if (M.ver !== NET.version()) { stop("online.otherVer"); return; }
             const foe = M.seat === 1 ? M.i2 : M.i1;
-            if (NET.deckWhy({ hero: foe.h, cards: foe.c })) { // подделанная колода
+            if (NET.deckWhy({ hero: foe.h, cards: foe.c }, { ranked: M.mode === "ranked" })) { // подделанная колода
                 await ask("sd_finish", { p_match: id, p_winner: M.seat });
                 if (V === v) { M.state = "done"; stop("online.foeDeck"); }
                 return;
@@ -210,40 +212,31 @@
             scenes.go("arena", { net: M });
         }
 
-        // ── конструктор: сцена «Колода» с онлайн-колодой вместо G ───────
-        function openDeck(d, tab) {
-            const al = NET.store().album;
-            let rest = []; // карты, не подошедшие новому герою: вернутся с прежним
-            const E = {
-                equip: globalThis.GAME_EQUIP.fresh(), settings: G.settings, uiReturn: null,
-                deck: d.cards, collection: al.cards, captured: al.heroes, heroId: d.hero, starterId: d.hero,
-                deckMinNow: () => NET.deckMin(E.heroId),
-                heroDecksOf: () => ({ [E.heroId]: E.deck }),
-                persistMeta() { NET.deckPut(Object.assign(d, { hero: E.heroId, cards: E.deck })); },
-                saveRun() {},
-                setHero(id) {
-                    if (id === E.heroId || !al.heroes.includes(id)) return false;
-                    const all = [...E.deck, ...rest];
-                    E.heroId = id;
-                    E.deck = all.filter((c) => NET.fitsHero(id, c)).slice(0, DECK_MAX);
-                    const left = [...E.deck];
-                    rest = all.filter((c) => { const i = left.indexOf(c); if (i >= 0) left.splice(i, 1); return i < 0; });
-                    E.persistMeta();
-                    return true;
-                },
-            };
-            const online = {
-                hp: HP, heroes,
-                hint(el) { // под каждой правкой: годится ли колода
-                    const why = whyText(d);
-                    el.text = why || t("online.ready");
-                    el.style.fill = why ? RED : GREEN;
-                },
-                extra(c) {
-                    c.addChild(chip(ctx, { label: t("online.nameOf", { name: deckName(d) }), x: 1200, y: 6, onTap: () => renameDeck(d) }));
-                },
-            };
-            V.deck = d;
+        // ── бой с ботом ─────────────────────────────────────────────────
+        // колода героя на выбор; случайная каждый раз другая
+        function setFoe(hero, i = 0) {
+            const list = botDecks(hero, (Math.random() * 2 ** 32) | 0);
+            foe = { hero, i, list, cards: [...list[i].cards] };
+        }
+        const foeChanged = () => [...foe.cards].sort().join() !== [...foe.list[foe.i].cards].sort().join();
+        function openBot() {
+            const own = heroes();
+            V.note = null;
+            if (!foe || !own.includes(foe.hero)) setFoe(own.find((h) => h !== deck().hero) || own[0]);
+            mode("bot");
+        }
+        function botFight() {
+            if (!foe.cards.length) { note(t("online.botEmpty")); return; }
+            const d = deck(), bot = { p: { hero: d.hero, cards: [...d.cards] }, e: { hero: foe.hero, cards: foe.cards } };
+            foe.cards = [...foe.list[foe.i].cards]; // правка его колоды — на один бой (юзер)
+            scenes.go("arena", { bot });
+        }
+
+        // ── конструктор: сцена «Колода» с другой колодой вместо G ───────
+        function build(E, online, tab) {
+            Object.assign(E, { equip: globalThis.GAME_EQUIP.fresh(), settings: G.settings, uiReturn: null, hp: HP,
+                captured: NET.acc().heroes, starterId: E.heroId, deckMinNow: () => 0,
+                heroDecksOf: () => ({ [E.heroId]: E.deck }), saveRun() {} });
             V.builder = globalThis.GAME_DECK.createDeckScene(Object.create(ctx, {
                 G: { value: E }, scenes: { value: { go: closeDeck } }, deckOnline: { value: online },
             }));
@@ -251,21 +244,60 @@
             V.builder.enter();
             if (tab) V.builder.api.setTab(tab);
         }
+        const onTop = (c, label, onTap) => c.addChild(chip(ctx, { label, x: 1200, y: 6, onTap }));
+        function openDeck(d, tab) {
+            let rest = []; // карты, не подошедшие новому герою: вернутся с прежним
+            const E = {
+                deck: d.cards, collection: NET.acc().cards, heroId: d.hero,
+                persistMeta() { NET.deckPut(Object.assign(d, { hero: E.heroId, cards: E.deck })); },
+                setHero(id) {
+                    if (id === E.heroId || !E.captured.includes(id)) return false;
+                    const all = [...E.deck, ...rest];
+                    E.heroId = id;
+                    E.deck = all.filter((c) => NET.fitsHero(id, c));
+                    const left = [...E.deck];
+                    rest = all.filter((c) => { const i = left.indexOf(c); if (i >= 0) left.splice(i, 1); return i < 0; });
+                    E.persistMeta();
+                    return true;
+                },
+            };
+            V.deck = d;
+            build(E, { heroes, line: () => (E.deck.length < NET.RANKED_MIN ? [t("online.forRanked", { n: NET.RANKED_MIN }), DIM] : [t("online.ready"), GREEN]),
+                extra: (c) => onTop(c, t("online.nameOf", { name: deckName(d) }), () => renameDeck(d)) }, tab);
+        }
+        // колода бота: к его картам — свои из аккаунта, подходящие его герою
+        function openFoe() {
+            const { cards: own } = foe.list[foe.i], most = {}, all = NET.acc().cards;
+            for (const id of new Set([...own, ...Object.keys(all)])) {
+                const n = NET.count(own, id);
+                most[id] = Math.max(n, Math.min(NET.COPIES, n + NET.owned(id)));
+            }
+            const E = { deck: [...foe.cards], collection: most, heroId: foe.hero, setHero: () => false,
+                persistMeta() { foe.cards = E.deck; } };
+            build(E, { foe: true, heroes, line: () => [t("online.botWas", { n: own.length }), DIM],
+                extra: (c) => onTop(c, t("online.botReset"), () => { E.deck = [...own]; E.persistMeta(); V.builder.enter(); }) });
+        }
         function closeDeck() {
             V.builder.exit();
             V.builder = null;
-            if (!V.deck.cards.length) NET.deckDel(V.deck.id); // пустую не храним
+            if (V.deck && !V.deck.cards.length) NET.deckDel(V.deck.id); // пустую не храним
+            V.deck = null;
             draw();
         }
+        const hasPlace = () => { // ещё одна колода влезет?
+            if (NET.decks().length < NET.DECKS) return true;
+            note(t("online.err.many", { n: NET.DECKS }));
+            return false;
+        };
         function newDeck() {
+            if (!hasPlace()) return;
             const d = NET.deckPut({ hero: heroes()[0], cards: [], name: "" });
-            pickDeck(d.id);
+            NET.pick(d.id);
             openDeck(d, "heroes"); // сначала герой: он задаёт стихии
         }
-        function pickDeck(id) { NET.store().active = id; NET.save(); }
         function copyDeck(d) {
-            const c = NET.deckPut({ hero: d.hero, cards: [...d.cards], name: (d.name || heroTitle(d.hero)).slice(0, 20) + " 2" });
-            pickDeck(c.id);
+            if (!hasPlace()) return;
+            NET.pick(NET.deckPut({ hero: d.hero, cards: [...d.cards], name: (d.name || heroTitle(d.hero)).slice(0, 20) + " 2" }).id);
             draw();
         }
         function renameDeck(d) {
@@ -382,18 +414,29 @@
                 s.eventMode = "none";
                 root.addChild(s);
             }
-            text(root, t("online.title"), LX, 56, 36, GOLD, { max: 290, stroke: 6 });
-            drawLeft();
-            ({ decks: drawDecks, top: drawTop, history: drawHistory })[V.tab]();
-            for (const [key, x] of TABS) {
+            const bot = V.mode === "bot";
+            text(root, t(bot ? "online.bot" : "online.title").toUpperCase(), LX, 56, 36, GOLD, { max: 290, stroke: 6 });
+            if (bot) drawBot();
+            else {
+                drawLeft();
+                ({ decks: drawDecks, top: drawTop, history: drawHistory })[V.tab]();
+            }
+            for (const [key, x] of bot ? [] : TABS) {
                 const on = V.tab === key;
                 root.addChild(button(ctx, { tex: on ? "settings/abutton2.png" : "settings/obutton2.png",
                     label: t("online.tab." + key), x, y: 50.5, fontSize: 24, labelColor: on ? GOLD : DIM,
                     onTap: () => { V.tab = key; V[key] = V[key + "At"] = null; draw(); } })); // списки — свежие
             }
+            if (V.note) text(root, V.note.s, LX, 944, 20, V.note.color, { wrap: 520 });
             root.addChild(button(ctx, { tex: "settings/panel3.png", label: t("deck.back"), x: 960, y: 1040, fontSize: 24, onTap: back }));
             // окно поверх остаётся поверх
             if (V.modal) ui.addChildAt(root, ui.children.indexOf(V.modal.node)); else ui.addChild(root);
+        }
+        // кнопка во всю силу; on = false — приглушена, но на клик отвечает (почему нельзя)
+        function big(label, y, onTap, on = true, fontSize = 36) {
+            const b = button(ctx, { tex: "button_menu.png", label: label.toUpperCase(), x: LX, y, fontSize, onTap });
+            b.alpha = on ? 1 : 0.45;
+            root.addChild(b);
         }
         function drawLeft() {
             if (me) {
@@ -414,18 +457,13 @@
                         draw();
                     } }) }));
             }
-            const d = deck(), why = d && whyText(d);
+            const d = deck(), why = d ? whyText(d) : t("online.noDeck"), low = why || whyText(d, true);
             if (d) {
                 face(root, d.hero, LX, 432, 0.95);
-                text(root, deckName(d), LX, 622, 30, GOLD, { max: 520 });
-                text(root, why || t("online.cards", { n: d.cards.length }) + "  ·  " + t("online.ready"), LX, 656, 20, why ? RED : GREEN, { max: 540 });
-            } else if (me) text(root, t(heroes().length ? "online.noDeck" : "online.empty"), LX, 430, 24, DIM, { wrap: 480 });
-            const big = (label, y, onTap, on = true) => {
-                const b = button(ctx, { tex: "button_menu.png", label: label.toUpperCase(), x: LX, y, fontSize: 36, onTap: on ? onTap : null });
-                b.alpha = on ? 1 : 0.45;
-                root.addChild(b);
-            };
-            if (V.note) text(root, V.note.s, LX, 940, 20, V.note.color, { wrap: 540 });
+                text(root, deckName(d), LX, 616, 30, GOLD, { max: 520 });
+                text(root, why || t("online.cards", { n: d.cards.length }) + "  ·  " + (low ? t("online.forRanked", { n: NET.RANKED_MIN }) : t("online.ready")),
+                    LX, 649, 20, why ? RED : low ? DIM : GREEN, { max: 540 });
+            } else if (me) text(root, why, LX, 430, 24, DIM, { wrap: 480 });
             if (V.mode === "link" || V.mode === "join") text(root, t(V.mode === "link" ? "online.link" : "online.loading"), LX, 760, 28, PARCH, { max: 540 });
             else if (V.mode === "off") {
                 text(root, t("online.err.net"), LX, 720, 26, RED, { max: 540 });
@@ -445,54 +483,93 @@
             } else if (V.mode === "idle") {
                 if (V.back) big(t("online.rejoin"), 745, () => { V.stay = false; join(V.back); });
                 else {
-                    big(t("online.find"), 735, find, !!d && !why);
-                    big(t("online.friend"), 822, friendModal, !!d && !why);
-                    if (!V.note) text(root, t("online.hpHint", { n: HP }) + "\n" + t("online.rankHint"), LX, 896, 19, DIM, { wrap: 520 });
+                    // [игра, что делает, почему с этой колодой нельзя]
+                    [["ranked", find, low], ["friend", friendModal, why], ["bot", openBot, why]].forEach(([k, f, no], i) =>
+                        big(t("online." + k), 710 + i * 82, () => (no ? note(no) : f()), !no, 25));
+                    if (!V.note) text(root, t("online.hpHint", { n: HP }) + "\n" + t("online.cardsHint"), LX, 944, 18, DIM, { wrap: 540 });
                 }
             }
         }
-        function drawDecks() {
-            const own = heroes(), sel = deck();
-            const at = V.decksAt || 0; // прокрутка переживает перерисовку
-            const pane = scrollPane(ctx, { x: 695, y: 110, w: 1160, h: 790,
-                onScroll: () => { const s = pane.state; V.decksAt = s.t * (s.contentH - s.viewH); } });
+        // экран «Игра с ботом»: слева выбранный противник и своя колода, справа все
+        function drawBot() {
+            const d = deck(), h = HEROES[foe.hero], own = foe.list[foe.i], changed = foeChanged();
+            text(root, heroTitle(h.id), LX, 134, 34, GOLD, { max: 540 });
+            face(root, h.id, 180, 335, 1);
+            let y = 174;
+            for (const [s, color] of [[t("hero.elemLine", { elems: h.elems.map((e) => t("elem." + e)).join(", ") }), DIM],
+                [t("online.cards", { n: foe.cards.length }), DIM], [t("hero.abilityLabel", { text: t(`hero.${h.id}.ability`) }), GREEN]])
+                y += text(root, s, 314, y, 21, color, { ax: 0, ay: 0, wrap: 285 }).height + 10;
+            // его колоды: у стартового героя три, случайную можно пересдать
+            const chips = own.key ? foe.list.map((x, i) => [t(`starter.${x.key}.name`), i === foe.i, i])
+                : own.random ? [[t("online.botNew"), false, 0]] : [];
+            const row = new PIXI.Container();
+            let w = -8;
+            for (const [label, active, i] of chips) {
+                const c = row.addChild(chip(ctx, { label, x: w + 8, y: 0, active, onTap: () => { setFoe(h.id, i); draw(); } }));
+                w += 8 + c.userData.w;
+            }
+            row.scale.set(Math.min(1, 570 / Math.max(1, w)));
+            row.position.set(LX - (w * row.scale.x) / 2, 520);
+            root.addChild(row);
+            text(root, t(changed ? "online.botChanged" : own.key ? `starter.${own.key}.desc` : own.random ? "online.botRandom" : "online.botCore"),
+                LX, 580, 19, changed ? GOLD : DIM, { max: 540 });
+            small(root, t("online.botEdit"), changed ? LX - 138 : LX, 622, openFoe);
+            if (changed) small(root, t("online.botReset"), LX + 138, 622, () => { foe.cards = [...own.cards]; draw(); });
+            face(root, d.hero, 105, 716, 0.27);
+            text(root, t("online.botMine"), 155, 688, 19, MUTED, { ax: 0 });
+            text(root, deckName(d), 155, 716, 26, GOLD, { ax: 0, max: 430 });
+            text(root, t("online.cards", { n: d.cards.length }), 155, 744, 19, DIM, { ax: 0 });
+            big(t("online.botGo"), 826, botFight);
+            text(root, t("online.hpHint", { n: HP }), LX, 888, 19, DIM, { max: 540 });
+            text(root, t("online.botPick"), RX, 126, 26, GOLD, { max: 1000 });
+            grid("foesAt", 150, 800, heroes().map((id) => {
+                const list = botDecks(id, 0);
+                return { tex: `heroes/${HEROES[id].img}.png`, on: id === h.id, name: heroTitle(id),
+                    line: list.length > 1 ? t("online.botDecks", { n: list.length }) : list[0].random ? t("online.botAny") : t("online.cards", { n: list[0].cards.length }),
+                    tap: () => { if (id !== h.id) { setFoe(id); draw(); } } };
+            }));
+        }
+        // сетка карточек, по пять в ряд; key — где помнить прокрутку. Карточка:
+        // tex, plus — «+» поверх, on — выбрана, free — нажимается, name и line — под
+        // ней, tint, color — цвет line, tap
+        function grid(key, y, h, items) {
+            const at = V[key] || 0; // прокрутка переживает перерисовку
+            const pane = scrollPane(ctx, { x: 695, y, w: 1160, h,
+                onScroll: () => { const s = pane.state; V[key] = s.t * (s.contentH - s.viewH); } });
             root.addChild(pane.node);
             const list = new PIXI.Container();
-            const free = V.mode === "idle" || V.mode === "off"; // в поиске колоды не меняем
-            const tiles = [...(own.length ? [null] : []), ...NET.decks()];
-            tiles.forEach((d, i) => {
+            items.forEach(({ tex, plus, on, free = true, name, line, tint, color = DIM, tap }, i) => {
                 const c = new PIXI.Container();
                 c.position.set(116 + (i % 5) * 232, 156 + Math.floor(i / 5) * 352);
-                if (d && sel && d.id === sel.id) c.addChild(new PIXI.Graphics().roundRect(-101, -146, 202, 292, 10).stroke({ width: 5, color: GOLD }));
-                const s = new PIXI.Sprite(uiTex(d ? `heroes/${HEROES[d.hero].img}.png` : "card_multi_back.png"));
+                if (on) c.addChild(new PIXI.Graphics().roundRect(-101, -146, 202, 292, 10).stroke({ width: 5, color: GOLD }));
+                const s = new PIXI.Sprite(uiTex(tex));
                 s.anchor.set(0.5);
                 s.scale.set(0.82);
+                if (tint) s.tint = tint;
                 c.addChild(s);
-                if (d) {
-                    const why = whyText(d);
-                    if (why) s.tint = 0x8f8f8f;
-                    text(c, deckName(d), 0, 164, 21, sel && d.id === sel.id ? GOLD : DIM, { max: 222 });
-                    text(c, why || t("online.cards", { n: d.cards.length }), 0, 189, 18, why ? RED : DIM, { max: 222 });
-                } else {
-                    s.tint = 0x777777;
-                    text(c, "+", 0, -8, 130, GOLD, { stroke: 8 });
-                    text(c, t("online.newDeck"), 0, 164, 21, DIM, { max: 222 });
-                }
+                if (plus) text(c, "+", 0, -8, 130, GOLD, { stroke: 8 });
+                text(c, name, 0, 164, 21, on ? GOLD : DIM, { max: 222 });
+                if (line) text(c, line, 0, 189, 18, color, { max: 222 });
                 c.eventMode = free ? "static" : "none";
-                c.alpha = free || (d && sel && d.id === sel.id) ? 1 : 0.5;
+                c.alpha = free || on ? 1 : 0.5;
                 c.on("pointerover", () => s.scale.set(0.86));
                 c.on("pointerout", () => s.scale.set(0.82));
-                c.on("pointertap", () => {
-                    if (ctx.sfx) ctx.sfx();
-                    if (!d) newDeck();
-                    else if (sel && d.id === sel.id) openDeck(d); // второй клик по выбранной — правка
-                    else { pickDeck(d.id); draw(); }
-                });
+                c.on("pointertap", () => { if (ctx.sfx) ctx.sfx(); tap(); });
                 list.addChild(c);
             });
-            pane.setContent(list, 20 + Math.ceil(tiles.length / 5) * 352);
+            pane.setContent(list, 20 + Math.ceil(items.length / 5) * 352);
             pane.scrollBy(at);
-            if (!own.length) text(root, t("online.empty"), RX, 480, 28, DIM, { wrap: 900 });
+        }
+        function drawDecks() {
+            if (!NET.acc()) { if (V.mode === "off") text(root, t("online.empty"), RX, 480, 28, DIM, { wrap: 900 }); return; }
+            const sel = deck(), free = V.mode === "idle" || V.mode === "off"; // в поиске колоды не меняем
+            grid("decksAt", 110, 790, [{ tex: "card_multi_back.png", plus: true, tint: 0x777777, free, name: t("online.newDeck"), tap: newDeck },
+                ...NET.decks().map((d) => {
+                    const why = whyText(d), on = !!sel && d.id === sel.id;
+                    return { tex: `heroes/${HEROES[d.hero].img}.png`, on, free, name: deckName(d), line: why || t("online.cards", { n: d.cards.length }),
+                        tint: why ? 0x8f8f8f : 0, color: why ? RED : whyText(d, true) ? DIM : GREEN, // зелёная — и для рейтинговой
+                        tap: () => { if (on) openDeck(d); else { NET.pick(d.id); draw(); } } }; // второй клик по выбранной — правка
+                })]);
             if (!sel || !free) return;
             [["edit", () => openDeck(sel)], ["renameDeck", () => renameDeck(sel)], ["copyDeck", () => copyDeck(sel)], ["delete", () => deleteModal(sel)]]
                 .forEach(([k, f], i) => small(root, t("online." + k), RX + (i - 1.5) * 265, 944, f, false, 0.95));
@@ -535,7 +612,7 @@
             const ago = (s) => (s < 60 ? t("online.agoNow") : s < 3600 ? t("online.agoM", { n: Math.floor(s / 60) })
                 : s < 86400 ? t("online.agoH", { n: Math.floor(s / 3600) }) : t("online.agoD", { n: Math.floor(s / 86400) }));
             drawList("history", "sd_history", 78, "online.histEmpty", (c, x) => {
-                const key = x.win === null ? "draw" : x.win ? "win" : "lose";
+                const key = x.win > 0 ? "win" : x.win < 0 ? "lose" : "draw";
                 text(c, t("online.res." + key), 110, 39, 24, key === "win" ? GREEN : key === "lose" ? RED : MUTED, { max: 190 });
                 if (HEROES[x.hero]) face(c, x.hero, 240, 39, 0.2);
                 text(c, "—", 282, 39, 22, MUTED);
@@ -549,19 +626,21 @@
         }
         function back() {
             if (V.mode === "search" || V.mode === "room") { cancel(); return; }
+            if (V.mode === "bot") { V.note = null; mode("idle"); return; }
             scenes.go("menu");
         }
 
         const scene = {
             // p: { match } — открыть бой, { note: "twin" } — бой идёт в другой
-            // вкладке, { match, fail } — бой прервался сбоем, вернуться в него
+            // вкладке, { match, fail } — бой прервался сбоем, вернуться в него,
+            // { bot: true } — к выбору бота, { fight } — тот же бой с ботом снова
             enter(p) {
                 const q = p || {};
-                V = { tab: "decks", mode: "link", since: now(), pollAt: 0, off: [], want: q.match || null, stay: false,
-                    note: null, modal: null, builder: null, code: "", busy: false, stop: NET.every(tick) };
+                if (q.fight) { scenes.go("arena", { bot: q.fight }); return; }
+                V = { tab: "decks", mode: "link", since: now(), pollAt: 0, off: [], want: q.match || null, stay: false, bot: !!q.bot,
+                    note: null, modal: null, builder: null, deck: null, code: "", busy: false, stop: NET.every(tick) };
                 if (ctx.music) ctx.music("menu");
                 ctx.worldContainer.visible = false;
-                NET.albumSync();
                 if (q.fail && (fails[q.match] = (fails[q.match] || 0) + 1) > 3) V.stay = true;
                 if (q.note === "twin") V.stay = true;
                 if (V.stay) V.want = null;
@@ -570,6 +649,7 @@
             },
             exit() {
                 const v = V;
+                if (!v) return; // «Ещё раз»: в лобби и не входили
                 closeModal();
                 if (v.builder) { v.builder.exit(); v.builder = null; }
                 v.stop();
@@ -586,7 +666,8 @@
                 if (ctx.input.wasPressed("Escape")) back();
             },
             api: { state: () => V && { mode: V.mode, tab: V.tab, note: V.note && V.note.s, code: V.code, back: V.back || null,
-                modal: !!V.modal, builder: !!V.builder, me: me && { ...me } }, builder: () => V && V.builder && V.builder.api },
+                modal: !!V.modal, builder: !!V.builder, me: me && { ...me }, foe: foe && { hero: foe.hero, i: foe.i, cards: [...foe.cards] } },
+                builder: () => V && V.builder && V.builder.api },
         };
         return scene;
     }

@@ -1,11 +1,13 @@
--- «Развернутый Мир»: серверная часть онлайн-режима (W446), проект Supabase
--- The Unfolded World. Файл применяется ЦЕЛИКОМ, повторный запуск безопасен:
+-- «Развернутый Мир»: серверная часть онлайн-режима (W446, W448), проект
+-- Supabase The Unfolded World. Файл применяется ЦЕЛИКОМ, повтор безопасен:
 --   node for_work/online_apply.mjs   (токен — в переменной окружения SBT)
 -- Устройство и протокол — docs/online.md.
 --
 -- Таблицы лежат в закрытой схеме online: PostgREST её не отдаёт, прав у anon
 -- нет. Клиент ходит только в функции public.sd_* (security definer) и узнаёт
 -- себя ключом устройства: сервер хранит лишь sha256 ключа.
+-- Аккаунт: players — имя, рейтинг, счёт боёв; cards и heroes — добытая
+-- коллекция; decks — колоды; matches — бои.
 
 create schema if not exists online;
 revoke all on schema online from public, anon, authenticated;
@@ -20,12 +22,41 @@ create table if not exists online.players (
     wins       int not null default 0,
     losses     int not null default 0,
     topic      uuid not null default gen_random_uuid(), -- личный канал realtime
+    starter    text not null default '',  -- метка выданного стартового набора
+    gains      int not null default 0,    -- номер последней принятой посылки добытого
     created_at timestamptz not null default now(),
     seen_at    timestamptz not null default now()
 );
 create unique index if not exists players_nick on online.players (lower(name), tag);
 create index if not exists players_rating on online.players (rating desc);
 create index if not exists players_seen on online.players (seen_at);
+
+-- коллекция аккаунта (W448): стартовый набор и всё, что добыто в обычной игре.
+-- Не больше трёх копий карты; отсюда ничего не уходит — проданное, потерянное
+-- и «Новая игра» коллекцию не уменьшают
+create table if not exists online.cards (
+    player uuid not null references online.players (id) on delete cascade,
+    card   text not null,
+    n      smallint not null check (n between 1 and 3),
+    primary key (player, card)
+);
+create table if not exists online.heroes (
+    player uuid not null references online.players (id) on delete cascade,
+    hero   text not null,
+    primary key (player, hero)
+);
+
+-- колоды игрока; id даёт клиент — повтор отправки не создаст вторую
+create table if not exists online.decks (
+    id         uuid primary key,
+    player     uuid not null references online.players (id) on delete cascade,
+    name       text not null default '',
+    hero       text not null,
+    cards      jsonb not null,
+    created_at timestamptz not null default now(),
+    saved_at   timestamptz not null default now()
+);
+create index if not exists decks_player on online.decks (player, created_at);
 
 -- отметки регистраций (предел новых профилей с одного адреса за час);
 -- адрес не хранится — только соль+sha256, строки живут сутки
@@ -115,6 +146,9 @@ create table if not exists online.match_log (
 );
 
 alter table online.players   enable row level security;
+alter table online.cards     enable row level security;
+alter table online.heroes    enable row level security;
+alter table online.decks     enable row level security;
 alter table online.signups   enable row level security;
 alter table online.conf      enable row level security;
 alter table online.queue     enable row level security;
@@ -145,20 +179,59 @@ language sql immutable set search_path = '' as $$
             '[[:cntrl:]<>&"''`\\#@/]', '', 'g'), '\s+', ' ', 'g')) as s) q
 $$;
 
--- форма колоды {h, c}: правила копий и стихий проверяют оба клиента по
--- каталогу своей версии (версии у матча одинаковые)
+-- форма колоды {h, c}; предел длины — только от мусора, правилом он не
+-- является. Стихии карт проверяют оба клиента по каталогу своей версии
+-- (версии у матча одинаковые)
 create or replace function online.deck_ok(d jsonb) returns boolean
 language plpgsql immutable set search_path = '' as $$
-declare n int; bad int;
+declare bad int;
 begin
     if d is null or jsonb_typeof(d) <> 'object' or jsonb_typeof(d -> 'c') is distinct from 'array'
-        or length(d::text) > 3000 then return false; end if;
+        or length(d::text) > 30000 then return false; end if;
     if coalesce(d ->> 'h', '') !~ '^[A-Za-z][A-Za-z0-9]{0,31}$' then return false; end if;
-    n := jsonb_array_length(d -> 'c');
-    if n < 12 or n > 60 then return false; end if;
     select count(*) into bad from jsonb_array_elements(d -> 'c') x
         where jsonb_typeof(x) <> 'string' or (x #>> '{}') !~ '^[A-Za-z][A-Za-z0-9]{0,15}$';
     return bad = 0;
+end $$;
+
+-- годится ли колода игрока для боя: null — да; deck — кривая, size — меньше
+-- p_min карт, own — героя или столько копий нет в аккаунте
+create or replace function online.deck_why(p uuid, d jsonb, p_min int) returns text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+    if not online.deck_ok(d) then return 'deck'; end if;
+    if jsonb_array_length(d -> 'c') < p_min then return 'size'; end if;
+    if not exists (select 1 from online.heroes where player = p and hero = d ->> 'h')
+        or exists (select 1 from (select x, count(*) as k
+                from jsonb_array_elements_text(d -> 'c') x group by x) q
+            left join online.cards o on o.player = p and o.card = q.x
+            where q.k > coalesce(o.n, 0)) then return 'own'; end if;
+    return null;
+end $$;
+
+-- зачислить карты {id: копий} и героев [id…]. p_add — добытое: копии
+-- прибавляются; иначе — набор, который у игрока должен быть
+create or replace function online.credit(p uuid, p_cards jsonb, p_heroes jsonb, p_add boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+    if jsonb_typeof(p_cards) = 'object' then
+        insert into online.cards as o (player, card, n)
+            select p, e.key, least(3, e.value::int) from jsonb_each_text(p_cards) e
+                where e.key ~ '^[A-Za-z][A-Za-z0-9]{0,15}$' and e.value ~ '^[1-9][0-9]{0,2}$'
+            on conflict (player, card) do update
+                set n = least(3, case when p_add then o.n + excluded.n
+                    else greatest(o.n, excluded.n) end);
+    end if;
+    if jsonb_typeof(p_heroes) = 'array' then
+        insert into online.heroes (player, hero)
+            select distinct p, x from jsonb_array_elements_text(p_heroes) x
+                where x ~ '^[A-Za-z][A-Za-z0-9]{0,31}$'
+            on conflict do nothing;
+    end if;
+    -- каталога карт у сервера нет (он меняется каждую волну) — предел от мусора
+    if (select count(*) from online.cards where player = p) > 3000
+        or (select count(*) from online.heroes where player = p) > 1000 then
+        raise exception 'collection'; end if;
 end $$;
 
 -- визитка игрока в матче
@@ -299,6 +372,19 @@ language sql stable security definer set search_path = '' as $$
         'match', online.active_match(p.id))
 $$;
 
+-- аккаунт целиком: коллекция, герои, колоды
+create or replace function online.album(p online.players) returns jsonb
+language sql stable security definer set search_path = '' as $$
+    select jsonb_build_object('gains', p.gains,
+        'cards', (select coalesce(jsonb_object_agg(card, n), '{}'::jsonb)
+            from online.cards where player = p.id),
+        'heroes', (select coalesce(jsonb_agg(hero), '[]'::jsonb)
+            from online.heroes where player = p.id),
+        'decks', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'n', name,
+                'h', hero, 'c', cards) order by created_at, id), '[]'::jsonb)
+            from online.decks where player = p.id))
+$$;
+
 -- подобрать пару стоящему в очереди: ближайший по рейтингу, тот же билд,
 -- соперник опрашивал сервер не позже 12 секунд назад
 create or replace function online.try_pair(p uuid) returns uuid
@@ -316,8 +402,12 @@ begin
 end $$;
 
 -- ── Функции для клиента ────────────────────────────────────────────────────
--- вход: профиль по ключу; новому ключу нужно имя
-create or replace function public.sd_hello(p_key text, p_name text default null) returns jsonb
+-- вход: аккаунт по ключу; новому ключу нужно имя. p_start {v, h, c, d} —
+-- стартовый набор этой версии игры: метка, герои, карты {id: копий} и готовые
+-- колоды. Новому аккаунту он выдаётся сразу; сменился в игре — добавляется
+-- недостающее (готовые колоды — только новому)
+create or replace function public.sd_hello(p_key text, p_name text default null,
+    p_start jsonb default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me online.players; nm text; ip text; h bytea; cnt int; tries int := 0;
 begin
@@ -347,8 +437,62 @@ begin
         end loop;
         if me.id is null then return jsonb_build_object('err', 'name'); end if;
     end if;
+    if p_start ->> 'v' <> me.starter then
+        select * into me from online.players where id = me.id for update;
+        if p_start ->> 'v' <> me.starter then
+            perform online.credit(me.id, p_start -> 'c', p_start -> 'h', false);
+            if me.starter = '' and jsonb_typeof(p_start -> 'd') = 'array' then
+                insert into online.decks (id, player, hero, cards, created_at)
+                    select gen_random_uuid(), me.id, x.d ->> 'h', x.d -> 'c',
+                        now() + x.i * interval '1 millisecond'
+                    from jsonb_array_elements(p_start -> 'd') with ordinality x(d, i)
+                    where x.i <= 20 and online.deck_ok(x.d);
+            end if;
+            update online.players set starter = left(p_start ->> 'v', 40) where id = me.id;
+        end if;
+    end if;
     if random() < 0.05 then perform online.sweep(); end if;
-    return online.me(me);
+    return online.me(me) || online.album(me);
+end $$;
+
+-- добыто в обычной игре: карты {id: копий} и герои [id…]. p_n — номер посылки:
+-- повтор после обрыва связи второй раз не зачтётся
+create or replace function public.sd_gain(p_key text, p_n int, p_cards jsonb, p_heroes jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    select * into me from online.players where id = me.id for update;
+    if p_n > me.gains then
+        perform online.credit(me.id, p_cards, p_heroes, true);
+        update online.players set gains = p_n where id = me.id;
+        me.gains := p_n;
+    end if;
+    return jsonb_build_object('ok', true, 'n', me.gains);
+end $$;
+
+-- колода {n, h, c}: записать; без p_deck — удалить. Недособранная тоже годится:
+-- для боя её проверят sd_find, sd_room и sd_join
+create or replace function public.sd_deck(p_key text, p_id uuid, p_deck jsonb default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me online.players; nm text;
+begin
+    me := online.who(p_key);
+    if me.id is null then return jsonb_build_object('err', 'auth'); end if;
+    if p_deck is null then
+        delete from online.decks where id = p_id and player = me.id;
+        return jsonb_build_object('ok', true);
+    end if;
+    if p_id is null or not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    if (select count(*) from online.decks where player = me.id and id <> p_id) >= 100 then
+        return jsonb_build_object('err', 'many'); end if;
+    nm := left(regexp_replace(coalesce(p_deck ->> 'n', ''), '[[:cntrl:]]', '', 'g'), 24);
+    insert into online.decks as o (id, player, name, hero, cards)
+        values (p_id, me.id, nm, p_deck ->> 'h', p_deck -> 'c')
+        on conflict (id) do update set name = excluded.name, hero = excluded.hero,
+            cards = excluded.cards, saved_at = now() where o.player = me.id;
+    return jsonb_build_object('ok', true);
 end $$;
 
 create or replace function public.sd_rename(p_key text, p_name text) returns jsonb
@@ -385,16 +529,18 @@ begin
             and greatest(seen1, seen2) > now() - interval '60 seconds'));
 end $$;
 
--- поиск соперника: встать в очередь (или сразу получить матч)
+-- «Рейтинговая игра»: встать в очередь (или сразу получить матч). Колода —
+-- не меньше 60 карт (юзер, W448; то же число — GAME_NET.RANKED_MIN)
 create or replace function public.sd_find(p_key text, p_ver text, p_deck jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me online.players; mid uuid;
+declare me online.players; mid uuid; er text;
 begin
     me := online.who(p_key);
     if me.id is null then return jsonb_build_object('err', 'auth'); end if;
     mid := online.active_match(me.id);
     if mid is not null then return jsonb_build_object('match', mid); end if;
-    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    er := online.deck_why(me.id, p_deck, 60);
+    if er is not null then return jsonb_build_object('err', er); end if;
     if coalesce(p_ver, '') !~ '^[A-Za-z0-9._-]{1,40}$' then return jsonb_build_object('err', 'ver'); end if;
     delete from online.rooms where host = me.id;
     insert into online.queue (player, ver, deck, rating) values (me.id, p_ver, p_deck, me.rating)
@@ -438,17 +584,19 @@ begin
     return jsonb_build_object('ok', true, 'match', online.active_match(me.id));
 end $$;
 
--- комната для друга: код из шести знаков без похожих букв
+-- «Игра с другом»: комната с кодом из шести знаков без похожих букв. Размер
+-- колоды не ограничен (юзер, W448)
 create or replace function public.sd_room(p_key text, p_ver text, p_deck jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me online.players; mid uuid; cd text; i int; tries int := 0;
+declare me online.players; mid uuid; er text; cd text; i int; tries int := 0;
     abc constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 begin
     me := online.who(p_key);
     if me.id is null then return jsonb_build_object('err', 'auth'); end if;
     mid := online.active_match(me.id);
     if mid is not null then return jsonb_build_object('match', mid); end if;
-    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    er := online.deck_why(me.id, p_deck, 1);
+    if er is not null then return jsonb_build_object('err', er); end if;
     if coalesce(p_ver, '') !~ '^[A-Za-z0-9._-]{1,40}$' then return jsonb_build_object('err', 'ver'); end if;
     delete from online.queue where player = me.id;
     delete from online.rooms where host = me.id or polled < now() - interval '10 minutes';
@@ -467,13 +615,14 @@ end $$;
 
 create or replace function public.sd_join(p_key text, p_ver text, p_code text, p_deck jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me online.players; mid uuid; r online.rooms;
+declare me online.players; mid uuid; er text; r online.rooms;
 begin
     me := online.who(p_key);
     if me.id is null then return jsonb_build_object('err', 'auth'); end if;
     mid := online.active_match(me.id);
     if mid is not null then return jsonb_build_object('match', mid); end if;
-    if not online.deck_ok(p_deck) then return jsonb_build_object('err', 'deck'); end if;
+    er := online.deck_why(me.id, p_deck, 1);
+    if er is not null then return jsonb_build_object('err', er); end if;
     perform pg_advisory_xact_lock(446001);
     select * into r from online.rooms
         where code = upper(btrim(coalesce(p_code, ''))) and polled > now() - interval '30 seconds'

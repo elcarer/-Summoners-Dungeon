@@ -42,8 +42,7 @@
             if (allMode) { leaveReward(); return; } // W284: уже всё забрано
             if (picked !== null || !options[index]) return;
             picked = index;
-            const id = options[index];
-            G.collection[id] = (G.collection[id] || 0) + 1;
+            G.gainCard(options[index]);
             G.persistMeta(); // трофей в коллекцию (+ колоды героев/захваты целы)
             if (G.saveRun) G.saveRun(); // трофей получен — забег сохранён
             if (ctx.sfx) ctx.sfx("coins");
@@ -261,8 +260,7 @@
                     // W284: все шесть кладутся в коллекцию СРАЗУ (один раз —
                     // при входе; возврат из «Колоды» идёт через rewardKeep)
                     if (allMode) {
-                        for (const id of options)
-                            G.collection[id] = (G.collection[id] || 0) + 1;
+                        for (const id of options) G.gainCard(id);
                         G.persistMeta();
                         if (G.saveRun) G.saveRun();
                         if (ctx.sfx) ctx.sfx("coins");

@@ -27,9 +27,11 @@
         const t = (k, v) => GAME_LOC.t(k, v);
         const deckMinNow = () => G.deckMinNow(); // минимум колоды контекста (main.js)
         // W446: «Онлайн-игра» открывает эту же сцену со своим ctx: G — онлайн-
-        // колода и альбом, ctx.deckOnline — { hp, heroes(), hint(узел), extra(root) }.
-        // Убирать карты там можно до нуля: годность колоды проверяет лобби
-        const online = ctx.deckOnline || null;
+        // колода и карты аккаунта, ctx.deckOnline — { heroes(), line() — [строка
+        // под счётчиком, цвет], extra(root), foe — правим колоду бота }. Размер
+        // колоды там любой (W448, юзер): годность проверяет лобби
+        const online = ctx.deckOnline || null, foe = !!(online && online.foe);
+        const MAX = online ? Infinity : DECK_MAX;
         let root = null, leftPane = null, rightPane = null, heroesPane = null;
         let tab = "deck"; // вкладка сцены: «Колода» | «Герои» (просил юзер)
         const heroCards = []; // вкладка «Герои»: {id, node} (тесты)
@@ -52,7 +54,7 @@
         const P7 = { x: 665, y: 48 };  // окно коллекции 1240×956
         const PLAQUE_C = { x: P6.x + 320, y: P6.y + 47 }; // центр плашки panel6
         const TAB_Y = 8, TAB_H = 85;
-        const TABS = [ // [ключ вкладки, x] — активная золотая (abutton2)
+        const TABS = foe ? [["deck", 805]] : [ // [ключ вкладки, x] — активная золотая (abutton2)
             ["heroes", 805], ["deck", 1057],
         ];
         const GOLD = 0xf0c96a, PARCH_DIM = 0xd8c79d;
@@ -247,7 +249,7 @@
                 const inDeck = countIn(id);
                 const capped = inDeck >= capOf(id); // лимит одинаковых
                 const elemOk = heroElemOk(id);
-                const canAdd = owned > inDeck && !capped && G.deck.length < DECK_MAX && elemOk;
+                const canAdd = owned > inDeck && !capped && G.deck.length < MAX && elemOk;
                 // W116 (юзер): та же центровка, что у колоды — центр средней (3-й)
                 // колонки на центре окна panel7 (1285): 695 + 110 + 480 = 1285
                 const cx = 110 + col * 240, cy = 138 + rowI * 307.5;
@@ -261,7 +263,7 @@
                 c.addChild(card);
                 // W60 (юзер): «в коллекции: X/Y» — X свободные копии
                 // (не в колоде), Y все копии этого названия
-                const cnt = T(t("deck.owned", { n: owned - inDeck, total: owned }),
+                const cnt = T(t(foe ? "online.botMore" : "deck.owned", { n: owned - inDeck, total: owned }),
                     19, canAdd ? 0xd8c79d : 0x8a7c5e);
                 cnt.anchor.set(0.5, 0);
                 cnt.position.set(cx, cy + 138); // под картой (×1.5 от базы 1280)
@@ -306,9 +308,11 @@
         let headerRef = null;
         function headerText() {
             if (!headerRef) return;
-            headerRef.deck.text = t("deck.current", { n: G.deck.length, max: DECK_MAX });
-            headerRef.min.text = t("deck.min", { min: deckMinNow() });
-            headerRef.min.style.fill = G.deck.length < deckMinNow() ? 0xff8f6e : 0x8a7c5e;
+            const [line, color] = online ? online.line()
+                : [t("deck.min", { min: deckMinNow() }), G.deck.length < deckMinNow() ? 0xff8f6e : 0x8a7c5e];
+            headerRef.deck.text = t(online ? "online.cards" : "deck.current", { n: G.deck.length, max: MAX });
+            headerRef.min.text = line;
+            headerRef.min.style.fill = color;
             updateLockHint();
         }
 
@@ -320,8 +324,7 @@
         let lockHintRef = null;
         const runReturn = () => G.uiReturn === "dungeon" || G.uiReturn === "world";
         function updateLockHint() {
-            if (!lockHintRef) return;
-            if (online) { online.hint(lockHintRef); return; }
+            if (!lockHintRef || online) return;
             lockHintRef.text = (runReturn() && G.deck.length < deckMinNow())
                 ? t("deck.locked", { min: deckMinNow() }) : "";
         }
@@ -367,7 +370,7 @@
             root.addChild(face);
             const statY = 186; // ниже имени (128 + 48px кегля) — не наезжает
             const lines = [
-                t("hero.baseLine", { n: online ? online.hp : active.baseHp }),
+                t("hero.baseLine", { n: G.hp || active.baseHp }), // W446: в онлайне у всех поровну
                 t("hero.elemLine", { elems: active.elems.map((e) => t("elem." + e)).join(", ") }),
                 t("filter.rarity") + ": " + t(`rarity.${active.rarity}`),
                 t("heroes.deckCount", { n: G.heroDecksOf()[active.id]
@@ -529,7 +532,7 @@
             root.eventMode = "static";
             root.addChild(dimBg(ctx, 0.85));
 
-            buildWindows(tab === "heroes" ? "deck.tabHeroes" : "deck.tabDeck");
+            buildWindows(tab === "heroes" ? "deck.tabHeroes" : foe ? "online.botDeck" : "deck.tabDeck");
 
             // подсказка замка (правый верх экрана, над окном коллекции):
             // пустая, пока колода в норме или выход не в забег
@@ -712,7 +715,7 @@
             backTap() { if (!root) return false; doBack(); return true; },
             add(id) {
                 if (!root) return false; // вне редактора перерисовывать нечего
-                if (G.deck.length >= DECK_MAX) return false;
+                if (G.deck.length >= MAX) return false;
                 if (!heroElemOk(id)) return false; // стихия не из героя
                 if (countIn(id) >= (G.collection[id] || 0)) return false;
                 if (countIn(id) >= capOf(id)) return false; // лимит одинаковых

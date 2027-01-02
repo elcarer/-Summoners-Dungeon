@@ -494,7 +494,7 @@
             const cup = o.cup;
             if (!cup.prize || cup.prize.picked) return;
             const cards = D().boosterCards(code);
-            for (const id of cards) G.collection[id] = (G.collection[id] || 0) + 1;
+            for (const id of cards) G.gainCard(id);
             cup.prize.picked = code;
             cup.prize.cards = cards.slice();
             G.persistMeta();

@@ -3,8 +3,9 @@
 // приходят по realtime — сырой протокол Phoenix, библиотек нет. Схема базы —
 // docs/online_schema.sql, протокол боя — docs/online.md.
 // Игрок опознаётся ключом устройства (localStorage sd_online): сервер хранит
-// только его sha256. Здесь же — альбом добытых карт, онлайн-колоды и их
-// проверка, общие часы (в скрытой вкладке rAF стоит — тикает Worker) и журнал
+// только его sha256. Аккаунт — рейтинг, коллекция, колоды — живёт на сервере
+// (W448): здесь его вход, отправка добытого в обычной игре и правка колод.
+// Здесь же общие часы (в скрытой вкладке rAF стоит — тикает Worker) и журнал
 // матча; сам бой — arenaNet.js, экраны — onlineScene.js.
 (function () {
     const HOST = "https://typanzwhtlqdzmihzdcj.supabase.co";
@@ -15,20 +16,20 @@
     const LS = "sd_online";
     const now = () => performance.now();
 
-    // ── Хранилище: ключ, имя, колоды, альбом ───────────────────────────────
-    let S = null;
+    // ── Хранилище этого компьютера ─────────────────────────────────────────
+    // key — ключ игрока, me — аккаунт на сервере заведён, active — выбранная
+    // колода. Ждёт отправки: more — добытое, sent — посылка, на которую нет
+    // ответа, n — её номер, save — правки колод { id: колода | 0 (удалена) }.
+    // Читается каждый раз заново: игра бывает открыта в нескольких вкладках
     function store() {
-        if (S) return S;
-        try { S = JSON.parse(localStorage.getItem(LS)); } catch (e) { S = null; }
-        if (!S || typeof S !== "object") S = {};
-        S.key = /^[0-9a-f]{64}$/.test(S.key) ? S.key : "";
-        S.decks = Array.isArray(S.decks) ? S.decks : [];
-        S.album = S.album && S.album.cards ? S.album : { cards: {}, heroes: [] };
-        return S;
+        try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; }
     }
-    function save() {
-        try { localStorage.setItem(LS, JSON.stringify(store())); return true; }
-        catch (e) { console.warn("localStorage: не записан " + LS, e); return false; }
+    function edit(fn) {
+        const s = store();
+        fn(s);
+        try { localStorage.setItem(LS, JSON.stringify(s)); }
+        catch (e) { console.warn("localStorage: не записан " + LS, e); }
+        return s;
     }
     function newKey() {
         const b = crypto.getRandomValues(new Uint8Array(32));
@@ -170,120 +171,175 @@
     // только равные версии. Возврат каретки не считается: сборка юзера и
     // выкладка отличаются концами строк
     let verStr = "";
+    function hash(s) {
+        let h = 0x811c9dc5, g = 0x1000193;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c === 13) continue;
+            h = Math.imul(h ^ c, 0x01000193);
+            g = Math.imul(g + c, 0x5bd1e995) ^ (g >>> 13);
+        }
+        const hex = (x) => (x >>> 0).toString(16).padStart(8, "0");
+        return hex(h) + hex(g);
+    }
     function version() {
         if (verStr) return verStr;
-        let h = 0x811c9dc5, g = 0x1000193;
-        const add = (s) => {
-            for (let i = 0; i < s.length; i++) {
-                const c = s.charCodeAt(i);
-                if (c === 13) continue;
-                h = Math.imul(h ^ c, 0x01000193);
-                g = Math.imul(g + c, 0x5bd1e995) ^ (g >>> 13);
-            }
-        };
         const json = (v) => JSON.stringify(v, (k, x) => (typeof x === "function" ? String(x) : x));
         const NS = globalThis.GAME_ARENA, D = globalThis.GAME_DATA;
-        for (const k of Object.keys(NS).sort()) if (typeof NS[k] === "function") add(k + String(NS[k]));
-        add(json(NS.RULES)); add(json(D.CARDS)); add(json(D.HEROES));
-        const hex = (x) => (x >>> 0).toString(16).padStart(8, "0");
-        return (verStr = PROTO + "-" + hex(h) + hex(g));
+        return (verStr = PROTO + "-" + hash(Object.keys(NS).sort()
+            .filter((k) => typeof NS[k] === "function").map((k) => k + String(NS[k])).join("")
+            + json(NS.RULES) + json(D.CARDS) + json(D.HEROES)));
     }
 
-    // ── Альбом: всё добытое в обычной игре. «Новая игра» начинает коллекцию
-    // заново, альбом помнит наибольшее число копий каждой карты и всех героев
+    // ── Аккаунт (W448, юзер) ───────────────────────────────────────────────
+    // acc — прочитанное с сервера при входе в лобби: cards { id: копий }, heroes
+    // [id], decks [{ id, name, hero, cards }]. Колоды собирают из него, а не из
+    // сохранений. Добытое прибавляется, когда сервер его записал
+    const COPIES = 3;       // больше копий карты аккаунт не хранит (юзер)
+    const RANKED_MIN = 60;  // карт в колоде для рейтинговой игры (юзер)
+    const DECKS = 100;      // колод у игрока (предел сервера)
+    let acc = null;
     const isCard = (id) => !!globalThis.GAME_DATA.CARDS[id] && /\d$/.test(id); // жетоны — без цифры
-    function albumAdd(collection, heroes) {
-        const { HEROES } = globalThis.GAME_DATA, al = store().album;
-        let ch = false;
-        for (const [id, n] of Object.entries(collection || {}))
-            if (isCard(id) && n > (al.cards[id] || 0)) { al.cards[id] = n; ch = true; }
-        for (const h of heroes || [])
-            if (HEROES[h] && !al.heroes.includes(h)) { al.heroes.push(h); ch = true; }
-        return ch;
-    }
-    // текущая игра (зовёт persistMeta): только если она уже начата
-    function albumGrow(G) {
-        if (albumAdd(G.collection, [G.starterId, ...(G.captured || [])])) save();
-    }
-    // вход в онлайн: текущая игра и все слоты сохранений
-    function albumSync() {
-        const M = globalThis.GAME_META, st = store();
-        const metas = [M.loadMeta()];
-        st.slots = st.slots || {}; // слот распаковывается заново, только если переписан
-        for (const s of M.listSlots()) {
-            if (s.empty || st.slots[s.n] === s.ts) continue;
-            const r = M.readSlot(s.n);
-            if (r) metas.push(r.meta);
-            st.slots[s.n] = s.ts;
+    const many = (cards) => Object.entries(cards).flatMap(([id, n]) => Array(n).fill(id));
+
+    // Стартовый набор: все начальные герои, карты всех их колод и по готовой
+    // колоде из них на героя. Новому аккаунту сервер выдаёт его сразу; набор в
+    // игре сменился (другая метка v) — добавит недостающее
+    function starter() {
+        const D = globalThis.GAME_DATA, c = {}, d = [];
+        for (const h of D.HERO_ORDER) {
+            const own = {};
+            for (const id of D.HERO_STARTER_DECKS[h].flatMap((k) => D.STARTER_DECKS[k]))
+                c[id] = own[id] = Math.min(COPIES, (own[id] || 0) + 1);
+            d.push({ h, c: many(own) });
         }
-        for (const m of metas) if (m) albumAdd(m.collection, [m.starterId, ...(m.captured || [])]);
-        // первый вход: готовые колоды героев — сразу в список онлайн-колод
-        if (!st.seeded && st.album.heroes.length) {
-            st.seeded = true;
-            for (const m of metas)
-                for (const [hero, list] of Object.entries((m && m.heroDecks) || {})) {
-                    if (st.decks.some((d) => d.hero === hero) || !st.album.heroes.includes(hero)) continue;
-                    const cards = trim(list);
-                    if (!deckWhy({ hero, cards }, true)) deckPut({ hero, cards, name: "" });
-                }
-        }
-        save();
-        return st.album;
+        const s = { h: D.HERO_ORDER, c, d };
+        return { v: hash(JSON.stringify(s)), ...s };
     }
+    // вход в аккаунт; name — завести новый. Ответ сервера или { err }: "new" —
+    // аккаунта ещё нет, нужно имя
+    async function login(name) {
+        if (!/^[0-9a-f]{64}$/.test(store().key)) {
+            if (!name) return { err: "new" };
+            edit((s) => { s.key = newKey(); });
+        }
+        const r = await rpc("sd_hello", { p_name: name || null, p_start: starter() }, 3);
+        if (r.err) {
+            if (r.err === "new") edit((s) => { delete s.me; });
+            return r;
+        }
+        const { HEROES } = globalThis.GAME_DATA; // удалённое из игры — не показывать
+        acc = { cards: Object.fromEntries(Object.entries(r.cards).filter(([id]) => isCard(id))),
+            heroes: r.heroes.filter((h) => HEROES[h]),
+            decks: r.decks.filter((d) => HEROES[d.h])
+                .map((d) => ({ id: d.id, name: d.n, hero: d.h, cards: d.c.filter(isCard) })) };
+        const s = edit((x) => { x.me = 1; x.n = Math.max(x.n || 0, r.gains); });
+        for (const [id, d] of Object.entries(s.save || {})) setDeck(id, d); // правки, не дошедшие до сервера
+        if (!deckGet(s.active) && acc.decks.length) pick(acc.decks[0].id);
+        await flush(); // добытое без связи и до создания аккаунта
+        return r;
+    }
+
+    // Добыто в обычной игре (main.js: gainCard, captureHero): в очередь и сразу
+    // на сервер. Нет связи или аккаунта — дождётся их в localStorage
+    function gain(card, hero) {
+        edit((s) => {
+            const q = (s.more = s.more || { c: {}, h: [] });
+            if (card && isCard(card)) q.c[card] = Math.min(COPIES, (q.c[card] || 0) + 1);
+            if (hero && !q.h.includes(hero)) q.h.push(hero);
+        });
+        soon(800); // бустер — несколько карт подряд, одной посылкой
+    }
+    // следующее, что ждёт отправки: посылка добытого, затем правки колод
+    function nextJob() {
+        let s = store();
+        if (!s.sent && s.more) s = edit((x) => { x.n = (x.n || 0) + 1; x.sent = { ...x.more, n: x.n }; delete x.more; });
+        const b = s.sent;
+        if (b) return ["sd_gain", { p_n: b.n, p_cards: b.c, p_heroes: b.h }, (r) => edit((x) => {
+            if (!x.sent || x.sent.n !== b.n) return; // управилась другая вкладка
+            if (r.n > b.n) { x.n = x.sent.n = r.n + 1; return; } // номер занят — послать под следующим
+            delete x.sent;
+            if (!acc) return;
+            for (const id in b.c) acc.cards[id] = Math.min(COPIES, (acc.cards[id] || 0) + b.c[id]);
+            for (const h of b.h) if (!acc.heroes.includes(h)) acc.heroes.push(h);
+        })];
+        const [id, d] = Object.entries(s.save || {})[0] || [];
+        if (!id) return null;
+        return ["sd_deck", { p_id: id, p_deck: d ? { n: d.name, h: d.hero, c: d.cards } : null }, () => edit((x) => {
+            // пока шёл запрос, колоду могли поправить ещё раз
+            if (x.save && JSON.stringify(x.save[id]) === JSON.stringify(d)) delete x.save[id];
+        })];
+    }
+    let sending = null, timer = 0, fails = 0;
+    const soon = (ms) => { clearTimeout(timer); timer = setTimeout(flush, ms); };
+    // отправить всё, что ждёт. Связи нет — повтор позже сам. true — ушло всё
+    function flush() {
+        clearTimeout(timer);
+        return (sending = sending || send().finally(() => { sending = null; }));
+    }
+    async function send() {
+        try {
+            for (let job; store().me && (job = nextJob());) {
+                const r = await rpc(job[0], job[1]);
+                if (r.err === "auth") { edit((s) => { delete s.me; }); return false; } // аккаунта больше нет
+                if (r.err) console.warn("Сервер не принял " + job[0] + ": " + r.err);
+                job[2](r);
+            }
+            fails = 0;
+            return !!store().me;
+        } catch (e) {
+            soon(Math.min(300000, 10000 * 2 ** fails++));
+            return false;
+        }
+    }
+    addEventListener("online", () => soon(1000));
 
     // ── Колоды: { id, name, hero, cards: [id…] } ───────────────────────────
     const count = (list, id) => list.reduce((n, c) => n + (c === id ? 1 : 0), 0);
-    const owned = (id) => store().album.cards[id] || 0;
-    // сколько копий карты можно положить: предел правил и число добытых
-    const copies = (id) => Math.min(globalThis.GAME_DATA.deckCopiesCap(id), owned(id));
-    const deckMin = (hero) => {
-        const D = globalThis.GAME_DATA, h = D.HEROES[hero];
-        return Math.max(D.DECK_MIN, (h && h.deckMin) || 0);
-    };
+    const owned = (id) => (acc && acc.cards[id]) || 0;
     // стихия карты подходит герою (мультицветной — хватает одной, как в игре)
     const fitsHero = (hero, id) => {
         const D = globalThis.GAME_DATA, h = D.HEROES[hero], c = D.CARDS[id];
         return !!(h && c) && (c.multi ? c.multi.some((e) => h.elems.includes(e)) : h.elems.includes(c.elem));
     };
-    // лишние против предела копии — вон (портал путешественника даёт четвёртую)
-    function trim(list) {
-        const n = {};
-        return (list || []).filter((id) => isCard(id) && (n[id] = (n[id] || 0) + 1) <= copies(id));
-    }
     // что не так с колодой: null — годится, иначе ключ причины (loc
-    // online.why.*). mine — своя: ещё и карты с героем должны быть в альбоме
-    function deckWhy(d, mine) {
-        const D = globalThis.GAME_DATA;
-        if (!d || !D.HEROES[d.hero] || !Array.isArray(d.cards)) return "hero";
-        if (mine && !store().album.heroes.includes(d.hero)) return "hero";
+    // online.why.*). mine — своя: карты и герой должны быть в аккаунте;
+    // ranked — для рейтинговой игры. Иных пределов размера нет (юзер)
+    function deckWhy(d, { mine = false, ranked = false } = {}) {
+        if (!d || !globalThis.GAME_DATA.HEROES[d.hero] || !Array.isArray(d.cards)) return "hero";
+        if (mine && !acc.heroes.includes(d.hero)) return "hero";
         if (d.cards.some((id) => !isCard(id))) return "card";
-        if (d.cards.length < deckMin(d.hero)) return "min";
-        if (d.cards.length > D.DECK_MAX) return "max";
         for (const id of new Set(d.cards)) {
             if (!fitsHero(d.hero, id)) return "elem";
             const n = count(d.cards, id);
-            if (n > D.deckCopiesCap(id)) return "copies";
+            if (n > COPIES) return "copies";
             if (mine && n > owned(id)) return "owned";
         }
-        return null;
+        return !d.cards.length ? "empty" : ranked && d.cards.length < RANKED_MIN ? "min" : null;
     }
-    const decks = () => store().decks;
+    const decks = () => (acc ? acc.decks : []);
     const deckGet = (id) => decks().find((d) => d.id === id) || null;
+    const pick = (id) => edit((s) => { s.active = id; });
+    function setDeck(id, d) { // в списке этого захода; d = 0 — убрать
+        const i = acc.decks.findIndex((x) => x.id === id);
+        if (i >= 0) acc.decks.splice(i, 1, ...(d ? [d] : []));
+        else if (d) acc.decks.push(d);
+    }
+    function deckSave(id, d) {
+        setDeck(id, d);
+        edit((s) => {
+            (s.save = s.save || {})[id] = d;
+            if (!deckGet(s.active)) s.active = acc.decks.length ? acc.decks[0].id : "";
+        });
+        soon(1500); // правки конструктора — одной записью
+    }
     function deckPut(d) {
-        const st = store();
-        if (!d.id) d.id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        const i = st.decks.findIndex((x) => x.id === d.id);
-        if (i >= 0) st.decks[i] = d; else st.decks.push(d);
-        if (!deckGet(st.active)) st.active = d.id;
-        save();
+        const h = d.id ? "" : newKey(); // номер — uuid: randomUUID без https нет
+        if (h) d.id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+        deckSave(d.id, d);
         return d;
     }
-    function deckDel(id) {
-        const st = store();
-        st.decks = st.decks.filter((d) => d.id !== id);
-        if (st.active === id) st.active = st.decks.length ? st.decks[0].id : "";
-        save();
-    }
+    const deckDel = (id) => deckSave(id, 0);
 
     // ── Журнал матча ───────────────────────────────────────────────────────
     // M — ответ sd_match. h: row(r) — запись для боя (чужая, а при входе в
@@ -408,9 +464,9 @@
     }
 
     globalThis.GAME_NET = {
-        PROTO, store, save, newKey, rpc, every, listen, version,
-        albumAdd, albumGrow, albumSync, isCard, owned, copies,
-        decks, deckGet, deckPut, deckDel, deckWhy, deckMin, fitsHero, trim, count,
+        PROTO, COPIES, RANKED_MIN, DECKS, store, edit, rpc, every, listen, version,
+        login, gain, flush, starter, acc: () => acc, isCard, owned,
+        decks, deckGet, deckPut, deckDel, pick, deckWhy, fitsHero, count,
         loadMatch, openMatch,
         rt, // состояние канала (пробы)
     };

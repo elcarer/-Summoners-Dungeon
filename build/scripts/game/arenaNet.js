@@ -524,12 +524,7 @@
                 const M = N.M, mine = N.seat === 1 ? M.i1 : M.i2, foe = N.seat === 1 ? M.i2 : M.i1;
                 const math = Object.create(RM);
                 math.random = random;
-                put("G", Object.create(G, Object.getOwnPropertyDescriptors({
-                    heroId: mine.h, equip: globalThis.GAME_EQUIP.fresh(), dungeon: null, world: {}, run: null,
-                    activeEnemy: null, draftBattle: false, draft: null, worldFrom: false, watch: null,
-                    battle: null, battleSave: null, sliderHintDone: true, live: false,
-                    saveRun() {}, persistMeta() {}, loseCard: () => null, captureHero: () => false,
-                })));
+                put("G", duelG({ heroId: mine.h }));
                 put("Math", math);
                 put("scheduler", { after, update() {} });
                 put("delay", (s) => new Promise((r) => after(s, r)));
@@ -673,7 +668,7 @@
                 put("watchHud", (c) => netHud(c, mine, foe));
                 put("openOverlay", (name) => {
                     if (overlay || name === "equip" || name === "edeck" || N.done || N.over) return;
-                    if (name === "settings") { openSettings(); return; }
+                    if (name === "settings") { duelSettings(concede); return; }
                     const b = B, old = { discarding: b.discarding, deck: b.deck, eDeck: b.eDeck, discard: b.discard, eDiscard: b.eDiscard, playLog: b.playLog };
                     const foeDisc = veil(A.viewFlip ? b.discard : b.eDiscard, b.traps[foeSide()]);
                     if (A.viewFlip) Object.assign(b, { discarding: false, deck: old.eDeck, eDeck: old.deck, discard: old.eDiscard });
@@ -749,11 +744,63 @@
                 };
             }
 
-            // ── вход и выход ──
-            const sceneElem = (id) => {
+            // ── общее с боем против бота (arenaBot.js) ──
+            // G на время боя: забег, добыча, снаряжение и сохранения не участвуют
+            A.duelG = (own) => Object.create(G, Object.getOwnPropertyDescriptors({
+                equip: globalThis.GAME_EQUIP.fresh(), dungeon: null, world: {}, run: null,
+                activeEnemy: null, draftBattle: false, draft: null, worldFrom: false, watch: null,
+                battle: null, battleSave: null, sliderHintDone: true, live: false,
+                saveRun() {}, persistMeta() {}, loseCard: () => null, captureHero: () => false, gainCard() {}, ...own,
+            }));
+            A.duelElem = (id) => { // поле боя — по стихиям героя
                 const e = (HEROES[id] && HEROES[id].elems) || ["strength"];
                 return e.length === 1 ? e[0] : e.length > 2 ? "multi6" : PAIRS[[...e].sort().join("+")] || e[0];
             };
+            A.duelHud = (c) => { // снаряжения и подсказок забега здесь нет
+                const u = c.userData;
+                for (const x of [u.equipBtn, u.belt, u.sliderHint]) if (x) { x.visible = false; x.eventMode = "none"; }
+                return c;
+            };
+            // настройки посреди боя: «Назад» и «Сдаться»
+            A.duelSettings = (concede) => {
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                const dim = new PIXI.Graphics().rect(-3000, -2000, 7920, 5080).fill({ color: 0x000000, alpha: 0.72 });
+                dim.eventMode = "static";
+                node.addChild(dim);
+                const panel = globalThis.GAME_SETTINGS_SCENE.buildPanel(ctx, { onBack: closeOverlay,
+                    onConcede: () => { closeOverlay(); concede(); } });
+                panel.applySound();
+                node.addChild(panel.node);
+                root.addChild(node);
+                overlay = { name: "settings", node, grid: null, pane: null, panel };
+            };
+            // окно итога. win: true | false | null (без итога), why — чем кончился
+            // бой, more — строка ниже, btns — [надпись, действие] слева направо
+            A.duelResult = ({ win, why, more, btns, sound }) => {
+                if (overlay) closeOverlay();
+                if (sound) { sfx(win ? "lvlUp" : "die"); fxEvent(win ? "victory" : "defeat", { x: 960, y: A.viewFlip ? 520 : 430 }); }
+                const node = new PIXI.Container();
+                node.eventMode = "static";
+                node.addChild(new PIXI.Graphics().rect(-3000, -2000, 7920, 5080).fill({ color: 0x000000, alpha: 0.6 }));
+                const board = new PIXI.Sprite(uiTex("panel_allert.png"));
+                board.anchor.set(0.5); board.scale.set(2.025); board.position.set(960, 450);
+                node.addChild(board);
+                const line = (s, y, size, fill) => {
+                    const x = T(s, size, fill, { stroke: { color: 0x1c1207, width: 6 }, align: "center", wordWrap: true, wordWrapWidth: 410 });
+                    x.anchor.set(0.5); x.position.set(960, y); x.eventMode = "none";
+                    node.addChild(x);
+                };
+                line(win === null ? t("online.noResult") : t(win ? "arena.victory" : "arena.defeat"), 388, 58, win ? 0xffe9b0 : 0xff8f6e);
+                line(why, 456, 24, 0xf3e6c2);
+                if (more) line(more, 510, 30, 0xffe2a8);
+                const nodes = btns.map(([label, onTap], i) => node.addChild(UI().button(ctx, { tex: "button_menu.png",
+                    label: label.toUpperCase(), x: btns.length > 1 ? 810 + i * 300 : 960, y: 662, scale: 1, fontSize: 36, onTap })));
+                root.addChild(node);
+                return { node, btns: nodes };
+            };
+
+            // ── вход и выход ──
             A.netOpen = function netOpen(payload) {
                 if (N) A.netClose();
                 const M = payload.net, log = M.log || [], p = M.i1, e = M.i2;
@@ -780,7 +827,7 @@
                 if (A.aiWSync) A.aiWSync(true);
                 reseed(0);
                 return { flip: N.seat !== 1, hp: HP,
-                    enc: { elem: sceneElem(N.seed & 1 ? p.h : e.h), hero: e.h, baseHp: HP },
+                    enc: { elem: duelElem(N.seed & 1 ? p.h : e.h), hero: e.h, baseHp: HP },
                     p: { hero: p.h, cards: p.c }, e: { hero: e.h, cards: e.c },
                     state: (deck) => ({ seats: { p: p.h, e: e.h }, who: { p: 1, e: 2 }, turns: { 1: 1, 2: 0 },
                         pDeckBase: deck, holdOther: null, pendOther: 0, act: 0 }) };
@@ -884,8 +931,7 @@
 
             // ── имена, часы, связь, фразы, итог ──
             function netHud(c, mine, foe) {
-                const u = c.userData;
-                for (const x of [u.equipBtn, u.belt, u.sliderHint]) if (x) { x.visible = false; x.eventMode = "none"; }
+                const u = duelHud(c).userData;
                 if (u.banT) u.banT.y = 150;
                 const lab = (s, x, y, size, fill, ax, ay) => {
                     const o = T(s, size, fill, { stroke: { color: 0x1c1207, width: 6 } });
@@ -948,44 +994,12 @@
                 bubble(true, i);
                 N.link.ask("sd_emote", { p_e: i }).catch(() => {});
             }
-            function openSettings() {
-                const node = new PIXI.Container();
-                node.eventMode = "static";
-                const dim = new PIXI.Graphics().rect(-3000, -2000, 7920, 5080).fill({ color: 0x000000, alpha: 0.72 });
-                dim.eventMode = "static";
-                node.addChild(dim);
-                const panel = globalThis.GAME_SETTINGS_SCENE.buildPanel(ctx, { onBack: closeOverlay,
-                    onConcede: () => { closeOverlay(); concede(); } });
-                panel.applySound();
-                node.addChild(panel.node);
-                root.addChild(node);
-                overlay = { name: "settings", node, grid: null, pane: null, panel };
-            }
             function result() {
-                const o = N.over, M = N.M, who = o ? o.winner : N.done, win = who === N.seat;
-                if (overlay) closeOverlay();
+                const o = N.over, M = N.M, who = o ? o.winner : N.done, win = who ? who === N.seat : null, rank = M.mode === "ranked";
                 if (N.menu) phrases();
-                const first = !N.panel;
+                const sound = !N.panel;
                 if (N.panel && !N.panel.destroyed) N.panel.destroy({ children: true });
-                if (first) { sfx(win ? "lvlUp" : "die"); fxEvent(win ? "victory" : "defeat", { x: 960, y: A.viewFlip ? 520 : 430 }); }
-                const ov = N.panel = new PIXI.Container();
-                ov.eventMode = "static";
-                ov.addChild(new PIXI.Graphics().rect(-3000, -2000, 7920, 5080).fill({ color: 0x000000, alpha: 0.6 }));
-                const board = new PIXI.Sprite(uiTex("panel_allert.png"));
-                board.anchor.set(0.5); board.scale.set(2.025); board.position.set(960, 450);
-                ov.addChild(board);
-                const line = (s, y, size, fill) => {
-                    const x = T(s, size, fill, { stroke: { color: 0x1c1207, width: 6 }, align: "center", wordWrap: true, wordWrapWidth: 410 });
-                    x.anchor.set(0.5); x.position.set(960, y); x.eventMode = "none";
-                    ov.addChild(x);
-                };
-                line(who ? t(win ? "arena.victory" : "arena.defeat") : t("online.noResult"), 388, 58, win ? 0xffe9b0 : 0xff8f6e);
-                line(o ? t("online.reason." + o.reason + (who ? win ? ".win" : ".lose" : "")) : t("online.confirming"), 456, 24, 0xf3e6c2);
-                const rank = M.mode === "ranked";
-                if (o && rank) line(t("online.ratingNow", { r: o.rating, d: (o.delta >= 0 ? "+" : "−") + RM.abs(o.delta || 0) }), 510, 30, 0xffe2a8);
-                const btn = (label, x, onTap) => { const b = UI().button(ctx, { tex: "button_menu.png", label: label.toUpperCase(), x, y: 662, scale: 1, fontSize: 36, onTap }); ov.addChild(b); return b; };
-                B.resultBtn = btn(t("online.toLobby"), rank ? 960 : 1110, () => scenes.go("online"));
-                if (!rank) btn(t(N.re === "wait" ? "online.rematchWait" : N.foeAsks ? "online.rematchYes" : "online.rematch"), 810, () => {
+                const again = [t(N.re === "wait" ? "online.rematchWait" : N.foeAsks ? "online.rematchYes" : "online.rematch"), () => {
                     if (N.re) return;
                     const n = N;
                     n.re = "wait"; result();
@@ -994,8 +1008,13 @@
                         if (r.match) scenes.go("online", { match: r.match });
                         else if (r.err) { n.re = ""; result(); }
                     }, () => { if (N === n) { n.re = ""; result(); } });
-                });
-                root.addChild(ov);
+                }];
+                const p = duelResult({ win, sound,
+                    why: o ? t("online.reason." + o.reason + (who ? win ? ".win" : ".lose" : "")) : t("online.confirming"),
+                    more: o && rank ? t("online.ratingNow", { r: o.rating, d: (o.delta >= 0 ? "+" : "−") + RM.abs(o.delta || 0) }) : "",
+                    btns: [...(rank ? [] : [again]), [t("online.toLobby"), () => scenes.go("online")]] });
+                N.panel = p.node;
+                B.resultBtn = p.btns[p.btns.length - 1];
             }
         }
     };

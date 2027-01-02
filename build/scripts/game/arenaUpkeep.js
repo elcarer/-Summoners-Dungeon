@@ -1200,6 +1200,8 @@
                 if (!B || !B.units) return;
                 const runes = B.units.filter((v) => v.side === side
                     && v.def.runeReshuffle && B.units.includes(v));
+                if (!runes.length) return; // W448: колода меньше стартовой руки —
+                    // добор идёт ещё до сборки сцены, серию запускать не на чем
                 // W381: удары руномагов — серия паузы (0.2с между разными
                 // целями); приходит из drawCards → сразу после — waitPace
                 let ri = 0;

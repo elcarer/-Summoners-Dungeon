@@ -77,6 +77,9 @@
                 // время боя подменяет G, часы, случайность и ввод; даёт
                 // героев, колоды и рассадку
                 const M = payload && payload.net ? A.netOpen(payload) : null;
+                // W448: бой с ботом (arenaBot.js) — обычный, но G на его время
+                // своя: герой, колоды, противник — из «Онлайн-игры»
+                const bot = payload && payload.bot ? A.botOpen(payload.bot) : null;
                 // W256 (юзер, «Бои» Арены): бой двух героев турнира на глазах
                 // игрока — пара из очереди этапа G.watch (arenaCup.js);
                 // энкаунтер «cup» — верхний герой с ядром своей колоды
@@ -158,7 +161,7 @@
                 const eqB = (k) => (W || !G.equip ? 0 : globalThis.GAME_EQUIP.bonus(G.equip, k));
                 const armorHp = eqB("baseHp"); // Броня: к жизням базы и максимуму
                 // W256/W447 (юзер): бой Арены и онлайн — у обоих жизни лиги
-                const evenHp = M ? M.hp : W ? globalThis.GAME_CUP.HP : 0;
+                const evenHp = M || bot ? (M || bot).hp : W ? globalThis.GAME_CUP.HP : 0;
                 // способность героя «первое призванное существо…» (Эльмир,
                 // Мира)
                 const fsAbility = (h) => !!h && (h.ability === "firstSummonStats"
@@ -197,9 +200,9 @@
                     // Арены и лиговый сим — он ставит A.aiSeatSwap; до
                     // стартовых призывов «Великой битвы»): зеркало рассадки
                     // меняет его с heroFirstSummon. В бою с игроком поля нет —
-                    // у врага способности первого призыва нет (W446: в бою по
-                    // сети против игрока — живой игрок, поле нужно)
-                    eFirstSummon: M || W || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
+                    // у врага способности первого призыва нет (W446, W448: в
+                    // онлайне против игрока бывает и такой герой, поле нужно)
+                    eFirstSummon: M || W || bot || A.aiSeatSwap ? !fsAbility(eHeroDef) : undefined,
                     // флаги способностей карт персонажей: первое уронное
                     // заклинание боя; возврат первого погибшего гоблина;
                     // «Защита 1» первому строению («Лесной город»); повторный
@@ -648,6 +651,7 @@
                 dragFx = null; // Graphics умер вместе с root — не держим мёртвую ссылку
                 G.battle = null;
                 if (B && B.net) A.netClose(); // W446: снять подмены боя по сети
+                if (A.botClose) A.botClose(); // W448: и боя с ботом
                 A.viewFlip = false; // W256: зеркальный вид — только в бою Арены
             };
 
