@@ -18,8 +18,9 @@
 
     // ── Хранилище этого компьютера ─────────────────────────────────────────
     // key — ключ игрока, me — аккаунт на сервере заведён, active — выбранная
-    // колода. Ждёт отправки: more — добытое, sent — посылка, на которую нет
-    // ответа, n — её номер, save — правки колод { id: колода | 0 (удалена) }.
+    // колода. Ждёт отправки: more — добытое { c: {карта: копий}, h: [герои],
+    // t: {id: [когда, мс]} }, sent — посылка, на которую нет ответа, n — её
+    // номер, save — правки колод { id: колода | 0 (удалена) }.
     // Читается каждый раз заново: игра бывает открыта в нескольких вкладках
     function store() {
         try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; }
@@ -241,12 +242,20 @@
     }
 
     // Добыто в обычной игре (main.js: gainCard, captureHero): в очередь и сразу
-    // на сервер. Нет связи или аккаунта — дождётся их в localStorage
+    // на сервер. Нет связи или аккаунта — дождётся их в localStorage. t — время
+    // каждой копии (W449): накопленное без связи приходит на сервер разом, и
+    // только по нему видно, что добыто оно не за минуту
     function gain(card, hero) {
         edit((s) => {
-            const q = (s.more = s.more || { c: {}, h: [] });
-            if (card && isCard(card)) q.c[card] = Math.min(COPIES, (q.c[card] || 0) + 1);
-            if (hero && !q.h.includes(hero)) q.h.push(hero);
+            const q = (s.more = s.more || { c: {}, h: [] }), t = (q.t = q.t || {});
+            if (card && isCard(card) && !(q.c[card] >= COPIES)) {
+                q.c[card] = (q.c[card] || 0) + 1;
+                (t[card] = t[card] || []).push(Date.now());
+            }
+            if (hero && !q.h.includes(hero)) {
+                q.h.push(hero);
+                t[hero] = [Date.now()];
+            }
         });
         soon(800); // бустер — несколько карт подряд, одной посылкой
     }
@@ -255,7 +264,7 @@
         let s = store();
         if (!s.sent && s.more) s = edit((x) => { x.n = (x.n || 0) + 1; x.sent = { ...x.more, n: x.n }; delete x.more; });
         const b = s.sent;
-        if (b) return ["sd_gain", { p_n: b.n, p_cards: b.c, p_heroes: b.h }, (r) => edit((x) => {
+        if (b) return ["sd_gain", { p_n: b.n, p_cards: b.c, p_heroes: b.h, p_times: b.t, p_clock: Date.now() }, (r) => edit((x) => {
             if (!x.sent || x.sent.n !== b.n) return; // управилась другая вкладка
             if (r.n > b.n) { x.n = x.sent.n = r.n + 1; return; } // номер занят — послать под следующим
             delete x.sent;

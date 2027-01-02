@@ -1,4 +1,4 @@
--- «Развернутый Мир»: серверная часть онлайн-режима (W446, W448), проект
+-- «Развернутый Мир»: серверная часть онлайн-режима (W446–W449), проект
 -- Supabase The Unfolded World. Файл применяется ЦЕЛИКОМ, повтор безопасен:
 --   node for_work/online_apply.mjs   (токен — в переменной окружения SBT)
 -- Устройство и протокол — docs/online.md.
@@ -7,7 +7,8 @@
 -- нет. Клиент ходит только в функции public.sd_* (security definer) и узнаёт
 -- себя ключом устройства: сервер хранит лишь sha256 ключа.
 -- Аккаунт: players — имя, рейтинг, счёт боёв; cards и heroes — добытая
--- коллекция; decks — колоды; matches — бои.
+-- коллекция; decks — колоды; matches — бои. Учёт добычи для владельца проекта —
+-- отчёты gain_check и gain_log.
 
 create schema if not exists online;
 revoke all on schema online from public, anon, authenticated;
@@ -32,17 +33,23 @@ create index if not exists players_rating on online.players (rating desc);
 create index if not exists players_seen on online.players (seen_at);
 
 -- коллекция аккаунта (W448): стартовый набор и всё, что добыто в обычной игре.
--- Не больше трёх копий карты; отсюда ничего не уходит — проданное, потерянное
--- и «Новая игра» коллекцию не уменьшают
+-- Строка — ОДНА копия карты (их не больше трёх) со своим временем (W449). Отсюда
+-- ничего не уходит: проданное, потерянное и «Новая игра» коллекцию не уменьшают
 create table if not exists online.cards (
-    player uuid not null references online.players (id) on delete cascade,
-    card   text not null,
-    n      smallint not null check (n between 1 and 3),
-    primary key (player, card)
+    player   uuid not null references online.players (id) on delete cascade,
+    card     text not null,
+    copy     smallint not null check (copy between 1 and 3), -- которая по счёту
+    batch    int not null,                       -- номер посылки; 0 — стартовый набор
+    got_at   timestamptz not null,               -- когда добыта: со слов игры
+    added_at timestamptz not null default now(), -- когда записана: часы сервера
+    primary key (player, card, copy)
 );
 create table if not exists online.heroes (
-    player uuid not null references online.players (id) on delete cascade,
-    hero   text not null,
+    player   uuid not null references online.players (id) on delete cascade,
+    hero     text not null,
+    batch    int not null,
+    got_at   timestamptz not null,
+    added_at timestamptz not null default now(),
     primary key (player, hero)
 );
 
@@ -145,6 +152,69 @@ create table if not exists online.match_log (
     unique (match, seat, n)
 );
 
+-- ── Учёт добычи: поиск жуликов (W449) ──────────────────────────────────────
+-- Отчёты для владельца проекта, игре не видны: панель Supabase → Table Editor →
+-- схема online. Как читать — docs/online.md, «Кто накрутил карты».
+drop view if exists online.gain_check, online.gain_log;
+
+-- каждая копия карты и каждый герой: когда записаны и когда добыты
+create view online.gain_log with (security_invoker = on) as
+    select date_trunc('second', x.added_at) as записано, date_trunc('second', x.got_at) as добыто,
+        p.name || '#' || p.tag as игрок, x.what as что, x.id, x.copy as копия, x.batch as посылка,
+        x.player as player_id
+    from (select player, 'карта' as what, card as id, copy, batch, got_at, added_at from online.cards
+        union all
+        select player, 'герой', hero, null, batch, got_at, added_at from online.heroes) x
+    join online.players p on p.id = x.player
+    order by x.added_at desc, x.got_at desc, x.id, x.copy;
+
+-- по строке на игрока, подозрительные сверху. Порог «за час» — прикидка: бои и
+-- сундуки дают карт 10–30, а сотня — это 17 бустеров подряд, 51 ресурс
+create view online.gain_check with (security_invoker = on) as
+with r as (
+    select player, batch, batch = 0 as start, got_at, added_at from online.cards
+    union all
+    select player, batch, batch = 0, got_at, added_at from online.heroes
+), w as (
+    -- got_n, added_n — сколько набралось за час, начиная с этой карты; prev —
+    -- самая поздняя добыча из прежних посылок: в новой всё обязано быть позже
+    select r.*,
+        count(*) over (partition by player, start order by got_at
+            range between current row and interval '1 hour' following) as got_n,
+        count(*) over (partition by player, start order by added_at
+            range between current row and interval '1 hour' following) as added_n,
+        max(got_at) over (partition by player, start order by batch
+            range between unbounded preceding and 1 preceding) as prev
+    from r
+), s as (
+    select player,
+        count(*) filter (where not start) as game,
+        max(got_n) filter (where not start) as got_hour,
+        (array_agg(got_at order by got_n desc, got_at) filter (where not start))[1] as got_from,
+        max(added_n) filter (where not start) as added_hour,
+        (array_agg(added_at order by added_n desc, added_at) filter (where not start))[1] as added_from,
+        count(*) filter (where not start and got_at < prev - interval '10 minutes') as odd,
+        max(added_n) filter (where start) as start
+    from w group by player
+), y as (
+    -- стартовый набор присылает игра, своего у сервера нет: в нём не больше 222
+    -- карт и героев (18 колод по 12 и 6 героев)
+    select s.*, case when got_hour > 100 then got_hour end as fast, nullif(odd, 0) as forged,
+        case when start > 300 then start end as fat
+    from s
+)
+select row_number() over (order by greatest(y.fast, y.forged, y.fat) desc nulls last,
+        y.got_hour desc nulls last, p.created_at) as место,
+    p.name || '#' || p.tag as игрок,
+    nullif(concat_ws('; ', 'добыто за час: ' || y.fast, 'время добычи не сходится: ' || y.forged,
+        'стартовый набор: ' || y.fat || ' (обычно около 220)'), '') as подозрение,
+    coalesce(y.got_hour, 0) as добыто_за_час, date_trunc('second', y.got_from) as час_добычи,
+    coalesce(y.added_hour, 0) as записано_за_час, date_trunc('second', y.added_from) as час_записи,
+    coalesce(y.game, 0) as добыто_всего, coalesce(y.start, 0) as стартовых,
+    date_trunc('second', p.created_at) as аккаунт_создан, p.id as player_id
+from online.players p left join y on y.player = p.id
+order by 1;
+
 alter table online.players   enable row level security;
 alter table online.cards     enable row level security;
 alter table online.heroes    enable row level security;
@@ -204,32 +274,47 @@ begin
     if not exists (select 1 from online.heroes where player = p and hero = d ->> 'h')
         or exists (select 1 from (select x, count(*) as k
                 from jsonb_array_elements_text(d -> 'c') x group by x) q
-            left join online.cards o on o.player = p and o.card = q.x
-            where q.k > coalesce(o.n, 0)) then return 'own'; end if;
+            where q.k > (select count(*) from online.cards where player = p and card = q.x))
+        then return 'own'; end if;
     return null;
 end $$;
 
--- зачислить карты {id: копий} и героев [id…]. p_add — добытое: копии
--- прибавляются; иначе — набор, который у игрока должен быть
-create or replace function online.credit(p uuid, p_cards jsonb, p_heroes jsonb, p_add boolean) returns void
+-- когда добыта i-я копия. p_times {id: [время копии, мс…]} и p_clock («сейчас») —
+-- по часам игрока: важна только разница, сбитые часы не мешают. Времени нет, оно
+-- кривое или «из будущего» — значит, сейчас
+create or replace function online.got_at(p_times jsonb, p_clock bigint, id text, i int) returns timestamptz
+language sql stable set search_path = '' as $$
+    select now() - make_interval(secs => least(1e9, greatest(0, coalesce(
+        (p_clock - case when t ~ '^[0-9]{1,15}$' then t::bigint end) / 1000.0, 0)))::float8)
+    from (select p_times -> id ->> (i - 1) as t) x
+$$;
+
+-- зачислить карты {id: копий} и героев [id…], каждую копию — со временем.
+-- Посылка 0 — стартовый набор: он не прибавляется, а дополняет то, что есть
+create or replace function online.credit(p uuid, p_batch int, p_cards jsonb, p_heroes jsonb,
+    p_times jsonb default null, p_clock bigint default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
     if jsonb_typeof(p_cards) = 'object' then
-        insert into online.cards as o (player, card, n)
-            select p, e.key, least(3, e.value::int) from jsonb_each_text(p_cards) e
-                where e.key ~ '^[A-Za-z][A-Za-z0-9]{0,15}$' and e.value ~ '^[1-9][0-9]{0,2}$'
-            on conflict (player, card) do update
-                set n = least(3, case when p_add then o.n + excluded.n
-                    else greatest(o.n, excluded.n) end);
+        insert into online.cards (player, card, copy, batch, got_at)
+            select p, e.key, h.n + i, p_batch, online.got_at(p_times, p_clock, e.key, i)
+            from jsonb_each_text(p_cards) e
+                cross join lateral (select case when p_batch = 0 then 0 else count(*) end as n
+                    from online.cards where player = p and card = e.key) h
+                cross join generate_series(1, 3) i
+            where e.key ~ '^[A-Za-z][A-Za-z0-9]{0,15}$' and h.n + i <= 3
+                and i <= case when e.value ~ '^[1-9][0-9]{0,2}$' then e.value::int else 0 end
+            on conflict do nothing;
     end if;
     if jsonb_typeof(p_heroes) = 'array' then
-        insert into online.heroes (player, hero)
-            select distinct p, x from jsonb_array_elements_text(p_heroes) x
+        insert into online.heroes (player, hero, batch, got_at)
+            select distinct p, x, p_batch, online.got_at(p_times, p_clock, x, 1)
+            from jsonb_array_elements_text(p_heroes) x
                 where x ~ '^[A-Za-z][A-Za-z0-9]{0,31}$'
             on conflict do nothing;
     end if;
     -- каталога карт у сервера нет (он меняется каждую волну) — предел от мусора
-    if (select count(*) from online.cards where player = p) > 3000
+    if (select count(*) from online.cards where player = p) > 4000
         or (select count(*) from online.heroes where player = p) > 1000 then
         raise exception 'collection'; end if;
 end $$;
@@ -377,7 +462,7 @@ create or replace function online.album(p online.players) returns jsonb
 language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('gains', p.gains,
         'cards', (select coalesce(jsonb_object_agg(card, n), '{}'::jsonb)
-            from online.cards where player = p.id),
+            from (select card, count(*) as n from online.cards where player = p.id group by card) c),
         'heroes', (select coalesce(jsonb_agg(hero), '[]'::jsonb)
             from online.heroes where player = p.id),
         'decks', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'n', name,
@@ -440,7 +525,7 @@ begin
     if p_start ->> 'v' <> me.starter then
         select * into me from online.players where id = me.id for update;
         if p_start ->> 'v' <> me.starter then
-            perform online.credit(me.id, p_start -> 'c', p_start -> 'h', false);
+            perform online.credit(me.id, 0, p_start -> 'c', p_start -> 'h');
             if me.starter = '' and jsonb_typeof(p_start -> 'd') = 'array' then
                 insert into online.decks (id, player, hero, cards, created_at)
                     select gen_random_uuid(), me.id, x.d ->> 'h', x.d -> 'c',
@@ -455,9 +540,11 @@ begin
     return online.me(me) || online.album(me);
 end $$;
 
--- добыто в обычной игре: карты {id: копий} и герои [id…]. p_n — номер посылки:
--- повтор после обрыва связи второй раз не зачтётся
-create or replace function public.sd_gain(p_key text, p_n int, p_cards jsonb, p_heroes jsonb) returns jsonb
+-- добыто в обычной игре: карты {id: копий} и герои [id…], p_times и p_clock —
+-- когда что добыто (online.got_at). p_n — номер посылки: повтор после обрыва
+-- связи второй раз не зачтётся
+create or replace function public.sd_gain(p_key text, p_n int, p_cards jsonb, p_heroes jsonb,
+    p_times jsonb default null, p_clock bigint default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me online.players;
 begin
@@ -465,7 +552,7 @@ begin
     if me.id is null then return jsonb_build_object('err', 'auth'); end if;
     select * into me from online.players where id = me.id for update;
     if p_n > me.gains then
-        perform online.credit(me.id, p_cards, p_heroes, true);
+        perform online.credit(me.id, p_n, p_cards, p_heroes, p_times, p_clock);
         update online.players set gains = p_n where id = me.id;
         me.gains := p_n;
     end if;
