@@ -5,9 +5,9 @@
 // Конструктор — та же сцена «Колода» (deckScene.js) со своим ctx: вместо G ей
 // дают онлайн-колоду и карты аккаунта; в нём же правят и колоду бота.
 // Бой — arenaNet.js и arenaBot.js, сервер и протокол — docs/online.md.
-// Режимы V.mode: link — вход на сервер, off — нет связи, new — нужно имя,
-// idle, search — очередь, room — ждём друга, join — загрузка боя, bot —
-// выбор противника-бота.
+// Режимы V.mode: link — связь с сервером, off — её нет, new — нужны имя и
+// пароль (W450, юзер), idle, search — очередь, room — ждём друга, join —
+// загрузка боя, bot — выбор противника-бота.
 (function () {
     const GOLD = 0xf0c96a, PARCH = 0xf3e6c2, DIM = 0xd8c79d, MUTED = 0x8a7c5e;
     const RED = 0xff8f6e, GREEN = 0xbfd489, INK = 0x1c1207;
@@ -85,7 +85,7 @@
             try {
                 const r = await NET.rpc(fn, args, tries);
                 if (V !== v) return null;
-                if (r && r.err === "auth") { me = null; askName(); return null; }
+                if (r && r.err === "auth") { askLogin(t("online.err.auth")); return null; }
                 return r;
             } catch (e) {
                 if (V === v) { if (me) note(t("online.err.net")); else mode("off"); }
@@ -93,35 +93,65 @@
             }
         }
         async function hello() {
-            const v = V;
+            const v = V, was = NET.store().key;
             mode("link");
             try {
-                const r = await NET.login();
-                if (V === v) { if (r.err) askName(); else enterLobby(r); }
+                const r = await NET.hello();
+                if (V === v) { if (r.err) askLogin(was && t("online.err.auth")); else enterLobby(r); }
             } catch (e) { if (V === v) mode("off"); }
         }
         function enterLobby(r) {
             me = { ...r, cards: null, heroes: null, decks: null }; // их держит NET.acc()
+            if (!me.pass) { // аккаунт заведён до W450
+                mode("new");
+                askAccount("setpass", [nameField(), passField("pass")], (p_name, p_pass) => ({ p_name, p_pass }),
+                    () => enterLobby(me), () => scenes.go("menu"));
+                return;
+            }
             for (const f of V.off.splice(0)) f();
-            V.off.push(NET.listen(me.topic, (ev, d) => { if (ev === "match" && d.match) join(d.match); }));
-            const id = V.want || r.match;
+            V.off.push(NET.listen(me.topic, (ev, d) => {
+                if (ev !== "match" || !d.match) return;
+                if (V.mode === "search" || V.mode === "room") join(d.match);
+                else if (V.mode === "idle") { V.back = d.match; draw(); } // искали на другом устройстве
+            }));
+            const id = V.want || (!r.there && r.match); // there — бой прямо сейчас ведут на другом
             V.want = null;
             if (id && !V.stay) { join(id); return; }
             V.back = r.match; // бой есть, но сам не открывается — кнопкой
+            if (r.there) V.note = { s: t("online.twin"), color: DIM };
             if (V.bot && deck()) openBot(); else mode("idle"); // из боя с ботом — к выбору бота
         }
-        function askName(err) {
+
+        // ── аккаунт: вход, имя, пароль, выход ───────────────────────────
+        const nameField = () => ({ label: t("online.user"), value: me ? me.name : NET.store().name, max: 16, fill: "username" });
+        const passField = (key) => ({ label: t("online." + key), max: 64, pass: true, fill: key === "passNew" ? "new-password" : "current-password" });
+        function askLogin(err) {
+            if (V.builder) closeDeck();
+            me = null;
             mode("new");
-            askText({
-                title: t("online.nameTitle"), hint: t("online.nameHint"), value: me ? me.name : "", max: 16, err,
-                close: () => scenes.go("menu"),
-                async ok(name) {
-                    const r = await NET.login(name);
-                    if (r.err) return t("online.err." + r.err);
-                    closeModal();
-                    enterLobby(r);
-                },
-            });
+            const go = (key, fresh) => [t("online." + key), (name, pass) => NET.login(name, pass, fresh), hello];
+            askText({ title: t("online.loginTitle"), hint: t("online.loginHint"), err, close: () => scenes.go("menu"),
+                fields: [nameField(), passField("pass")], go: [go("login", false), go("create", true)] });
+        }
+        // сменить имя или пароль: args — что из введённого кому отправить
+        function askAccount(key, fields, args, done, close) {
+            askText({ title: t("online." + key), hint: t(`online.${key}Hint`), fields, close,
+                go: [[t("online.ok"), (...v) => NET.rpc("sd_account", args(...v), 2), (r) => {
+                    Object.assign(me, r);
+                    NET.edit((s) => { s.name = me.name; }); // подставится при следующем входе
+                    done();
+                }]] });
+        }
+        function logoutModal() {
+            const m = openModal(t("online.logoutAsk"), t("online.logoutHint", { name: me.name }), 260, closeModal);
+            small(m.node, t("online.logout"), 820, m.bottom - 56, async () => {
+                const v = V;
+                closeModal();
+                mode("link");
+                try { await NET.logout(); } catch (e) { if (V === v) { mode("idle"); note(t("online.err.net")); } return; }
+                if (V === v) askLogin();
+            }, true);
+            small(m.node, t("online.cancel"), 1100, m.bottom - 56, closeModal);
         }
         function tick() { // 4 раза в секунду, в скрытой вкладке тоже
             const v = V, n = now();
@@ -137,6 +167,7 @@
             NET.rpc(wait ? "sd_wait" : "sd_lobby").then((r) => {
                 if (V !== v) return;
                 v.busy = false;
+                if (r.err === "auth") askLogin(t("online.err.auth"));
                 if (r.err) return;
                 if (!wait) {
                     Object.assign(me, r);
@@ -172,15 +203,9 @@
             else { V.code = r.code; mode("room"); }
         }
         function joinRoom() {
-            askText({
-                title: t("online.roomJoin"), hint: t("online.codeHint"), max: 6, upper: true,
-                async ok(code) {
-                    const r = await NET.rpc("sd_join", { p_ver: NET.version(), p_code: code, p_deck: mineDeck() }, 2);
-                    if (r.err) return t("online.err." + r.err);
-                    closeModal();
-                    join(r.match);
-                },
-            });
+            askText({ title: t("online.roomJoin"), hint: t("online.codeHint"), fields: [{ max: 6, upper: true }],
+                go: [[t("online.ok"), (code) => NET.rpc("sd_join", { p_ver: NET.version(), p_code: code, p_deck: mineDeck() }, 2),
+                    (r) => join(r.match)]] });
         }
         async function cancel() {
             const r = await ask("sd_leave");
@@ -199,6 +224,7 @@
             if (V !== v) return;
             const stop = (key) => { V.stay = true; V.back = M && M.state === "play" ? id : null; mode("idle"); note(t(key)); };
             if (!M) { stop("online.err.net"); return; }
+            if (M.err === "auth") { askLogin(t("online.err.auth")); return; }
             if (M.err || M.state !== "play") { stop("online.overAlready"); return; }
             if (M.ver !== NET.version()) { stop("online.otherVer"); return; }
             const foe = M.seat === 1 ? M.i2 : M.i1;
@@ -301,15 +327,9 @@
             draw();
         }
         function renameDeck(d) {
-            askText({
-                title: t("online.deckName"), hint: t("online.deckNameHint"), value: d.name || "", max: 24, empty: true,
-                ok(s) {
-                    d.name = s;
-                    NET.deckPut(d);
-                    closeModal();
-                    if (V.builder) V.builder.enter(); else draw(); // пересобрать показ
-                },
-            });
+            askText({ title: t("online.deckName"), hint: t("online.deckNameHint"), fields: [{ value: d.name, max: 24, empty: true }],
+                go: [[t("online.ok"), (s) => { d.name = s; NET.deckPut(d); return {}; },
+                    () => { if (V.builder) V.builder.enter(); else draw(); }]] }); // пересобрать показ
         }
 
         // ── окна поверх экрана ──────────────────────────────────────────
@@ -317,7 +337,7 @@
             if (!V || !V.modal) return;
             const m = V.modal;
             V.modal = null;
-            if (m.el) m.el.remove();
+            for (const { el } of m.els) el.remove();
             if (!m.node.destroyed) m.node.destroy({ children: true });
         }
         function openModal(title, hint, h, close) {
@@ -334,55 +354,79 @@
             text(node, title, 960, 520 - h / 2 + 50, 36, GOLD, { max: W - 80 });
             if (hint) text(node, hint, 960, 520 - h / 2 + 88, 20, DIM, { ay: 0, wrap: W - 100 });
             ui.addChild(node);
-            return (V.modal = { node, close, top: 520 - h / 2, bottom: 520 + h / 2, el: null });
+            return (V.modal = { node, close, top: 520 - h / 2, bottom: 520 + h / 2, els: [] });
         }
         const small = (c, label, x, y, onTap, hot, scale = 1) => c.addChild(button(ctx, {
             tex: hot ? "settings/abutton.png" : "settings/obutton.png", label, x, y, scale, fontSize: 24,
             labelColor: hot ? GOLD : PARCH, onTap }));
-        // строка ввода: настоящее поле браузера поверх холста
+        // окно с полями ввода — настоящие поля браузера поверх холста. fields — одно или
+        // два: { label, value, max, upper, empty — можно пустым, pass — пароль, fill — что
+        // подставить браузеру }; go — кнопки [надпись, запрос(введённое…) → ответ сервера,
+        // дальше(ответ)], Enter жмёт первую; отказ сервера остаётся в окне
         function askText(o) {
             const shut = () => { closeModal(); if (o.close) o.close(); };
-            const m = openModal(o.title, o.hint, 340, shut), y = m.top + 178;
-            m.node.addChild(new PIXI.Graphics().roundRect(700, y - 32, 520, 64, 10)
-                .fill({ color: 0x0e0b09 }).stroke({ width: 3, color: 0x6b5c40 }));
-            const err = text(m.node, o.err || "", 960, y + 52, 20, RED, { max: 680 });
-            const el = m.el = document.createElement("input");
-            Object.assign(el, { type: "text", value: o.value || "", maxLength: o.max, spellcheck: false, autocomplete: "off" });
-            el.style.cssText = "position:fixed;box-sizing:border-box;border:0;outline:0;padding:0;background:transparent;"
-                + "color:#f3e6c2;text-align:center;font-family:Kereru,serif;" + (o.upper ? "text-transform:uppercase;" : "");
+            const F = o.fields, m = openModal(o.title, o.hint, F.length > 1 ? 500 : 340, shut);
+            const line = text(m.node, "", 960, m.bottom - 110, 20, RED); // отказ или «Связь с сервером…»
+            const tell = (s, color) => { line.text = s; Object.assign(line.style, { fill: color, fontSize: 20 }); fit(line, 680, 12); };
+            if (o.err) tell(o.err, RED);
             let busy = false;
-            const go = async () => {
-                const s = (o.upper ? el.value.toUpperCase() : el.value).trim();
-                if (busy || (!s && !o.empty)) return;
+            const send = async ([, query, done]) => {
+                const v = F.map((f, i) => { const s = m.els[i].el.value; return f.pass ? s : (f.upper ? s.toUpperCase() : s).trim(); });
+                const no = F.findIndex((f, i) => !v[i] && !f.empty);
+                if (no >= 0) m.els[no].el.focus(); // сначала дописать пустое
+                if (busy || no >= 0) return;
                 busy = true;
-                let bad = null;
-                try { bad = await o.ok(s); } catch (e) { bad = t("online.err.net"); }
+                tell(t("online.link"), DIM);
+                let r;
+                try { r = await query(...v); } catch (e) { r = { err: "net" }; }
                 busy = false;
-                if (bad && V && V.modal === m) { err.text = bad; fit(err, 680, 12); }
+                if (!V || V.modal !== m) return;
+                if (r.err) { tell(t("online.err." + r.err), RED); return; }
+                closeModal();
+                done(r);
             };
-            for (const ev of ["keydown", "keyup", "keypress"]) el.addEventListener(ev, (e) => {
-                e.stopPropagation(); // клавиши поля — не игре
-                if (ev !== "keydown") return;
-                if (e.key === "Enter") go();
-                if (e.key === "Escape") shut();
+            F.forEach((f, i) => {
+                const y = m.bottom - 162 - (F.length - 1 - i) * 106, el = document.createElement("input");
+                if (F.length > 1) text(m.node, f.label, 704, y - 48, 20, DIM, { ax: 0 });
+                m.node.addChild(new PIXI.Graphics().roundRect(700, y - 32, 520, 64, 10)
+                    .fill({ color: 0x0e0b09 }).stroke({ width: 3, color: 0x6b5c40 }));
+                Object.assign(el, { value: f.value || "", maxLength: f.max, spellcheck: false, autocomplete: f.fill || "off" });
+                el.style.cssText = "position:fixed;box-sizing:border-box;border:0;outline:0;padding:0;background:transparent;"
+                    + "color:#f3e6c2;text-align:center;" + (f.upper ? "text-transform:uppercase;" : "")
+                    + "font-family:" + (f.pass ? "Consolas,monospace;" : "Kereru,serif;"); // в Kereru не видно регистра букв
+                for (const ev of ["keydown", "keyup", "keypress"]) el.addEventListener(ev, (e) => {
+                    e.stopPropagation(); // клавиши поля — не игре
+                    if (ev !== "keydown") return;
+                    if (e.key === "Enter") send(o.go[0]);
+                    if (e.key === "Escape") shut();
+                });
+                if (f.pass) { // пароль скрыт, чип рядом его открывает
+                    const eye = m.node.addChild(new PIXI.Container()), show = (on) => {
+                        el.type = on ? "text" : "password";
+                        for (const c of eye.removeChildren()) c.destroy({ children: true });
+                        eye.addChild(chip(ctx, { label: t(on ? "online.hide" : "online.show"), x: 1230, y: y - 20, w: 100, active: on, onTap: () => { show(!on); el.focus(); } }));
+                    };
+                    show(false);
+                }
+                document.body.appendChild(el);
+                m.els.push({ el, y });
             });
-            document.body.appendChild(el);
-            m.box = { x: 710, y: y - 30, w: 500, h: 60, size: 30 };
             place();
+            const { el } = m.els.find((x) => !x.el.value) || m.els[0]; // имя уже есть — сразу к паролю
             el.focus();
             el.select();
-            small(m.node, t("online.ok"), 820, m.bottom - 46, go, true);
-            small(m.node, t("online.cancel"), 1100, m.bottom - 46, shut);
+            const btns = [...o.go.map((g, i) => [g[0], () => send(g), !i]), [t("online.cancel"), shut]], step = btns.length > 2 ? 240 : 280;
+            btns.forEach(([label, f, hot], i) => small(m.node, label, 960 + (i - (btns.length - 1) / 2) * step, m.bottom - 46, f, hot, btns.length > 2 ? 0.85 : 1));
         }
-        function place() { // поле ввода — по месту на холсте при любом размере окна
+        function place() { // поля ввода — по месту на холсте при любом размере окна
             const m = V && V.modal;
-            if (!m || !m.el) return;
-            const r = ctx.app.canvas.getBoundingClientRect(), k = (r.width / ctx.app.screen.width) * ui.scale.x, b = m.box;
-            const css = `${r.left + ui.x * (k / ui.scale.x) + b.x * k}|${r.top + ui.y * (k / ui.scale.y) + b.y * k}|${k}`;
+            if (!m || !m.els.length) return;
+            const r = ctx.app.canvas.getBoundingClientRect(), k = (r.width / ctx.app.screen.width) * ui.scale.x;
+            const x = r.left + ui.x * (k / ui.scale.x), y = r.top + ui.y * (k / ui.scale.y), css = [x, y, k].join();
             if (m.css === css) return;
             m.css = css;
-            const [left, top] = css.split("|");
-            Object.assign(m.el.style, { left: left + "px", top: top + "px", width: b.w * k + "px", height: b.h * k + "px", fontSize: b.size * k + "px" });
+            for (const p of m.els) Object.assign(p.el.style, { left: x + 710 * k + "px", top: y + (p.y - 30) * k + "px",
+                width: 500 * k + "px", height: 60 * k + "px", fontSize: 30 * k + "px" });
         }
         function friendModal() {
             const m = openModal(t("online.friend"), t("online.friendHint"), 330, closeModal);
@@ -438,24 +482,23 @@
             b.alpha = on ? 1 : 0.45;
             root.addChild(b);
         }
+        function chips(y, list) { // ряд чипов [надпись, нажатие, выбран] по центру левого окна
+            const row = root.addChild(new PIXI.Container());
+            let w = -8;
+            for (const [label, onTap, active] of list) w += 8 + row.addChild(chip(ctx, { label, x: w + 8, y: 0, active, onTap })).userData.w;
+            row.scale.set(Math.min(1, 570 / Math.max(1, w)));
+            row.position.set(LX - (w * row.scale.x) / 2, y);
+        }
         function drawLeft() {
             if (me) {
-                const a = text(root, me.name, 0, 128, 36, GOLD, { ax: 0, max: 400 });
-                const b = text(root, "#" + me.tag, 0, 131, 22, MUTED, { ax: 0 });
-                a.x = LX - (a.width + 8 + b.width) / 2;
-                b.x = a.x + a.width + 8;
+                text(root, me.name, LX, 128, 36, GOLD, { max: 520 });
                 text(root, t("online.rating", { r: me.rating }) + "  ·  " + t("online.record", { w: me.wins, l: me.losses }), LX, 168, 21, DIM, { max: 540 });
                 V.cnt = text(root, "", LX, 196, 18, DIM);
                 showCounters();
-                if (V.mode === "idle") root.addChild(chip(ctx, { label: t("online.rename"), x: LX - 75, y: 214, w: 150, onTap: () => askText({
-                    title: t("online.rename"), hint: t("online.nameHint"), value: me.name, max: 16,
-                    async ok(s) {
-                        const r = await NET.rpc("sd_rename", { p_name: s }, 2);
-                        if (r.err) return t("online.err." + r.err);
-                        Object.assign(me, r);
-                        closeModal();
-                        draw();
-                    } }) }));
+                if (V.mode === "idle") chips(214, [
+                    [t("online.rename"), () => askAccount("rename", [nameField()], (p_name) => ({ p_name }), draw)],
+                    [t("online.repass"), () => askAccount("repass", [passField("passOld"), passField("passNew")], (p_old, p_pass) => ({ p_old, p_pass }), draw)],
+                    [t("online.logout"), logoutModal]]);
             }
             const d = deck(), why = d ? whyText(d) : t("online.noDeck"), low = why || whyText(d, true);
             if (d) {
@@ -500,17 +543,9 @@
                 [t("online.cards", { n: foe.cards.length }), DIM], [t("hero.abilityLabel", { text: t(`hero.${h.id}.ability`) }), GREEN]])
                 y += text(root, s, 314, y, 21, color, { ax: 0, ay: 0, wrap: 285 }).height + 10;
             // его колоды: у стартового героя три, случайную можно пересдать
-            const chips = own.key ? foe.list.map((x, i) => [t(`starter.${x.key}.name`), i === foe.i, i])
-                : own.random ? [[t("online.botNew"), false, 0]] : [];
-            const row = new PIXI.Container();
-            let w = -8;
-            for (const [label, active, i] of chips) {
-                const c = row.addChild(chip(ctx, { label, x: w + 8, y: 0, active, onTap: () => { setFoe(h.id, i); draw(); } }));
-                w += 8 + c.userData.w;
-            }
-            row.scale.set(Math.min(1, 570 / Math.max(1, w)));
-            row.position.set(LX - (w * row.scale.x) / 2, 520);
-            root.addChild(row);
+            const other = (i) => () => { setFoe(h.id, i); draw(); };
+            chips(520, own.key ? foe.list.map((x, i) => [t(`starter.${x.key}.name`), other(i), i === foe.i])
+                : own.random ? [[t("online.botNew"), other(0)]] : []);
             text(root, t(changed ? "online.botChanged" : own.key ? `starter.${own.key}.desc` : own.random ? "online.botRandom" : "online.botCore"),
                 LX, 580, 19, changed ? GOLD : DIM, { max: 540 });
             small(root, t("online.botEdit"), changed ? LX - 138 : LX, 622, openFoe);
@@ -602,8 +637,7 @@
         function drawTop() {
             drawList("top", "sd_top", 52, "online.topEmpty", (c, x, i) => {
                 text(c, String(i + 1), 60, 26, 24, i < 3 ? GOLD : MUTED);
-                const n = text(c, x.n, 120, 26, 24, x.me ? GOLD : PARCH, { ax: 0, max: 420 });
-                text(c, "#" + x.t, 128 + n.width, 28, 18, MUTED, { ax: 0 });
+                text(c, x.n, 120, 26, 24, x.me ? GOLD : PARCH, { ax: 0, max: 500 });
                 text(c, String(x.r), 780, 26, 24, GOLD);
                 text(c, t("online.record", { w: x.w, l: x.l }), 980, 26, 19, DIM, { max: 280 });
             }, (r) => { if (r.place) text(root, t("online.place", { n: r.place, total: r.total }), RX, 126, 21, DIM); });
@@ -617,8 +651,7 @@
                 if (HEROES[x.hero]) face(c, x.hero, 240, 39, 0.2);
                 text(c, "—", 282, 39, 22, MUTED);
                 if (HEROES[x.foe.h]) face(c, x.foe.h, 324, 39, 0.2);
-                const n = text(c, x.foe.n, 372, 39, 24, PARCH, { ax: 0, max: 300 });
-                text(c, "#" + x.foe.t, 380 + n.width, 41, 18, MUTED, { ax: 0 });
+                text(c, x.foe.n, 372, 39, 24, PARCH, { ax: 0, max: 380 });
                 text(c, x.mode === "ranked" ? (x.delta > 0 ? "+" : x.delta < 0 ? "−" : "") + Math.abs(x.delta) : t("online.friendly"), 860, 39, 22,
                     x.delta > 0 ? GREEN : x.delta < 0 ? RED : MUTED, { max: 180 });
                 text(c, ago(x.ago), 1110, 39, 18, MUTED, { ax: 1 });
@@ -631,8 +664,8 @@
         }
 
         const scene = {
-            // p: { match } — открыть бой, { note: "twin" } — бой идёт в другой
-            // вкладке, { match, fail } — бой прервался сбоем, вернуться в него,
+            // p: { match } — открыть бой, { note: "twin" } — бой открыли в другом
+            // окне или на другом устройстве, { match, fail } — бой прервался сбоем, вернуться в него,
             // { bot: true } — к выбору бота, { fight } — тот же бой с ботом снова
             enter(p) {
                 const q = p || {};

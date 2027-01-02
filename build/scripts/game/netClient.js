@@ -2,9 +2,10 @@
 // таблицы закрыты, клиент зовёт только функции sd_* (PostgREST), события матча
 // приходят по realtime — сырой протокол Phoenix, библиотек нет. Схема базы —
 // docs/online_schema.sql, протокол боя — docs/online.md.
-// Игрок опознаётся ключом устройства (localStorage sd_online): сервер хранит
-// только его sha256. Аккаунт — рейтинг, коллекция, колоды — живёт на сервере
-// (W448): здесь его вход, отправка добытого в обычной игре и правка колод.
+// Игрок входит по имени и паролю (W450, юзер) с любых устройств; дальше сервер
+// узнаёт устройство по ключу (localStorage sd_online), пароль здесь не хранится.
+// Аккаунт — рейтинг, коллекция, колоды — живёт на сервере (W448): здесь его
+// вход, отправка добытого в обычной игре и правка колод.
 // Здесь же общие часы (в скрытой вкладке rAF стоит — тикает Worker) и журнал
 // матча; сам бой — arenaNet.js, экраны — onlineScene.js.
 (function () {
@@ -17,8 +18,9 @@
     const now = () => performance.now();
 
     // ── Хранилище этого компьютера ─────────────────────────────────────────
-    // key — ключ игрока, me — аккаунт на сервере заведён, active — выбранная
-    // колода. Ждёт отправки: more — добытое { c: {карта: копий}, h: [герои],
+    // key — ключ устройства (есть — вход выполнен), me и name — чей аккаунт был
+    // последним, active — выбранная в нём колода. Ждёт отправки: more — добытое
+    // (в тот аккаунт, в который вошли) { c: {карта: копий}, h: [герои],
     // t: {id: [когда, мс]} }, sent — посылка, на которую нет ответа, n — её
     // номер, save — правки колод { id: колода | 0 (удалена) }.
     // Читается каждый раз заново: игра бывает открыта в нескольких вкладках
@@ -38,13 +40,13 @@
     }
 
     // ── Запросы ────────────────────────────────────────────────────────────
-    async function call(fn, args, ms) {
+    async function call(fn, body, ms) {
         const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
         try {
             const r = await fetch(HOST + "/rest/v1/rpc/" + fn, {
                 method: "POST", cache: "no-store", signal: ac.signal,
                 headers: { apikey: PUB, "Content-Type": "application/json" },
-                body: JSON.stringify({ p_key: store().key, ...args }),
+                body: JSON.stringify(body),
             });
             if (!r.ok) throw new Error(fn + ": http " + r.status);
             return await r.json();
@@ -52,10 +54,12 @@
     }
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
     // tries — сколько раз пробовать при обрыве; ответ сервера { err } —
-    // не обрыв, его разбирает вызывающий
+    // не обрыв, его разбирает вызывающий. "auth" — вход на устройстве завершён
     async function rpc(fn, args = {}, tries = 1) {
+        const body = { p_key: store().key, ...args };
+        if (!body.p_key) return { err: "auth" };
         for (let i = 1; ; i++) {
-            try { return await call(fn, args, 12000); }
+            try { return await call(fn, body, 12000); }
             catch (e) { if (i >= tries) throw e; }
             await pause(500 * 2 ** i);
         }
@@ -217,32 +221,47 @@
         const s = { h: D.HERO_ORDER, c, d };
         return { v: hash(JSON.stringify(s)), ...s };
     }
-    // вход в аккаунт; name — завести новый. Ответ сервера или { err }: "new" —
-    // аккаунта ещё нет, нужно имя
-    async function login(name) {
-        if (!/^[0-9a-f]{64}$/.test(store().key)) {
-            if (!name) return { err: "new" };
-            edit((s) => { s.key = newKey(); });
-        }
-        const r = await rpc("sd_hello", { p_name: name || null, p_start: starter() }, 3);
-        if (r.err) {
-            if (r.err === "new") edit((s) => { delete s.me; });
-            return r;
-        }
+    // войти по имени и паролю; fresh — завести новый аккаунт. Ответ сервера,
+    // { err } — не впустил. Ключ каждый вход придумывает новый
+    async function login(name, pass, fresh) {
+        const key = newKey();
+        const r = await rpc("sd_login", { p_key: key, p_name: name, p_pass: pass, p_new: fresh }, 3);
+        if (!r.err) edit((s) => { s.key = key; });
+        return r;
+    }
+    const out = (key) => edit((s) => { if (s.key === key) delete s.key; }); // вход завершён
+    // выйти на этом устройстве. Сначала уходит всё, что ждёт отправки: иначе оно
+    // досталось бы следующему, кто здесь войдёт
+    async function logout() {
+        const sent = await flush(), { key } = store();
+        if (!sent && key) throw new Error("не всё отправлено");
+        if (key) await rpc("sd_logout", { p_key: key }, 3);
+        out(key);
+        acc = null;
+    }
+    // прочитать аккаунт этого устройства. Ответ сервера или { err } — нужен вход
+    async function hello() {
+        const { key } = store();
+        if (!key) return { err: "new" };
+        const r = await rpc("sd_hello", { p_key: key, p_start: starter() }, 3);
+        if (r.err) { out(key); return r; }
         const { HEROES } = globalThis.GAME_DATA; // удалённое из игры — не показывать
         acc = { cards: Object.fromEntries(Object.entries(r.cards).filter(([id]) => isCard(id))),
             heroes: r.heroes.filter((h) => HEROES[h]),
             decks: r.decks.filter((d) => HEROES[d.h])
                 .map((d) => ({ id: d.id, name: d.n, hero: d.h, cards: d.c.filter(isCard) })) };
-        const s = edit((x) => { x.me = 1; x.n = Math.max(x.n || 0, r.gains); });
+        const s = edit((x) => {
+            if (x.me !== r.topic) { delete x.active; delete x.save; } // остались от другого аккаунта
+            Object.assign(x, { me: r.topic, name: r.name, n: Math.max(x.n || 0, r.gains) });
+        });
         for (const [id, d] of Object.entries(s.save || {})) setDeck(id, d); // правки, не дошедшие до сервера
         if (!deckGet(s.active) && acc.decks.length) pick(acc.decks[0].id);
-        await flush(); // добытое без связи и до создания аккаунта
+        await flush(); // добытое без связи и до входа
         return r;
     }
 
     // Добыто в обычной игре (main.js: gainCard, captureHero): в очередь и сразу
-    // на сервер. Нет связи или аккаунта — дождётся их в localStorage. t — время
+    // на сервер. Нет связи или входа — дождётся их в localStorage. t — время
     // каждой копии (W449): накопленное без связи приходит на сервер разом, и
     // только по нему видно, что добыто оно не за минуту
     function gain(card, hero) {
@@ -288,14 +307,14 @@
     }
     async function send() {
         try {
-            for (let job; store().me && (job = nextJob());) {
-                const r = await rpc(job[0], job[1]);
-                if (r.err === "auth") { edit((s) => { delete s.me; }); return false; } // аккаунта больше нет
+            for (let key, job; (key = store().key) && (job = nextJob());) {
+                const r = await rpc(job[0], { p_key: key, ...job[1] });
+                if (r.err === "auth") { out(key); return false; } // например, пароль сменили на другом устройстве
                 if (r.err) console.warn("Сервер не принял " + job[0] + ": " + r.err);
                 job[2](r);
             }
             fails = 0;
-            return !!store().me;
+            return !!store().key;
         } catch (e) {
             soon(Math.min(300000, 10000 * 2 ** fails++));
             return false;
@@ -358,9 +377,10 @@
     // повторяются, пока сервер их не подтвердит; строки журнала идут в бой
     // строго по номерам, пропуск добирается запросом. z — метка этого захода:
     // своя запись с чужой меткой — матч открыт ещё в одной вкладке или
-    // последняя отправка прошлого захода дошла уже после входа
+    // последняя отправка прошлого захода дошла уже после входа. Открыт на другом
+    // устройстве — сервер сам отвечает "twin"
     async function loadMatch(id) { // матч целиком: ответ сервера — до 400 строк журнала
-        const M = await rpc("sd_match", { p_match: id }, 4);
+        const M = await rpc("sd_match", { p_match: id, p_ver: version() }, 4);
         const last = () => M.log[M.log.length - 1].q;
         while (!M.err && M.log.length && last() < M.seq) {
             const r = await rpc("sd_match", { p_match: id, p_from: last() }, 4);
@@ -474,7 +494,7 @@
 
     globalThis.GAME_NET = {
         PROTO, COPIES, RANKED_MIN, DECKS, store, edit, rpc, every, listen, version,
-        login, gain, flush, starter, acc: () => acc, isCard, owned,
+        login, logout, hello, gain, flush, starter, acc: () => acc, isCard, owned,
         decks, deckGet, deckPut, deckDel, pick, deckWhy, fitsHero, count,
         loadMatch, openMatch,
         rt, // состояние канала (пробы)
